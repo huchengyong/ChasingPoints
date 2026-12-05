@@ -36,6 +36,14 @@ export const getVenueAreaOptions = (params) => {
 }
 
 /**
+ * 按坐标解析省市区（需登录）
+ * @param {Object} params { latitude, longitude }
+ */
+export const getVenueRegionByLocation = (params, options = {}) => {
+  return get('/api/venue/reverse-region', params, options)
+}
+
+/**
  * 创建/上传球馆
  * @param {Object} data { name, address, city, district }
  */

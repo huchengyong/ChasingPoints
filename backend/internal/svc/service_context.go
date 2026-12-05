@@ -86,6 +86,7 @@ type ServiceContext struct {
 	PushService                     *push.PushService
 	QiniuUploadService              *qiniuupload.UploadService
 	Geocoder                        geocode.Geocoder
+	ReverseGeocoder                 geocode.ReverseGeocoder
 	GeocodeWorker                   *geocode.Worker
 	WechatMiniClient                wechatmini.Client
 	OAuthVerifier                   oauthverify.Verifier
@@ -157,6 +158,7 @@ func NewServiceContext(c config.Config) *ServiceContext {
 		PushService:                     newPushService(c),
 		QiniuUploadService:              newQiniuUploadService(c),
 		Geocoder:                        geocodeDeps.Client,
+		ReverseGeocoder:                 newReverseGeocoder(c),
 		GeocodeWorker:                   geocodeDeps.Worker,
 		WechatMiniClient:                wechatMiniClient,
 		OAuthVerifier:                   oauthverify.NewProviderVerifier(c.Security),
@@ -454,6 +456,16 @@ func newGeocodeClient(c config.Config) (geocode.Geocoder, string, error) {
 	default:
 		return nil, provider, fmt.Errorf("unknown geocode provider %q; geocode worker disabled", provider)
 	}
+}
+
+func newReverseGeocoder(c config.Config) geocode.ReverseGeocoder {
+	key := strings.TrimSpace(c.Geocode.AmapKey)
+	if key == "" {
+		logx.Info("AMAP_WEB_SERVICE_KEY not configured; reverse geocoder disabled")
+		return nil
+	}
+	timeout := time.Duration(c.Geocode.RequestTimeoutMs) * time.Millisecond
+	return geocode.NewAmapRegeoClient("", key, strings.TrimSpace(c.Geocode.AmapSigningKey), timeout)
 }
 
 func newQiniuUploadService(c config.Config) *qiniuupload.UploadService {

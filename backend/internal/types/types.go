@@ -3140,6 +3140,19 @@ type ReplayWinTypeStat struct {
 	OpponentCount int    `json:"opponent_count"`
 }
 
+type ReverseVenueRegionReq struct {
+	Latitude  float64 `form:"latitude"`
+	Longitude float64 `form:"longitude"`
+}
+
+type ReverseVenueRegionResp struct {
+	Success  bool   `json:"success"`
+	Message  string `json:"message,omitempty"`
+	Province string `json:"province"`
+	City     string `json:"city"`
+	District string `json:"district"`
+}
+
 type RoundRecord struct {
 	RoundNumber  int    `json:"round_number"`
 	Player1Score int    `json:"player1_score"`

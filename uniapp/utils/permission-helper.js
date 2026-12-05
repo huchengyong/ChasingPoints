@@ -226,3 +226,37 @@ export const getCurrentLocation = async ({
     })
   })
 }
+
+// 只在已授权时读取，不弹授权框。
+export const getLocationIfAuthorized = async ({ uniApi = globalThis.uni } = {}) => {
+  if (!uniApi || typeof uniApi.getSetting !== 'function' || typeof uniApi.getLocation !== 'function') {
+    return null
+  }
+
+  const authorized = await new Promise((resolve) => {
+    uniApi.getSetting({
+      success: ({ authSetting = {} } = {}) => resolve(authSetting?.[LOCATION_SCOPE] === true),
+      fail: () => resolve(false)
+    })
+  })
+
+  if (!authorized) {
+    return null
+  }
+
+  return new Promise((resolve) => {
+    uniApi.getLocation({
+      type: 'gcj02',
+      success: (res) => {
+        const latitude = Number(res?.latitude)
+        const longitude = Number(res?.longitude)
+        if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || (latitude === 0 && longitude === 0)) {
+          resolve(null)
+          return
+        }
+        resolve({ latitude, longitude })
+      },
+      fail: () => resolve(null)
+    })
+  })
+}

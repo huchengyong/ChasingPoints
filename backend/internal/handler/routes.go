@@ -1615,6 +1615,12 @@ func RegisterHandlers(server *rest.Server, serverCtx *svc.ServiceContext) {
 				Path:    "/my-checkins",
 				Handler: venue.GetMyCheckinsHandler(serverCtx),
 			},
+			{
+				// 按坐标解析省市区
+				Method:  http.MethodGet,
+				Path:    "/reverse-region",
+				Handler: venue.ReverseVenueRegionHandler(serverCtx),
+			},
 		},
 		rest.WithJwt(serverCtx.Config.Auth.AccessSecret),
 		rest.WithPrefix("/api/venue"),

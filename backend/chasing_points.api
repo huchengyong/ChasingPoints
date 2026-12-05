@@ -3520,6 +3520,20 @@ type CreateVenueResp {
 	Message string `json:"message"`
 }
 
+type ReverseVenueRegionReq {
+	// 小程序 wx.getLocation 坐标，GCJ-02
+	Latitude  float64 `form:"latitude"`
+	Longitude float64 `form:"longitude"`
+}
+
+type ReverseVenueRegionResp {
+	Success  bool   `json:"success"`
+	Message  string `json:"message,omitempty"`
+	Province string `json:"province"`
+	City     string `json:"city"`
+	District string `json:"district"`
+}
+
 type VenueIdReq {
 	VenueId int64 `json:"venue_id"`
 }
@@ -3551,6 +3565,10 @@ service chasing_points-api {
 	@doc "创建球馆"
 	@handler CreateVenue
 	post /create (CreateVenueReq) returns (CreateVenueResp)
+
+	@doc "按坐标解析省市区"
+	@handler ReverseVenueRegion
+	get /reverse-region (ReverseVenueRegionReq) returns (ReverseVenueRegionResp)
 
 	@doc "打卡球馆"
 	@handler CheckinVenue

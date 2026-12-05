@@ -1,9 +1,24 @@
 .submit-page {
-	min-height: 100vh;
-	padding: 24rpx 24rpx 220rpx;
+	height: 100vh;
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
 	box-sizing: border-box;
 	background:
 		linear-gradient(180deg, #ffffff 0%, #FAF8F2 46%, #FAF8F2 100%);
+}
+
+.submit-scroll {
+	flex: 1;
+	height: 0;
+	min-height: 0;
+	width: 100%;
+	box-sizing: border-box;
+}
+
+.submit-content {
+	padding: 24rpx 24rpx 40rpx;
+	box-sizing: border-box;
 }
 
 .page-intro,
@@ -363,17 +378,15 @@
 }
 
 .submit-bar {
-	position: fixed;
-	left: 0;
-	right: 0;
-	bottom: 0;
+	position: relative;
+	z-index: 20;
+	flex-shrink: 0;
 	display: flex;
 	align-items: center;
 	gap: 20rpx;
 	padding: 22rpx 24rpx calc(22rpx + env(safe-area-inset-bottom));
-	background: rgba(248, 250, 252, 0.96);
-	backdrop-filter: blur(14rpx);
-	border-top: 1rpx solid rgba(148, 163, 184, 0.16);
+	background: #FFFFFF;
+	border-top: 1rpx solid #E9E2CF;
 }
 
 .submit-copy {
@@ -491,7 +504,7 @@
 	}
 
 	.submit-bar {
-		background: rgba(20, 17, 9, 0.96);
+		background: #141109;
 		border-top-color: #3a2e16;
 	}
 }
