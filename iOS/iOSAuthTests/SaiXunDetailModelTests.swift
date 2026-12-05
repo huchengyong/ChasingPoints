@@ -257,6 +257,46 @@ final class SaiXunDetailModelTests: XCTestCase {
         XCTAssertEqual(model.phase, .idle)
     }
 
+    func testDetailUsesInjectedDeviceLocalCalendarForMatchTimes() async {
+        let server = MockHTTPServer()
+        let session = makeGuestSession(server)
+        var utcMinus8 = Calendar(identifier: .gregorian)
+        utcMinus8.timeZone = TimeZone(secondsFromGMT: -8 * 3600)!
+
+        server.stub("GET", viewPath, .json(EventNewsFixtures.viewResponse(
+            eventNews: EventNewsFixtures.eventNewsJSON(
+                tournamentName: "英锦赛",
+                status: 1,
+                startDate: "2026-11-28",
+                endDate: "2026-12-06"
+            ),
+            matches: [
+                EventNewsFixtures.matchJSON(
+                    id: 1,
+                    roundName: "Round 1",
+                    roundOrder: 10,
+                    status: 0,
+                    startTime: "2026-11-28T21:00:00+08:00"
+                ),
+            ]
+        )))
+
+        let model = SaiXunDetailModel(
+            session: session,
+            eventId: 18,
+            now: { EventNewsFixtures.time("2026-11-28T21:00:00+08:00") },
+            calendar: { utcMinus8 },
+            sleep: { _ in }
+        )
+
+        await model.loadIfNeeded()
+
+        XCTAssertEqual(model.detail?.dateText, "11月28日 - 12月6日")
+        XCTAssertEqual(model.detail?.rounds.first?.matches.first?.clockText, "05:00")
+        XCTAssertEqual(model.visibleDays.first?.key, "2026-11-28")
+        XCTAssertEqual(model.visibleDays.first?.label, "11月28日 周六 · 今天")
+    }
+
     private func stubLiveView(_ server: MockHTTPServer) {
         server.stub("GET", viewPath, .json(EventNewsFixtures.viewResponse(
             eventNews: EventNewsFixtures.eventNewsJSON(

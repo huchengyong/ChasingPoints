@@ -1,7 +1,14 @@
 import Foundation
 
-/// 小程序按本地时区取年月日；原生端固定北京时区，结果不随运行机器的时区变化。
+/// 跟随设备当前时区展示时间；`shanghai` 保留给固定北京时区测试或显式需要北京日历的场景。
 enum SaiXunCalendar {
+    /// 跟随设备当前时区的公历，用于按用户本地时区展示赛讯与赛程时间。
+    static var local: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .autoupdatingCurrent
+        return calendar
+    }
+
     static let shanghai: Calendar = {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "Asia/Shanghai") ?? .current
@@ -180,7 +187,7 @@ enum SaiXunRules {
     static func normalizeSaiXunCard(
         _ item: EventNewsInfo,
         now: Date,
-        calendar: Calendar = SaiXunCalendar.shanghai
+        calendar: Calendar = SaiXunCalendar.local
     ) -> SaiXunCard {
         let status = item.status
         let currentRoundText = standardizeRoundText(item.currentRoundText)
@@ -250,7 +257,7 @@ enum SaiXunRules {
     /// 列表按后端顺序（进行中 → 即将开始 → 已结束按时间倒序）切分分组，只合并相邻同组项。
     static func buildSaiXunListSections(
         _ list: [EventNewsInfo],
-        calendar: Calendar = SaiXunCalendar.shanghai
+        calendar: Calendar = SaiXunCalendar.local
     ) -> [SaiXunListSection] {
         var sections: [SaiXunListSection] = []
         for item in list {
@@ -292,7 +299,7 @@ enum SaiXunRules {
     static func buildSaiXunDetailRounds(
         _ matches: [EventNewsMatchInfo],
         now: Date,
-        calendar: Calendar = SaiXunCalendar.shanghai
+        calendar: Calendar = SaiXunCalendar.local
     ) -> [SaiXunRound] {
         var builders: [(key: String, roundName: String, roundOrder: Int, matches: [SaiXunMatch])] = []
 
@@ -389,10 +396,10 @@ enum SaiXunRules {
     static func formatEventDateRange(
         _ startDate: String?,
         _ endDate: String?,
-        calendar: Calendar = SaiXunCalendar.shanghai
+        calendar: Calendar = SaiXunCalendar.local
     ) -> String {
-        let start = parseDateOnly(startDate)
-        let end = parseDateOnly(endDate ?? startDate)
+        let start = parseDateOnly(startDate, calendar: calendar)
+        let end = parseDateOnly(endDate ?? startDate, calendar: calendar)
 
         switch (start, end) {
         case (nil, nil):
@@ -412,7 +419,7 @@ enum SaiXunRules {
         _ startTime: String?,
         _ endTime: String?,
         now: Date,
-        calendar: Calendar = SaiXunCalendar.shanghai
+        calendar: Calendar = SaiXunCalendar.local
     ) -> String {
         let start = parseDateTime(startTime)
         let end = parseDateTime(endTime)
@@ -428,9 +435,9 @@ enum SaiXunRules {
     static func formatEventCountdownText(
         _ startDate: String?,
         now: Date,
-        calendar: Calendar = SaiXunCalendar.shanghai
+        calendar: Calendar = SaiXunCalendar.local
     ) -> String {
-        guard let start = parseDateOnly(startDate) else { return "即将开始" }
+        guard let start = parseDateOnly(startDate, calendar: calendar) else { return "即将开始" }
 
         let diffDays = diffLocalDays(start, now: now, calendar: calendar)
         if diffDays < 0 { return "即将开始" }
@@ -506,7 +513,7 @@ enum SaiXunRules {
         default: break
         }
 
-        guard let start = parseDateOnly(item.startDate) else {
+        guard let start = parseDateOnly(item.startDate, calendar: calendar) else {
             return ("ended", "已结束", "")
         }
         let components = calendar.dateComponents([.year, .month], from: start)
@@ -599,15 +606,14 @@ enum SaiXunRules {
         return calendar.dateComponents([.day], from: today, to: target).day ?? 0
     }
 
-    /// 小程序按本地时区取年月日；这里固定北京时区。
-    private static func parseDateOnly(_ value: String?) -> Date? {
+    /// 按给定日历的零点解析 `YYYY-MM-DD`，避免纯日期在西半球设备往前偏移一天。
+    private static func parseDateOnly(_ value: String?, calendar: Calendar) -> Date? {
         guard let raw = value, !raw.isEmpty else { return nil }
         guard let groups = SaiXunText.captures(#"^(\d{4})-(\d{1,2})-(\d{1,2})$"#, raw, options: []),
               let year = Int(groups[1]), let month = Int(groups[2]), let day = Int(groups[3]) else {
             return nil
         }
 
-        let calendar = SaiXunCalendar.shanghai
         guard let date = calendar.date(from: DateComponents(year: year, month: month, day: day)) else {
             return nil
         }

@@ -67,16 +67,22 @@ final class SaiXunListModel: ObservableObject {
     private let session: SessionStore
     private let api: EventNewsAPI
     private let now: () -> Date
+    private let calendar: () -> Calendar
     private var page = 0
     private var owner: SessionIdentity?
     private var requestToken = 0
     private var lastLoadedAt: Date?
 
-    init(session: SessionStore, now: @escaping () -> Date = Date.init) {
-        let current = SaiXunFilter.buildCurrentYearFilter(now: now())
+    init(
+        session: SessionStore,
+        now: @escaping () -> Date = Date.init,
+        calendar: @escaping () -> Calendar = { SaiXunCalendar.local }
+    ) {
+        let current = SaiXunFilter.buildCurrentYearFilter(now: now(), calendar: calendar())
         self.session = session
         self.api = EventNewsAPI(session: session)
         self.now = now
+        self.calendar = calendar
         self.filter = EventNewsFilter(
             year: current.year,
             from: current.from,
@@ -88,15 +94,15 @@ final class SaiXunListModel: ObservableObject {
     }
 
     var sections: [SaiXunListSection] {
-        SaiXunRules.buildSaiXunListSections(items)
+        SaiXunRules.buildSaiXunListSections(items, calendar: calendar())
     }
 
     func card(for item: EventNewsInfo) -> SaiXunCard {
-        SaiXunRules.normalizeSaiXunCard(item, now: now())
+        SaiXunRules.normalizeSaiXunCard(item, now: now(), calendar: calendar())
     }
 
     var yearOptions: [Int] {
-        SaiXunFilter.buildYearOptions(filter.year, now: now())
+        SaiXunFilter.buildYearOptions(filter.year, now: now(), calendar: calendar())
     }
 
     var selectedGameTypeLabel: String {

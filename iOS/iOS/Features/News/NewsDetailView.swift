@@ -46,6 +46,9 @@ struct NewsDetailView: View {
         .onChange(of: session.identity) { _, _ in
             Task { await model.reloadForIdentityChange() }
         }
+        .onReceive(NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange)) { _ in
+            model.refreshDisplay()
+        }
     }
 
     // MARK: - 内容

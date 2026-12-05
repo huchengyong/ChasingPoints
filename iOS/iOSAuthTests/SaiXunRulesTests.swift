@@ -26,14 +26,15 @@ final class SaiXunRulesTests: XCTestCase {
 
     func testFormatEventTimeRangeReturnsEmptyStringWhenEventHasNoExplicitTime() {
         XCTAssertEqual(
-            SaiXunRules.formatEventTimeRange("", "", now: time("2026-04-01T12:00:00+08:00")),
+            SaiXunRules.formatEventTimeRange("", "", now: time("2026-04-01T12:00:00+08:00"), calendar: SaiXunCalendar.shanghai),
             ""
         )
         XCTAssertEqual(
             SaiXunRules.formatEventTimeRange(
                 "2026-04-01T20:00:00+08:00",
                 "2026-04-05T20:00:00+08:00",
-                now: time("2026-04-01T12:00:00+08:00")
+                now: time("2026-04-01T12:00:00+08:00"),
+                calendar: SaiXunCalendar.shanghai
             ),
             "今天 20:00 - 4月5日 20:00"
         )
@@ -357,7 +358,7 @@ final class SaiXunRulesTests: XCTestCase {
                 homePlayerName: "John Higgins",
                 awayPlayerName: "Zhao Xintong"
             ),
-        ], now: time("2026-04-04T21:03:00+08:00"))
+        ], now: time("2026-04-04T21:03:00+08:00"), calendar: SaiXunCalendar.shanghai)
 
         let staleMatch = rounds[0].matches.first { $0.id == 203 }
         let liveMatch = rounds[0].matches.first { $0.id == 204 }
@@ -520,7 +521,7 @@ final class SaiXunRulesTests: XCTestCase {
             EventNewsFixtures.matchModel(id: 6, roundName: "Final", startTime: "2026-11-16T05:00:00+08:00", homePlayerName: "Winner Semi One", awayPlayerName: "Winner Semi Two"),
             EventNewsFixtures.matchModel(id: 7, roundName: "Semi-Finals"),
             EventNewsFixtures.matchModel(id: 8, roundName: "Group Final", status: 2, homeScore: 6, awayScore: 0, winnerSide: 1),
-        ], now: now)
+        ], now: now, calendar: SaiXunCalendar.shanghai)
 
         let tabs = SaiXunRules.buildSaiXunScheduleTabs(rounds)
         XCTAssertEqual(tabs.map(\.key), ["ended", "upcoming"])
@@ -581,7 +582,7 @@ final class SaiXunRulesTests: XCTestCase {
             EventNewsFixtures.matchModel(id: 3, roundName: "Round 2 (Held Over)", roundOrder: 0, matchOrder: 1, startTime: "2026-09-28T19:00:00+08:00", status: 2),
             EventNewsFixtures.matchModel(id: 1, roundName: "Round 1 (Held Over)", roundOrder: 0, matchOrder: 1, startTime: "2026-09-28T09:30:00+08:00", status: 2),
             EventNewsFixtures.matchModel(id: 4, roundName: "Round 3", roundOrder: 30, matchOrder: 1, startTime: "2026-09-29T14:00:00+08:00", status: 2),
-        ], now: time("2026-10-17T12:00:00+08:00"))
+        ], now: time("2026-10-17T12:00:00+08:00"), calendar: SaiXunCalendar.shanghai)
 
         XCTAssertEqual(rounds.map(\.roundName), ["第1轮（保留赛）", "第2轮（保留赛）", "第3轮"])
         XCTAssertEqual(rounds[0].matches[0].clockText, "09:30")
@@ -598,12 +599,12 @@ final class SaiXunRulesTests: XCTestCase {
 
     func testFormatEventCountdownTextCountsCalendarDaysToEventStart() {
         let now = time("2026-10-17T19:30:00+08:00")
-        XCTAssertEqual(SaiXunRules.formatEventCountdownText("2026-10-17", now: now), "今天开赛")
-        XCTAssertEqual(SaiXunRules.formatEventCountdownText("2026-10-18", now: now), "明天开赛")
-        XCTAssertEqual(SaiXunRules.formatEventCountdownText("2026-10-24", now: now), "7天后开赛")
-        XCTAssertEqual(SaiXunRules.formatEventCountdownText("2026-12-01", now: now), "12月1日开赛")
-        XCTAssertEqual(SaiXunRules.formatEventCountdownText("2026-10-10", now: now), "即将开始")
-        XCTAssertEqual(SaiXunRules.formatEventCountdownText("", now: now), "即将开始")
+        XCTAssertEqual(SaiXunRules.formatEventCountdownText("2026-10-17", now: now, calendar: SaiXunCalendar.shanghai), "今天开赛")
+        XCTAssertEqual(SaiXunRules.formatEventCountdownText("2026-10-18", now: now, calendar: SaiXunCalendar.shanghai), "明天开赛")
+        XCTAssertEqual(SaiXunRules.formatEventCountdownText("2026-10-24", now: now, calendar: SaiXunCalendar.shanghai), "7天后开赛")
+        XCTAssertEqual(SaiXunRules.formatEventCountdownText("2026-12-01", now: now, calendar: SaiXunCalendar.shanghai), "12月1日开赛")
+        XCTAssertEqual(SaiXunRules.formatEventCountdownText("2026-10-10", now: now, calendar: SaiXunCalendar.shanghai), "即将开始")
+        XCTAssertEqual(SaiXunRules.formatEventCountdownText("", now: now, calendar: SaiXunCalendar.shanghai), "即将开始")
     }
 
     func testNormalizeSaiXunCardDerivesChampionHighlightOnlyFromFinishedFinal() {
@@ -651,7 +652,8 @@ final class SaiXunRulesTests: XCTestCase {
                 currentRoundText: "Round 1",
                 latestResultText: "Jack Lisowski - Huang Jiahao"
             ),
-            now: time("2026-10-17T12:00:00+08:00")
+            now: time("2026-10-17T12:00:00+08:00"),
+            calendar: SaiXunCalendar.shanghai
         )
         XCTAssertTrue(upcoming.isFeatured)
         XCTAssertEqual(upcoming.statusTone, .upcoming)
@@ -836,5 +838,74 @@ final class SaiXunRulesTests: XCTestCase {
 
     func testSubdivisionLabelTableMatchesMiniProgram() {
         XCTAssertEqual(SaiXunTables.subdivisionLabels.count, 3)
+    }
+
+    // MARK: - 设备本地时区
+
+    func testSaiXunCalendarLocalFollowsAutoupdatingCurrentTimeZone() {
+        XCTAssertEqual(SaiXunCalendar.local.timeZone, .autoupdatingCurrent)
+    }
+
+    func testScheduleTimesConvertToDeviceLocalTimeZone() {
+        var utcMinus8 = Calendar(identifier: .gregorian)
+        utcMinus8.timeZone = TimeZone(secondsFromGMT: -8 * 3600)!
+
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(secondsFromGMT: 0)!
+
+        let now = time("2026-11-28T21:00:00+08:00") // 2026-11-28 05:00 PST / 13:00 UTC
+        let matches = [
+            EventNewsFixtures.matchModel(
+                id: 1,
+                roundName: "Round 1",
+                roundOrder: 10,
+                matchOrder: 1,
+                startTime: "2026-11-28T21:00:00+08:00",
+                status: 0
+            ),
+            EventNewsFixtures.matchModel(
+                id: 2,
+                roundName: "Round 1",
+                roundOrder: 10,
+                matchOrder: 2,
+                startTime: "2026-11-29T03:00:00+08:00", // 2026-11-28 11:00 PST / 19:00 UTC
+                status: 0
+            ),
+        ]
+
+        let pstRounds = SaiXunRules.buildSaiXunDetailRounds(matches, now: now, calendar: utcMinus8)
+        XCTAssertEqual(pstRounds[0].matches[0].clockText, "05:00")
+        XCTAssertEqual(pstRounds[0].matches[0].dayKey, "2026-11-28")
+        XCTAssertEqual(pstRounds[0].matches[0].dayLabel, "11月28日 周六 · 今天")
+        XCTAssertEqual(pstRounds[0].matches[0].startTimeText, "今天 05:00")
+        XCTAssertEqual(pstRounds[0].matches[1].clockText, "11:00")
+        XCTAssertEqual(pstRounds[0].matches[1].dayKey, "2026-11-28")
+        XCTAssertEqual(
+            SaiXunRules.formatEventTimeRange(
+                "2026-11-28T21:00:00+08:00",
+                "2026-11-29T03:00:00+08:00",
+                now: now,
+                calendar: utcMinus8
+            ),
+            "今天 05:00 - 今天 11:00"
+        )
+
+        let utcRounds = SaiXunRules.buildSaiXunDetailRounds(matches, now: now, calendar: utc)
+        XCTAssertEqual(utcRounds[0].matches[0].clockText, "13:00")
+        XCTAssertEqual(utcRounds[0].matches[1].clockText, "19:00")
+    }
+
+    func testDateOnlyRangeAndSectionsDoNotShiftAcrossTimeZones() {
+        var utcMinus8 = Calendar(identifier: .gregorian)
+        utcMinus8.timeZone = TimeZone(secondsFromGMT: -8 * 3600)!
+
+        XCTAssertEqual(
+            SaiXunRules.formatEventDateRange("2026-03-30", "2026-04-05", calendar: utcMinus8),
+            "3月30日 - 4月5日"
+        )
+        let sections = SaiXunRules.buildSaiXunListSections([
+            EventNewsFixtures.eventNewsModel(id: 1, startDate: "2026-09-01", status: 2),
+        ], calendar: utcMinus8)
+        XCTAssertEqual(sections.map(\.title), ["9月"])
     }
 }

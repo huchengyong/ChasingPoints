@@ -536,3 +536,85 @@ func TestAdminEventNewsPlayersListFiltersAndUpdatesChineseName(t *testing.T) {
 		t.Fatalf("expected unauthenticated update rejected, got %#v err=%v", nonAdminResp, err)
 	}
 }
+
+func TestAdminEventNewsDisplayTimePreservesInstantAcrossDriverLocations(t *testing.T) {
+	instant := time.Date(2026, 11, 28, 13, 0, 0, 0, time.UTC)
+	cst := time.FixedZone("CST", 8*60*60)
+	pst := time.FixedZone("PST", -8*60*60)
+
+	const wantDisplay = "2026-11-28 21:00:00"
+
+	for _, tc := range []struct {
+		name string
+		loc  *time.Location
+	}{
+		{name: "UTC", loc: time.UTC},
+		{name: "CST", loc: cst},
+		{name: "PST", loc: pst},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			localized := instant.In(tc.loc)
+
+			eventInfo := buildAdminEventNewsInfo(model.EventNews{
+				Id:         1,
+				SourceType: "official",
+				StartTime:  &localized,
+				EndTime:    &localized,
+				SortTime:   &localized,
+			}, nil, nil)
+			if eventInfo.StartTime != wantDisplay || eventInfo.EndTime != wantDisplay || eventInfo.SortTime != wantDisplay {
+				t.Fatalf("admin event times = (%q, %q, %q), want %q", eventInfo.StartTime, eventInfo.EndTime, eventInfo.SortTime, wantDisplay)
+			}
+
+			matchInfo := buildAdminEventNewsMatchInfo(1, model.TournamentMatch{
+				Id:         10,
+				SourceType: "official",
+				StartTime:  &localized,
+			})
+			if matchInfo.StartTime != wantDisplay {
+				t.Fatalf("admin match StartTime = %q, want %q", matchInfo.StartTime, wantDisplay)
+			}
+		})
+	}
+
+	svcCtx := newEventNewsAdminTestSvc(t)
+	tournament := createSeedTournament(t, svcCtx, &model.Tournament{
+		Name:       "回读时间测试赛",
+		GameType:   1,
+		Format:     1,
+		MaxPlayers: 16,
+		Status:     model.EventNewsStatusUpcoming,
+	})
+	event := createSeedEvent(t, svcCtx, &model.EventNews{
+		Title:        "回读时间测试赛",
+		TournamentId: tournament.Id,
+		GameType:     1,
+		SourceType:   "manual",
+		SourceName:   "Admin",
+		Status:       model.EventNewsStatusUpcoming,
+	})
+
+	createMatchLogic := NewAdminCreateEventNewsMatchLogic(adminTestCtx(-100), svcCtx)
+	createResp, err := createMatchLogic.AdminCreateEventNewsMatch(&types.AdminEventNewsMatchCreateReq{
+		EventId:        event.Id,
+		RoundName:      "第1轮",
+		RoundOrder:     10,
+		MatchOrder:     1,
+		StartTime:      wantDisplay,
+		Status:         model.EventNewsStatusUpcoming,
+		HomePlayerName: "选手甲",
+		AwayPlayerName: "选手乙",
+	})
+	if err != nil || !createResp.Success {
+		t.Fatalf("create match: %#v err=%v", createResp, err)
+	}
+
+	getMatchesLogic := NewAdminGetEventNewsMatchesLogic(adminTestCtx(-100), svcCtx)
+	matchesResp, err := getMatchesLogic.AdminGetEventNewsMatches(&types.AdminEventNewsMatchListReq{EventId: event.Id})
+	if err != nil || !matchesResp.Success || len(matchesResp.List) != 1 {
+		t.Fatalf("get matches: %#v err=%v", matchesResp, err)
+	}
+	if matchesResp.List[0].StartTime != wantDisplay {
+		t.Fatalf("round-trip match StartTime = %q, want %q", matchesResp.List[0].StartTime, wantDisplay)
+	}
+}

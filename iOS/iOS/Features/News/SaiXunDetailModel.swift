@@ -18,7 +18,7 @@ enum SaiXunDetailRules {
     static func build(
         _ view: EventNewsView,
         now: Date,
-        calendar: Calendar = SaiXunCalendar.shanghai
+        calendar: Calendar = SaiXunCalendar.local
     ) -> SaiXunDetail? {
         guard let event = view.eventNews else { return nil }
         let tournament = view.tournament
@@ -115,6 +115,7 @@ final class SaiXunDetailModel: ObservableObject {
     private let api: EventNewsAPI
     private let eventId: Int64
     private let now: () -> Date
+    private let calendar: () -> Calendar
     private let interval: TimeInterval
     private let sleep: (TimeInterval) async throws -> Void
     private var payload: EventNewsView?
@@ -125,6 +126,7 @@ final class SaiXunDetailModel: ObservableObject {
         session: SessionStore,
         eventId: Int64,
         now: @escaping () -> Date = Date.init,
+        calendar: @escaping () -> Calendar = { SaiXunCalendar.local },
         interval: TimeInterval = SaiXunDetailModel.autoRefreshInterval,
         sleep: @escaping (TimeInterval) async throws -> Void = { try await Task.sleep(for: .seconds($0)) }
     ) {
@@ -132,6 +134,7 @@ final class SaiXunDetailModel: ObservableObject {
         self.api = EventNewsAPI(session: session)
         self.eventId = eventId
         self.now = now
+        self.calendar = calendar
         self.interval = interval
         self.sleep = sleep
         self.owner = session.identity
@@ -244,7 +247,7 @@ final class SaiXunDetailModel: ObservableObject {
             let view = try await api.view(eventId: eventId)
             guard token == requestToken, session.identity == requestOwner else { return }
             guard let picked = view.pickedPayload,
-                  let built = SaiXunDetailRules.build(picked, now: now()) else {
+                  let built = SaiXunDetailRules.build(picked, now: now(), calendar: calendar()) else {
                 applyFailure(LoadFailure(category: .notFound, message: "赛事数据不存在或已下线"))
                 return
             }
@@ -265,7 +268,7 @@ final class SaiXunDetailModel: ObservableObject {
     }
 
     private func render(at date: Date) {
-        guard let payload, let rebuilt = SaiXunDetailRules.build(payload, now: date) else { return }
+        guard let payload, let rebuilt = SaiXunDetailRules.build(payload, now: date, calendar: calendar()) else { return }
         detail = rebuilt
         lastRenderedAt = date
     }

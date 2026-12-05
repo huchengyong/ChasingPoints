@@ -221,9 +221,21 @@ export const localizeTournamentTitle = (value) => {
 }
 
 const parseDateOnly = (value) => {
-  if (!value) return null
-  const parsed = new Date(`${value}T00:00:00+08:00`)
-  return Number.isNaN(parsed.getTime()) ? null : parsed
+  const match = String(value || '').trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/)
+  if (!match) return null
+  const year = Number(match[1])
+  const month = Number(match[2])
+  const day = Number(match[3])
+  const parsed = new Date(year, month - 1, day)
+  if (
+    Number.isNaN(parsed.getTime()) ||
+    parsed.getFullYear() !== year ||
+    parsed.getMonth() !== month - 1 ||
+    parsed.getDate() !== day
+  ) {
+    return null
+  }
+  return parsed
 }
 
 const parseDateTime = (value) => {

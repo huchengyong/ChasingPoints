@@ -53,7 +53,7 @@ enum SaiXunFilter {
 
     static func buildCurrentYearFilter(
         now: Date,
-        calendar: Calendar = SaiXunCalendar.shanghai
+        calendar: Calendar = SaiXunCalendar.local
     ) -> CurrentYearFilter {
         let year = calendar.component(.year, from: now)
         let range = buildYearDateRange(year)
@@ -96,7 +96,7 @@ enum SaiXunFilter {
         _ centerYear: Int?,
         span: Int = 2,
         now: Date,
-        calendar: Calendar = SaiXunCalendar.shanghai
+        calendar: Calendar = SaiXunCalendar.local
     ) -> [Int] {
         guard let year = centerYear, year > 0 else { return [] }
 

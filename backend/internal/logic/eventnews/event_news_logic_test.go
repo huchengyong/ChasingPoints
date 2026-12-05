@@ -734,3 +734,63 @@ func TestGetEventNewsViewFormatsOfficialMatchStartTimeWithoutExtraTimezoneShift(
 		t.Fatalf("expected official match shanghai wall clock output, got %#v", resp.Matches[0].StartTime)
 	}
 }
+
+func TestFormatEventNewsDisplayTimePreservesInstantAcrossDriverLocations(t *testing.T) {
+	instant := time.Date(2026, 11, 28, 13, 0, 0, 0, time.UTC)
+	cst := time.FixedZone("CST", 8*60*60)
+	pst := time.FixedZone("PST", -8*60*60)
+
+	locations := []struct {
+		name string
+		loc  *time.Location
+	}{
+		{name: "UTC", loc: time.UTC},
+		{name: "CST", loc: cst},
+		{name: "PST", loc: pst},
+	}
+
+	const wantDisplay = "2026-11-28T21:00:00+08:00"
+
+	for _, tc := range locations {
+		t.Run(tc.name, func(t *testing.T) {
+			localized := instant.In(tc.loc)
+
+			matchInfo := mapEventNewsMatchInfo(1, model.TournamentMatch{
+				Id:        10,
+				SourceType: "official",
+				StartTime: &localized,
+			}, nil)
+			if matchInfo.StartTime != wantDisplay {
+				t.Fatalf("match StartTime = %q, want %q", matchInfo.StartTime, wantDisplay)
+			}
+
+			eventInfo := mapEventNewsInfo(model.EventNews{
+				Id:         1,
+				SourceType: "official",
+				StartTime:  &localized,
+				EndTime:    &localized,
+			}, nil, nil, nil)
+			if eventInfo.StartTime != wantDisplay || eventInfo.EndTime != wantDisplay {
+				t.Fatalf("event times = (%q, %q), want %q", eventInfo.StartTime, eventInfo.EndTime, wantDisplay)
+			}
+
+			tournamentInfo := mapTournamentInfo(&model.Tournament{
+				Id:         2,
+				SourceType: "official",
+				StartTime:  &localized,
+				EndTime:    &localized,
+			})
+			if tournamentInfo.StartTime != wantDisplay || tournamentInfo.EndTime != wantDisplay {
+				t.Fatalf("tournament times = (%q, %q), want %q", tournamentInfo.StartTime, tournamentInfo.EndTime, wantDisplay)
+			}
+
+			effective := eventNewsEffectiveTime(model.EventNews{
+				SourceType: "official",
+				StartTime:  &localized,
+			})
+			if !effective.Equal(instant) || effective.Location() != time.UTC {
+				t.Fatalf("effective = %v, want %v UTC", effective, instant)
+			}
+		})
+	}
+}
