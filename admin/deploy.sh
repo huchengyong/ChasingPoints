@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 发布管理后台（静态站）到测试站或生产站：类型检查与测试 → 按环境构建 → 核对产物的 API 地址 → 上传到服务器暂存目录 →
-# 备份站点目录 → 叠加 assets 并原子替换 index.html → 校验文件与线上访问。
+# 备份站点目录 → 叠加 assets 并原子替换 index.html → 校验文件 → 重启 nginx → 检查线上访问。
 # 旧的哈希 assets 保留在站点里，已打开的页面不会因为找不到旧 chunk 而报错；每次发布前的完整站点都在 .admin-backups 下。
 # 后端发布见 ../backend/deploy-dev.sh 与 ../backend/deploy-prod.sh。
 #
@@ -141,6 +141,21 @@ if ! (cd "$SITE_DIR" && sha256sum -c --quiet "$STAGE/SHA256SUMS"); then
 fi
 rm -rf "$STAGE"
 echo "已替换：$SITE_DIR"
+
+if [ -f /etc/systemd/system/nginx.service ] || [ -f /lib/systemd/system/nginx.service ] || [ -f /usr/lib/systemd/system/nginx.service ]; then
+    $SUDO systemctl restart nginx.service
+    $SUDO systemctl is-active --quiet nginx.service || { echo "nginx.service 重启后未处于运行状态" >&2; exit 1; }
+    echo "已重启 nginx（systemd）"
+elif [ -x /etc/init.d/nginx ]; then
+    if [ -x /www/server/nginx/sbin/nginx ]; then
+        $SUDO /www/server/nginx/sbin/nginx -t
+    fi
+    $SUDO /etc/init.d/nginx restart
+    echo "已重启 nginx（/etc/init.d/nginx）"
+else
+    echo "无法重启 nginx：未找到原生 nginx.service 或 /etc/init.d/nginx" >&2
+    exit 1
+fi
 REMOTE
 
 printf '线上检查...\n'
@@ -150,9 +165,9 @@ SITE=$1; MODE=$2; shift 2
 failed=0
 for path in "$@"; do
     if [ "$MODE" = resolve ]; then
-        code=$(curl -s -o /dev/null -w '%{http_code}' --resolve "$SITE:443:127.0.0.1" "https://$SITE$path")
+        code=$(curl -s -o /dev/null -w '%{http_code}' --retry 5 --retry-delay 1 --retry-connrefused --resolve "$SITE:443:127.0.0.1" "https://$SITE$path")
     else
-        code=$(curl -s -o /dev/null -w '%{http_code}' -H "Host: $SITE" "http://127.0.0.1$path")
+        code=$(curl -s -o /dev/null -w '%{http_code}' --retry 5 --retry-delay 1 --retry-connrefused -H "Host: $SITE" "http://127.0.0.1$path")
     fi
     echo "$code $path"
     [ "$code" = 200 ] || failed=1

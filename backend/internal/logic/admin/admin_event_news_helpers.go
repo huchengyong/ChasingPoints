@@ -69,13 +69,13 @@ func buildAdminEventNewsInfo(item model.EventNews, tournament *model.Tournament,
 		info.EndDate = item.EndDate.Format(adminEventNewsDateLayout)
 	}
 	if item.StartTime != nil {
-		info.StartTime = formatAdminDisplayTime(item.SourceType, item.StartTime)
+		info.StartTime = formatAdminDisplayTime(item.StartTime)
 	}
 	if item.EndTime != nil {
-		info.EndTime = formatAdminDisplayTime(item.SourceType, item.EndTime)
+		info.EndTime = formatAdminDisplayTime(item.EndTime)
 	}
 	if item.SortTime != nil {
-		info.SortTime = reinterpretAdminUTC(*item.SortTime).In(adminShanghaiLocation).Format(adminEventNewsTimeLayout)
+		info.SortTime = formatAdminDisplayTime(item.SortTime)
 	}
 	if item.PublishedAt != nil {
 		info.PublishedAt = item.PublishedAt.Format(adminEventNewsTimeLayout)
@@ -109,10 +109,10 @@ func buildAdminEventNewsInfo(item model.EventNews, tournament *model.Tournament,
 			info.EndDate = tournament.EndDate.Format(adminEventNewsDateLayout)
 		}
 		if info.StartTime == "" && tournament.StartTime != nil {
-			info.StartTime = formatAdminDisplayTime(tournament.SourceType, tournament.StartTime)
+			info.StartTime = formatAdminDisplayTime(tournament.StartTime)
 		}
 		if info.EndTime == "" && tournament.EndTime != nil {
-			info.EndTime = formatAdminDisplayTime(tournament.SourceType, tournament.EndTime)
+			info.EndTime = formatAdminDisplayTime(tournament.EndTime)
 		}
 	}
 	if info.TournamentName == "" {
@@ -427,7 +427,7 @@ func buildAdminEventNewsMatchInfo(eventID int64, item model.TournamentMatch) typ
 		UpdatedAt:      item.UpdatedAt.Format(adminEventNewsTimeLayout),
 	}
 	if item.StartTime != nil {
-		info.StartTime = formatAdminDisplayTime(item.SourceType, item.StartTime)
+		info.StartTime = formatAdminDisplayTime(item.StartTime)
 	}
 	return info
 }
@@ -476,37 +476,11 @@ func fallbackTournamentName(tournamentName, title string) string {
 	return title
 }
 
-func reinterpretAdminUTC(value time.Time) time.Time {
-	return time.Date(
-		value.Year(),
-		value.Month(),
-		value.Day(),
-		value.Hour(),
-		value.Minute(),
-		value.Second(),
-		value.Nanosecond(),
-		time.UTC,
-	)
-}
-
-func normalizeAdminStoredShanghaiClock(value time.Time) time.Time {
-	return time.Date(
-		value.Year(),
-		value.Month(),
-		value.Day(),
-		value.Hour(),
-		value.Minute(),
-		value.Second(),
-		value.Nanosecond(),
-		adminShanghaiLocation,
-	)
-}
-
-func formatAdminDisplayTime(sourceType string, value *time.Time) string {
+func formatAdminDisplayTime(value *time.Time) string {
 	if value == nil || value.IsZero() {
 		return ""
 	}
-	return reinterpretAdminUTC(*value).In(adminShanghaiLocation).Format(adminEventNewsTimeLayout)
+	return value.In(adminShanghaiLocation).Format(adminEventNewsTimeLayout)
 }
 
 func firstNonNilTime(values ...*time.Time) *time.Time {

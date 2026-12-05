@@ -27,6 +27,51 @@ import {
   standardizeRoundText
 } from '../utils/saixun.js'
 
+const pad2 = (value) => String(value).padStart(2, '0')
+const WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
+
+const localTime = (year, month, day, hour = 0, minute = 0) =>
+  new Date(year, month - 1, day, hour, minute, 0).getTime()
+
+const localIso = (year, month, day, hour = 0, minute = 0) =>
+  new Date(year, month - 1, day, hour, minute, 0).toISOString()
+
+const expectedLocalClock = (iso) => {
+  const date = new Date(iso)
+  return `${pad2(date.getHours())}:${pad2(date.getMinutes())}`
+}
+
+const expectedLocalDayKey = (iso) => {
+  const date = new Date(iso)
+  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`
+}
+
+const expectedLocalEventTime = (iso, now) => {
+  const date = new Date(iso)
+  const nowDate = new Date(now)
+  const target = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()
+  const today = new Date(nowDate.getFullYear(), nowDate.getMonth(), nowDate.getDate()).getTime()
+  const diffDays = Math.round((target - today) / (24 * 60 * 60 * 1000))
+  const clock = expectedLocalClock(iso)
+  if (diffDays === 0) return `今天 ${clock}`
+  if (diffDays === 1) return `明天 ${clock}`
+  if (diffDays === 2) return `后天 ${clock}`
+  return `${date.getMonth() + 1}月${date.getDate()}日 ${clock}`
+}
+
+const expectedLocalDayLabel = (iso, now) => {
+  const date = new Date(iso)
+  const nowDate = new Date(now)
+  const base = `${date.getMonth() + 1}月${date.getDate()}日 ${WEEKDAYS[date.getDay()]}`
+  const target = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()
+  const today = new Date(nowDate.getFullYear(), nowDate.getMonth(), nowDate.getDate()).getTime()
+  const diffDays = Math.round((target - today) / (24 * 60 * 60 * 1000))
+  if (diffDays === 0) return `${base} · 今天`
+  if (diffDays === 1) return `${base} · 明天`
+  if (diffDays === -1) return `${base} · 昨天`
+  return base
+}
+
 test('DEFAULT_EVENT_COVER is served from the CDN instead of the mini-program main package', () => {
   assert.equal(DEFAULT_EVENT_COVER, 'https://cdn.zhuifen.cn/static/images/default-event-cover.png')
 })
@@ -34,14 +79,16 @@ test('DEFAULT_EVENT_COVER is served from the CDN instead of the mini-program mai
 test('formatEventDateRange prefers date-only output', () => {
   assert.equal(formatEventDateRange('2026-03-30', '2026-04-05'), '3月30日 - 4月5日')
   assert.equal(formatEventDateRange('2026-03-30', '2026-03-30'), '3月30日')
+  assert.equal(formatEventDateRange('2026-02-31', '2026-02-31'), '日期待定')
   assert.equal(formatEventDateRange('', ''), '日期待定')
 })
 
 test('formatEventTimeRange returns empty string when event has no explicit time', () => {
-  assert.equal(formatEventTimeRange('', '', '2026-04-01T12:00:00+08:00'), '')
+  const now = localTime(2026, 4, 1, 12, 0)
+  assert.equal(formatEventTimeRange('', '', now), '')
   assert.equal(
-    formatEventTimeRange('2026-04-01T20:00:00+08:00', '2026-04-05T20:00:00+08:00', '2026-04-01T12:00:00+08:00'),
-    '今天 20:00 - 4月5日 20:00'
+    formatEventTimeRange('2026-04-01T20:00:00+08:00', '2026-04-05T20:00:00+08:00', now),
+    `${expectedLocalEventTime('2026-04-01T20:00:00+08:00', now)} - ${expectedLocalEventTime('2026-04-05T20:00:00+08:00', now)}`
   )
 })
 
@@ -253,13 +300,14 @@ test('buildSaiXunDetailRounds promotes overdue scored matches with winner to com
 })
 
 test('buildSaiXunDetailRounds marks stale overdue matches as completed instead of live forever', () => {
+  const now = localIso(2026, 4, 4, 21, 3)
   const rounds = buildSaiXunDetailRounds([
     {
       id: 203,
       round_name: 'Semi Finals',
       round_order: 3,
       match_order: 1,
-      start_time: '2026-04-03T20:00:00+08:00',
+      start_time: localIso(2026, 4, 3, 20, 0),
       status: 0,
       home_player_name: 'Neil Robertson',
       away_player_name: 'Judd Trump',
@@ -270,13 +318,13 @@ test('buildSaiXunDetailRounds marks stale overdue matches as completed instead o
       round_name: 'Semi Finals',
       round_order: 3,
       match_order: 2,
-      start_time: '2026-04-04T20:00:00+08:00',
+      start_time: localIso(2026, 4, 4, 20, 0),
       status: 0,
       home_player_name: 'John Higgins',
       away_player_name: 'Zhao Xintong',
       winner_side: 0
     }
-  ], '2026-04-04T21:03:00+08:00')
+  ], now)
 
   const staleMatch = rounds[0].matches.find((match) => match.id === 203)
   const liveMatch = rounds[0].matches.find((match) => match.id === 204)
@@ -471,14 +519,14 @@ test('official events without a cover fall back to the WST default cover', () =>
 })
 
 test('schedule splits all rounds into ended (latest first) and upcoming (soonest first, live included)', () => {
-  const now = '2026-11-12T12:00:00+08:00'
+  const now = localIso(2026, 11, 12, 12, 0)
   const rounds = buildSaiXunDetailRounds([
-    { id: 1, round_name: 'Group Semi Finals', status: 2, home_score: 4, away_score: 3, winner_side: 1, start_time: '2026-11-10T05:00:00+08:00' },
-    { id: 2, round_name: 'Group Final', status: 2, home_score: 2, away_score: 6, winner_side: 2, start_time: '2026-11-10T11:00:00+08:00' },
-    { id: 3, round_name: 'Group Semi Finals', status: 1, home_score: 2, away_score: 1, start_time: '2026-11-12T11:00:00+08:00' },
-    { id: 4, round_name: 'Group Semi Finals', status: 0, start_time: '2026-11-13T05:00:00+08:00' },
-    { id: 5, round_name: 'Group Semi Finals', status: 3, start_time: '2026-11-11T06:00:00+08:00' },
-    { id: 6, round_name: 'Final', status: 0, start_time: '2026-11-16T05:00:00+08:00', home_player_name: 'Winner Semi One', away_player_name: 'Winner Semi Two' },
+    { id: 1, round_name: 'Group Semi Finals', status: 2, home_score: 4, away_score: 3, winner_side: 1, start_time: localIso(2026, 11, 10, 5, 0) },
+    { id: 2, round_name: 'Group Final', status: 2, home_score: 2, away_score: 6, winner_side: 2, start_time: localIso(2026, 11, 10, 11, 0) },
+    { id: 3, round_name: 'Group Semi Finals', status: 1, home_score: 2, away_score: 1, start_time: localIso(2026, 11, 12, 11, 0) },
+    { id: 4, round_name: 'Group Semi Finals', status: 0, start_time: localIso(2026, 11, 13, 5, 0) },
+    { id: 5, round_name: 'Group Semi Finals', status: 3, start_time: localIso(2026, 11, 11, 6, 0) },
+    { id: 6, round_name: 'Final', status: 0, start_time: localIso(2026, 11, 16, 5, 0), home_player_name: 'Winner Semi One', away_player_name: 'Winner Semi Two' },
     { id: 7, round_name: 'Semi-Finals', status: 0, start_time: '' },
     { id: 8, round_name: 'Group Final', status: 2, home_score: 6, away_score: 0, winner_side: 1, start_time: '' }
   ], now)
@@ -540,7 +588,7 @@ test('formatBestOfText follows the Chinese frame format convention', () => {
 })
 
 test('formatEventCountdownText counts calendar days to the event start', () => {
-  const now = '2026-10-17T19:30:00+08:00'
+  const now = localTime(2026, 10, 17, 19, 30)
   assert.equal(formatEventCountdownText('2026-10-17', now), '今天开赛')
   assert.equal(formatEventCountdownText('2026-10-18', now), '明天开赛')
   assert.equal(formatEventCountdownText('2026-10-24', now), '7天后开赛')
@@ -550,6 +598,7 @@ test('formatEventCountdownText counts calendar days to the event start', () => {
 })
 
 test('normalizeSaiXunCard derives champion highlight only from a finished final', () => {
+  const now = localTime(2026, 10, 17, 12, 0)
   const finished = normalizeSaiXunCard({
     id: 164,
     tournament_name: 'Shenzhen Open 2026',
@@ -560,7 +609,7 @@ test('normalizeSaiXunCard derives champion highlight only from a finished final'
     end_date: '2026-10-04',
     current_round_text: 'Final',
     latest_result_text: 'Yuan Sijun 5 - 10 Wu Yize'
-  }, '2026-10-17T12:00:00+08:00')
+  }, now)
 
   assert.equal(finished.title, '深圳公开赛 2026')
   assert.equal(finished.originalTitle, 'Shenzhen Open 2026')
@@ -588,7 +637,7 @@ test('normalizeSaiXunCard derives champion highlight only from a finished final'
     start_date: '2026-10-18',
     current_round_text: 'Round 1',
     latest_result_text: 'Jack Lisowski - Huang Jiahao'
-  }, '2026-10-17T12:00:00+08:00')
+  }, now)
   assert.equal(upcoming.isFeatured, true)
   assert.equal(upcoming.statusTone, 'upcoming')
   assert.equal(upcoming.statusLabel, '明天开赛')
@@ -633,14 +682,32 @@ test('buildSaiXunListSections groups adjacent items by status and finished month
 })
 
 test('held-over rounds sharing round_order stay in schedule order', () => {
+  const firstStartTime = '2026-09-28T09:30:00+08:00'
   const rounds = buildSaiXunDetailRounds([
     { id: 3, round_name: 'Round 2 (Held Over)', round_order: 0, match_order: 1, status: 2, start_time: '2026-09-28T19:00:00+08:00' },
-    { id: 1, round_name: 'Round 1 (Held Over)', round_order: 0, match_order: 1, status: 2, start_time: '2026-09-28T09:30:00+08:00' },
+    { id: 1, round_name: 'Round 1 (Held Over)', round_order: 0, match_order: 1, status: 2, start_time: firstStartTime },
     { id: 4, round_name: 'Round 3', round_order: 30, match_order: 1, status: 2, start_time: '2026-09-29T14:00:00+08:00' }
   ], '2026-10-17T12:00:00+08:00')
 
   assert.deepEqual(rounds.map((round) => round.roundName), ['第1轮（保留赛）', '第2轮（保留赛）', '第3轮'])
-  assert.equal(rounds[0].matches[0].clockText, '09:30')
+  assert.equal(rounds[0].matches[0].clockText, expectedLocalClock(firstStartTime))
+})
+
+test('match schedule times render in device local timezone while date-only sections stay calendar dates', () => {
+  const startTime = '2026-11-28T21:00:00+08:00'
+  const now = '2026-11-28T21:00:00+08:00'
+  const rounds = buildSaiXunDetailRounds([
+    { id: 1, round_name: 'Round 1', round_order: 10, match_order: 1, status: 0, start_time: startTime }
+  ], now)
+
+  const match = rounds[0].matches[0]
+  assert.equal(match.clockText, expectedLocalClock(startTime))
+  assert.equal(match.dayKey, expectedLocalDayKey(startTime))
+  assert.equal(match.dayLabel, expectedLocalDayLabel(startTime, now))
+  assert.equal(match.startTimeText, expectedLocalEventTime(startTime, now))
+
+  const sections = buildSaiXunListSections([{ id: 1, status: 2, start_date: '2026-09-01' }])
+  assert.equal(sections[0].title, '9月')
 })
 
 test('resolveSaiXunChampion reads the finished final from detail rounds', () => {
