@@ -45,7 +45,7 @@ type ratingReplayUserDay struct {
 }
 
 // RatingReplay 按完成时间顺序重放已完成比赛，口径与线上 V2 结算一致：
-// 同对手计数包含当日此前全部已完成排位（含平局），每日上限只累计正向变化，期望、定级与调整都由 ranking.Settle 计算。
+// 同对手计数仅统计当日此前已分胜负的有效排位（不含平局），每日上限只累计正向变化，期望、定级与调整都由 ranking.Settle 计算。
 type RatingReplay struct {
 	rules     ranking.Rules
 	dailyCap  int
@@ -80,16 +80,16 @@ func (r *RatingReplay) Apply(match *model.Match, rounds []model.MatchRound) (*Ra
 		r.Skipped++
 		return nil, false
 	}
+	if *match.Result != 1 && *match.Result != 2 {
+		r.Skipped++
+		return nil, false
+	}
 	player1Id, player2Id := match.UserId, *match.OpponentId
 	completedAt := *match.CompletedAt
 	dayStart, _ := r.rules.DayRange(completedAt)
 	pairKey := ratingReplayPairDay{PlayerA: min(player1Id, player2Id), PlayerB: max(player1Id, player2Id), GameType: match.GameType, DayStart: dayStart.Unix()}
 	prior := r.pairDaily[pairKey]
 	r.pairDaily[pairKey]++
-	if *match.Result != 1 && *match.Result != 2 {
-		r.Skipped++
-		return nil, false
-	}
 
 	player1 := r.player(player1Id, match.GameType)
 	player2 := r.player(player2Id, match.GameType)

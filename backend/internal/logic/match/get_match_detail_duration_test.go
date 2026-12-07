@@ -19,7 +19,7 @@ func newDurationDetailSvc(t *testing.T) (*svc.ServiceContext, *gorm.DB) {
 	if err != nil {
 		t.Fatalf("open sqlite: %v", err)
 	}
-	if err := db.AutoMigrate(&model.User{}, &model.Match{}, &model.MatchRound{}, &model.MatchAction{}, &model.MatchAchievement{}); err != nil {
+	if err := db.AutoMigrate(&model.User{}, &model.Opponent{}, &model.Match{}, &model.MatchRound{}, &model.MatchAction{}, &model.MatchAchievement{}); err != nil {
 		t.Fatalf("prepare detail schema: %v", err)
 	}
 	return &svc.ServiceContext{
@@ -66,5 +66,52 @@ func TestGetMatchDetailReturnsDurationSeconds(t *testing.T) {
 	}
 	if completed := load(602).DurationSeconds; completed != 120 {
 		t.Fatalf("completed duration_seconds = %d, want 120", completed)
+	}
+}
+
+func TestGetMatchDetailAndListFormatUTCTimesInBeijingTimezone(t *testing.T) {
+	svcCtx, db := newDurationDetailSvc(t)
+	if err := db.Create(&[]model.User{{Id: 1, Nickname: "甲"}, {Id: 2, Nickname: "乙"}}).Error; err != nil {
+		t.Fatalf("seed users: %v", err)
+	}
+	opponentID := int64(2)
+	// 模拟运行在 UTC 的测试服：2026-12-07 06:18:00 UTC 对应北京时间 14:18:00+08:00。
+	createdUTC := time.Date(2026, 12, 7, 6, 18, 0, 0, time.UTC)
+	endedUTC := time.Date(2026, 12, 7, 6, 20, 0, 0, time.UTC)
+	result := 1
+	if err := db.Create(&model.Match{
+		Id: 603, UserId: 1, OpponentId: &opponentID, OpponentName: "乙", GameType: 3,
+		MatchMode: model.MatchModePractice, Visibility: model.MatchVisibilityPrivate,
+		MyScore: 2, OpponentScore: 1, Status: 2, Result: &result,
+		MatchTime: createdUTC, CreatedAt: createdUTC, EndTime: &endedUTC,
+	}).Error; err != nil {
+		t.Fatalf("create utc match: %v", err)
+	}
+
+	detail, err := NewGetMatchDetailLogic(context.WithValue(context.Background(), "user_id", int64(1)), svcCtx).
+		GetMatchDetail(&types.GetMatchDetailReq{MatchId: 603})
+	if err != nil || !detail.Success {
+		t.Fatalf("get detail: resp=%#v err=%v", detail, err)
+	}
+	if detail.Match.CreatedAt != "2026-12-07T14:18:00+08:00" {
+		t.Fatalf("detail.CreatedAt = %q, want 2026-12-07T14:18:00+08:00", detail.Match.CreatedAt)
+	}
+	foundBeijingEnd := false
+	for _, stat := range detail.Match.SummaryStats {
+		if stat.Label == "结束时间" && stat.Value == "2026-12-07 14:20:00" {
+			foundBeijingEnd = true
+		}
+	}
+	if !foundBeijingEnd {
+		t.Fatalf("summary stats should display Beijing end time 2026-12-07 14:20:00, got %+v", detail.Match.SummaryStats)
+	}
+
+	listResp, err := NewGetMatchListLogic(context.WithValue(context.Background(), "user_id", int64(1)), svcCtx).
+		GetMatchList(&types.MatchListReq{Page: 1, PageSize: 10})
+	if err != nil || !listResp.Success || len(listResp.List) != 1 {
+		t.Fatalf("get match list: resp=%#v err=%v", listResp, err)
+	}
+	if listResp.List[0].MatchTime != "2026-12-07T14:18:00+08:00" {
+		t.Fatalf("list MatchTime = %q, want 2026-12-07T14:18:00+08:00", listResp.List[0].MatchTime)
 	}
 }

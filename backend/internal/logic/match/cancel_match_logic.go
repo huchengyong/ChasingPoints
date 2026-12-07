@@ -55,6 +55,10 @@ func (l *CancelMatchLogic) CancelMatch(req *types.CancelMatchReq) (resp *types.C
 			resp = &types.CommonResp{Success: false, Message: "对局已结束"}
 			return nil
 		}
+		if model.NormalizeFinishState(match.FinishState) == model.FinishStatePendingConfirmation {
+			resp = &types.CommonResp{Success: false, Message: "对局正在等待结束确认，暂不可取消"}
+			return nil
+		}
 		now := time.Now()
 		match.Status = 3
 		match.EndTime = &now
@@ -99,9 +103,13 @@ func (l *CancelMatchLogic) CancelMatch(req *types.CancelMatchReq) (resp *types.C
 	if cancelledMatch.OpponentId != nil && *cancelledMatch.OpponentId > 0 && *cancelledMatch.OpponentId != cancelledMatch.UserId {
 		targets = append(targets, *cancelledMatch.OpponentId)
 	}
+	if cancelledMatch.RefereeUserId != nil && *cancelledMatch.RefereeUserId > 0 {
+		targets = append(targets, *cancelledMatch.RefereeUserId)
+	}
 	for _, targetUserID := range targets {
 		logicx.SendUserDataUpdated(targetUserID, logicx.UserDataUpdatedEvent{Scopes: scopes})
 	}
+	broadcastMatchSyncState(l.svcCtx, cancelledMatch)
 	return &types.CommonResp{
 		Success: true,
 		Message: "对局已取消",

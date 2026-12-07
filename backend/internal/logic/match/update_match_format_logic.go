@@ -4,7 +4,6 @@ import (
 	"context"
 
 	"chasing_points/internal/model"
-	"chasing_points/internal/pkg/ws"
 	"chasing_points/internal/svc"
 	"chasing_points/internal/types"
 	"chasing_points/internal/utils"
@@ -110,20 +109,5 @@ func (l *UpdateMatchFormatLogic) UpdateMatchFormat(req *types.UpdateMatchFormatR
 }
 
 func broadcastMatchFormatChange(svcCtx *svc.ServiceContext, match *model.Match) {
-	if ws.GlobalHub == nil || svcCtx == nil || match == nil {
-		return
-	}
-	messages := make(map[int64]*ws.Message, 2)
-	userIDs := []int64{match.UserId}
-	if match.OpponentId != nil && *match.OpponentId > 0 {
-		userIDs = append(userIDs, *match.OpponentId)
-	}
-	for _, userID := range userIDs {
-		view, err := loadMatchWriteState(svcCtx, userID, match)
-		if err != nil {
-			continue
-		}
-		messages[userID] = &ws.Message{Type: "sync", Data: view.Snapshot}
-	}
-	ws.GlobalHub.BroadcastToMatchForUsers(match.Id, messages)
+	broadcastMatchSyncState(svcCtx, match)
 }

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"chasing_points/internal/model"
+	"chasing_points/internal/pkg/ws"
 	"chasing_points/internal/svc"
 	"chasing_points/internal/types"
 )
@@ -291,5 +292,107 @@ func TestBuildWinActionExtraDataEscapesWinType(t *testing.T) {
 	}
 	if len(payload) != 1 || payload["win_type"] != winType {
 		t.Fatalf("win_type must round-trip without injecting keys, got %+v", payload)
+	}
+}
+
+func TestNineBallBlocksFinishAndRequestFinishAtZeroZero(t *testing.T) {
+	svcCtx := seedNineBallTestMatch(t, nineBallTestGameType)
+	if err := svcCtx.DB.Model(&model.Match{}).Where("id = ?", nineBallTestMatchID).Updates(map[string]any{
+		"match_mode":                   model.MatchModeRanked,
+		"finish_confirmation_required": true,
+	}).Error; err != nil {
+		t.Fatalf("configure ranked nine-ball match: %v", err)
+	}
+
+	initial := reloadNineBallTestMatch(t, svcCtx)
+	caps := resolveMatchViewerCapabilities(initial, nineBallTestPlayer1)
+	if caps.CanFinish || caps.CanRequestFinish {
+		t.Fatalf("0:0 nine-ball match must disallow finish and finish request: %+v", caps)
+	}
+
+	reqResp, err := NewRequestFinishMatchLogic(matchRefereeCtx(nineBallTestPlayer1), svcCtx).RequestFinishMatch(&types.FinishMatchActionReq{
+		MatchId:        nineBallTestMatchID,
+		ClientActionId: "nine-ball-0-0-req",
+		BaseRevision:   initial.SyncRevision,
+	})
+	if err != nil || reqResp.Success {
+		t.Fatalf("0:0 nine-ball finish request must be rejected: resp=%+v err=%v", reqResp, err)
+	}
+
+	finishResp, err := NewFinishMatchLogic(matchRefereeCtx(nineBallTestPlayer1), svcCtx).FinishMatch(&types.FinishMatchReq{
+		MatchId:        nineBallTestMatchID,
+		ClientActionId: "nine-ball-0-0-finish",
+		BaseRevision:   initial.SyncRevision,
+	})
+	if err != nil || finishResp.Success {
+		t.Fatalf("0:0 nine-ball direct finish must be rejected: resp=%+v err=%v", finishResp, err)
+	}
+
+	// 记录任意得分后应恢复允许发起结束确认。
+	foulResp, err := NewMatchFoulLogic(matchRefereeCtx(nineBallTestPlayer1), svcCtx).MatchFoul(&types.MatchFoulReq{
+		MatchId:        nineBallTestMatchID,
+		Actor:          2,
+		ClientActionId: "nine-ball-foul-1",
+		BaseRevision:   initial.SyncRevision,
+	})
+	if err != nil || !foulResp.Success {
+		t.Fatalf("foul failed: resp=%+v err=%v", foulResp, err)
+	}
+	scored := reloadNineBallTestMatch(t, svcCtx)
+	scoredCaps := resolveMatchViewerCapabilities(scored, nineBallTestPlayer1)
+	if !scoredCaps.CanRequestFinish {
+		t.Fatalf("scored nine-ball ranked match must allow finish request: %+v", scoredCaps)
+	}
+}
+
+func TestBroadcastMatchScoreUpdateIncludesViewerLastActionAndClearsOnUndo(t *testing.T) {
+	svcCtx := seedNineBallTestMatch(t, nineBallTestGameType)
+	prevHub := ws.GlobalHub
+	hub := ws.NewHub()
+	ws.GlobalHub = hub
+	defer func() { ws.GlobalHub = prevHub }()
+
+	if resp := endNineBallRound(t, svcCtx, nineBallTestPlayer1, types.EndRoundReq{Winner: 2, WinType: "normal", Score: 4, ClientActionId: "ws-win-1"}); !resp.Success {
+		t.Fatalf("end round failed: %+v", resp)
+	}
+	winBroadcast := <-hub.Broadcast
+	if len(winBroadcast.ViewerMessages) < 3 {
+		t.Fatalf("expected spectator + player1 + player2 viewer messages, got %d", len(winBroadcast.ViewerMessages))
+	}
+	var p1Msg, p2Msg struct {
+		Type string                 `json:"type"`
+		Data map[string]interface{} `json:"data"`
+	}
+	if err := json.Unmarshal(winBroadcast.ViewerMessages[nineBallTestPlayer1], &p1Msg); err != nil {
+		t.Fatalf("decode p1 ws msg: %v", err)
+	}
+	if err := json.Unmarshal(winBroadcast.ViewerMessages[nineBallTestPlayer2], &p2Msg); err != nil {
+		t.Fatalf("decode p2 ws msg: %v", err)
+	}
+	if p1Last, ok := p1Msg.Data["last_action"].(map[string]interface{}); !ok || p1Last["description"] == "" {
+		t.Fatalf("player1 ws round_end missing last_action: %#v", p1Msg.Data)
+	}
+	if p2Last, ok := p2Msg.Data["last_action"].(map[string]interface{}); !ok || p2Last["description"] == "" {
+		t.Fatalf("player2 ws round_end missing last_action: %#v", p2Msg.Data)
+	}
+	if p1Msg.Data["last_action"].(map[string]interface{})["description"] == p2Msg.Data["last_action"].(map[string]interface{})["description"] {
+		t.Fatalf("player1 and player2 last_action descriptions should match viewer perspectives: p1=%#v p2=%#v", p1Msg.Data["last_action"], p2Msg.Data["last_action"])
+	}
+
+	// 撤销回 0:0 后，WS 广播必须显式携带 "last_action": null，便于客户端立即清空残留。
+	if resp := undoNineBallAction(t, svcCtx, nineBallTestPlayer1, "ws-undo-1"); !resp.Success {
+		t.Fatalf("undo failed: %+v", resp)
+	}
+	undoBroadcast := <-hub.Broadcast
+	var undoMsg struct {
+		Type string                 `json:"type"`
+		Data map[string]interface{} `json:"data"`
+	}
+	if err := json.Unmarshal(undoBroadcast.ViewerMessages[nineBallTestPlayer2], &undoMsg); err != nil {
+		t.Fatalf("decode undo ws msg: %v", err)
+	}
+	val, exists := undoMsg.Data["last_action"]
+	if !exists || val != nil {
+		t.Fatalf("undo to 0:0 must explicitly broadcast last_action=null, exists=%v val=%#v", exists, val)
 	}
 }

@@ -292,37 +292,34 @@ func (l *EndRoundLogic) EndRound(req *types.EndRoundReq) (resp *types.EndRoundRe
 		}
 		l.Logger.Infof("广播单局结束: matchId=%d, roundNo=%d, winner=%d, player1=%d, player2=%d",
 			match.Id, newRoundNo, req.Winner, match.MyScore, match.OpponentScore)
-		ws.GlobalHub.BroadcastToMatch(match.Id, &ws.Message{
-			Type: "round_end",
-			Data: ws.ScoreUpdateData{
-				MatchId:                       match.Id,
-				ServerRevision:                view.Snapshot.ServerRevision,
-				MyScore:                       match.MyScore,
-				OpponentScore:                 match.OpponentScore,
-				Player1Score:                  match.MyScore,
-				Player2Score:                  match.OpponentScore,
-				CurrentFramePlayer1Score:      match.CurrentFrameMyScore,
-				CurrentFramePlayer2Score:      match.CurrentFrameOpponentScore,
-				CurrentFrameStarted:           match.CurrentFrameStarted,
-				CurrentRound:                  currentRoundForClient,
-				TotalRounds:                   newRoundNo,
-				RoundNumber:                   newRoundNo,
-				RoundPlayer1Score:             round.MyScore,
-				RoundPlayer2Score:             round.OpponentScore,
-				RoundWinType:                  req.WinType,
-				Winner:                        req.Winner,
-				ActionType:                    "win",
-				Actor:                         actor,
-				RedBallCount:                  0,
-				SnookerClearanceStarted:       false,
-				SnookerClearedColors:          []int{},
-				SnookerExpectedClearanceScore: 0,
-				SnookerClearanceCompleted:     false,
-				MatchFormat:                   view.Snapshot.MatchFormat,
-				TargetWins:                    view.Snapshot.TargetWins,
-				CanChangeMatchFormat:          view.Snapshot.CanChangeMatchFormat,
-				Status:                        match.Status,
-			},
+		broadcastMatchScoreUpdate(l.svcCtx, match, "round_end", ws.ScoreUpdateData{
+			MatchId:                       match.Id,
+			ServerRevision:                view.Snapshot.ServerRevision,
+			MyScore:                       match.MyScore,
+			OpponentScore:                 match.OpponentScore,
+			Player1Score:                  match.MyScore,
+			Player2Score:                  match.OpponentScore,
+			CurrentFramePlayer1Score:      match.CurrentFrameMyScore,
+			CurrentFramePlayer2Score:      match.CurrentFrameOpponentScore,
+			CurrentFrameStarted:           match.CurrentFrameStarted,
+			CurrentRound:                  currentRoundForClient,
+			TotalRounds:                   newRoundNo,
+			RoundNumber:                   newRoundNo,
+			RoundPlayer1Score:             round.MyScore,
+			RoundPlayer2Score:             round.OpponentScore,
+			RoundWinType:                  req.WinType,
+			Winner:                        req.Winner,
+			ActionType:                    "win",
+			Actor:                         actor,
+			RedBallCount:                  0,
+			SnookerClearanceStarted:       false,
+			SnookerClearedColors:          []int{},
+			SnookerExpectedClearanceScore: 0,
+			SnookerClearanceCompleted:     false,
+			MatchFormat:                   view.Snapshot.MatchFormat,
+			TargetWins:                    view.Snapshot.TargetWins,
+			CanChangeMatchFormat:          view.Snapshot.CanChangeMatchFormat,
+			Status:                        match.Status,
 		})
 	}
 
@@ -570,7 +567,7 @@ func (l *EndRoundLogic) endFlexiblePoolRound(req *types.EndRoundReq, userID int6
 	}
 	if result.Round != nil {
 		roundNo = result.Round.RoundNo
-		broadcastFlexiblePoolRoundEnd(fresh, view, result.Round, req.Winner)
+		broadcastFlexiblePoolRoundEnd(l.svcCtx, fresh, view, result.Round, req.Winner)
 	}
 	if result.FinishRequested {
 		broadcastFinishActionState(l.svcCtx, fresh, "match_finish_request")
@@ -590,7 +587,7 @@ func (l *EndRoundLogic) endFlexiblePoolRound(req *types.EndRoundReq, userID int6
 	}, nil
 }
 
-func broadcastFlexiblePoolRoundEnd(match *model.Match, view matchWriteState, round *model.MatchRound, winner int) {
+func broadcastFlexiblePoolRoundEnd(svcCtx *svc.ServiceContext, match *model.Match, view matchWriteState, round *model.MatchRound, winner int) {
 	if ws.GlobalHub == nil || match == nil || round == nil {
 		return
 	}
@@ -598,30 +595,27 @@ func broadcastFlexiblePoolRoundEnd(match *model.Match, view matchWriteState, rou
 	if winner == 2 {
 		actor = "opponent"
 	}
-	ws.GlobalHub.BroadcastToMatch(match.Id, &ws.Message{
-		Type: "round_end",
-		Data: ws.ScoreUpdateData{
-			MatchId:              match.Id,
-			ServerRevision:       view.Snapshot.ServerRevision,
-			MyScore:              match.MyScore,
-			OpponentScore:        match.OpponentScore,
-			Player1Score:         match.MyScore,
-			Player2Score:         match.OpponentScore,
-			CurrentFrameStarted:  match.CurrentFrameStarted,
-			CurrentRound:         view.Snapshot.CurrentRound,
-			TotalRounds:          view.Snapshot.TotalRounds,
-			RoundNumber:          round.RoundNo,
-			RoundPlayer1Score:    round.MyScore,
-			RoundPlayer2Score:    round.OpponentScore,
-			RoundWinType:         round.WinType,
-			Winner:               winner,
-			ActionType:           "win",
-			Actor:                actor,
-			MatchFormat:          view.Snapshot.MatchFormat,
-			TargetWins:           view.Snapshot.TargetWins,
-			CanChangeMatchFormat: view.Snapshot.CanChangeMatchFormat,
-			Status:               match.Status,
-		},
+	broadcastMatchScoreUpdate(svcCtx, match, "round_end", ws.ScoreUpdateData{
+		MatchId:              match.Id,
+		ServerRevision:       view.Snapshot.ServerRevision,
+		MyScore:              match.MyScore,
+		OpponentScore:        match.OpponentScore,
+		Player1Score:         match.MyScore,
+		Player2Score:         match.OpponentScore,
+		CurrentFrameStarted:  match.CurrentFrameStarted,
+		CurrentRound:         view.Snapshot.CurrentRound,
+		TotalRounds:          view.Snapshot.TotalRounds,
+		RoundNumber:          round.RoundNo,
+		RoundPlayer1Score:    round.MyScore,
+		RoundPlayer2Score:    round.OpponentScore,
+		RoundWinType:         round.WinType,
+		Winner:               winner,
+		ActionType:           "win",
+		Actor:                actor,
+		MatchFormat:          view.Snapshot.MatchFormat,
+		TargetWins:           view.Snapshot.TargetWins,
+		CanChangeMatchFormat: view.Snapshot.CanChangeMatchFormat,
+		Status:               match.Status,
 	})
 }
 

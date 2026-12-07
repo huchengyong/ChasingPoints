@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	logicx "chasing_points/internal/logic"
 	"chasing_points/internal/model"
 	"chasing_points/internal/svc"
 	"chasing_points/internal/types"
@@ -74,7 +75,7 @@ func (l *GetOngoingMatchesLogic) GetOngoingMatches(req *types.GetOngoingMatchesR
 			Player1Score:    m.MyScore,
 			Player2Score:    m.OpponentScore,
 			CurrentRound:    int(roundCount) + 1,
-			MatchTime:       m.MatchTime.Format("2006-01-02T15:04:05+08:00"),
+			MatchTime:       logicx.FormatUTC8RFC3339(m.MatchTime),
 			DurationSeconds: durationSeconds,
 		})
 	}

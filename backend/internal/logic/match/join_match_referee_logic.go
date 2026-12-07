@@ -66,7 +66,7 @@ func (l *JoinMatchRefereeLogic) JoinMatchReferee(req *types.JoinMatchRefereeReq)
 
 		lockedMatch.RefereeUserId = &userId
 		lockedMatch.RefereeJoinedAt = &now
-		if err := l.svcCtx.MatchModel.UpdateWithTx(tx, lockedMatch); err != nil {
+		if _, err := l.svcCtx.MatchModel.BumpMatchRevisionWithTx(tx, lockedMatch); err != nil {
 			return err
 		}
 		if err := l.svcCtx.Redis.Del(l.ctx, buildMatchRefereeJoinTokenKey(req.MatchId)).Err(); err != nil {

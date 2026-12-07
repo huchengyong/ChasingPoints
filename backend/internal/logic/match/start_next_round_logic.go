@@ -87,6 +87,21 @@ func (l *StartNextRoundLogic) StartNextRound(req *types.StartNextRoundReq) (resp
 			return &types.StartNextRoundResp{Success: false, Accepted: false}, nil
 		}
 		scoreView := buildMatchWriteScoreView(userId, match)
+		if existingAction.ActionType != "round_start" {
+			return &types.StartNextRoundResp{
+				Accepted:                  false,
+				Success:                   false,
+				ClientActionId:            req.ClientActionId,
+				ServerRevision:            view.Snapshot.ServerRevision,
+				Snapshot:                  view.Snapshot,
+				RoundNo:                   int(view.CompletedRoundCount) + 1,
+				CurrentFrameStarted:       match.CurrentFrameStarted,
+				CurrentFrameMyScore:       scoreView.CurrentFrameMyScore,
+				CurrentFrameOpponentScore: scoreView.CurrentFrameOpponentScore,
+				MyScore:                   scoreView.MyScore,
+				OpponentScore:             scoreView.OpponentScore,
+			}, nil
+		}
 		return &types.StartNextRoundResp{
 			Accepted:                  true,
 			Success:                   true,
@@ -132,8 +147,8 @@ func (l *StartNextRoundLogic) StartNextRound(req *types.StartNextRoundReq) (resp
 		return &types.StartNextRoundResp{Success: false}, nil
 	}
 
-	// 中八/美九按结束一局逐局记录，没有开局动作；写入 round_start 只会产生可被撤销的空操作。
-	if isPoolRoundMatch(match) {
+	// 中八/美九按结束一局逐局记录，九球追分按连续得分记分，均没有开局动作；写入 round_start 只会产生可被撤销的空操作。
+	if isPoolRoundMatch(match) || match.GameType == 2 {
 		l.Logger.Errorf("当前球种不支持开始下一局: matchId=%d, gameType=%d", match.Id, match.GameType)
 		return &types.StartNextRoundResp{Success: false, Accepted: false}, nil
 	}

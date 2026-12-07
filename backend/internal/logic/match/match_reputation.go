@@ -21,6 +21,14 @@ type matchReputationTrigger struct {
 }
 
 func (l *StartMatchLogic) loadStartMatchReputationBlock(userID int64) *startMatchDecision {
+	return l.loadStartMatchReputationBlockForUser(userID, false)
+}
+
+func (l *StartMatchLogic) loadStartMatchReputationBlockForOpponent(opponentID int64) *startMatchDecision {
+	return l.loadStartMatchReputationBlockForUser(opponentID, true)
+}
+
+func (l *StartMatchLogic) loadStartMatchReputationBlockForUser(userID int64, isOpponent bool) *startMatchDecision {
 	if l == nil || l.svcCtx == nil || l.svcCtx.UserReputationProfileModel == nil || l.svcCtx.ReputationConfigModel == nil {
 		return nil
 	}
@@ -34,10 +42,14 @@ func (l *StartMatchLogic) loadStartMatchReputationBlock(userID int64) *startMatc
 		return nil
 	}
 	if logicx.InUTC8(*profile.BanUntil).After(logicx.InUTC8(logicx.NowUTC8())) {
+		message := buildLowReputationBanMessage(profile.BanUntil)
+		if isOpponent {
+			message = buildOpponentLowReputationBanMessage(profile.BanUntil)
+		}
 		return &startMatchDecision{
 			Action:      startMatchActionBlocked,
 			BlockReason: startMatchBlockReasonLowReputationBan,
-			Message:     buildLowReputationBanMessage(profile.BanUntil),
+			Message:     message,
 		}
 	}
 	return nil
@@ -234,4 +246,11 @@ func buildLowReputationBanMessage(banUntil *time.Time) string {
 		return "当前信誉状态限制发起比赛，请稍后再试"
 	}
 	return "当前信誉状态限制发起比赛，预计恢复时间：" + logicx.FormatUTC8Time(*banUntil)
+}
+
+func buildOpponentLowReputationBanMessage(banUntil *time.Time) string {
+	if banUntil == nil || banUntil.IsZero() {
+		return "对手当前信誉状态限制发起比赛，请稍后再试"
+	}
+	return "对手当前信誉状态限制发起比赛，预计恢复时间：" + logicx.FormatUTC8Time(*banUntil)
 }

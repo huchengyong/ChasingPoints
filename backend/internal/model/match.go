@@ -531,7 +531,7 @@ func (m *MatchModel) CountCompletedMatchesBetweenUsersByGameTypeBetween(
 	}
 
 	query := db.Model(&Match{}).
-		Where("status = ? AND game_type = ?", 2, gameType).
+		Where("status = ? AND game_type = ? AND result IN (1, 2)", 2, gameType).
 		Where("match_mode = ? OR match_mode = '' OR match_mode IS NULL", MatchModeRanked).
 		Where("((user_id = ? AND opponent_id = ?) OR (user_id = ? AND opponent_id = ?))", userA, userB, userB, userA).
 		Where("((end_time IS NOT NULL AND end_time >= ? AND end_time < ?) OR (end_time IS NULL AND match_time >= ? AND match_time < ?))",
@@ -1272,8 +1272,8 @@ func (m *MatchModel) GetLastActionWithTx(tx *gorm.DB, matchId int64) (*MatchActi
 	return &action, err
 }
 
-// matchFinishFlowActionTypes 是结束确认流程留下的记录，不改变比分，撤销时跳过。
-var matchFinishFlowActionTypes = []string{"finish_request", "finish_confirm", "finish_dispute", "finish_withdraw", "finish_expired"}
+// matchFinishFlowActionTypes 是结束确认流程留下的记录，不改变比分，撤销与有效记分统计时跳过。
+var matchFinishFlowActionTypes = []string{"finish_request", "finish_confirm", "finish_dispute", "finish_withdraw", "finish_expired", "finish_timeout"}
 
 // GetLastUndoableActionWithTx 获取最后一条可撤销的记分操作，跳过结束确认流程记录。
 func (m *MatchModel) GetLastUndoableActionWithTx(tx *gorm.DB, matchId int64) (*MatchAction, error) {
@@ -1313,6 +1313,19 @@ func (m *MatchModel) CountActionsWithTx(tx *gorm.DB, matchId int64) (int64, erro
 		db = tx
 	}
 	err := db.Model(&MatchAction{}).Where("match_id = ?", matchId).Count(&count).Error
+	return count, err
+}
+
+// CountActiveActionsWithTx 统计当前仍有效（未撤销且非结束确认流程）的记分动作数。
+func (m *MatchModel) CountActiveActionsWithTx(tx *gorm.DB, matchId int64) (int64, error) {
+	var count int64
+	db := m.db
+	if tx != nil {
+		db = tx
+	}
+	err := db.Model(&MatchAction{}).
+		Where("match_id = ? AND is_undone = 0 AND action_type NOT IN ?", matchId, matchFinishFlowActionTypes).
+		Count(&count).Error
 	return count, err
 }
 
@@ -1590,6 +1603,7 @@ func (m *MatchModel) GetUserStats(userId int64) (*UserStats, error) {
 		Select("user_id, result").
 		Where("(user_id = ? OR opponent_id = ?) AND status = 2", userId, userId).
 		Where("match_mode = ? OR match_mode = '' OR match_mode IS NULL", MatchModeRanked).
+		Where("result IN (1, 2)").
 		Scan(&matches).Error
 	if err != nil {
 		return nil, err
@@ -1643,6 +1657,7 @@ func (m *MatchModel) calculateMaxWinStreak(userId int64) int {
 		Select("user_id, result, match_time").
 		Where("(user_id = ? OR opponent_id = ?) AND status = 2", userId, userId).
 		Where("match_mode = ? OR match_mode = '' OR match_mode IS NULL", MatchModeRanked).
+		Where("result IN (1, 2)").
 		Order("match_time ASC").
 		Scan(&matches).Error
 	if err != nil {

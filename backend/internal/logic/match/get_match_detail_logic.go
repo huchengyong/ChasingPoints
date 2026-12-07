@@ -6,6 +6,7 @@ import (
 
 	logicx "chasing_points/internal/logic"
 	"chasing_points/internal/model"
+	"chasing_points/internal/ranking"
 	"chasing_points/internal/svc"
 	"chasing_points/internal/types"
 	"chasing_points/internal/utils"
@@ -96,7 +97,7 @@ func (l *GetMatchDetailLogic) GetMatchDetail(req *types.GetMatchDetailReq) (resp
 	}
 
 	if match.RefereeJoinedAt != nil {
-		refereeJoinedAt = match.RefereeJoinedAt.Format("2006-01-02T15:04:05+08:00")
+		refereeJoinedAt = logicx.FormatUTC8RFC3339Ptr(match.RefereeJoinedAt)
 	}
 
 	refereeDurationSeconds := int64(0)
@@ -204,25 +205,34 @@ func (l *GetMatchDetailLogic) GetMatchDetail(req *types.GetMatchDetailReq) (resp
 	myRankDetails := []types.RankDetail{}
 	rankRulesVersion := 0
 
+	primaryRankUserId := match.UserId
+	secondaryRankUserId := player2Id
+	if !resultFromPlayer1View {
+		primaryRankUserId = player2Id
+		secondaryRankUserId = match.UserId
+	}
+
 	if match.Status == 2 {
 		if completedCore != nil {
 			rankRulesVersion = logicx.RankRulesVersionOfLogs(completedCore.RankChanges)
 			for index := range completedCore.RankChanges {
 				rankLog := &completedCore.RankChanges[index]
-				if rankLog.UserId == userId {
+				if primaryRankUserId > 0 && rankLog.UserId == primaryRankUserId {
 					myRankChange = rankLog.FinalChange
 					myRankDetails = rankLogToDetails(rankLog)
-				} else {
+				} else if secondaryRankUserId > 0 && rankLog.UserId == secondaryRankUserId {
 					opponentRankChange = rankLog.FinalChange
 				}
 			}
 		} else {
-			myRankLog, logErr := l.svcCtx.RankingModel.FindMatchRankChangeByUserAndGameType(match.Id, userId, match.GameType)
-			if logErr != nil {
-				l.Logger.Errorf("获取我的段位明细失败: matchId=%d userId=%d err=%v", match.Id, userId, logErr)
-			} else if myRankLog != nil {
-				myRankChange = myRankLog.FinalChange
-				myRankDetails = rankLogToDetails(myRankLog)
+			if primaryRankUserId > 0 {
+				myRankLog, logErr := l.svcCtx.RankingModel.FindMatchRankChangeByUserAndGameType(match.Id, primaryRankUserId, match.GameType)
+				if logErr != nil {
+					l.Logger.Errorf("获取我的段位明细失败: matchId=%d userId=%d err=%v", match.Id, primaryRankUserId, logErr)
+				} else if myRankLog != nil {
+					myRankChange = myRankLog.FinalChange
+					myRankDetails = rankLogToDetails(myRankLog)
+				}
 			}
 
 			allLogs, logsErr := l.svcCtx.RankingModel.ListRankChangesByMatchAndGameType(match.Id, match.GameType)
@@ -230,10 +240,20 @@ func (l *GetMatchDetailLogic) GetMatchDetail(req *types.GetMatchDetailReq) (resp
 				l.Logger.Errorf("获取对局段位明细失败: matchId=%d err=%v", match.Id, logsErr)
 			} else {
 				rankRulesVersion = logicx.RankRulesVersionOfLogs(allLogs)
-				if opponentLog := findOpponentRankLog(allLogs, userId); opponentLog != nil {
-					opponentRankChange = opponentLog.FinalChange
+				if secondaryRankUserId > 0 {
+					for index := range allLogs {
+						if allLogs[index].UserId == secondaryRankUserId {
+							opponentRankChange = allLogs[index].FinalChange
+							break
+						}
+					}
 				}
 			}
+		}
+		// 排位平局等未写入 rank_change_log 的已完成排位赛，仍按完成时间推导生效规则版本，避免客户端回退旧版 V1 文案。
+		if rankRulesVersion == 0 && model.NormalizeMatchMode(match.MatchMode) == model.MatchModeRanked &&
+			ranking.RulesFor(l.svcCtx.Config).V2ActiveAt(resolveRankChangeEffectiveAt(match)) {
+			rankRulesVersion = ranking.RulesVersionV2
 		}
 	}
 
@@ -328,7 +348,7 @@ func (l *GetMatchDetailLogic) GetMatchDetail(req *types.GetMatchDetailReq) (resp
 	}
 	endedAt := ""
 	if match.Status == 2 && match.EndTime != nil {
-		endedAt = match.EndTime.Format("2006-01-02 15:04:05")
+		endedAt = logicx.FormatUTC8TimePtr(match.EndTime)
 	}
 	summaryHighlights, summaryStats := buildMatchSummary(
 		match.GameType,
@@ -340,7 +360,7 @@ func (l *GetMatchDetailLogic) GetMatchDetail(req *types.GetMatchDetailReq) (resp
 		myMaxScore,
 		opponentMaxScore,
 		redBallCount,
-		match.CreatedAt.Format("2006-01-02 15:04:05"),
+		logicx.FormatUTC8Time(match.CreatedAt),
 		endedAt,
 		completedRounds,
 		actionsForSummary,
@@ -445,7 +465,7 @@ func (l *GetMatchDetailLogic) GetMatchDetail(req *types.GetMatchDetailReq) (resp
 			Rounds:                        rounds,
 			Achievements:                  achievements,
 			OpponentAchievements:          opponentAchievements,
-			CreatedAt:                     match.CreatedAt.Format("2006-01-02 15:04:05"),
+			CreatedAt:                     logicx.FormatUTC8RFC3339(match.CreatedAt),
 		},
 	}, nil
 }

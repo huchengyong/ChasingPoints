@@ -161,6 +161,23 @@ func (l *FinishMatchLogic) finishMatchImmediately(req *types.FinishMatchReq, for
 			OpponentScore:  scoreView.OpponentScore,
 		}, nil
 	}
+	if isNineBallMatch(match) && !nineBallNormalFinishEligible(match) {
+		view, stateErr := loadMatchWriteState(l.svcCtx, userId, match)
+		if stateErr != nil {
+			return &types.FinishMatchResp{Success: false, Accepted: false, Message: "加载对局快照失败"}, nil
+		}
+		scoreView := buildMatchWriteScoreView(userId, match)
+		return &types.FinishMatchResp{
+			Success:        false,
+			Accepted:       false,
+			Message:        "当前九球追分尚未记分，无法结束对局",
+			ClientActionId: req.ClientActionId,
+			ServerRevision: view.Snapshot.ServerRevision,
+			Snapshot:       view.Snapshot,
+			MyScore:        scoreView.MyScore,
+			OpponentScore:  scoreView.OpponentScore,
+		}, nil
+	}
 	if !force && shouldRequestRankedFinish(match, userId) {
 		view, stateErr := loadMatchWriteState(l.svcCtx, userId, match)
 		if stateErr != nil {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	logicx "chasing_points/internal/logic"
 	"chasing_points/internal/model"
 	"chasing_points/internal/svc"
 	"chasing_points/internal/types"
@@ -141,7 +142,7 @@ func (l *GetH2HHistoryLogic) getLegacyH2HHistory(viewerUserID int64, req *types.
 			MyScore:       row.MyScore,
 			OpponentScore: row.OpponentScore,
 			Result:        row.Result,
-			MatchTime:     row.MatchTime.Format("2006-01-02T15:04:05+08:00"),
+			MatchTime:     logicx.FormatUTC8RFC3339(row.MatchTime),
 		})
 	}
 	return &types.H2HHistoryResp{Success: true, Total: total, List: list}, nil

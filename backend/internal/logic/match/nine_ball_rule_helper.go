@@ -27,6 +27,11 @@ func isNineBallMatch(match *model.Match) bool {
 	return match != nil && match.GameType == 2
 }
 
+// nineBallNormalFinishEligible 九球追分在双方均为 0 分时不可发起或直接结束，避免产生无意义 0:0 结算。
+func nineBallNormalFinishEligible(match *model.Match) bool {
+	return isNineBallMatch(match) && match.Status == 1 && match.MyScore+match.OpponentScore >= 1
+}
+
 func validateNineBallWin(viewerRole string, winner int, winType string, score int) error {
 	if expected, ok := nineBallWinScores[winType]; !ok || score != expected {
 		return errNineBallInvalidWin

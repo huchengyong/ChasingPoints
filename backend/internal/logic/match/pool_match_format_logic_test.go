@@ -2,6 +2,7 @@ package match
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"path/filepath"
 	"sync"
@@ -10,6 +11,7 @@ import (
 
 	publiclogic "chasing_points/internal/logic/public"
 	"chasing_points/internal/model"
+	"chasing_points/internal/pkg/ws"
 	"chasing_points/internal/svc"
 	"chasing_points/internal/types"
 
@@ -607,5 +609,136 @@ func TestFlexiblePoolSnapshotsExposeFormatAndViewerPermissions(t *testing.T) {
 	})
 	if err != nil || !round.Success || round.Snapshot.MatchFormat != model.MatchFormatFree || round.Snapshot.CanChangeMatchFormat {
 		t.Fatalf("round response should lock format in authoritative snapshot: resp=%+v err=%v", round, err)
+	}
+}
+
+func TestPoolUndoToZeroUnlocksFormatAndBroadcastsViewerCapabilities(t *testing.T) {
+	svcCtx := newPoolMatchFormatTestSvc(t)
+	oldHub := ws.GlobalHub
+	hub := ws.NewHub()
+	ws.GlobalHub = hub
+	t.Cleanup(func() { ws.GlobalHub = oldHub })
+
+	match := seedPoolFormatMatch(t, svcCtx, 771, func(m *model.Match) {
+		m.Visibility = model.MatchVisibilityPublic
+		m.MatchMode = model.MatchModePractice
+	})
+
+	// 1. 选手1记完第1局（判对手胜）：双方 WS round_end 都要同步点亮 can_finish=true，观众 key=0 为 false。
+	roundResp, err := NewEndRoundLogic(matchLogicCtx(101), svcCtx).EndRound(&types.EndRoundReq{
+		MatchId: match.Id, Winner: 2, WinType: "normal", Score: 1, ClientActionId: "r1-cap-sync", BaseRevision: 0,
+	})
+	if err != nil || !roundResp.Success || !roundResp.Accepted {
+		t.Fatalf("end round 1: resp=%+v err=%v", roundResp, err)
+	}
+	var roundMsg *ws.BroadcastMessage
+	for len(hub.Broadcast) > 0 {
+		msg := <-hub.Broadcast
+		if msg.MatchId == match.Id && len(msg.ViewerMessages) > 0 {
+			roundMsg = msg
+		}
+	}
+	if roundMsg == nil {
+		t.Fatalf("expected round_end viewer broadcast")
+	}
+	for _, check := range []struct {
+		viewerID  int64
+		canFinish bool
+		canChange bool
+	}{
+		{viewerID: 101, canFinish: true, canChange: false},
+		{viewerID: 202, canFinish: true, canChange: false},
+		{viewerID: 0, canFinish: false, canChange: false},
+	} {
+		var env struct {
+			Type string `json:"type"`
+			Data struct {
+				CanFinish            *bool `json:"can_finish"`
+				CanChangeMatchFormat bool  `json:"can_change_match_format"`
+			} `json:"data"`
+		}
+		raw := roundMsg.ViewerMessages[check.viewerID]
+		if err := json.Unmarshal(raw, &env); err != nil || env.Type != "round_end" || env.Data.CanFinish == nil || *env.Data.CanFinish != check.canFinish || env.Data.CanChangeMatchFormat != check.canChange {
+			t.Fatalf("viewer %d round_end caps mismatch: raw=%s err=%v", check.viewerID, string(raw), err)
+		}
+	}
+
+	// 2. 选手2撤销第1局回退到 0:0：房主重新解锁 can_change_match_format=true，双方 can_finish=false。
+	undoResp, err := NewMatchUndoLogic(matchLogicCtx(202), svcCtx).MatchUndo(&types.MatchUndoReq{
+		MatchId: match.Id, ClientActionId: "undo-r1-unlock", BaseRevision: roundResp.ServerRevision,
+	})
+	if err != nil || !undoResp.Success || !undoResp.Accepted {
+		t.Fatalf("undo round 1: resp=%+v err=%v", undoResp, err)
+	}
+	var undoMsg *ws.BroadcastMessage
+	for len(hub.Broadcast) > 0 {
+		msg := <-hub.Broadcast
+		if msg.MatchId == match.Id && len(msg.ViewerMessages) > 0 {
+			undoMsg = msg
+		}
+	}
+	if undoMsg == nil {
+		t.Fatalf("expected undo viewer broadcast")
+	}
+	for _, check := range []struct {
+		viewerID  int64
+		canFinish bool
+		canChange bool
+	}{
+		{viewerID: 101, canFinish: false, canChange: true},
+		{viewerID: 202, canFinish: false, canChange: false},
+		{viewerID: 0, canFinish: false, canChange: false},
+	} {
+		var env struct {
+			Type string `json:"type"`
+			Data struct {
+				CanFinish            *bool `json:"can_finish"`
+				CanChangeMatchFormat bool  `json:"can_change_match_format"`
+			} `json:"data"`
+		}
+		raw := undoMsg.ViewerMessages[check.viewerID]
+		if err := json.Unmarshal(raw, &env); err != nil || env.Type != "score_update" || env.Data.CanFinish == nil || *env.Data.CanFinish != check.canFinish || env.Data.CanChangeMatchFormat != check.canChange {
+			t.Fatalf("viewer %d undo caps mismatch: raw=%s err=%v", check.viewerID, string(raw), err)
+		}
+	}
+
+	// 3. 撤销回 0:0 后房主可以重新修改赛制，且 sync 广播携带 player1_score/player2_score 并覆盖观众 key 0。
+	formatResp, err := NewUpdateMatchFormatLogic(matchLogicCtx(101), svcCtx).UpdateMatchFormat(&types.UpdateMatchFormatReq{
+		MatchId: match.Id, MatchFormat: model.MatchFormatRaceTo, TargetWins: 5, BaseRevision: undoResp.ServerRevision,
+	})
+	if err != nil || !formatResp.Success || !formatResp.Accepted || formatResp.Snapshot.TargetWins != 5 || !formatResp.Snapshot.CanChangeMatchFormat {
+		t.Fatalf("creator should be able to update format after undoing back to 0:0: resp=%+v err=%v", formatResp, err)
+	}
+	var syncMsg *ws.BroadcastMessage
+	for len(hub.Broadcast) > 0 {
+		msg := <-hub.Broadcast
+		if msg.MatchId == match.Id && len(msg.ViewerMessages) > 0 {
+			syncMsg = msg
+		}
+	}
+	if syncMsg == nil {
+		t.Fatalf("expected format change sync broadcast")
+	}
+	for _, viewerID := range []int64{0, 101, 202} {
+		raw, ok := syncMsg.ViewerMessages[viewerID]
+		if !ok {
+			t.Fatalf("missing format sync message for viewer %d", viewerID)
+		}
+		var env struct {
+			Type string         `json:"type"`
+			Data map[string]any `json:"data"`
+		}
+		if err := json.Unmarshal(raw, &env); err != nil || env.Type != "sync" {
+			t.Fatalf("viewer %d format sync decode error: raw=%s err=%v", viewerID, string(raw), err)
+		}
+		if _, hasP1 := env.Data["player1_score"]; !hasP1 {
+			t.Fatalf("viewer %d format sync missing player1_score: %s", viewerID, string(raw))
+		}
+		if _, hasP2 := env.Data["player2_score"]; !hasP2 {
+			t.Fatalf("viewer %d format sync missing player2_score: %s", viewerID, string(raw))
+		}
+		if env.Data["match_format"] != model.MatchFormatRaceTo {
+			t.Fatalf("viewer %d format sync mismatch: %s", viewerID, string(raw))
+		}
 	}
 }

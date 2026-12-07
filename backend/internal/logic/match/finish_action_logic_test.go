@@ -586,6 +586,92 @@ func TestFinishRequestNotificationTargetsTheOtherPlayer(t *testing.T) {
 	}
 }
 
+func TestFinishActionBroadcastDeliversSpectatorKeyZeroPayload(t *testing.T) {
+	svcCtx := newFinishMatchReputationTestSvc(t)
+	opponentID := int64(2002)
+	seedFinishReputationUsers(t, svcCtx,
+		model.User{Id: 1001, Nickname: "选手甲"},
+		model.User{Id: opponentID, Nickname: "选手乙"},
+	)
+	if err := svcCtx.MatchModel.Create(&model.Match{
+		Id: 9030, UserId: 1001, OpponentId: &opponentID, OpponentName: "选手乙", GameType: 3,
+		MatchMode: model.MatchModeRanked, Visibility: model.MatchVisibilityPublic, FinishConfirmationRequired: true,
+		FinishState: model.FinishStateNone, Status: 1, MyScore: 5, OpponentScore: 3, CurrentFrameStarted: true, MatchTime: time.Now(),
+	}); err != nil {
+		t.Fatalf("create match: %v", err)
+	}
+
+	prevHub := ws.GlobalHub
+	hub := ws.NewHub()
+	go hub.Run()
+	ws.GlobalHub = hub
+	defer func() { ws.GlobalHub = prevHub }()
+
+	player1Client := &ws.Client{Hub: hub, MatchId: 9030, UserId: 1001, Send: make(chan []byte, 4)}
+	player2Client := &ws.Client{Hub: hub, MatchId: 9030, UserId: opponentID, Send: make(chan []byte, 4)}
+	spectatorClient := &ws.Client{Hub: hub, MatchId: 9030, UserId: 9999, Send: make(chan []byte, 4)}
+	hub.Register <- player1Client
+	hub.Register <- player2Client
+	hub.Register <- spectatorClient
+	defer func() {
+		hub.Unregister <- player1Client
+		hub.Unregister <- player2Client
+		hub.Unregister <- spectatorClient
+	}()
+	time.Sleep(20 * time.Millisecond)
+
+	resp, err := NewRequestFinishMatchLogic(finishReputationCtx(1001), svcCtx).RequestFinishMatch(&types.FinishMatchActionReq{
+		MatchId: 9030, ClientActionId: "finish-request-spectator-9030", BaseRevision: 0,
+	})
+	if err != nil || !resp.Success {
+		t.Fatalf("request finish: resp=%#v err=%v", resp, err)
+	}
+
+	readClientMessage := func(name string, ch <-chan []byte) map[string]interface{} {
+		t.Helper()
+		select {
+		case raw := <-ch:
+			var msg ws.Message
+			if err := json.Unmarshal(raw, &msg); err != nil {
+				t.Fatalf("decode %s payload: %v", name, err)
+			}
+			if msg.Type != "match_finish_request" {
+				t.Fatalf("%s message type = %q, want match_finish_request", name, msg.Type)
+			}
+			data, ok := msg.Data.(map[string]interface{})
+			if !ok {
+				t.Fatalf("%s unexpected data: %#v", name, msg.Data)
+			}
+			snapshot, ok := data["snapshot"].(map[string]interface{})
+			if !ok {
+				t.Fatalf("%s missing snapshot: %#v", name, data)
+			}
+			return snapshot
+		case <-time.After(time.Second):
+			t.Fatalf("timed out waiting for %s finish broadcast", name)
+			return nil
+		}
+	}
+
+	p1 := readClientMessage("player1", player1Client.Send)
+	p2 := readClientMessage("player2", player2Client.Send)
+	spec := readClientMessage("spectator", spectatorClient.Send)
+
+	if p1["can_withdraw_finish"] != true || p1["can_confirm_finish"] != false {
+		t.Fatalf("unexpected player1 finish capabilities: %#v", p1)
+	}
+	if p2["can_confirm_finish"] != true || p2["can_dispute_finish"] != true || p2["can_withdraw_finish"] != false {
+		t.Fatalf("unexpected player2 finish capabilities: %#v", p2)
+	}
+	if spec["finish_state"] != model.FinishStatePendingConfirmation ||
+		spec["my_score"].(float64) != 5 || spec["opponent_score"].(float64) != 3 ||
+		spec["can_score"] != false || spec["can_undo"] != false ||
+		spec["can_finish"] != false || spec["can_request_finish"] != false ||
+		spec["can_confirm_finish"] != false || spec["can_dispute_finish"] != false || spec["can_withdraw_finish"] != false {
+		t.Fatalf("spectator finish broadcast leaked capability or mismatched snapshot: %#v", spec)
+	}
+}
+
 func readFinishBroadcast(t *testing.T, hub *ws.Hub) ws.Message {
 	t.Helper()
 	select {

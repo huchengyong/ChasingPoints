@@ -213,3 +213,79 @@ func TestGetMatchDetailReportsSettledResultFromViewerPerspective(t *testing.T) {
 		}
 	}
 }
+
+func TestGetMatchDetailForRefereeMapsPlayerRankChangesByPerspective(t *testing.T) {
+	db, err := gorm.Open(sqlite.Open("file:"+t.Name()+"?mode=memory&cache=shared"), &gorm.Config{})
+	if err != nil {
+		t.Fatalf("open sqlite: %v", err)
+	}
+	if err := db.AutoMigrate(&model.User{}, &model.Match{}, &model.MatchRound{}, &model.MatchAction{}, &model.MatchAchievement{}, &model.RankChangeLog{}, &model.UserCompetitiveStats{}); err != nil {
+		t.Fatalf("prepare detail schema: %v", err)
+	}
+	miniRedis := miniredis.RunT(t)
+	redisClient := redis.NewClient(&redis.Options{Addr: miniRedis.Addr()})
+	t.Cleanup(func() { _ = redisClient.Close() })
+	svcCtx := &svc.ServiceContext{
+		DB:                   db,
+		Redis:                redisClient,
+		UserModel:            model.NewUserModel(db),
+		MatchModel:           model.NewMatchModel(db),
+		RankingModel:         model.NewRankingModel(db),
+		CompetitiveReadModel: model.NewCompetitiveReadModel(db),
+		Config:               config.Config{CompetitiveReadModel: config.CompetitiveReadModelConfig{ReadMode: "enabled"}},
+	}
+	if err := db.Create(&[]model.User{
+		{Id: 1, Nickname: "选手甲"},
+		{Id: 2, Nickname: "选手乙"},
+		{Id: 3, Nickname: "裁判丙"},
+	}).Error; err != nil {
+		t.Fatalf("seed users: %v", err)
+	}
+	opponentID := int64(2)
+	refereeID := int64(3)
+	result := 1
+	completedAt := time.Date(2026, 8, 12, 18, 0, 0, 0, time.UTC)
+	if err := db.Create(&model.Match{
+		Id: 31, UserId: 1, OpponentId: &opponentID, OpponentName: "选手乙", RefereeUserId: &refereeID,
+		GameType: 3, MatchMode: model.MatchModeRanked, Status: 2, Result: &result,
+		MyScore: 5, OpponentScore: 2, MatchTime: completedAt, CompletedAt: &completedAt, AchievementSyncedAt: &completedAt,
+	}).Error; err != nil {
+		t.Fatalf("seed match: %v", err)
+	}
+	if err := db.Create(&[]model.RankChangeLog{
+		{MatchId: 31, UserId: 1, GameType: 3, Result: "win", BaseScore: 20, AchievementScore: 2, FinalChange: 22, BeforeScore: 1000, AfterScore: 1022, Remark: "match", EffectiveAt: completedAt},
+		{MatchId: 31, UserId: 2, GameType: 3, Result: "lose", BaseScore: -18, FinalChange: -18, BeforeScore: 1000, AfterScore: 982, Remark: "match", EffectiveAt: completedAt},
+	}).Error; err != nil {
+		t.Fatalf("seed rank logs: %v", err)
+	}
+
+	for _, testCase := range []struct {
+		name              string
+		viewerID          int64
+		wantRole          string
+		wantMyChange      int
+		wantOpponent      int
+		wantDetailsNonNil bool
+	}{
+		{name: "player1", viewerID: 1, wantRole: "player1", wantMyChange: 22, wantOpponent: -18, wantDetailsNonNil: true},
+		{name: "player2", viewerID: 2, wantRole: "player2", wantMyChange: -18, wantOpponent: 22, wantDetailsNonNil: true},
+		{name: "referee", viewerID: 3, wantRole: "referee", wantMyChange: 22, wantOpponent: -18, wantDetailsNonNil: true},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			resp, err := NewGetMatchDetailLogic(context.WithValue(context.Background(), "user_id", testCase.viewerID), svcCtx).GetMatchDetail(&types.GetMatchDetailReq{MatchId: 31})
+			if err != nil || !resp.Success {
+				t.Fatalf("get match detail for %s: resp=%#v err=%v", testCase.name, resp, err)
+			}
+			if resp.Match.ViewerRole != testCase.wantRole {
+				t.Fatalf("viewer role = %q, want %q", resp.Match.ViewerRole, testCase.wantRole)
+			}
+			if resp.Match.MyRankChange != testCase.wantMyChange || resp.Match.OpponentRankChange != testCase.wantOpponent {
+				t.Fatalf("rank change = (%d, %d), want (%d, %d)",
+					resp.Match.MyRankChange, resp.Match.OpponentRankChange, testCase.wantMyChange, testCase.wantOpponent)
+			}
+			if testCase.wantDetailsNonNil && len(resp.Match.MyRankDetails) == 0 {
+				t.Fatalf("expected non-empty rank details for %s", testCase.name)
+			}
+		})
+	}
+}

@@ -3,6 +3,7 @@ package match
 import (
 	"context"
 
+	logicx "chasing_points/internal/logic"
 	"chasing_points/internal/model"
 	"chasing_points/internal/svc"
 	"chasing_points/internal/types"
@@ -163,7 +164,7 @@ func h2hHistoryItems(matches []model.MatchParticipantResult) []types.MatchListIt
 			MyScore:        match.MyScore,
 			OpponentScore:  match.OpponentScore,
 			Result:         match.Result,
-			MatchTime:      match.CompletedAt.Format("2006-01-02T15:04:05+08:00"),
+			MatchTime:      logicx.FormatUTC8RFC3339(match.CompletedAt),
 		})
 	}
 	return list

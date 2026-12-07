@@ -58,6 +58,7 @@ func (l *StartMatchLogic) StartMatch(req *types.StartMatchReq) (resp *types.Star
 	if message := l.applyInviteOpponent(userId, req); message != "" {
 		return &types.StartMatchResp{Success: false, Message: message}, nil
 	}
+	// 兼容旧客户端：仅显式传 ranked 时开启双方结束确认，省略 match_mode 的旧请求沿用直接结束。
 	finishConfirmationRequired := req.MatchMode == model.MatchModeRanked
 	if message := normalizeStartMatchOptions(req); message != "" {
 		return &types.StartMatchResp{Success: false, Message: message}, nil
@@ -80,6 +81,14 @@ func (l *StartMatchLogic) StartMatch(req *types.StartMatchReq) (resp *types.Star
 	}
 	if opponentUser == nil {
 		return &types.StartMatchResp{Success: false, Message: "请选择有效的平台对手"}, nil
+	}
+	if decision := l.loadStartMatchReputationBlockForOpponent(req.OpponentId); decision != nil {
+		return &types.StartMatchResp{
+			Success:     true,
+			Action:      decision.Action,
+			BlockReason: decision.BlockReason,
+			Message:     decision.Message,
+		}, nil
 	}
 
 	var (
@@ -336,6 +345,9 @@ func validateStartMatchReq(userId int64, req *types.StartMatchReq) string {
 	}
 	if req.OpponentId == userId {
 		return "不能和自己发起 PK"
+	}
+	if req.GameType < 1 || req.GameType > 4 {
+		return "请选择有效的球种"
 	}
 	if req.GameType == 1 {
 		if req.SnookerRulesVersion == 0 {

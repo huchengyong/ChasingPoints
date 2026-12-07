@@ -158,6 +158,9 @@ func TestJoinMatchRefereeBindsUserAndReturnsRefereeView(t *testing.T) {
 	if stored.RefereeUserId == nil || *stored.RefereeUserId != refereeID {
 		t.Fatalf("expected stored referee id %d, got %+v", refereeID, stored.RefereeUserId)
 	}
+	if stored.SyncRevision != 1 {
+		t.Fatalf("joining as referee must bump sync_revision to prevent stale overwrite, got %d", stored.SyncRevision)
+	}
 	if mr.Exists(buildMatchRefereeJoinTokenKey(92)) {
 		t.Fatalf("expected join token to be consumed after referee binding")
 	}

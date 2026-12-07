@@ -310,7 +310,7 @@ func executeSnookerAction(ctx context.Context, svcCtx *svc.ServiceContext, userI
 		return &types.SnookerActionResp{Success: false, Message: "加载对局快照失败"}, nil
 	}
 	if !result.Replayed {
-		broadcastSnookerAction(fresh, view.SnookerState, input.ActionType, result.RoundEnded)
+		broadcastSnookerAction(svcCtx, fresh, view.SnookerState, input.ActionType, result.RoundEnded)
 	}
 	if result.FinishRequested {
 		broadcastFinishActionState(svcCtx, fresh, "match_finish_request")
@@ -399,7 +399,7 @@ func autoSnookerFinishRequestActionID(clientActionID string) string {
 	return clientActionID + suffix
 }
 
-func broadcastSnookerAction(match *model.Match, state model.SnookerRoundState, actionType string, roundEnded bool) {
+func broadcastSnookerAction(svcCtx *svc.ServiceContext, match *model.Match, state model.SnookerRoundState, actionType string, roundEnded bool) {
 	if ws.GlobalHub == nil || match == nil {
 		return
 	}
@@ -413,50 +413,47 @@ func broadcastSnookerAction(match *model.Match, state model.SnookerRoundState, a
 			currentRound++
 		}
 	}
-	ws.GlobalHub.BroadcastToMatch(match.Id, &ws.Message{
-		Type: messageType,
-		Data: ws.ScoreUpdateData{
-			MatchId:                       match.Id,
-			ServerRevision:                match.SyncRevision,
-			MyScore:                       match.MyScore,
-			OpponentScore:                 match.OpponentScore,
-			Player1Score:                  match.MyScore,
-			Player2Score:                  match.OpponentScore,
-			CurrentFramePlayer1Score:      match.CurrentFrameMyScore,
-			CurrentFramePlayer2Score:      match.CurrentFrameOpponentScore,
-			CurrentFrameStarted:           match.CurrentFrameStarted,
-			CurrentRound:                  currentRound,
-			TotalRounds:                   match.MyScore + match.OpponentScore,
-			RoundNumber:                   state.RoundNo,
-			RoundPlayer1Score:             state.Player1Score,
-			RoundPlayer2Score:             state.Player2Score,
-			Winner:                        state.FrameWinner,
-			ActionType:                    actionType,
-			Actor:                         fmt.Sprintf("player%d", actor),
-			RedBallCount:                  state.RedBallCount,
-			SnookerClearanceStarted:       state.ClearanceStarted,
-			SnookerClearedColors:          state.ClearedColors,
-			SnookerExpectedClearanceScore: state.ExpectedClearanceScore,
-			SnookerClearanceCompleted:     state.ClearanceCompleted,
-			SnookerRulesVersion:           match.SnookerRulesVersion,
-			BestOfFrames:                  match.BestOfFrames,
-			SnookerFormat:                 match.SnookerFormat,
-			SnookerTargetWins:             match.SnookerTargetWins,
-			StartingActor:                 match.StartingActor,
-			SnookerPhase:                  state.Phase,
-			SnookerBallOn:                 state.BallOn,
-			SnookerStriker:                state.Striker,
-			SnookerVisitNo:                state.VisitNo,
-			SnookerCurrentBreak:           state.CurrentBreak,
-			SnookerRedsRemaining:          state.RedsRemaining,
-			SnookerFreeBallAvailable:      state.FreeBallAvailable,
-			SnookerCueBallInHand:          state.CueBallInHand,
-			SnookerMissWarningActive:      state.MissWarningActive,
-			SnookerRespottedBlackPending:  state.Phase == model.SnookerPhaseRespottedBlackPending,
-			SnookerPendingConcessionActor: state.PendingConcessionActor,
-			SnookerPendingConcessionScope: state.PendingConcessionScope,
-			SnookerFrameEndReason:         state.FrameEndReason,
-			Status:                        match.Status,
-		},
+	broadcastMatchScoreUpdate(svcCtx, match, messageType, ws.ScoreUpdateData{
+		MatchId:                       match.Id,
+		ServerRevision:                match.SyncRevision,
+		MyScore:                       match.MyScore,
+		OpponentScore:                 match.OpponentScore,
+		Player1Score:                  match.MyScore,
+		Player2Score:                  match.OpponentScore,
+		CurrentFramePlayer1Score:      match.CurrentFrameMyScore,
+		CurrentFramePlayer2Score:      match.CurrentFrameOpponentScore,
+		CurrentFrameStarted:           match.CurrentFrameStarted,
+		CurrentRound:                  currentRound,
+		TotalRounds:                   match.MyScore + match.OpponentScore,
+		RoundNumber:                   state.RoundNo,
+		RoundPlayer1Score:             state.Player1Score,
+		RoundPlayer2Score:             state.Player2Score,
+		Winner:                        state.FrameWinner,
+		ActionType:                    actionType,
+		Actor:                         fmt.Sprintf("player%d", actor),
+		RedBallCount:                  state.RedBallCount,
+		SnookerClearanceStarted:       state.ClearanceStarted,
+		SnookerClearedColors:          state.ClearedColors,
+		SnookerExpectedClearanceScore: state.ExpectedClearanceScore,
+		SnookerClearanceCompleted:     state.ClearanceCompleted,
+		SnookerRulesVersion:           match.SnookerRulesVersion,
+		BestOfFrames:                  match.BestOfFrames,
+		SnookerFormat:                 match.SnookerFormat,
+		SnookerTargetWins:             match.SnookerTargetWins,
+		StartingActor:                 match.StartingActor,
+		SnookerPhase:                  state.Phase,
+		SnookerBallOn:                 state.BallOn,
+		SnookerStriker:                state.Striker,
+		SnookerVisitNo:                state.VisitNo,
+		SnookerCurrentBreak:           state.CurrentBreak,
+		SnookerRedsRemaining:          state.RedsRemaining,
+		SnookerFreeBallAvailable:      state.FreeBallAvailable,
+		SnookerCueBallInHand:          state.CueBallInHand,
+		SnookerMissWarningActive:      state.MissWarningActive,
+		SnookerRespottedBlackPending:  state.Phase == model.SnookerPhaseRespottedBlackPending,
+		SnookerPendingConcessionActor: state.PendingConcessionActor,
+		SnookerPendingConcessionScope: state.PendingConcessionScope,
+		SnookerFrameEndReason:         state.FrameEndReason,
+		Status:                        match.Status,
 	})
 }

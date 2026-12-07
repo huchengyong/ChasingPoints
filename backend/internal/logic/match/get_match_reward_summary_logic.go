@@ -3,6 +3,7 @@ package match
 import (
 	"context"
 
+	logicx "chasing_points/internal/logic"
 	achievementx "chasing_points/internal/logic/achievement"
 	"chasing_points/internal/model"
 	"chasing_points/internal/svc"
@@ -109,7 +110,7 @@ func (l *GetMatchRewardSummaryLogic) GetMatchRewardSummary(req *types.GetMatchRe
 			Icon:            achievement.Icon,
 		}
 		if unlock.UnlockedAt != nil {
-			item.UnlockedAt = unlock.UnlockedAt.Format("2006-01-02 15:04:05")
+			item.UnlockedAt = logicx.FormatUTC8TimePtr(unlock.UnlockedAt)
 		}
 		if title, ok := titleByAchievementId[achievement.Id]; ok {
 			item.RewardTitleId = title.Id

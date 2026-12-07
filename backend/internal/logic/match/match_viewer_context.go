@@ -81,6 +81,10 @@ func resolveMatchViewerCapabilities(match *model.Match, userId int64) matchViewe
 		capabilities.CanFinish = false
 		capabilities.CanRequestFinish = false
 	}
+	if isNineBallMatch(match) && match.FinishState != model.FinishStatePendingConfirmation && !nineBallNormalFinishEligible(match) {
+		capabilities.CanFinish = false
+		capabilities.CanRequestFinish = false
+	}
 
 	return capabilities
 }

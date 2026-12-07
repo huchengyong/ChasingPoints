@@ -3,6 +3,7 @@ package match
 import (
 	"context"
 
+	logicx "chasing_points/internal/logic"
 	"chasing_points/internal/model"
 	"chasing_points/internal/svc"
 	"chasing_points/internal/types"
@@ -78,7 +79,7 @@ func (l *GetMatchListLogic) GetMatchList(req *types.MatchListReq) (resp *types.M
 			MyScore:        match.MyScore,
 			OpponentScore:  match.OpponentScore,
 			Result:         match.Result,
-			MatchTime:      match.MatchTime.Format("2006-01-02T15:04:05+08:00"),
+			MatchTime:      logicx.FormatUTC8RFC3339(match.MatchTime),
 		})
 	}
 
@@ -120,7 +121,7 @@ func (l *GetMatchListLogic) getLegacyMatchList(userID int64, req *types.MatchLis
 			MyScore:        match.MyScore,
 			OpponentScore:  match.OpponentScore,
 			Result:         result,
-			MatchTime:      match.MatchTime.Format("2006-01-02T15:04:05+08:00"),
+			MatchTime:      logicx.FormatUTC8RFC3339(match.MatchTime),
 		})
 	}
 	return &types.MatchListResp{Success: true, Total: total, List: list}, nil

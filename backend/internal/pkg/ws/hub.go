@@ -108,8 +108,11 @@ type ScoreUpdateData struct {
 	SnookerRespottedBlackPending  bool   `json:"snooker_respotted_black_pending,omitempty"`
 	SnookerPendingConcessionActor int    `json:"snooker_pending_concession_actor,omitempty"`
 	SnookerPendingConcessionScope string `json:"snooker_pending_concession_scope,omitempty"`
-	SnookerFrameEndReason         string `json:"snooker_frame_end_reason,omitempty"`
-	Status                        int    `json:"status"`
+	SnookerFrameEndReason         string                 `json:"snooker_frame_end_reason,omitempty"`
+	LastAction                    *types.MatchLastAction `json:"last_action"`
+	CanFinish                     *bool                  `json:"can_finish,omitempty"`
+	CanRequestFinish              *bool                  `json:"can_request_finish,omitempty"`
+	Status                        int                    `json:"status"`
 }
 
 type MatchSyncRound struct {
@@ -284,6 +287,9 @@ func (h *Hub) Run() {
 				if len(message.ViewerMessages) > 0 {
 					for client := range room {
 						payload, ok := message.ViewerMessages[client.UserId]
+						if !ok {
+							payload, ok = message.ViewerMessages[0]
+						}
 						if !ok {
 							continue
 						}
@@ -578,7 +584,7 @@ func buildMatchSyncDataForViewer(match *model.Match, userId int64, completedRoun
 	refereeJoinedAt := ""
 	refereeDurationSeconds := int64(0)
 	if match.RefereeJoinedAt != nil {
-		refereeJoinedAt = match.RefereeJoinedAt.Format("2006-01-02T15:04:05+08:00")
+		refereeJoinedAt = match.RefereeJoinedAt.In(time.FixedZone("UTC+8", 8*60*60)).Format("2006-01-02T15:04:05+08:00")
 		end := time.Now()
 		if match.EndTime != nil {
 			end = *match.EndTime
@@ -713,6 +719,9 @@ func resolveMatchSyncCapabilities(match *model.Match, userId int64) (string, boo
 		if model.IsFlexiblePoolMatch(match) && !pending && !poolNormalFinishEligibleForSync(match) {
 			canFinish = false
 		}
+		if match.GameType == 2 && !pending && !nineBallNormalFinishEligibleForSync(match) {
+			canFinish = false
+		}
 		return viewerRole, refereeBound, refereeUserId, true, true, canFinish, false, false, false, false
 	}
 	mode := model.NormalizeMatchMode(match.MatchMode)
@@ -739,7 +748,15 @@ func resolveMatchSyncCapabilities(match *model.Match, userId int64) (string, boo
 		canFinish = false
 		canRequestFinish = false
 	}
+	if match.GameType == 2 && !pending && !nineBallNormalFinishEligibleForSync(match) {
+		canFinish = false
+		canRequestFinish = false
+	}
 	return viewerRole, refereeBound, refereeUserId, canScore, canUndo, canFinish, canRequestFinish, canConfirmFinish, canDisputeFinish, canWithdrawFinish
+}
+
+func nineBallNormalFinishEligibleForSync(match *model.Match) bool {
+	return match != nil && match.GameType == 2 && match.Status == 1 && match.MyScore+match.OpponentScore >= 1
 }
 
 // poolNormalFinishEligibleForSync 与 logic/match 的 poolNormalFinishEligible 保持一致；
@@ -817,6 +834,8 @@ func buildMatchSyncLastAction(svcCtx *svc.ServiceContext, match *model.Match, us
 		description = fmt.Sprintf("%s撤回结束请求", actorName)
 	case "finish_expired":
 		description = "结束请求已过期，对局恢复进行中"
+	case "finish_timeout":
+		description = "确认超时，对局自动结束"
 	case model.MatchActionTypeSnookerStroke:
 		if event, err := model.DecodeSnookerEvent(action.ExtraData); err == nil {
 			switch event.Outcome {
@@ -905,7 +924,7 @@ func (c *Client) sendMatchSync() {
 		Type: "sync",
 		Data: func() MatchSyncData {
 			data := buildMatchSyncDataForViewer(match, c.UserId, roundCount, snookerState, rounds)
-			actionCount, _ := c.SvcCtx.MatchModel.CountActionsWithTx(nil, match.Id)
+			actionCount, _ := c.SvcCtx.MatchModel.CountActiveActionsWithTx(nil, match.Id)
 			data.CanChangeSnookerFormat = match.GameType == 1 && match.SnookerRulesVersion == model.SnookerRulesVersionWPBSA &&
 				match.UserId == c.UserId && match.Status == 1 && model.NormalizeFinishState(match.FinishState) == model.FinishStateNone &&
 				match.RefereeUserId == nil && roundCount == 0 && actionCount == 0

@@ -1,6 +1,7 @@
 package match
 
 import (
+	logicx "chasing_points/internal/logic"
 	"chasing_points/internal/model"
 	"chasing_points/internal/svc"
 	"chasing_points/internal/types"
@@ -55,7 +56,7 @@ func loadMatchWriteState(svcCtx *svc.ServiceContext, userId int64, match *model.
 		}
 	}
 	if match.RefereeJoinedAt != nil {
-		state.Snapshot.RefereeJoinedAt = match.RefereeJoinedAt.Format("2006-01-02T15:04:05+08:00")
+		state.Snapshot.RefereeJoinedAt = logicx.FormatUTC8RFC3339Ptr(match.RefereeJoinedAt)
 	}
 
 	return state, nil

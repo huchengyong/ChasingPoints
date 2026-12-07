@@ -186,6 +186,7 @@ func TestRatingV2LiveSettlementMatchesReplay(t *testing.T) {
 		{player1: 2, player2: 1, gameType: 3, result: 1, format: model.MatchFormatFree, rounds: []int{1, 1, 2, 1}, at: day + 4*time.Hour},
 		{player1: 1, player2: 2, gameType: 3, result: 2, format: model.MatchFormatRaceTo, target: 5, rounds: []int{2, 2, 1, 2, 2, 2}, at: day + 5*time.Hour},
 		{player1: 1, player2: 2, gameType: 3, result: 1, format: model.MatchFormatRaceTo, target: 5, rounds: []int{1, 1, 1, 1, 1}, at: day + 6*time.Hour},
+		{player1: 2, player2: 1, gameType: 3, result: 1, format: model.MatchFormatRaceTo, target: 5, rounds: []int{1, 1, 1, 1, 1}, at: day + 6*time.Hour + 30*time.Minute},
 		// 定级中的 3 号连胜抢 9，触发每日封顶；对手 4、5 号是新用户。
 		{player1: 3, player2: 4, gameType: 3, result: 1, format: model.MatchFormatRaceTo, target: 9, rounds: []int{1, 1, 1, 1, 1, 1, 1, 1, 1}, at: day + 7*time.Hour},
 		{player1: 5, player2: 3, gameType: 3, result: 2, format: model.MatchFormatRaceTo, target: 9, rounds: []int{2, 2, 2, 2, 2, 2, 2, 2, 2}, at: day + 8*time.Hour},

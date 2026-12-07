@@ -3,6 +3,7 @@ package match
 import (
 	"time"
 
+	logicx "chasing_points/internal/logic"
 	"chasing_points/internal/model"
 	"chasing_points/internal/svc"
 	"chasing_points/internal/types"
@@ -97,7 +98,7 @@ func buildCurrentMatchInfoWithKnownUser(svcCtx *svc.ServiceContext, userId int64
 	}
 
 	if match.RefereeJoinedAt != nil {
-		refereeJoinedAt = match.RefereeJoinedAt.Format("2006-01-02T15:04:05+08:00")
+		refereeJoinedAt = logicx.FormatUTC8RFC3339Ptr(match.RefereeJoinedAt)
 	}
 
 	if capabilities.ViewerRole != matchViewerRoleReferee && !isPlayer1 {
@@ -199,7 +200,7 @@ func buildCurrentMatchInfoWithKnownUser(svcCtx *svc.ServiceContext, userId int64
 		SnookerPendingConcessionScope: snookerState.PendingConcessionScope,
 		SnookerFrameEndReason:         snookerState.FrameEndReason,
 		ServerRevision:                match.SyncRevision,
-		MatchTime:                     match.MatchTime.Format("2006-01-02T15:04:05+08:00"),
+		MatchTime:                     logicx.FormatUTC8RFC3339(match.MatchTime),
 		DurationSeconds:               durationSeconds,
 	}
 }

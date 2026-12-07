@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	logicx "chasing_points/internal/logic"
 	"chasing_points/internal/model"
 	"chasing_points/internal/svc"
 	"chasing_points/internal/types"
@@ -72,13 +73,13 @@ func (l *GetRefereeHistoryLogic) GetRefereeHistory(req *types.RefereeHistoryReq)
 
 		refereeJoinedAt := ""
 		if m.RefereeJoinedAt != nil {
-			refereeJoinedAt = m.RefereeJoinedAt.Format("2006-01-02T15:04:05+08:00")
+			refereeJoinedAt = logicx.FormatUTC8RFC3339Ptr(m.RefereeJoinedAt)
 		}
 		endTime := ""
 		if m.EndTime != nil {
-			endTime = m.EndTime.Format("2006-01-02T15:04:05+08:00")
+			endTime = logicx.FormatUTC8RFC3339Ptr(m.EndTime)
 		} else if m.Status == 3 {
-			endTime = m.UpdatedAt.Format("2006-01-02T15:04:05+08:00")
+			endTime = logicx.FormatUTC8RFC3339(m.UpdatedAt)
 		}
 
 		statusText := "已完成"
