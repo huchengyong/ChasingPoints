@@ -16,6 +16,7 @@ struct FinishConfirmInput: Equatable {
     var canWithdrawFinish: Bool = false
     var canConfirmFinish: Bool = false
     var canDisputeFinish: Bool = false
+    var viewerRole: String = ""
 }
 
 struct FinishConfirmView: Equatable {
@@ -73,12 +74,21 @@ enum FinishCountdown {
         let left = max(0, input.secondsLeft)
         let other = input.opponentName.isEmpty ? "对方" : input.opponentName
         let score = "\(input.myScore) : \(input.opponentScore)"
-        let role = input.isRequester
-            ? "requester"
-            : (input.canConfirmFinish || input.canDisputeFinish) ? "responder" : "observer"
-        // 本地倒计时归零，或服务端已不再提供任何操作：只等服务端按冻结比分结束。
+        let isExplicitObserver = input.viewerRole == "spectator" || input.viewerRole == "referee"
+        let role: String
+        if isExplicitObserver {
+            role = "observer"
+        } else if input.isRequester {
+            role = "requester"
+        } else if input.canConfirmFinish || input.canDisputeFinish {
+            role = "responder"
+        } else {
+            role = "observer"
+        }
+        // 本地倒计时归零，或参赛双方已不再提供任何操作：只等服务端按冻结比分结束。
+        // 观赛/裁判视角本身无结束确认按钮，在倒计时归零前展示观赛倒计时提示。
         let finishing = left <= 0
-            || !(input.canWithdrawFinish || input.canConfirmFinish || input.canDisputeFinish)
+            || (!isExplicitObserver && !(input.canWithdrawFinish || input.canConfirmFinish || input.canDisputeFinish))
 
         if finishing {
             return FinishConfirmView(

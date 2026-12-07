@@ -36,7 +36,10 @@ struct LiveMatchView: View {
         .toolbar(.hidden, for: .tabBar)
         .task {
             model.setSettlementHandlers(
-                onMatchSettled: { activity.markDirty() },
+                onMatchSettled: {
+                    activity.markDirty()
+                    activity.bumpUserDataRevision()
+                },
                 onRankInvalidated: { activity.bumpUserDataRevision() }
             )
             UIApplication.shared.isIdleTimerDisabled = true
@@ -71,6 +74,8 @@ struct LiveMatchView: View {
                 switch destination {
                 case .result(let matchId):
                     navigator.open(.matchReport(matchId: matchId))
+                case .publicDetail(let matchId):
+                    navigator.open(.publicMatchDetail(matchId: matchId))
                 case .matchHistory:
                     navigator.open(.matchHistory)
                 }
@@ -288,9 +293,11 @@ struct LiveMatchView: View {
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(palette.textPrimary)
                         .lineLimit(1)
-                    Text("胜率 \(String(info.winRate))%")
-                        .font(.system(size: 11))
-                        .foregroundStyle(palette.textMuted)
+                    if !model.isSpectator {
+                        Text("胜率 \(String(info.winRate))%")
+                            .font(.system(size: 11))
+                            .foregroundStyle(palette.textMuted)
+                    }
                     if model.gameType == 1 {
                         Text("单杆 \(String(info.maxScore))")
                             .font(.system(size: 11))

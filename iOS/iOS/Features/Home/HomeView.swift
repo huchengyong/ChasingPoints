@@ -11,6 +11,8 @@ struct HomeView: View {
     @Environment(\.dismiss) private var dismiss
     @StateObject private var model: HomeModel
     @State private var greetingHour = Calendar.current.component(.hour, from: Date())
+    @State private var isVisible = false
+    @State private var appearToken = 0
 
     init(session: SessionStore, model: HomeModel? = nil) {
         _model = StateObject(wrappedValue: model ?? HomeModel(session: session))
@@ -89,9 +91,10 @@ struct HomeView: View {
         .background(palette.page.ignoresSafeArea())
         .navigationTitle("追分")
         .navigationBarTitleDisplayMode(.large)
-        .task {
+        .task(id: appearToken) {
+            guard appearToken > 0 else { return }
             async let activityLoad: Void = activity.refreshIfNeeded()
-            async let homeLoad: Void = model.onAppear()
+            async let homeLoad: Void = model.onAppear(userDataRevision: activity.userDataRevision)
             _ = await (activityLoad, homeLoad)
         }
         .refreshable {
@@ -102,12 +105,20 @@ struct HomeView: View {
         }
         .onAppear {
             greetingHour = Calendar.current.component(.hour, from: Date())
+            isVisible = true
+            appearToken += 1
+        }
+        .onDisappear {
+            isVisible = false
         }
         .onChange(of: session.identity) { _, _ in
             Task {
                 await model.onIdentityChanged()
                 await activity.refreshIfNeeded()
             }
+        }
+        .onChange(of: activity.userDataRevision) { _, revision in
+            Task { await model.handleUserDataRevisionChanged(revision, isVisible: isVisible) }
         }
     }
 

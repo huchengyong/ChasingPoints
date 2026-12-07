@@ -12,6 +12,10 @@ final class MatchQRCodeModel: ObservableObject {
     }
 
     @Published private(set) var phase: Phase = .loading
+    @Published private(set) var qrcodeData = ""
+
+    /// 从二维码链接中提取的 12 位匹配码，方便对方无法扫码时手动输入。
+    var inviteCode: String? { MatchScan.extractInviteCode(from: qrcodeData) }
 
     private let session: SessionStore
     private var requestToken = 0
@@ -26,6 +30,7 @@ final class MatchQRCodeModel: ObservableObject {
         let token = requestToken
         let requestOwner = session.identity
         phase = .loading
+        qrcodeData = ""
 
         do {
             let code = try await ProfileAPI(session: session).matchQRCode()
@@ -34,9 +39,11 @@ final class MatchQRCodeModel: ObservableObject {
                 phase = .failed
                 return
             }
+            qrcodeData = code.qrcodeData
             phase = .ready(image)
         } catch {
             guard token == requestToken, session.identity == requestOwner else { return }
+            qrcodeData = ""
             phase = .failed
         }
     }
@@ -44,6 +51,7 @@ final class MatchQRCodeModel: ObservableObject {
     /// 关闭弹层：作废在途结果并清掉已生成的二维码。
     func reset() {
         requestToken += 1
+        qrcodeData = ""
         phase = .loading
     }
 }
@@ -58,7 +66,7 @@ struct MatchQRCodeSheet: View {
 
     var body: some View {
         MatchQRCodeContent(model: model) { close() }
-            .presentationDetents([.medium])
+            .presentationDetents([.fraction(0.72), .large])
             .task { await model.load() }
             .onDisappear { model.reset() }
     }
@@ -74,8 +82,14 @@ struct MatchQRCodeContent: View {
     let onClose: () -> Void
 
     @Environment(\.colorScheme) private var colorScheme
+    @State private var copied = false
 
     private var palette: AppPalette { AppTheme.palette(for: colorScheme) }
+    private var copyableCode: String? {
+        if let inviteCode = model.inviteCode, !inviteCode.isEmpty { return inviteCode }
+        let raw = model.qrcodeData.trimmingCharacters(in: .whitespacesAndNewlines)
+        return raw.isEmpty ? nil : raw
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -84,7 +98,7 @@ struct MatchQRCodeContent: View {
                     Text("出示我的匹配二维码")
                         .font(.system(size: 16, weight: .bold))
                         .foregroundStyle(palette.textPrimary)
-                    Text("请让对手使用发起对局扫码入口识别")
+                    Text("请让对手使用发起对局扫码或输入匹配码识别")
                         .font(.system(size: 12))
                         .foregroundStyle(palette.textSecondary)
                 }
@@ -141,6 +155,46 @@ struct MatchQRCodeContent: View {
             .frame(minHeight: 240)
             .padding(.vertical, 14)
 
+            if case .ready = model.phase, let copyableCode {
+                HStack(spacing: 10) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(model.inviteCode != nil ? "匹配码" : "二维码内容")
+                            .font(.system(size: 11))
+                            .foregroundStyle(palette.textMuted)
+                        Text(copyableCode)
+                            .font(.system(size: 15, weight: .bold, design: .monospaced))
+                            .foregroundStyle(palette.textPrimary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                            .accessibilityIdentifier("match_qr_invite_code")
+                    }
+                    Spacer(minLength: 8)
+                    Button {
+                        UIPasteboard.general.string = copyableCode
+                        copied = true
+                    } label: {
+                        Text(copied ? "已复制" : "复制匹配码")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(copied ? palette.success : palette.brandStrong)
+                            .padding(.horizontal, 12)
+                            .frame(height: 32)
+                            .background(
+                                (copied ? palette.success.opacity(0.14) : palette.brandTint),
+                                in: Capsule()
+                            )
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("复制匹配码")
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
+                .background(palette.subtle, in: RoundedRectangle(cornerRadius: 12))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 12).stroke(palette.border, lineWidth: 1)
+                }
+                .padding(.bottom, 12)
+            }
+
             Button(action: onClose) {
                 Text("关闭")
                     .font(.system(size: 13, weight: .semibold))
@@ -153,5 +207,8 @@ struct MatchQRCodeContent: View {
         }
         .padding(16)
         .background(palette.card)
+        .onChange(of: model.qrcodeData) { _, _ in
+            copied = false
+        }
     }
 }

@@ -79,4 +79,35 @@ final class MatchRoleViewTests: XCTestCase {
             lastAction: lastAction
         ))
     }
+
+    func testResolvePlayingViewerUiShowsSpectatorHintsWithoutFakeRefereeCopy() {
+        let plain = MatchRoleView.resolvePlayingViewerUi(PlayingViewerUiInput(
+            viewerRole: "spectator",
+            canScore: false,
+            canUndo: false,
+            canFinish: false
+        ))
+        XCTAssertEqual(plain.leftIdentity, "选手1")
+        XCTAssertEqual(plain.rightIdentity, "选手2")
+        XCTAssertEqual(plain.roleLabel, "观赛视角")
+        XCTAssertEqual(plain.readonlyHint, "比分将随现场实时同步")
+
+        let withReferee = MatchRoleView.resolvePlayingViewerUi(PlayingViewerUiInput(
+            viewerRole: "spectator",
+            canScore: false,
+            canUndo: false,
+            canFinish: false,
+            refereeName: "助教丙"
+        ))
+        XCTAssertEqual(withReferee.readonlyHint, "本场由助教丙负责记分")
+
+        let pending = MatchRoleView.resolvePlayingViewerUi(PlayingViewerUiInput(
+            viewerRole: "spectator",
+            canScore: false,
+            canUndo: false,
+            canFinish: false,
+            finishState: "pending_confirmation"
+        ))
+        XCTAssertEqual(pending.readonlyHint, "选手正在确认结束对局")
+    }
 }

@@ -45,6 +45,7 @@ final class HomeModel: ObservableObject {
     private var eventLoadedAt: Date?
     private var liveLoadedAt: Date?
     private var nearbyAttemptAt: Date?
+    private var observedUserDataRevision: Int?
 
     init(
         session: SessionStore,
@@ -62,14 +63,26 @@ final class HomeModel: ObservableObject {
     // MARK: - 生命周期
 
     /// 页面出现：按新鲜度重读公开数据；失败过的区块也在这里重试。
-    func onAppear() async {
+    /// 若用户数据版本前进（对局结算或实时更新），作废 60 秒榜单与进行中列表缓存并立即重读。
+    func onAppear(userDataRevision: Int? = nil) async {
         syncIdentity()
+        applyUserDataRevisionIfNeeded(userDataRevision)
         async let leaderboard: Void = loadLeaderboard(force: false)
         async let event: Void = loadEventNews(force: false)
         async let live: Void = loadLiveMatches(force: false)
         async let nearby: Void = loadNearby(force: false)
         async let reward: Void = loadFavoriteVenueReward()
         _ = await (leaderboard, event, live, nearby, reward)
+    }
+
+    /// 实时推送或对局结算推进用户数据版本：先作废榜单与进行中列表缓存，页面可见时立即重读。
+    func handleUserDataRevisionChanged(_ revision: Int, isVisible: Bool) async {
+        guard applyUserDataRevisionIfNeeded(revision), isVisible else { return }
+        syncIdentity()
+        async let leaderboard: Void = loadLeaderboard(force: true)
+        async let live: Void = loadLiveMatches(force: true)
+        async let reward: Void = loadFavoriteVenueReward()
+        _ = await (leaderboard, live, reward)
     }
 
     /// 下拉刷新：全部强制重读。
@@ -90,6 +103,7 @@ final class HomeModel: ObservableObject {
     func onIdentityChanged() async {
         guard session.identity != owner else { return }
         owner = session.identity
+        observedUserDataRevision = nil
         leaderboardToken += 1
         leaderboardPhase = .idle
         leaderboardTopThree = []
@@ -157,6 +171,20 @@ final class HomeModel: ObservableObject {
 
     private func syncIdentity() {
         owner = session.identity
+    }
+
+    @discardableResult
+    private func applyUserDataRevisionIfNeeded(_ revision: Int?) -> Bool {
+        guard let revision else { return false }
+        guard let previous = observedUserDataRevision else {
+            observedUserDataRevision = revision
+            return false
+        }
+        guard revision != previous else { return false }
+        observedUserDataRevision = revision
+        leaderboardLoadedAt = nil
+        liveLoadedAt = nil
+        return true
     }
 
     private func loadLeaderboard(force: Bool) async {

@@ -38,6 +38,26 @@ final class ResourceLoader<Value>: ObservableObject {
     private var isStale = false
     /// 最近一次成功采纳结果的时刻，供按时间判断新鲜度使用。
     private var lastLoadedAt: Date?
+    /// 同步感知调用方任务取消，避免 SwiftUI `.task` 取消后立即重启时撞上尚未回落 `.idle` 的 `.loading` 窗口。
+    private var activeFirstLoadFlag: CancellationFlag?
+    private var activeRefreshFlag: CancellationFlag?
+
+    private final class CancellationFlag: @unchecked Sendable {
+        private let lock = NSLock()
+        private var cancelled = false
+
+        var isCancelled: Bool {
+            lock.lock()
+            defer { lock.unlock() }
+            return cancelled
+        }
+
+        func markCancelled() {
+            lock.lock()
+            cancelled = true
+            lock.unlock()
+        }
+    }
 
     init(
         session: SessionStore,
@@ -78,6 +98,8 @@ final class ResourceLoader<Value>: ObservableObject {
         failure = nil
         isStale = false
         lastLoadedAt = nil
+        activeFirstLoadFlag = nil
+        activeRefreshFlag = nil
     }
 
     /// 传 `maxAge` 时，已加载的数据超过该时长也会以刷新方式重读（旧数据保留到新结果返回）。
@@ -86,6 +108,9 @@ final class ResourceLoader<Value>: ObservableObject {
         guard canRequest else { return }
         switch phase {
         case .idle:
+            await fetch(isFirstLoad: true)
+        case .loading:
+            guard activeFirstLoadFlag?.isCancelled == true else { return }
             await fetch(isFirstLoad: true)
         case .loaded:
             guard isStale || isExpired(maxAge: maxAge) else { return }
@@ -97,7 +122,7 @@ final class ResourceLoader<Value>: ObservableObject {
 
     func refresh() async {
         syncIdentity()
-        guard canRequest, !isRefreshing else { return }
+        guard canRequest, (!isRefreshing || activeRefreshFlag?.isCancelled == true) else { return }
         if case .loaded = phase {
             await fetch(isFirstLoad: false)
         } else {
@@ -135,16 +160,24 @@ final class ResourceLoader<Value>: ObservableObject {
         let token = requestToken
         let requestOwner = session.identity
 
+        let cancellationFlag = CancellationFlag()
         if isFirstLoad {
             phase = .loading
+            activeFirstLoadFlag = cancellationFlag
         } else {
             isRefreshing = true
+            activeRefreshFlag = cancellationFlag
         }
         failure = nil
 
         do {
-            let value = try await load()
+            let value = try await withTaskCancellationHandler {
+                try await load()
+            } onCancel: {
+                cancellationFlag.markCancelled()
+            }
             guard token == requestToken, session.identity == requestOwner else { return }
+            if isFirstLoad { activeFirstLoadFlag = nil } else { activeRefreshFlag = nil }
             phase = .loaded(value)
             isRefreshing = false
             refreshError = nil
@@ -154,6 +187,7 @@ final class ResourceLoader<Value>: ObservableObject {
             isStale = false
         } catch {
             guard token == requestToken, session.identity == requestOwner else { return }
+            if isFirstLoad { activeFirstLoadFlag = nil } else { activeRefreshFlag = nil }
             isRefreshing = false
             // 页面离开导致的取消不是失败：首次加载回到可重新加载的状态，下次出现时再读。
             if isCancellation(error) {

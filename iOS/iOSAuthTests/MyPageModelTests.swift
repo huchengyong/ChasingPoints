@@ -71,6 +71,39 @@ final class MyPageModelTests: XCTestCase {
         XCTAssertEqual(server.requestCount("/api/rank/infos"), 2)
     }
 
+    func testUserDataRevisionAdvanceInvalidatesFreshnessCacheForOnAppearAndLiveUpdate() async {
+        let server = MockHTTPServer()
+        let session = await makeSignedInSession(server)
+        stubHomepage(server)
+        var now = ProfileFixtures.time("2026-07-20T12:00:00+08:00")
+        let model = makeModel(session, now: { now })
+
+        await model.onAppear(userDataRevision: 0)
+        XCTAssertEqual(server.requestCount("/api/user/overview"), 1)
+        XCTAssertEqual(server.requestCount("/api/rank/infos"), 1)
+
+        // 10 秒内版本未变，不重复请求。
+        now = now.addingTimeInterval(10)
+        await model.onAppear(userDataRevision: 0)
+        XCTAssertEqual(server.requestCount("/api/user/overview"), 1)
+        XCTAssertEqual(server.requestCount("/api/rank/infos"), 1)
+
+        // 离屏时版本前进：仅作废缓存不立即发请求，下次出现即使仍在 60 秒内也立即重读。
+        await model.handleUserDataRevisionChanged(1, isVisible: false)
+        XCTAssertEqual(server.requestCount("/api/user/overview"), 1)
+        XCTAssertEqual(server.requestCount("/api/rank/infos"), 1)
+
+        now = now.addingTimeInterval(5)
+        await model.onAppear(userDataRevision: 1)
+        XCTAssertEqual(server.requestCount("/api/user/overview"), 2)
+        XCTAssertEqual(server.requestCount("/api/rank/infos"), 2)
+
+        // 在屏时收到实时更新推进版本：立即重读，不等待 60 秒。
+        await model.handleUserDataRevisionChanged(2, isVisible: true)
+        XCTAssertEqual(server.requestCount("/api/user/overview"), 3)
+        XCTAssertEqual(server.requestCount("/api/rank/infos"), 3)
+    }
+
     // MARK: - 生涯数据状态
 
     func testCareerStateIsLoadingWhileOverviewIsInFlight() async {

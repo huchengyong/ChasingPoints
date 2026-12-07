@@ -56,10 +56,10 @@ private struct ApplicationRootView: View {
             .task { await dependencies.session.restore() }
             .onAppear {
                 dependencies.realtime.startNetworkMonitoring()
-                dependencies.realtime.setForeground(scenePhase == .active)
+                dependencies.realtime.setForeground(scenePhase != .background)
             }
             .onChange(of: scenePhase) { _, phase in
-                dependencies.realtime.setForeground(phase == .active)
+                dependencies.realtime.setForeground(phase != .background)
             }
             .onChange(of: dependencies.session.identity) { _, _ in
                 dependencies.activity.syncIdentity()

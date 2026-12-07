@@ -43,7 +43,7 @@ struct ScanConfirmView: View {
         .onChange(of: model.liveMatchId) { _, matchId in
             guard let matchId else { return }
             model.consumeNavigation()
-            navigator.open(.liveMatch(matchId: matchId))
+            navigator.replaceTop(with: .liveMatch(matchId: matchId))
         }
         .onChange(of: model.toastMessage) { _, message in
             guard let message else { return }
@@ -335,7 +335,7 @@ struct ScanConfirmView: View {
         case .mismatch:
             toast.show("请扫描指定对手的匹配码")
         case .spectate(let matchId):
-            navigator.open(.liveMatch(matchId: matchId))
+            navigator.replaceTop(with: .liveMatch(matchId: matchId))
         case .busy, .cancelled, .stale:
             break
         }

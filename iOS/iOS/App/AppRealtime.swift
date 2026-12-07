@@ -33,6 +33,9 @@ final class AppRealtime: ObservableObject {
         realtime.on(WSMessageType.rankInfoUpdated) { [weak self] message in
             self?.handleRankInfoUpdated(message)
         }
+        realtime.on(WSMessageType.matchStart) { [weak self] message in
+            self?.handleMatchStart(message)
+        }
     }
 
     /// 身份出现 → 连接；身份消失或变化 → 断开后按新身份重连。
@@ -128,6 +131,12 @@ final class AppRealtime: ObservableObject {
         }
         activity.bumpUserDataRevision()
         activity.markDirty()
+    }
+
+    private func handleMatchStart(_ message: RealtimeMessage) {
+        guard session.identity != nil else { return }
+        activity.markDirty()
+        Task { await activity.refreshIfDirty() }
     }
 
     private func decode<T: Decodable>(_ type: T.Type, _ data: Data?) -> T? {

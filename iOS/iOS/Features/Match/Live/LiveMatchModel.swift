@@ -219,35 +219,23 @@ final class LiveMatchModel: ObservableObject {
     }
 
     var viewerUi: PlayingViewerUi {
-        if isSpectator {
-            return PlayingViewerUi(
-                leftIdentity: "选手1",
-                rightIdentity: "选手2",
-                subtitleSuffix: "左选手1右选手2",
-                roleLabel: "观赛视角",
-                showActionPanel: false,
-                showUndoButton: false,
-                showFinishButton: false,
-                readonlyHint: ""
-            )
-        }
-        return MatchRoleView.resolvePlayingViewerUi(PlayingViewerUiInput(
+        MatchRoleView.resolvePlayingViewerUi(PlayingViewerUiInput(
             viewerRole: viewerRole,
-            canScore: canScore,
-            canUndo: canUndo,
-            canFinish: canFinish,
+            canScore: isSpectator ? false : canScore,
+            canUndo: isSpectator ? false : canUndo,
+            canFinish: isSpectator ? false : canFinish,
             refereeName: refereeName,
-            canRequestFinish: canRequestFinish,
-            canConfirmFinish: canConfirmFinish,
-            canDisputeFinish: canDisputeFinish,
-            canWithdrawFinish: canWithdrawFinish,
+            canRequestFinish: isSpectator ? false : canRequestFinish,
+            canConfirmFinish: isSpectator ? false : canConfirmFinish,
+            canDisputeFinish: isSpectator ? false : canDisputeFinish,
+            canWithdrawFinish: isSpectator ? false : canWithdrawFinish,
             finishState: finishState,
             lastAction: lastAction
         ))
     }
 
     var gameSubtitle: String {
-        LiveMatchText.gameSubtitle(gameType: gameType, isSnookerV2: isSnookerV2, isReferee: isReferee)
+        LiveMatchText.gameSubtitle(gameType: gameType, isSnookerV2: isSnookerV2, isReferee: isReferee, isSpectator: isSpectator)
     }
 
     var scoreboardSubtitle: String { "\(gameSubtitle) · \(viewerUi.subtitleSuffix)" }
@@ -268,12 +256,16 @@ final class LiveMatchModel: ObservableObject {
             readonlyHint: viewerUi.readonlyHint,
             gameType: gameType,
             isSnookerV2: isSnookerV2,
-            isReferee: isReferee
+            isReferee: isReferee,
+            isSpectator: isSpectator
         )
     }
 
     var readonlyTitle: String { isSpectator ? "当前为只读观赛" : "当前为只读" }
-    var readonlyDescription: String { viewerUi.readonlyHint.isEmpty ? "请等待裁判完成记分操作" : viewerUi.readonlyHint }
+    var readonlyDescription: String {
+        if !viewerUi.readonlyHint.isEmpty { return viewerUi.readonlyHint }
+        return isSpectator ? "比分将随现场实时同步" : "请等待裁判完成记分操作"
+    }
 
     var matchFormatLabel: String { PoolMatchFormat.label(matchFormat, targetWins: targetWins) }
     var matchFormatHint: String { PoolMatchFormat.hint(matchFormat, targetWins: targetWins) }
@@ -478,7 +470,8 @@ final class LiveMatchModel: ObservableObject {
             opponentScore: opponentScore,
             canWithdrawFinish: canWithdrawFinish,
             canConfirmFinish: canConfirmFinish,
-            canDisputeFinish: canDisputeFinish
+            canDisputeFinish: canDisputeFinish,
+            viewerRole: viewerRole
         ))
     }
 
@@ -537,7 +530,17 @@ final class LiveMatchModel: ObservableObject {
             }
             applyDetail(match, isPublic: isPublic)
 
-            if shouldCheckCurrentMatch {
+            if isSpectator {
+                if match.status == 2 {
+                    navigateToResultOnce()
+                    return
+                }
+                if match.status == 3 {
+                    toast("该对局已取消")
+                    leaveForHistory()
+                    return
+                }
+            } else if shouldCheckCurrentMatch {
                 let current = try? await api.current()
                 guard token == loadToken, session.identity == identity else { return }
                 let currentMatchId: Int64? = current?.success == true
@@ -632,6 +635,8 @@ final class LiveMatchModel: ObservableObject {
             status = value
         }
         updateRevision(snapshot.serverRevision)
+        // 完整详情以服务端最新状态为准，避免重新加载后残留已被撤销的最近操作。
+        lastAction = snapshot.lastAction
         applyViewerCapabilities(snapshot)
         applyScores(snapshot)
         applyFrameScores(snapshot)
@@ -714,8 +719,8 @@ final class LiveMatchModel: ObservableObject {
             settleTask?.cancel()
             settleTask = nil
         }
-        if let value = snapshot.lastAction {
-            lastAction = value
+        if snapshot.$lastAction.isPresent {
+            lastAction = snapshot.lastAction
         }
         if let value = snapshot.canChangeMatchFormat {
             canChangeMatchFormat = value
@@ -985,6 +990,9 @@ final class LiveMatchModel: ObservableObject {
     private func handleScoreUpdate(_ snapshot: LiveMatchSnapshot) {
         guard shouldApplyIncomingRevision(snapshot.serverRevision) else { return }
         applySnapshot(snapshot)
+        if !snapshot.$lastAction.isPresent {
+            lastAction = nil
+        }
         // 推送顶层的 my_score / opponent_score 恒为选手1视角，按 player1/player2 还原当前视角。
         applyServerScores(
             snapshot.player1Score ?? snapshot.myScore ?? 0,
@@ -995,6 +1003,9 @@ final class LiveMatchModel: ObservableObject {
     private func handleRoundEnd(_ snapshot: LiveMatchSnapshot) {
         guard shouldApplyIncomingRevision(snapshot.serverRevision) else { return }
         applySnapshot(snapshot)
+        if !snapshot.$lastAction.isPresent {
+            lastAction = nil
+        }
         applyServerScores(
             snapshot.player1Score ?? snapshot.myScore ?? 0,
             snapshot.player2Score ?? snapshot.opponentScore ?? 0
@@ -1043,7 +1054,12 @@ final class LiveMatchModel: ObservableObject {
         isSyncing = false
         if snapshot.status == 2 {
             invalidateRankAfterSettlement(snapshot)
+            onMatchSettled()
             navigateToResultOnce()
+        } else if snapshot.status == 3 {
+            onMatchSettled()
+            toast("该对局已取消")
+            leaveForHistory()
         }
     }
 
@@ -1051,6 +1067,11 @@ final class LiveMatchModel: ObservableObject {
         guard shouldApplyIncomingRevision(snapshot.serverRevision) else { return }
         applySnapshot(snapshot)
         invalidateRankAfterSettlement(snapshot)
+        if snapshot.status == 2 {
+            onMatchSettled()
+            navigateToResultOnce()
+            return
+        }
         toast(finishState == "pending_confirmation" ? "对局等待结束确认" : "对局结束状态已更新")
     }
 
@@ -1072,10 +1093,22 @@ final class LiveMatchModel: ObservableObject {
         let token = loadToken
         let identity = session.identity
         do {
-            let detail = try await api.detail(matchId: matchId)
+            let detail = isSpectator
+                ? try await api.publicDetail(matchId: matchId)
+                : try await api.detail(matchId: matchId)
             guard token == loadToken, session.identity == identity, let match = detail.match else { return }
-            applyDetail(match)
-            if MatchNavigation.shouldLeavePlayingPage(
+            applyDetail(match, isPublic: isSpectator)
+            if isSpectator {
+                if match.status == 2 {
+                    navigateToResultOnce()
+                    return
+                }
+                if match.status == 3 {
+                    toast("该对局已取消")
+                    leaveForHistory()
+                    return
+                }
+            } else if MatchNavigation.shouldLeavePlayingPage(
                 pageMatchId: matchId,
                 detailStatus: match.status,
                 currentMatchId: nil
@@ -1086,7 +1119,11 @@ final class LiveMatchModel: ObservableObject {
             if channel.isConnected {
                 await channel.requestLiveSync()
             }
-            toast(canScore ? "你已接管本场记分" : (viewerUi.readonlyHint.isEmpty ? "本场已切换裁判记分" : viewerUi.readonlyHint))
+            if !isSpectator {
+                toast(canScore ? "你已接管本场记分" : (viewerUi.readonlyHint.isEmpty ? "本场已切换裁判记分" : viewerUi.readonlyHint))
+            } else if refereeBound {
+                toast(viewerUi.readonlyHint.isEmpty ? "本场已切换裁判记分" : viewerUi.readonlyHint)
+            }
         } catch {
             // 角色变化的刷新失败保留当前视图，等待下一次同步修正。
         }
@@ -1143,6 +1180,16 @@ final class LiveMatchModel: ObservableObject {
             return response
         } catch {
             guard session.identity == identity else { return nil }
+            // 后端在 revision 冲突等业务拒绝响应里附带最新 snapshot，APIClient 对 success=false 会抛 APIError，需解码回写避免死锁。
+            if let apiError = error as? APIError,
+               let failureResponse = apiError.decodeBody(LiveMatchWriteResponse.self) {
+                applyWriteResponse(failureResponse)
+                invalidateRankAfterSettlement(failureResponse)
+                if failureResponse.snapshot?.status == 2 {
+                    onMatchSettled()
+                    navigateToResultOnce()
+                }
+            }
             toast(Self.writeFailureMessage(error, businessFallback: businessFailureMessage, networkFallback: failureMessage))
             return nil
         }
@@ -1998,6 +2045,11 @@ final class LiveMatchModel: ObservableObject {
             applyFinishActionResponse(response, successMessage: request.success)
         } catch {
             guard session.identity == identity else { return }
+            if let apiError = error as? APIError,
+               let failureResponse = apiError.decodeBody(LiveMatchWriteResponse.self) {
+                applyFinishActionResponse(failureResponse, successMessage: request.success)
+                return
+            }
             toast(Self.failureMessage(error, fallback: request.failure))
         }
     }
@@ -2476,14 +2528,18 @@ final class LiveMatchModel: ObservableObject {
     private func navigateToResultOnce() {
         guard !isLeaving else { return }
         guard MatchNavigation.consumeResultNavigationGuard(&hasNavigatedToResult) else { return }
-        destination = .result(matchId)
+        destination = isSpectator ? .publicDetail(matchId) : .result(matchId)
     }
 
     private func leaveForHistory() {
         guard !isLeaving else { return }
         isLeaving = true
         channel.closeLive()
-        destination = .matchHistory
+        if isSpectator {
+            shouldDismiss = true
+        } else {
+            destination = .matchHistory
+        }
     }
 
     func consumeDestination() {

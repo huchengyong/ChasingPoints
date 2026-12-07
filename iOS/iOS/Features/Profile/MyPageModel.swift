@@ -28,6 +28,7 @@ final class MyPageModel: ObservableObject {
     private let now: () -> Date
     private var cancellables: Set<AnyCancellable> = []
     private var rankPreferenceOwnerId: Int64 = 0
+    private var observedUserDataRevision: Int?
 
     init(session: SessionStore, defaults: UserDefaults = .standard, now: @escaping () -> Date = Date.init) {
         self.session = session
@@ -56,12 +57,21 @@ final class MyPageModel: ObservableObject {
     }
 
     /// 页面出现：同步常用球种偏好；已登录时按新鲜度读取概览与段位。
-    func onAppear() async {
+    /// 若用户数据版本前进（如刚结束对局或收到实时更新），作废 60 秒缓存立即重读。
+    func onAppear(userDataRevision: Int? = nil) async {
         syncRankGamePreference()
+        applyUserDataRevisionIfNeeded(userDataRevision)
         guard session.identity != nil else {
             resetForGuest()
             return
         }
+        await loadHomepage()
+    }
+
+    /// 实时推送或对局结算推进用户数据版本：先作废缓存，页面可见时立即重读。
+    func handleUserDataRevisionChanged(_ revision: Int, isVisible: Bool) async {
+        guard applyUserDataRevisionIfNeeded(revision), isVisible else { return }
+        guard session.identity != nil else { return }
         await loadHomepage()
     }
 
@@ -83,6 +93,7 @@ final class MyPageModel: ObservableObject {
         ranks.syncIdentity()
         selectedRankGameType = 0
         floatRewardVisible = false
+        observedUserDataRevision = nil
         syncRankGamePreference()
         guard session.identity != nil else { return }
         await loadHomepage()
@@ -197,6 +208,21 @@ final class MyPageModel: ObservableObject {
         ranks.syncIdentity()
         selectedRankGameType = 0
         floatRewardVisible = false
+        observedUserDataRevision = nil
+    }
+
+    @discardableResult
+    private func applyUserDataRevisionIfNeeded(_ revision: Int?) -> Bool {
+        guard let revision else { return false }
+        guard let previous = observedUserDataRevision else {
+            observedUserDataRevision = revision
+            return false
+        }
+        guard revision != previous else { return false }
+        observedUserDataRevision = revision
+        overview.invalidate()
+        ranks.invalidate()
+        return true
     }
 
     /// 设置页或开局弹窗改了常用球种、或换了账号时，段位卡回到新的常用球种。

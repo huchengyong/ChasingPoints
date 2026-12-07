@@ -195,8 +195,7 @@ private struct MatchResultContent: View {
         FinishCountdown.resolveMethodText(MatchResultPage.makeFinishInput(report))
     }
     private var scoreView: ChasingScoreView? {
-        guard report.gameType == 2 else { return nil }
-        return ChasingScore.resolveView(report.scoreBreakdown, swap: report.isPlayer1 == false, neutral: isReferee)
+        MatchResultPage.chasingScoreView(for: report)
     }
     private var rankingRights: RankingRightsSummary {
         MemberRankingRights.summary(match: report)
@@ -219,9 +218,11 @@ private struct MatchResultContent: View {
             }
             if config.showPersonalInsights {
                 insightSection
-                if let scoreView {
-                    ChasingScoreCard(view: scoreView, showEvents: false)
-                }
+            }
+            if let scoreView {
+                ChasingScoreCard(view: scoreView, showEvents: false)
+            }
+            if config.showPersonalInsights {
                 statsSection
             }
         }
@@ -259,11 +260,14 @@ private struct MatchResultContent: View {
     }
 
     private var scoreSummaryText: String {
-        if isReferee { return report.gameType == 2 ? "本场最终比分" : "本场最终局数" }
-        if isDraw { return report.gameType == 2 ? "双方比分持平" : "双方局数持平" }
-        return isWin
-            ? "领先 \(String(scoreGap)) \(unit)收下对局"
-            : "落后 \(String(scoreGap)) \(unit)结束对局"
+        MatchResultPage.scoreSummaryText(
+            isReferee: isReferee,
+            outcome: outcome,
+            gameType: report.gameType,
+            myScore: report.myScore,
+            opponentScore: report.opponentScore,
+            isMatchConcession: report.isMatchConcession
+        )
     }
 
     private var heroCard: some View {

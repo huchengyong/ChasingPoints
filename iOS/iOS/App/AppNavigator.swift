@@ -55,6 +55,17 @@ final class AppNavigator: ObservableObject {
         paths[selectedTab] = path
     }
 
+    /// 替换当前选中 Tab 栈顶页面（栈为空时直接压入），避免中转页残留在返回栈中。
+    func replaceTop(with route: AppRoute) {
+        guard selectedTab != .scan else { return }
+        var path = paths[selectedTab] ?? NavigationPath()
+        if !path.isEmpty {
+            path.removeLast()
+        }
+        path.append(route)
+        paths[selectedTab] = path
+    }
+
     /// 切到指定 Tab 并回到根页面后打开页面（用于跨 Tab 跳转）。
     func open(_ route: AppRoute, in tab: MainTab) {
         guard tab != .scan else { return }

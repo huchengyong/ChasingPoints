@@ -136,4 +136,45 @@ final class MatchScanTests: XCTestCase {
         let missing = await MatchScan.resolvePayload(rawValue: "https://www.zhuifen.cn/go/?j=Ab3dEf6hIj9k")
         XCTAssertEqual(missing, .error(message: "匹配二维码服务暂不可用"))
     }
+
+    func testBareInviteShortCodeResolvesAndExtractsCleanly() async {
+        let code = "Ab3dEf6hIj9k"
+        XCTAssertEqual(MatchScan.parsePayload("  \(code)\n"), .resolveInviteCode(inviteCode: code))
+        XCTAssertEqual(MatchScan.extractInviteCode(from: "https://www.zhuifen.cn/go/?j=\(code)"), code)
+        XCTAssertEqual(MatchScan.extractInviteCode(from: code), code)
+        XCTAssertNil(MatchScan.extractInviteCode(from: "https://www.zhuifen.cn/go/?m=12"))
+        XCTAssertNil(MatchScan.extractInviteCode(from: "short"))
+
+        let result = await MatchScan.resolvePayload(
+            rawValue: code,
+            resolveMatchInviteCode: { received in
+                XCTAssertEqual(received, code)
+                return MatchInviteResolveResponse(
+                    success: true,
+                    message: nil,
+                    inviteToken: "header.payload",
+                    preview: MatchInvitePreviewInfo(
+                        opponentId: 12,
+                        opponentName: "手动码对手",
+                        opponentAvatar: "b.png"
+                    )
+                )
+            }
+        )
+        XCTAssertEqual(
+            result,
+            .startMatch(
+                inviteToken: "header.payload",
+                opponent: MatchScanOpponent(id: 12, nickname: "手动码对手", avatar: "b.png")
+            )
+        )
+
+        let expired = await MatchScan.resolvePayload(
+            rawValue: code,
+            resolveMatchInviteCode: { _ in
+                throw APIError(message: "匹配二维码已失效，请让对方刷新二维码", kind: .business)
+            }
+        )
+        XCTAssertEqual(expired, .error(message: "匹配二维码已失效，请让对方刷新二维码"))
+    }
 }

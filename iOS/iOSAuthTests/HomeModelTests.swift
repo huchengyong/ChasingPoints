@@ -128,6 +128,37 @@ final class HomeModelTests: XCTestCase {
         XCTAssertEqual(server.requestCount(HomeFixtures.matchesPath), 2)
     }
 
+    func testUserDataRevisionAdvanceRefreshesLeaderboardAndLiveMatchesWithinFreshness() async {
+        let server = MockHTTPServer()
+        stubAll(server)
+        let home = await makeHome(server, signedIn: true)
+
+        await home.model.onAppear(userDataRevision: 0)
+        XCTAssertEqual(server.requestCount(HomeFixtures.leaderboardPath), 1)
+        XCTAssertEqual(server.requestCount(HomeFixtures.matchesPath), 1)
+
+        // 15 秒内版本未变，沿用缓存。
+        now = now.addingTimeInterval(15)
+        await home.model.onAppear(userDataRevision: 0)
+        XCTAssertEqual(server.requestCount(HomeFixtures.leaderboardPath), 1)
+        XCTAssertEqual(server.requestCount(HomeFixtures.matchesPath), 1)
+
+        // 离屏时结算对局推进版本：作废缓存但不立即请求；返回首页时立即重读榜单与进行中列表。
+        await home.model.handleUserDataRevisionChanged(1, isVisible: false)
+        XCTAssertEqual(server.requestCount(HomeFixtures.leaderboardPath), 1)
+        XCTAssertEqual(server.requestCount(HomeFixtures.matchesPath), 1)
+
+        now = now.addingTimeInterval(5)
+        await home.model.onAppear(userDataRevision: 1)
+        XCTAssertEqual(server.requestCount(HomeFixtures.leaderboardPath), 2)
+        XCTAssertEqual(server.requestCount(HomeFixtures.matchesPath), 2)
+
+        // 在屏时版本前进：立即重读榜单与进行中列表。
+        await home.model.handleUserDataRevisionChanged(2, isVisible: true)
+        XCTAssertEqual(server.requestCount(HomeFixtures.leaderboardPath), 3)
+        XCTAssertEqual(server.requestCount(HomeFixtures.matchesPath), 3)
+    }
+
     func testPullRefreshForcesEverySection() async {
         let server = MockHTTPServer()
         stubAll(server)

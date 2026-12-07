@@ -29,6 +29,40 @@ enum MatchResultPage {
         return MatchOutcome(myScore: myScore, opponentScore: opponentScore)
     }
 
+    /// 九球追分「得分构成」卡片对选手与裁判均可见（裁判视角采用中立文案，不受个人亮点开关隐藏）。
+    static func chasingScoreView(for report: MatchReport) -> ChasingScoreView? {
+        guard report.gameType == 2 else { return nil }
+        return ChasingScore.resolveView(
+            report.scoreBreakdown,
+            swap: report.isPlayer1 == false,
+            neutral: report.isRefereeView
+        )
+    }
+
+    /// 赛果页比分下方摘要；整场认输按认输事件说明，避免局分方向与胜负相反时出现误导文案。
+    static func scoreSummaryText(
+        isReferee: Bool,
+        outcome: MatchOutcome,
+        gameType: Int,
+        myScore: Int,
+        opponentScore: Int,
+        isMatchConcession: Bool
+    ) -> String {
+        if isReferee { return gameType == 2 ? "本场最终比分" : "本场最终局数" }
+        if outcome == .draw { return gameType == 2 ? "双方比分持平" : "双方局数持平" }
+        if isMatchConcession {
+            return outcome == .win ? "对手整场认输，本场获胜" : "整场认输，本场告负"
+        }
+        let gap = abs(myScore - opponentScore)
+        let unit = MatchFormatting.scoreUnit(gameType)
+        if outcome == .win {
+            guard myScore > opponentScore, gap > 0 else { return "本场获胜" }
+            return "领先 \(String(gap)) \(unit)收下对局"
+        }
+        guard myScore < opponentScore, gap > 0 else { return "本场告负" }
+        return "落后 \(String(gap)) \(unit)结束对局"
+    }
+
     /// 荣誉墙只支持四个球种，缺失或不支持时回落到中式八球。
     static func honorWallGameType(_ gameType: Int?) -> Int {
         guard let gameType, GameTypeCatalog.isSupported(gameType) else { return 3 }

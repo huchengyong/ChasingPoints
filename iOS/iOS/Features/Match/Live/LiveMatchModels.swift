@@ -11,6 +11,7 @@ enum LiveMatchEntry: Equatable {
 /// 页面需要跳转到的目的地；`back` 由视图直接 dismiss。
 enum LiveMatchDestination: Equatable {
     case result(Int64)
+    case publicDetail(Int64)
     case matchHistory
 }
 
@@ -55,6 +56,40 @@ struct LiveMatchPlayerInfo: Equatable {
     var maxScore = 0
 }
 
+/// 区分 JSON 中缺省字段与显式 `null`（如撤销回空时服务端返回 `"last_action": null`）。
+@propertyWrapper
+struct ExplicitNullable<Value: Decodable & Equatable>: Decodable, Equatable {
+    var wrappedValue: Value?
+    var isPresent: Bool
+    var projectedValue: ExplicitNullable<Value> { self }
+
+    init(wrappedValue: Value? = nil, isPresent: Bool = false) {
+        self.wrappedValue = wrappedValue
+        self.isPresent = isPresent
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        isPresent = true
+        wrappedValue = container.decodeNil() ? nil : try container.decode(Value.self)
+    }
+}
+
+extension KeyedDecodingContainer {
+    func decode<T: Decodable & Equatable>(
+        _ type: ExplicitNullable<T>.Type,
+        forKey key: Key
+    ) throws -> ExplicitNullable<T> {
+        guard contains(key) else {
+            return ExplicitNullable(wrappedValue: nil, isPresent: false)
+        }
+        if try decodeNil(forKey: key) {
+            return ExplicitNullable(wrappedValue: nil, isPresent: true)
+        }
+        return ExplicitNullable(wrappedValue: try decode(T.self, forKey: key), isPresent: true)
+    }
+}
+
 /// `GET /api/match/current`、`GET /api/match/detail`、`GET /api/public/match/detail`、
 /// `MatchSyncData`、`MatchSyncSnapshot` 与各写接口 `snapshot` 的并集。
 /// 三种入口和下一轮的斯诺克 / 九球追分都会读取它，所以一次性解全；缺省字段一律可选。
@@ -89,7 +124,7 @@ struct LiveMatchSnapshot: Decodable, Equatable {
     var finishRequestedBy: Int64?
     var finishRequestExpiresAt: String?
     var finishRequestRemainingSeconds: Int?
-    var lastAction: MatchLastAction?
+    @ExplicitNullable var lastAction: MatchLastAction?
     var myScore: Int?
     var opponentScore: Int?
     var player1Score: Int?
@@ -241,9 +276,12 @@ enum LiveMatchText {
         }
     }
 
-    static func gameSubtitle(gameType: Int, isSnookerV2: Bool, isReferee: Bool) -> String {
+    static func gameSubtitle(gameType: Int, isSnookerV2: Bool, isReferee: Bool, isSpectator: Bool = false) -> String {
         if gameType == 1, isSnookerV2 {
             return "后端权威维护击球方、目标球与上手"
+        }
+        if isSpectator {
+            return gameType == 1 ? "上方为整场 frame，下方同步当前局得分" : "实时同步选手1与选手2比分"
         }
         if isReferee {
             switch gameType {
@@ -268,8 +306,11 @@ enum LiveMatchText {
         return "第 \(String(currentRound)) 局"
     }
 
-    static func actionPanelDescription(canScore: Bool, readonlyHint: String, gameType: Int, isSnookerV2: Bool, isReferee: Bool) -> String {
-        if !canScore { return readonlyHint.isEmpty ? "当前由裁判负责记分" : readonlyHint }
+    static func actionPanelDescription(canScore: Bool, readonlyHint: String, gameType: Int, isSnookerV2: Bool, isReferee: Bool, isSpectator: Bool = false) -> String {
+        if !canScore {
+            if !readonlyHint.isEmpty { return readonlyHint }
+            return isSpectator ? "比分将随现场实时同步" : "当前由裁判负责记分"
+        }
         if gameType == 1, isSnookerV2 { return "按当前击球方和目标球记录一次真实击球结果" }
         if isReferee {
             switch gameType {
@@ -281,7 +322,7 @@ enum LiveMatchText {
         }
         switch gameType {
         case 1: return "对手每进一个球，都在下方点击对应的球进行记分"
-        case 2: return "左列记到我方，右列记到对手"
+        case 2: return "对手普胜/大小金记到对手，对手犯规记到我方"
         case 3, 4: return "以下按钮都会判给对手本局胜"
         default: return "请确认分数归属后再点击"
         }
