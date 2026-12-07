@@ -10,6 +10,12 @@ struct VenueCreateResult: Equatable {
     let message: String
 }
 
+struct VenueReverseRegion: Decodable, Equatable {
+    let province: String
+    let city: String
+    let district: String
+}
+
 /// 球馆模块的请求门面。公开读取走 optionalAuthRequest，写入走 authorizedPost。
 @MainActor
 struct VenueAPI {
@@ -67,6 +73,14 @@ struct VenueAPI {
     func create(_ payload: VenueSubmitPayload) async throws -> VenueCreateResult {
         let response: VenueCreateResponse = try await session.authorizedPost("/api/venue/create", body: payload)
         return VenueCreateResult(venueId: response.venueId, message: response.message)
+    }
+
+    func reverseRegion(_ coordinate: Coordinate) async throws -> VenueReverseRegion {
+        let path = APIQuery.path("/api/venue/reverse-region", [
+            "latitude": coordinate.latitude,
+            "longitude": coordinate.longitude,
+        ])
+        return try await session.authorizedRequest(path)
     }
 
     func checkin(venueId: Int64) async throws -> String {

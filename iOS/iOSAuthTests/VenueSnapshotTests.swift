@@ -125,6 +125,75 @@ final class VenueSnapshotTests: XCTestCase {
         try await render("venue-submit-errors", session: session, view: VenueSubmitView(session: session, model: model))
     }
 
+    func testVenueLocationPickerNearbySnapshot() async throws {
+        let server = MockHTTPServer()
+        let session = makeGuestVenueSession(server)
+        let model = VenueLocationPickerModel(
+            location: StubLocationProvider(result: .failure(.unavailable))
+        )
+        model.setPreviewState(
+            nearbyItems: [
+                MapPlaceItem(
+                    id: "1",
+                    name: "星轨台球俱乐部（科苑店）",
+                    address: "广东省深圳市南山区科苑路 8 号",
+                    coordinate: Coordinate(latitude: 22.54, longitude: 113.91),
+                    distanceMeters: 45,
+                    isPinnedAddress: false
+                ),
+                MapPlaceItem(
+                    id: "2",
+                    name: "南山桌球会所",
+                    address: "广东省深圳市南山区海德三道 100 号",
+                    coordinate: Coordinate(latitude: 22.542, longitude: 113.912),
+                    distanceMeters: 320,
+                    isPinnedAddress: false
+                ),
+            ],
+            selectedItemID: "1"
+        )
+        try await render(
+            "venue-location-picker-nearby",
+            session: session,
+            view: VenueLocationPicker(model: model, showsMap: false) { _ in }
+        )
+    }
+
+    func testVenueLocationPickerSearchResultsSnapshot() async throws {
+        let server = MockHTTPServer()
+        let session = makeGuestVenueSession(server)
+        let model = VenueLocationPickerModel(
+            location: StubLocationProvider(result: .failure(.unavailable))
+        )
+        model.setPreviewState(
+            isSearchActive: true,
+            searchQuery: "星轨台球",
+            searchResults: [
+                MapPlaceItem(
+                    id: "1",
+                    name: "星轨台球俱乐部（科苑店）",
+                    address: "广东省深圳市南山区科苑路 8 号",
+                    coordinate: Coordinate(latitude: 22.54, longitude: 113.91),
+                    distanceMeters: 480,
+                    isPinnedAddress: false
+                ),
+                MapPlaceItem(
+                    id: "2",
+                    name: "星轨台球俱乐部（后海店）",
+                    address: "广东省深圳市南山区后海滨路 6 号",
+                    coordinate: Coordinate(latitude: 22.52, longitude: 113.94),
+                    distanceMeters: 2100,
+                    isPinnedAddress: false
+                ),
+            ]
+        )
+        try await render(
+            "venue-location-picker-search",
+            session: session,
+            view: VenueLocationPicker(model: model, showsMap: false) { _ in }
+        )
+    }
+
     private func render<Content: View>(
         _ name: String,
         session: SessionStore,

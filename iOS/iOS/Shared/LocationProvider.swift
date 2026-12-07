@@ -38,6 +38,21 @@ enum GCJ02 {
         return Coordinate(latitude: latitude + dLat, longitude: longitude + dLon)
     }
 
+    /// GCJ-02 → WGS-84 迭代反算（供 CLGeocoder 等预期 WGS-84 的系统接口使用）；境外坐标不转换。
+    static func inverse(_ coordinate: Coordinate) -> Coordinate {
+        guard !isOutOfChina(coordinate) else { return coordinate }
+
+        var wgs = coordinate
+        for _ in 0..<3 {
+            let gcj = transform(wgs)
+            wgs = Coordinate(
+                latitude: wgs.latitude - (gcj.latitude - coordinate.latitude),
+                longitude: wgs.longitude - (gcj.longitude - coordinate.longitude)
+            )
+        }
+        return wgs
+    }
+
     static func isOutOfChina(_ coordinate: Coordinate) -> Bool {
         !(coordinate.longitude > 73.66 && coordinate.longitude < 135.05
             && coordinate.latitude > 3.86 && coordinate.latitude < 53.55)

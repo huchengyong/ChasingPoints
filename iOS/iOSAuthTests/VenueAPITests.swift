@@ -170,4 +170,43 @@ final class VenueAPITests: XCTestCase {
         XCTAssertEqual(request.bearerToken, AuthFixtures.oldAccess)
         XCTAssertEqual(request.bodyJSON["venue_id"] as? Int, 7)
     }
+
+    func testReverseRegionSendsAuthorizedCoordinatesAndDecodesRegion() async throws {
+        let server = MockHTTPServer()
+        let session = await makeSignedInVenueSession(server)
+        server.stub("GET", "/api/venue/reverse-region", .json([
+            "success": true,
+            "province": "上海市",
+            "city": "",
+            "district": "浦东新区",
+        ]))
+
+        let region = try await VenueAPI(session: session).reverseRegion(
+            Coordinate(latitude: 31.204, longitude: 121.602)
+        )
+
+        XCTAssertEqual(region, VenueReverseRegion(province: "上海市", city: "", district: "浦东新区"))
+        let request = try XCTUnwrap(server.requests("/api/venue/reverse-region").first)
+        XCTAssertEqual(request.bearerToken, AuthFixtures.oldAccess)
+        XCTAssertEqual(request.query, ["latitude": "31.204", "longitude": "121.602"])
+    }
+
+    func testReverseRegionThrowsBusinessErrorWhenSuccessIsFalse() async {
+        let server = MockHTTPServer()
+        let session = await makeSignedInVenueSession(server)
+        server.stub("GET", "/api/venue/reverse-region", .json([
+            "success": false,
+            "message": "操作太频繁，请稍后再试",
+            "province": "",
+            "city": "",
+            "district": "",
+        ]))
+
+        do {
+            _ = try await VenueAPI(session: session).reverseRegion(Coordinate(latitude: 31.204, longitude: 121.602))
+            XCTFail("success=false 应当抛错")
+        } catch {
+            assertAPIError(error, kind: .business, message: "操作太频繁，请稍后再试")
+        }
+    }
 }

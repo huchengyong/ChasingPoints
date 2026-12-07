@@ -51,13 +51,11 @@ struct VenueSubmitView: View {
             VenueAreaPicker(model: model)
         }
         .sheet(isPresented: $isLocationPickerPresented) {
-            VenueLocationPicker(initial: model.form.location.map { Coordinate(latitude: $0.latitude, longitude: $0.longitude) }) { coordinate in
-                model.form.location = PickedLocation(
-                    latitude: coordinate.latitude,
-                    longitude: coordinate.longitude,
-                    name: "",
-                    address: ""
-                )
+            VenueLocationPicker(
+                initial: model.form.location,
+                regionHint: model.form.regionText
+            ) { picked in
+                Task { await model.applyPickedLocation(picked) }
             }
         }
     }
@@ -165,9 +163,11 @@ struct VenueSubmitView: View {
             .buttonStyle(.plain)
             .disabled(model.isSubmitting || (model.isLoadingAreas && !model.isAreaReady))
 
-            Text("选择省、市、区后，审核和定位都会更准确。")
+            Text(model.isResolvingLocationRegion
+                ? "正在根据选点识别地区..."
+                : "选择省、市、区后，审核和定位都会更准确。")
                 .font(.system(size: 11))
-                .foregroundStyle(palette.textMuted)
+                .foregroundStyle(model.isResolvingLocationRegion ? palette.brandStrong : palette.textMuted)
         }
     }
 
@@ -200,9 +200,11 @@ struct VenueSubmitView: View {
                     Button("重新选择") { isLocationPickerPresented = true }
                         .font(.system(size: 12))
                         .foregroundStyle(palette.brandStrong)
-                    Button("清除") { model.form.location = nil }
+                        .disabled(model.isSubmitting)
+                    Button("清除") { model.clearLocation() }
                         .font(.system(size: 12))
                         .foregroundStyle(palette.textMuted)
+                        .disabled(model.isSubmitting)
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 10)
@@ -225,6 +227,7 @@ struct VenueSubmitView: View {
                     .background(palette.subtle, in: RoundedRectangle(cornerRadius: 8))
                 }
                 .buttonStyle(.plain)
+                .disabled(model.isSubmitting)
             }
 
             Text("选点后位置更准确，附近球友能更快找到。")
