@@ -8,6 +8,7 @@ import {
   MATCH_REWARD_MAX_ATTEMPTS,
   MATCH_REWARD_RETRY_DELAY_MS,
   resolveMatchRewardSummary,
+  resolveMatchScoreSummaryText,
   resolveMatchViewerOutcome,
   resolveMatchViewerWin
 } from '../utils/match-result-page.js'
@@ -163,6 +164,65 @@ test('resolveMatchViewerOutcome prefers the settled result over frame scores', (
   // 旧 API 仍然只回答是否获胜。
   assert.equal(resolveMatchViewerWin({ result: 3, myScore: 2, opponentScore: 1 }), false)
   assert.match(matchResultSource, /resolveMatchViewerOutcome\(\{\s*result: matchData\.value\.result/)
+})
+
+test('resolveMatchScoreSummaryText handles match concession without inverted lead copy', () => {
+  assert.equal(
+    resolveMatchScoreSummaryText({
+      isReferee: false,
+      outcome: 'loss',
+      gameType: 1,
+      myScore: 2,
+      opponentScore: 1,
+      isMatchConcession: true
+    }),
+    '整场认输，本场告负'
+  )
+  assert.equal(
+    resolveMatchScoreSummaryText({
+      isReferee: false,
+      outcome: 'win',
+      gameType: 1,
+      myScore: 1,
+      opponentScore: 2,
+      isMatchConcession: true
+    }),
+    '对手整场认输，本场获胜'
+  )
+  assert.equal(
+    resolveMatchScoreSummaryText({
+      isReferee: false,
+      outcome: 'win',
+      gameType: 3,
+      myScore: 5,
+      opponentScore: 2,
+      isMatchConcession: false
+    }),
+    '领先 3 局收下对局'
+  )
+  assert.equal(
+    resolveMatchScoreSummaryText({
+      isReferee: false,
+      outcome: 'loss',
+      gameType: 2,
+      myScore: 10,
+      opponentScore: 16,
+      isMatchConcession: false
+    }),
+    '落后 6 分结束对局'
+  )
+  assert.equal(
+    resolveMatchScoreSummaryText({
+      isReferee: true,
+      outcome: 'win',
+      gameType: 2,
+      myScore: 16,
+      opponentScore: 13,
+      isMatchConcession: false
+    }),
+    '本场最终比分'
+  )
+  assert.match(matchResultSource, /resolveMatchScoreSummaryText\(/)
 })
 
 test('resolveMatchRewardSummary resolves achievement icons stored as static paths to the CDN', () => {

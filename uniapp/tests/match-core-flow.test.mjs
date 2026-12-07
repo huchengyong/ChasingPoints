@@ -13,8 +13,35 @@ import {
 
 test('home primary action prefers pending confirmation then ongoing match then start', () => {
   assert.equal(resolveMatchHomePrimaryAction({ currentMatch: null }).type, 'start')
+  assert.equal(resolveMatchHomePrimaryAction({ currentMatch: { id: 42, finish_state: 'none' } }).type, 'continue')
   assert.equal(resolveMatchHomePrimaryAction({ currentMatch: { status: 1, finish_state: 'none' } }).type, 'continue')
   assert.equal(resolveMatchHomePrimaryAction({ currentMatch: { status: 1, finish_state: 'pending_confirmation' } }).type, 'confirm')
+  assert.equal(resolveMatchHomePrimaryAction({ currentMatch: { id: 42, status: 2 } }).type, 'start')
+})
+
+test('ongoing match card renders CurrentMatchInfo payloads without a status field', () => {
+  const card = buildOngoingMatchCard({
+    id: 55,
+    viewer_role: 'player1',
+    game_type_name: '中式八球',
+    match_mode: 'practice',
+    finish_state: 'none',
+    player1_id: 101,
+    player1_name: 'TimesNewRoma',
+    player2_id: 202,
+    player2_name: 'PerfectIsShi',
+    my_score: 1,
+    opponent_score: 2,
+    duration_seconds: 180
+  }, { id: 101, nickname: 'TimesNewRoma' })
+  assert.ok(card)
+  assert.equal(card.id, 55)
+  assert.equal(card.statusText, '进行中')
+  assert.equal(card.actionLabel, '继续对局')
+  assert.deepEqual(card.players.map((item) => [item.name, item.score, item.isMe]), [
+    ['TimesNewRoma', 1, true],
+    ['PerfectIsShi', 2, false]
+  ])
 })
 
 test('ongoing match card keeps fixed player order and marks the viewer', () => {

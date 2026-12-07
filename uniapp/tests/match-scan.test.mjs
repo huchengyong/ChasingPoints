@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 
 import {
+  extractMatchInviteCode,
   parseMatchScanPayload,
   resolveMatchScanPayload,
   scanAndResolveMatchCode
@@ -162,4 +163,45 @@ test('a failed invite link exchange reports the server message', async () => {
     rawValue: 'https://www.zhuifen.cn/go/?j=Ab3dEf6hIj9k'
   })
   assert.deepEqual(missing, { type: 'error', message: '匹配二维码服务暂不可用' })
+})
+
+test('bare 12-character invite short codes parse, resolve, and extract cleanly for manual fallback', async () => {
+  const code = 'Ab3dEf6hIj9k'
+  assert.deepEqual(parseMatchScanPayload(`  ${code}\n`), {
+    type: 'resolve_invite_code',
+    inviteCode: code
+  })
+  assert.equal(extractMatchInviteCode(`https://www.zhuifen.cn/go/?j=${code}`), code)
+  assert.equal(extractMatchInviteCode(code), code)
+  assert.equal(extractMatchInviteCode('https://www.zhuifen.cn/go/?m=12'), '')
+  assert.equal(extractMatchInviteCode('short'), '')
+
+  const result = await resolveMatchScanPayload({
+    rawValue: code,
+    resolveMatchInviteCode: async (received) => {
+      assert.equal(received, code)
+      return {
+        success: true,
+        invite_token: 'header.payload',
+        preview: { opponent_id: 12, opponent_name: '手动码对手', opponent_avatar: 'b.png' }
+      }
+    }
+  })
+  assert.deepEqual(result, {
+    type: 'start_match',
+    inviteToken: 'header.payload',
+    opponent: { id: 12, nickname: '手动码对手', avatar: 'b.png' }
+  })
+
+  const expiredError = Object.assign(new Error('匹配二维码已失效，请让对方刷新二维码'), {
+    category: 'business'
+  })
+  const businessRejected = await resolveMatchScanPayload({
+    rawValue: code,
+    resolveMatchInviteCode: async () => { throw expiredError }
+  })
+  assert.deepEqual(businessRejected, {
+    type: 'error',
+    message: '匹配二维码已失效，请让对方刷新二维码'
+  })
 })

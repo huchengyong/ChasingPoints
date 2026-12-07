@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { SCAN_CONFIRM_ROUTE, createQuickScan } from '../utils/quick-scan.js'
+import { MANUAL_CODE_ROUTE, SCAN_CONFIRM_ROUTE, createQuickScan } from '../utils/quick-scan.js'
 
 const defer = () => {
   let resolve
@@ -21,7 +21,7 @@ const refereeResult = () => ({
   refereeJoin: { match_id: 77, join_token: 'referee-secret' }
 })
 
-const setup = ({ scan, session } = {}) => {
+const setup = ({ scan, session, resolveMatchInviteCode, previewMatchInvite } = {}) => {
   const currentSession = { isLoggedIn: true, userId: 7, authGeneration: 1, ...session }
   const calls = []
   const uniApi = {
@@ -33,7 +33,8 @@ const setup = ({ scan, session } = {}) => {
   const quickScan = createQuickScan({
     uniApi,
     getSession: () => ({ ...currentSession }),
-    previewMatchInvite: async () => ({ success: true }),
+    previewMatchInvite: previewMatchInvite || (async () => ({ success: true })),
+    resolveMatchInviteCode,
     scan: async (options) => {
       scanCalls.push(options)
       return scan ? scan(options) : startResult()
@@ -268,4 +269,44 @@ test('a resolved invite link is dropped when the identity changed or the token i
   assert.equal(quickScan.handoffResolved({ identity: { userId: 8, authGeneration: 1 }, inviteToken: 'link.token', opponent }), false)
   assert.equal(quickScan.handoffResolved({ identity, inviteToken: '', opponent }), false)
   assert.equal(quickScan.takeHandoff(identity), null)
+})
+
+test('manual match code submission resolves 12-char code and hands credential over in memory', async () => {
+  const { quickScan, calls } = setup({
+    resolveMatchInviteCode: async (code) => {
+      assert.equal(code, 'Ab3dEf6hIj9k')
+      return {
+        success: true,
+        invite_token: 'manual.token',
+        preview: { opponent_id: 9, opponent_name: '对手乙', opponent_avatar: 'a.png' }
+      }
+    }
+  })
+
+  const result = await quickScan.submitCode('Ab3dEf6hIj9k', { replace: true, silentError: true })
+
+  assert.deepEqual(result, { type: 'confirm', mode: 'start' })
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0][0], 'redirectTo')
+  assert.equal(calls[0][1].url, SCAN_CONFIRM_ROUTE)
+  assert.doesNotMatch(JSON.stringify(calls), /manual\.token|Ab3dEf6hIj9k/)
+  const handoff = quickScan.takeHandoff(identity)
+  assert.equal(handoff.inviteToken, 'manual.token')
+  assert.equal(handoff.opponent.id, 9)
+})
+
+test('openManualInput carries rematch only in memory for the same identity', () => {
+  const { quickScan, calls } = setup()
+  const rematch = { opponent_id: 9, game_type: 3, match_mode: 'ranked' }
+
+  assert.deepEqual(quickScan.openManualInput({ rematch }), { type: 'manual' })
+  assert.equal(calls[0][0], 'navigateTo')
+  assert.equal(calls[0][1].url, MANUAL_CODE_ROUTE)
+  assert.equal(quickScan.takeManualRematch({ userId: 8, authGeneration: 1 }), null)
+  assert.equal(quickScan.takeManualRematch(identity), null)
+
+  quickScan.openManualInput({ rematch, replace: true })
+  assert.equal(calls[1][0], 'redirectTo')
+  assert.deepEqual(quickScan.takeManualRematch(identity), rematch)
+  assert.equal(quickScan.takeManualRematch(identity), null)
 })

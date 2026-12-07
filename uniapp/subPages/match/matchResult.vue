@@ -285,6 +285,7 @@ import {
 	MATCH_REWARD_MAX_ATTEMPTS,
 	MATCH_REWARD_RETRY_DELAY_MS,
 	resolveMatchRewardSummary,
+	resolveMatchScoreSummaryText,
 	resolveMatchViewerOutcome
 } from '@/utils/match-result-page.js'
 
@@ -471,13 +472,14 @@ const matchTimeMetaLabel = computed(() => (matchEndTime.value ? '结束时间' :
 const scoreGapUnit = computed(() => (matchData.value.game_type === 2 ? '分' : '局'))
 const scoreGapLabel = computed(() => (matchData.value.game_type === 2 ? '分差' : '局差'))
 
-const scoreSummaryText = computed(() => {
-	if (isReferee.value) return matchData.value.game_type === 2 ? '本场最终比分' : '本场最终局数'
-	if (isDraw.value) return matchData.value.game_type === 2 ? '双方比分持平' : '双方局数持平'
-	return isWin.value
-		? `领先 ${scoreGap.value} ${scoreGapUnit.value}收下对局`
-		: `落后 ${scoreGap.value} ${scoreGapUnit.value}结束对局`
-})
+const scoreSummaryText = computed(() => resolveMatchScoreSummaryText({
+	isReferee: isReferee.value,
+	outcome: viewerOutcome.value,
+	gameType: matchData.value.game_type,
+	myScore: matchData.value.my_score,
+	opponentScore: matchData.value.opponent_score,
+	isMatchConcession: matchData.value.snooker_frame_end_reason === 'match_concession'
+}))
 
 const heroMetaItems = computed(() => [
 	{ label: '项目', value: gameTypeName.value },
@@ -612,7 +614,7 @@ const loadRewardSummary = async (attempt = 1) => {
 }
 
 const formatRankScore = (value) => {
-	if (!value) return '+0'
+	if (!value) return '0'
 	return value > 0 ? `+${value}` : `${value}`
 }
 

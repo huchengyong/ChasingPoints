@@ -10,6 +10,9 @@
 			<text class="state-text state-text--error">{{ errorMessage }}</text>
 			<button class="primary-btn" @tap="handleRescan">重新扫码</button>
 			<button class="ghost-btn" @tap="handleBack">返回</button>
+			<view class="manual-entry-link" @tap="handleManualInput">
+				<text>无法扫码？手动输入匹配码</text>
+			</view>
 		</view>
 
 		<template v-else-if="mode === 'start'">
@@ -65,6 +68,9 @@
 			<text v-if="errorMessage" class="inline-error">{{ errorMessage }}</text>
 			<button class="primary-btn" :disabled="!gameType || submitting" @tap="handleStart">{{ submitting ? '创建中...' : '开始对局' }}</button>
 			<button class="ghost-btn" :disabled="submitting" @tap="handleRescan">重新扫码</button>
+			<view class="manual-entry-link" @tap="handleManualInput">
+				<text>无法扫码？手动输入匹配码</text>
+			</view>
 		</template>
 
 		<template v-else>
@@ -103,7 +109,7 @@ import { GAME_TYPE_OPTIONS } from '@/utils/game-types.js'
 import { readDefaultGameType, saveDefaultGameType } from '@/utils/game-type-preference.js'
 import { buildPlayingRoute, resolveStartMatchGuardAction } from '@/utils/ongoing-match-guard.js'
 import { usePageTheme } from '@/utils/page-theme.js'
-import { startQuickScan, takeScanHandoff } from '@/utils/quick-scan-entry.js'
+import { openManualMatchCode, startQuickScan, takeScanHandoff } from '@/utils/quick-scan-entry.js'
 import { START_MATCH_MODE_OPTIONS, buildStartMatchPayload } from '@/utils/start-match.js'
 import { resolveAvatarUrl } from '@/utils/user-profile.js'
 
@@ -318,6 +324,11 @@ const handleJoin = async () => {
 // 替换当前页而不是再压一页；取消扫码时停留在原状态。
 const handleRescan = () => {
 	startQuickScan({ rematch, replace: true })
+}
+
+const handleManualInput = () => {
+	if (submitting.value || joining.value) return
+	openManualMatchCode({ rematch, replace: true })
 }
 
 const handleBack = () => {

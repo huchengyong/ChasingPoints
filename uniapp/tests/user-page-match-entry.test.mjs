@@ -57,11 +57,15 @@ export const setMainTabBarVisible = (visible) => globalThis.__USER_MATCH_ENTRY__
 export const renderLocalQRCode = (options) => {
   globalThis.__USER_MATCH_ENTRY__.renderedQRCodes.push(options)
 }
+export const waitForQRCodeCanvasReady = async (nextTickFn) => {
+  if (typeof nextTickFn === 'function') await nextTickFn()
+}
 `
 }
 
 // 纯逻辑工具直接复用真实实现。
 const realModules = [
+  '@/utils/entry-link.js',
   '@/utils/user-homepage.js',
   '@/utils/game-types.js',
   '@/utils/honor-wall.js',
@@ -155,6 +159,10 @@ function createUniStub({ actionSheetIndex = 0 } = {}) {
       hideLoading: record('hideLoading'),
       showToast: record('showToast'),
       showModal: record('showModal'),
+      setClipboardData: (options) => {
+        calls.push({ name: 'setClipboardData', options })
+        options.success?.()
+      },
       navigateTo: record('navigateTo'),
       switchTab: record('switchTab'),
       hideTabBar: record('hideTabBar'),
@@ -247,6 +255,26 @@ test('出示二维码时隐藏 TabBar 并本地渲染，关闭后迟到的二维
 
     assert.equal(page.renderedQRCodes.length, 1, '弹窗关闭后迟到的二维码不得渲染')
     assert.equal(page.wrapper.find('.qr-mask').exists(), false)
+  } finally {
+    await page.cleanup()
+  }
+})
+
+test('出示二维码弹窗展示 12 位匹配码并支持一键复制', async () => {
+  const uniStub = createUniStub()
+  const page = await mountPage({
+    uniStub,
+    api: {
+      getMatchQRCode: async () => ({ success: true, qrcode_data: 'https://www.zhuifen.cn/go/?j=Ab3dEf6hIj9k' })
+    }
+  })
+  try {
+    await page.wrapper.find('[aria-label="出示我的二维码"]').trigger('click')
+    await page.flushPromises()
+
+    assert.equal(page.wrapper.find('.qr-code-value').text(), 'Ab3dEf6hIj9k')
+    await page.wrapper.find('.qr-copy-btn').trigger('click')
+    assert.deepEqual(uniStub.callsOf('setClipboardData').map((item) => item.options.data), ['Ab3dEf6hIj9k'])
   } finally {
     await page.cleanup()
   }

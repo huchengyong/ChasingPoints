@@ -19,6 +19,12 @@ const quickScan = createQuickScan({
 
 export const startQuickScan = (options) => quickScan.start(options)
 
+export const submitQuickScanCode = (rawValue, options) => quickScan.submitCode(rawValue, options)
+
+export const openManualMatchCode = (options) => quickScan.openManualInput(options)
+
+export const takeManualMatchRematch = (identity) => quickScan.takeManualRematch(identity)
+
 export const takeScanHandoff = (identity) => quickScan.takeHandoff(identity)
 
 export const handoffResolvedScan = (payload) => quickScan.handoffResolved(payload)

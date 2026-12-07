@@ -17,6 +17,7 @@ $opponent-primary: #ff7b54;
 $gold: #f7c948;
 $brand: #E0AE12;
 $success: #1bb56b;
+$danger: #e5484d;
 
 .playing-container {
 	min-height: 100vh;
@@ -117,11 +118,29 @@ $success: #1bb56b;
 		color: $text-primary-light;
 	}
 
-	&.syncing {
+	&.syncing,
+	&.reconnecting {
 		.status-chip__dot {
 			background: $gold;
 			box-shadow: 0 0 0 8rpx rgba(247, 201, 72, 0.16);
 		}
+	}
+
+	&.offline {
+		.status-chip__dot {
+			background: $danger;
+			box-shadow: 0 0 0 8rpx rgba(229, 72, 77, 0.16);
+		}
+	}
+
+	&.settled {
+		.status-chip__dot {
+			background: $text-secondary-light;
+		}
+	}
+
+	&.clickable {
+		cursor: pointer;
 	}
 }
 

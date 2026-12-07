@@ -172,7 +172,7 @@ export const useActivityStore = defineStore('activity', {
         resolve = resolveRequest
       })
       let settled = false
-      const release = () => {
+      const release = ({ fallbackFetch = false } = {}) => {
         if (settled) return
         settled = true
         if (this.inFlight === request) {
@@ -180,6 +180,10 @@ export const useActivityStore = defineStore('activity', {
         }
         if (this.reservationRelease === release) {
           this.reservationRelease = null
+        }
+        if (fallbackFetch && this.matchesIdentity(expectedIdentity) && this.shouldFetch()) {
+          resolve(this.fetch(expectedIdentity, { silent: true }).catch(() => this.snapshot()))
+          return
         }
         resolve(this.snapshot())
       }

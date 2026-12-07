@@ -277,6 +277,12 @@
 					"style": {
 						"navigationBarTitleText": "追分邀请"
 					}
+				},
+				{
+					"path": "manualCode",
+					"style": {
+						"navigationBarTitleText": "输入匹配码"
+					}
 				}
 			]
 		},

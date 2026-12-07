@@ -35,7 +35,11 @@ export const matchWS = globalThis.${GLOBAL_KEY}.ws
 	'@/api/match.js': `
 const noop = async () => ({})
 export const matchScore = noop
-export const endRound = noop
+export const endRound = (payload) => (
+	typeof globalThis.${GLOBAL_KEY}.endRound === 'function'
+		? globalThis.${GLOBAL_KEY}.endRound(payload)
+		: Promise.resolve({})
+)
 export const startNextRound = noop
 export const matchFoul = noop
 export const matchUndo = noop
@@ -55,7 +59,7 @@ export const snookerStroke = (payload) => {
 	return Promise.resolve({ success: true })
 }
 `,
-	'@/utils/local-qrcode.js': 'export const renderLocalQRCode = () => {}\n',
+	'@/utils/local-qrcode.js': 'export const renderLocalQRCode = () => {}\nexport const waitForQRCodeCanvasReady = async (fn) => { if (typeof fn === "function") await fn() }\n',
 	'@/utils/page-theme.js': `
 import { ref } from 'vue'
 export const usePageTheme = () => ({ isDarkMode: ref(false) })
@@ -78,6 +82,7 @@ export default {
 }
 
 const realModules = [
+	'@/utils/match-sync-status.js',
 	'@/utils/slide-to-confirm.js',
 	'@/utils/finish-countdown.js',
 	'@/utils/match-navigation.js',
@@ -124,24 +129,48 @@ const buildMatch = (overrides = {}) => ({
 	...overrides
 })
 
-const mountPlaying = async (match, uniOverrides = {}) => {
+const mountPlaying = async (match, uniOverrides = {}, contextOverrides = {}) => {
 	const recorder = createUniRecorder({
 		getSystemInfoSync: () => ({ statusBarHeight: 20 }),
 		createSelectorQuery: () => ({ in: () => ({ select: () => ({ boundingClientRect: () => ({ exec: () => {} }) }) }) }),
 		...uniOverrides
 	})
+	const wsHandlers = new Map()
+	const wsStateListeners = new Set()
+	let currentWsState = contextOverrides.initialWsState || 'open'
 	const context = {
 		hooks: { onLoad: [], onShow: [], onHide: [] },
 		user: { userId: 1, authGeneration: 1, isLoggedIn: true, userInfo: { id: 1, nickname: '我' } },
 		detail: async () => ({ success: true, match }),
 		currentMatch: { success: true, match: { id: 7 } },
 		strokes: [],
+		endRound: contextOverrides.endRound,
+		emitWs(type, data) {
+			;(wsHandlers.get(type) || []).forEach((fn) => fn(data))
+		},
+		setWsState(nextState) {
+			currentWsState = nextState
+			wsStateListeners.forEach((fn) => fn(nextState))
+		},
 		ws: {
-			on() {},
-			off() {},
+			on(type, fn) {
+				if (!wsHandlers.has(type)) wsHandlers.set(type, [])
+				wsHandlers.get(type).push(fn)
+			},
+			off(type, fn) {
+				const list = wsHandlers.get(type)
+				if (!list) return
+				const idx = list.indexOf(fn)
+				if (idx >= 0) list.splice(idx, 1)
+			},
+			getState: () => currentWsState,
+			onStateChange(fn) {
+				wsStateListeners.add(fn)
+				return () => wsStateListeners.delete(fn)
+			},
 			connect: async () => {},
 			disconnect() {},
-			isConnected: () => true,
+			isConnected: () => currentWsState === 'open',
 			requestSync() {},
 			setTargetActive() {}
 		}
@@ -191,6 +220,213 @@ test('non-snooker matches hide the single-break stat and the snooker panel', asy
 		const content = page.wrapper.text()
 		assert.doesNotMatch(content, /单杆/)
 		assert.doesNotMatch(content, /一杆多颗红球/)
+	} finally {
+		await page.cleanup()
+	}
+})
+
+test('reaching race-to target via endRound navigates to matchResult and renders settled fallback actions', async () => {
+	const page = await mountPlaying(
+		buildMatch({ game_type: 3, match_mode: 'practice', match_format: 'race_to', target_wins: 3, my_score: 1, opponent_score: 2, snooker_rules_version: 0 }),
+		{},
+		{
+			endRound: async () => ({
+				success: true,
+				server_revision: 6,
+				snapshot: {
+					id: 7,
+					status: 2,
+					match_mode: 'practice',
+					server_revision: 6,
+					my_score: 1,
+					opponent_score: 3,
+					can_score: false,
+					can_finish: false
+				}
+			})
+		}
+	)
+	try {
+		const winButton = page.wrapper.findAll('button').find((button) => button.text().includes('对手普胜'))
+		assert.ok(winButton, 'opponent normal win button is rendered')
+		await winButton.trigger('click')
+		await page.flushPromises()
+
+		const navCalls = page.recorder.callsOf('navigateTo')
+		assert.equal(navCalls.length, 1)
+		assert.equal(navCalls[0].options.url, '/subPages/match/matchResult?match_id=7')
+		const text = page.wrapper.text()
+		assert.match(text, /查看本场战报/)
+		assert.match(text, /返回首页/)
+	} finally {
+		await page.cleanup()
+	}
+})
+
+test('match_finish_confirm push with status=2 navigates to matchResult instead of dead-ending on playing page', async () => {
+	const page = await mountPlaying(buildMatch({ game_type: 3, match_mode: 'ranked', snooker_rules_version: 0 }))
+	try {
+		page.context.emitWs('match_finish_confirm', {
+			server_revision: 8,
+			snapshot: {
+				id: 7,
+				status: 2,
+				match_mode: 'ranked',
+				server_revision: 8,
+				my_score: 2,
+				opponent_score: 1
+			}
+		})
+		await page.flushPromises()
+
+		const navCalls = page.recorder.callsOf('navigateTo')
+		assert.equal(navCalls.length, 1)
+		assert.equal(navCalls[0].options.url, '/subPages/match/matchResult?match_id=7')
+	} finally {
+		await page.cleanup()
+	}
+})
+
+test('status chip reflects live WebSocket disconnects and nine-ball chasing hint matches actual columns', async () => {
+	const page = await mountPlaying(buildMatch({ game_type: 2, snooker_rules_version: 0, my_score: 0, opponent_score: 0 }))
+	try {
+		assert.match(page.wrapper.text(), /对手普胜\/大小金记到对手，对手犯规记到我方/)
+		assert.doesNotMatch(page.wrapper.text(), /左列记到我方，右列记到对手/)
+		assert.match(page.wrapper.text(), /实时同步中/)
+
+		page.context.setWsState('closed')
+		await page.flushPromises()
+		assert.match(page.wrapper.text(), /实时同步已断开，点击重连/)
+	} finally {
+		await page.cleanup()
+	}
+})
+
+test('peer round_end push updates can_finish and readonly panel copy distinguishes player from spectator', async () => {
+	const page = await mountPlaying(buildMatch({
+		game_type: 3,
+		match_mode: 'practice',
+		match_format: 'free',
+		snooker_rules_version: 0,
+		my_score: 0,
+		opponent_score: 0,
+		can_score: true,
+		can_undo: true,
+		can_finish: false,
+		can_request_finish: false
+	}))
+	try {
+		assert.doesNotMatch(page.wrapper.text(), /结束整场对局/)
+
+		page.context.emitWs('round_end', {
+			match_id: 7,
+			server_revision: 6,
+			player1_score: 1,
+			player2_score: 0,
+			current_round: 2,
+			winner: 1,
+			actor: 'me',
+			can_finish: true,
+			can_request_finish: false,
+			can_change_match_format: false,
+			status: 1
+		})
+		await page.flushPromises()
+		assert.match(page.wrapper.text(), /结束整场对局/)
+
+		page.context.emitWs('match_finish_request', {
+			server_revision: 7,
+			snapshot: {
+				id: 7,
+				status: 1,
+				server_revision: 7,
+				viewer_role: 'player1',
+				can_score: false,
+				can_undo: false,
+				can_finish: false,
+				finish_state: 'pending_confirmation',
+				finish_requested_by: 1,
+				can_withdraw_finish: true
+			}
+		})
+		await page.flushPromises()
+		assert.match(page.wrapper.text(), /等待结束确认/)
+		assert.doesNotMatch(page.wrapper.text(), /当前为只读观赛/)
+
+		page.context.emitWs('sync', {
+			match_id: 7,
+			status: 3,
+			server_revision: 8,
+			player1_score: 1,
+			player2_score: 0
+		})
+		await page.flushPromises()
+		const toasts = page.recorder.callsOf('showToast')
+		assert.ok(toasts.some((item) => item.options?.title === '对局已取消'))
+		assert.ok(page.recorder.callsOf('switchTab').length > 0 || page.recorder.callsOf('reLaunch').length > 0)
+		await new Promise((resolve) => setTimeout(resolve, 350))
+	} finally {
+		await page.cleanup()
+	}
+})
+
+test('spectator view hides win rate, shows observer countdown, and routes finished match to public matchDetail', async () => {
+	const page = await mountPlaying(buildMatch({
+		game_type: 2,
+		match_mode: 'ranked',
+		snooker_rules_version: 0,
+		viewer_role: 'spectator',
+		referee_bound: false,
+		can_score: false,
+		can_undo: false,
+		can_finish: false,
+		can_request_finish: false,
+		my_score: 1,
+		opponent_score: 0
+	}))
+	try {
+		assert.match(page.wrapper.text(), /当前为只读观赛/)
+		assert.match(page.wrapper.text(), /比分将随现场实时同步/)
+		assert.doesNotMatch(page.wrapper.text(), /请等待裁判完成记分操作/)
+		assert.doesNotMatch(page.wrapper.text(), /胜率/)
+
+		page.context.emitWs('match_finish_request', {
+			server_revision: 6,
+			snapshot: {
+				id: 7,
+				status: 1,
+				server_revision: 6,
+				viewer_role: 'spectator',
+				player1_score: 1,
+				player2_score: 0,
+				finish_state: 'pending_confirmation',
+				finish_requested_by: 1,
+				finish_request_remaining_seconds: 25,
+				can_withdraw_finish: false,
+				can_confirm_finish: false,
+				can_dispute_finish: false
+			}
+		})
+		await page.flushPromises()
+		assert.match(page.wrapper.text(), /选手申请结束对局/)
+		assert.doesNotMatch(page.wrapper.text(), /确认期已满/)
+
+		page.context.emitWs('match_finish_confirm', {
+			server_revision: 7,
+			snapshot: {
+				id: 7,
+				status: 2,
+				match_mode: 'ranked',
+				viewer_role: 'spectator',
+				server_revision: 7,
+				player1_score: 1,
+				player2_score: 0
+			}
+		})
+		await page.flushPromises()
+		const navCalls = page.recorder.callsOf('navigateTo')
+		assert.equal(navCalls.length, 1)
+		assert.equal(navCalls[0].options.url, '/subPages/match/matchDetail?match_id=7&mode=spectate')
 	} finally {
 		await page.cleanup()
 	}

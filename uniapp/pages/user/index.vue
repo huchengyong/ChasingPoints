@@ -231,6 +231,13 @@
 						:height="240"
 					/>
 				</view>
+				<view v-if="!matchQrLoading && !matchQrFailed && matchQrCopyText" class="qr-code-bar">
+					<view class="qr-code-copy">
+						<text class="qr-code-label">{{ matchQrInviteCode ? '匹配码' : '二维码内容' }}</text>
+						<text class="qr-code-value" selectable>{{ matchQrCopyText }}</text>
+					</view>
+					<button class="qr-copy-btn" @click="copyMyMatchCode">复制匹配码</button>
+				</view>
 				<button class="qr-done" @click="closeMatchQrModal">关闭</button>
 			</view>
 		</view>
@@ -260,9 +267,10 @@ import { useFriendRequestStore } from '@/store/friendRequest.js'
 import { GAME_TYPE_TABS } from '@/utils/game-types.js'
 import { markAsRead } from '@/api/notification.js'
 import { getMatchQRCode } from '@/api/match.js'
+import { parseEntryLink } from '@/utils/entry-link.js'
 import { buildHonorWallUrl, presentLatestSeasonRollover } from '@/utils/honor-wall.js'
 import { readDefaultGameType, saveDefaultGameType } from '@/utils/game-type-preference.js'
-import { renderLocalQRCode } from '@/utils/local-qrcode.js'
+import { renderLocalQRCode, waitForQRCodeCanvasReady } from '@/utils/local-qrcode.js'
 import { resolveAvatarUrl } from '@/utils/user-profile.js'
 import {
 	getFavoriteVenueRewardPopupStorageKey,
@@ -309,6 +317,11 @@ const showMatchQrModal = ref(false)
 const matchQrLoading = ref(false)
 const matchQrFailed = ref(false)
 const matchQrContent = ref('')
+const matchQrInviteCode = computed(() => {
+	const entry = parseEntryLink(matchQrContent.value)
+	return entry.type === 'invite' ? entry.inviteCode : ''
+})
+const matchQrCopyText = computed(() => matchQrInviteCode.value || String(matchQrContent.value || '').trim())
 const favoriteVenueRewardStatus = ref(null)
 const memberStatus = ref(null)
 const floatRewardVisible = ref(false)
@@ -564,7 +577,8 @@ const loadMyMatchQRCode = async () => {
 			return
 		}
 		matchQrContent.value = res.qrcode_data
-		await nextTick()
+		await waitForQRCodeCanvasReady(nextTick)
+		if (!showMatchQrModal.value || authGeneration !== userStore.authGeneration) return
 		renderLocalQRCode({
 			canvasId: 'user-match-invite-qrcode',
 			content: matchQrContent.value,
@@ -577,6 +591,16 @@ const loadMyMatchQRCode = async () => {
 		matchQrLoading.value = false
 		matchQrFailed.value = true
 	}
+}
+
+const copyMyMatchCode = () => {
+	if (!matchQrCopyText.value) return
+	uni.setClipboardData({
+		data: matchQrCopyText.value,
+		success: () => {
+			uni.showToast({ title: '已复制匹配码', icon: 'none' })
+		}
+	})
 }
 
 const closeMatchQrModal = () => {

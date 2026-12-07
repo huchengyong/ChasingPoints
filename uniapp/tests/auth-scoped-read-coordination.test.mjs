@@ -217,6 +217,22 @@ test('activity Store releases a reserved Bootstrap waiter when the identity is c
   assert.equal(store.inFlight, null)
 })
 
+test('activity Store falls back to getCurrentMatch when cold-start Bootstrap fails while logged in', async () => {
+  const useActivityStore = loadActivityStore(successfulActivityResponse(42))
+  const store = useActivityStore()
+  const identity = { userId: 7, authGeneration: 3 }
+  const reservation = store.reserveBootstrap(identity)
+  assert.ok(reservation)
+
+  const homeFetch = store.fetch(identity)
+  reservation.release({ fallbackFetch: true })
+  const snapshot = await homeFetch
+
+  assert.equal(snapshot.currentMatch?.id, 42)
+  assert.equal(store.currentMatch?.id, 42)
+  assert.equal(store.loaded, true)
+})
+
 test('activity Store prevents an old account in-flight result from writing into the new account', async () => {
   const oldRequests = [deferred(), deferred(), deferred(), deferred(), deferred()]
   const newRequests = [deferred(), deferred(), deferred(), deferred(), deferred()]

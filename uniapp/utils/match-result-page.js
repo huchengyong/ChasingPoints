@@ -73,3 +73,30 @@ export const resolveMatchViewerOutcome = ({ result, myScore, opponentScore } = {
 }
 
 export const resolveMatchViewerWin = (payload = {}) => resolveMatchViewerOutcome(payload) === 'win'
+
+// 赛果页比分下方摘要：整场认输按认输语义展示，避免局分方向与胜负相反时出现误导文案。
+export const resolveMatchScoreSummaryText = ({
+  isReferee = false,
+  outcome = '',
+  gameType = 3,
+  myScore = 0,
+  opponentScore = 0,
+  isMatchConcession = false
+} = {}) => {
+  const isNineBall = Number(gameType) === 2
+  if (isReferee) return isNineBall ? '本场最终比分' : '本场最终局数'
+  if (outcome === 'draw') return isNineBall ? '双方比分持平' : '双方局数持平'
+  if (isMatchConcession) {
+    return outcome === 'win' ? '对手整场认输，本场获胜' : '整场认输，本场告负'
+  }
+  const mine = Number(myScore || 0)
+  const theirs = Number(opponentScore || 0)
+  const gap = Math.abs(mine - theirs)
+  const unit = isNineBall ? '分' : '局'
+  if (outcome === 'win') {
+    if (mine <= theirs || gap === 0) return '本场获胜'
+    return `领先 ${gap} ${unit}收下对局`
+  }
+  if (mine >= theirs || gap === 0) return '本场告负'
+  return `落后 ${gap} ${unit}结束对局`
+}

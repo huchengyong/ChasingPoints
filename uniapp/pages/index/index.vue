@@ -308,6 +308,13 @@
             :height="240"
           />
         </view>
+        <view v-if="!matchQrLoading && !matchQrFailed && matchQrCopyText" class="qr-code-bar">
+          <view class="qr-code-copy">
+            <text class="qr-code-label">{{ matchQrInviteCode ? '匹配码' : '二维码内容' }}</text>
+            <text class="qr-code-value" selectable>{{ matchQrCopyText }}</text>
+          </view>
+          <button class="qr-copy-btn" @tap="copyMyMatchCode">复制匹配码</button>
+        </view>
         <button class="qr-done" @tap="closeMatchQrModal">关闭</button>
       </view>
     </view>
@@ -327,7 +334,8 @@ import memberAvatar from '@/components/memberAvatar.vue'
 import { normalizeSaiXunCard } from '@/utils/saixun.js'
 import { usePageTheme } from '@/utils/page-theme.js'
 import { useMainTabBar, setMainTabBarVisible } from '@/utils/use-main-tab-bar.js'
-import { startQuickScan } from '@/utils/quick-scan-entry.js'
+import { openManualMatchCode, startQuickScan } from '@/utils/quick-scan-entry.js'
+import { parseEntryLink } from '@/utils/entry-link.js'
 import {
   buildHomeNearbyVenueParams,
   formatHomeMyRanking,
@@ -341,7 +349,7 @@ import { resolveChallengeQuickCard } from '@/utils/challenge-view.js'
 import { buildPlayingRoute } from '@/utils/ongoing-match-guard.js'
 import { buildHomeLiveMatches, shouldOpenPlayingForSpectatorMatch } from '@/utils/spectator-lobby.js'
 import { getCurrentLocation } from '@/utils/permission-helper.js'
-import { renderLocalQRCode } from '@/utils/local-qrcode.js'
+import { renderLocalQRCode, waitForQRCodeCanvasReady } from '@/utils/local-qrcode.js'
 import { resolveAvatarUrl } from '@/utils/user-profile.js'
 import {
   ASYNC_PAGE_STATUS,
@@ -386,6 +394,11 @@ const showMatchQrModal = ref(false)
 const matchQrLoading = ref(false)
 const matchQrFailed = ref(false)
 const matchQrContent = ref('')
+const matchQrInviteCode = computed(() => {
+  const entry = parseEntryLink(matchQrContent.value)
+  return entry.type === 'invite' ? entry.inviteCode : ''
+})
+const matchQrCopyText = computed(() => matchQrInviteCode.value || String(matchQrContent.value || '').trim())
 const currentMatch = computed(() => (isLoggedIn.value ? activityStore.currentMatch : null))
 const leaderboardTopThree = ref([])
 const myRanking = ref(null)
@@ -668,14 +681,14 @@ const handleContinueCurrentMatch = () => {
   if (currentMatch.value) handleContinueMatch(currentMatch.value)
 }
 
-// 三种开局方式：扫描对手二维码走统一扫码流程（先扫后选球种与类型）
+// 开局方式：扫描对手二维码走统一扫码流程（先扫后选球种与类型），并支持手动输入匹配码兜底
 const handleStartMatch = () => {
   if (!isLoggedIn.value) {
     goLogin()
     return
   }
   uni.showActionSheet({
-    itemList: ['扫描对手二维码', '出示我的二维码', '选择好友或最近对手'],
+    itemList: ['扫描对手二维码', '出示我的二维码', '选择好友或最近对手', '输入匹配码'],
     success: ({ tapIndex }) => {
       if (tapIndex === 0) {
         startQuickScan()
@@ -685,7 +698,21 @@ const handleStartMatch = () => {
         showMyMatchQRCode()
         return
       }
-      goTo('/subPages/match/opponentSelector')
+      if (tapIndex === 2) {
+        goTo('/subPages/match/opponentSelector')
+        return
+      }
+      openManualMatchCode()
+    }
+  })
+}
+
+const copyMyMatchCode = () => {
+  if (!matchQrCopyText.value) return
+  uni.setClipboardData({
+    data: matchQrCopyText.value,
+    success: () => {
+      uni.showToast({ title: '已复制匹配码', icon: 'none' })
     }
   })
 }
@@ -708,7 +735,8 @@ const loadMyMatchQRCode = async () => {
       return
     }
     matchQrContent.value = res.qrcode_data
-    await nextTick()
+    await waitForQRCodeCanvasReady(nextTick)
+    if (!showMatchQrModal.value) return
     renderLocalQRCode({
       canvasId: 'home-match-invite-qrcode',
       content: matchQrContent.value,

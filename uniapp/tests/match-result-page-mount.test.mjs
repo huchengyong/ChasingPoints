@@ -399,6 +399,51 @@ test('ranked match keeps the rank change section', async () => {
 	assert.match(text, /我的排位分/)
 })
 
+test('match result page formats zero rank change as 0 instead of +0', async () => {
+	const { text } = await mountResultPage({
+		game_type: 4,
+		match_mode: 'ranked',
+		status: 2,
+		result: 3,
+		is_player1: true,
+		my_score: 1,
+		opponent_score: 1,
+		my_rank_change: 0,
+		opponent_rank_change: 0,
+		rank_rules_version: 2
+	})
+
+	assert.doesNotMatch(text, /\+0/)
+})
+
+test('match result page avoids inverted lead/trail copy when leading snooker player concedes whole match', async () => {
+	const conceder = await mountResultPage({
+		game_type: 1,
+		match_mode: 'ranked',
+		status: 2,
+		result: 2,
+		is_player1: true,
+		my_score: 2,
+		opponent_score: 1,
+		snooker_frame_end_reason: 'match_concession'
+	})
+	assert.match(conceder.text, /整场认输，本场告负/)
+	assert.doesNotMatch(conceder.text, /落后 1 局结束对局/)
+
+	const winner = await mountResultPage({
+		game_type: 1,
+		match_mode: 'ranked',
+		status: 2,
+		result: 1,
+		is_player1: false,
+		my_score: 1,
+		opponent_score: 2,
+		snooker_frame_end_reason: 'match_concession'
+	})
+	assert.match(winner.text, /对手整场认输，本场获胜/)
+	assert.doesNotMatch(winner.text, /领先 1 局收下对局/)
+})
+
 test('match result style gives the referee hero a neutral background and a fixed avatar size', async () => {
 	const style = await readFile(join(appDir, 'subPages/match/matchResult.scss'), 'utf8')
 	assert.match(style, /&\.is-neutral\s*\{[^}]*background:\s*linear-gradient/)

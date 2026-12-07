@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 
 import {
   buildLocalQRCodePlan,
-  renderLocalQRCode
+  renderLocalQRCode,
+  waitForQRCodeCanvasReady
 } from '../utils/local-qrcode.js'
 
 test('local QR render plan keeps arbitrary match or referee payload local and bounded', () => {
@@ -70,4 +71,19 @@ test('local QR renderer draws through Uni canvas without a third-party image req
     backgroundColor: '#FFFFFF',
     foregroundColor: '#000000'
   })
+})
+
+test('waitForQRCodeCanvasReady resolves promptly and unblocks permanently pending nextTick', async () => {
+  let called = false
+  await waitForQRCodeCanvasReady(async () => {
+    called = true
+  }, 80)
+  assert.equal(called, true)
+
+  const startedAt = Date.now()
+  await waitForQRCodeCanvasReady(() => new Promise(() => {}), 25)
+  const elapsed = Date.now() - startedAt
+  assert.ok(elapsed >= 15 && elapsed < 300, `expected fallback timeout to unblock pending nextTick, got ${elapsed}ms`)
+
+  await waitForQRCodeCanvasReady(null, 25)
 })

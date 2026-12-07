@@ -365,3 +365,11 @@
 .ghost-btn[disabled] {
 	opacity: 0.55;
 }
+
+.manual-entry-link {
+	margin-top: 24rpx;
+	padding: 10rpx 0;
+	text-align: center;
+	font-size: 24rpx;
+	color: var(--sc-brand-strong);
+}
