@@ -379,4 +379,274 @@ final class HomeModelTests: XCTestCase {
         XCTAssertEqual(home.model.leaderboardTopThree.map(\.rank), [2], "旧身份的迟到响应必须丢弃")
         XCTAssertNil(home.model.myRanking, "退出后不再展示我的名次")
     }
+
+    func testColdLaunchRestoreReloadsInFlightPublicSections() async {
+        let server = MockHTTPServer()
+        stubAll(server)
+        server.stub("GET", "/api/user/info", .json(AuthFixtures.userInfoResponse()))
+        server.stub("GET", "/api/user/overview", .json(ProfileFixtures.overview()))
+
+        let eventCounter = LockedCounter()
+        let liveCounter = LockedCounter()
+        let nearbyCounter = LockedCounter()
+        let eventGate = DispatchSemaphore(value: 0)
+        let liveGate = DispatchSemaphore(value: 0)
+        let nearbyGate = DispatchSemaphore(value: 0)
+        defer {
+            eventGate.signal()
+            liveGate.signal()
+            nearbyGate.signal()
+        }
+
+        server.stub("GET", HomeFixtures.eventNewsPath) { _ in
+            if eventCounter.next() == 1 {
+                _ = eventGate.wait(timeout: .now() + 5)
+            }
+            return .json(EventNewsFixtures.listResponse())
+        }
+        server.stub("GET", HomeFixtures.matchesPath) { _ in
+            if liveCounter.next() == 1 {
+                _ = liveGate.wait(timeout: .now() + 5)
+            }
+            return SpectatorLobbyFixtures.listResponse([
+                SpectatorLobbyFixtures.itemJSON(id: 1, player1Name: "甲", player2Name: "乙"),
+            ])
+        }
+        server.stub("GET", HomeFixtures.nearbyPath) { _ in
+            if nearbyCounter.next() == 1 {
+                _ = nearbyGate.wait(timeout: .now() + 5)
+            }
+            return .json(VenueFixtures.listResponse([
+                VenueFixtures.venueJSON(id: 1, name: "星轨球房", distance: 860),
+            ]))
+        }
+
+        let session = makeSessionStore(
+            server,
+            credentialStore: InMemoryCredentialStore(credentials: AuthFixtures.credentials())
+        )
+        XCTAssertNil(session.identity)
+        let model = HomeModel(
+            session: session,
+            location: StubLocationProvider(result: .success(coordinate)),
+            now: { self.now }
+        )
+
+        let appear = Task { await model.onAppear() }
+        await waitUntil {
+            server.requestCount(HomeFixtures.eventNewsPath) == 1
+                && server.requestCount(HomeFixtures.matchesPath) == 1
+                && server.requestCount(HomeFixtures.nearbyPath) == 1
+                && model.eventPhase == .loading
+                && model.livePhase == .loading
+                && model.nearbyPhase == .loading
+        }
+
+        await session.restore()
+        XCTAssertNotNil(session.identity)
+        await model.onIdentityChanged()
+
+        eventGate.signal()
+        liveGate.signal()
+        nearbyGate.signal()
+        await appear.value
+
+        XCTAssertEqual(model.leaderboardPhase, .loaded)
+        XCTAssertEqual(model.eventPhase, .loaded)
+        XCTAssertEqual(model.livePhase, .loaded)
+        XCTAssertEqual(model.nearbyPhase, .loaded)
+        XCTAssertFalse(model.leaderboardTopThree.isEmpty)
+        XCTAssertNotNil(model.topEventNews)
+        XCTAssertFalse(model.liveMatches.isEmpty)
+        XCTAssertFalse(model.nearbyVenues.isEmpty)
+        XCTAssertFalse(model.isPageLoading)
+    }
+
+    func testDroppedOldIdentityResponsesBeforeOnIdentityChangedDoNotStickLoading() async {
+        let server = MockHTTPServer()
+        stubAll(server)
+        server.stub("GET", "/api/user/info", .json(AuthFixtures.userInfoResponse()))
+        server.stub("GET", "/api/user/overview", .json(ProfileFixtures.overview()))
+
+        let eventCounter = LockedCounter()
+        let liveCounter = LockedCounter()
+        let nearbyCounter = LockedCounter()
+        let eventGate = DispatchSemaphore(value: 0)
+        let liveGate = DispatchSemaphore(value: 0)
+        let nearbyGate = DispatchSemaphore(value: 0)
+        defer {
+            eventGate.signal()
+            liveGate.signal()
+            nearbyGate.signal()
+        }
+
+        server.stub("GET", HomeFixtures.eventNewsPath) { _ in
+            if eventCounter.next() == 1 {
+                _ = eventGate.wait(timeout: .now() + 5)
+            }
+            return .json(EventNewsFixtures.listResponse())
+        }
+        server.stub("GET", HomeFixtures.matchesPath) { _ in
+            if liveCounter.next() == 1 {
+                _ = liveGate.wait(timeout: .now() + 5)
+            }
+            return SpectatorLobbyFixtures.listResponse([
+                SpectatorLobbyFixtures.itemJSON(id: 1, player1Name: "甲", player2Name: "乙"),
+            ])
+        }
+        server.stub("GET", HomeFixtures.nearbyPath) { _ in
+            if nearbyCounter.next() == 1 {
+                _ = nearbyGate.wait(timeout: .now() + 5)
+            }
+            return .json(VenueFixtures.listResponse([
+                VenueFixtures.venueJSON(id: 1, name: "星轨球房", distance: 860),
+            ]))
+        }
+
+        let session = makeSessionStore(
+            server,
+            credentialStore: InMemoryCredentialStore(credentials: AuthFixtures.credentials())
+        )
+        let model = HomeModel(
+            session: session,
+            location: StubLocationProvider(result: .success(coordinate)),
+            now: { self.now }
+        )
+
+        let appear = Task { await model.onAppear() }
+        await waitUntil {
+            server.requestCount(HomeFixtures.eventNewsPath) == 1
+                && server.requestCount(HomeFixtures.matchesPath) == 1
+                && server.requestCount(HomeFixtures.nearbyPath) == 1
+                && model.eventPhase == .loading
+                && model.livePhase == .loading
+                && model.nearbyPhase == .loading
+        }
+
+        await session.restore()
+        eventGate.signal()
+        liveGate.signal()
+        nearbyGate.signal()
+        await appear.value
+
+        XCTAssertEqual(model.eventPhase, .idle)
+        XCTAssertEqual(model.livePhase, .idle)
+        XCTAssertEqual(model.nearbyPhase, .idle)
+
+        await model.onIdentityChanged()
+
+        XCTAssertEqual(model.leaderboardPhase, .loaded)
+        XCTAssertEqual(model.eventPhase, .loaded)
+        XCTAssertEqual(model.livePhase, .loaded)
+        XCTAssertEqual(model.nearbyPhase, .loaded)
+        XCTAssertFalse(model.leaderboardTopThree.isEmpty)
+        XCTAssertNotNil(model.topEventNews)
+        XCTAssertFalse(model.liveMatches.isEmpty)
+        XCTAssertFalse(model.nearbyVenues.isEmpty)
+        XCTAssertFalse(model.isPageLoading)
+    }
+
+    func testRetryNearbyBypassesStuckLoadingPhase() async {
+        let server = MockHTTPServer()
+        stubAll(server, venueCount: 0)
+        let nearbyCounter = LockedCounter()
+        let nearbyGate = DispatchSemaphore(value: 0)
+        defer { nearbyGate.signal() }
+
+        server.stub("GET", HomeFixtures.nearbyPath) { _ in
+            if nearbyCounter.next() == 1 {
+                _ = nearbyGate.wait(timeout: .now() + 5)
+                return .json(VenueFixtures.listResponse([
+                    VenueFixtures.venueJSON(id: 99, name: "旧请求球房", distance: 999),
+                ]))
+            }
+            return .json(VenueFixtures.listResponse([
+                VenueFixtures.venueJSON(id: 1, name: "重试球房", distance: 500),
+            ]))
+        }
+        let home = await makeHome(server)
+
+        let appear = Task { await home.model.onAppear() }
+        await waitUntil {
+            server.requestCount(HomeFixtures.nearbyPath) == 1 && home.model.nearbyPhase == .loading
+        }
+
+        await home.model.retryNearby()
+        XCTAssertEqual(home.model.nearbyPhase, .loaded)
+        XCTAssertEqual(home.model.nearbyVenues.map(\.id), [1])
+
+        nearbyGate.signal()
+        await appear.value
+
+        XCTAssertEqual(home.model.nearbyPhase, .loaded)
+        XCTAssertEqual(home.model.nearbyVenues.map(\.id), [1])
+    }
+
+    func testCancelledOnAppearAllowsImmediateReload() async {
+        let server = MockHTTPServer()
+        stubAll(server)
+        let eventCounter = LockedCounter()
+        let liveCounter = LockedCounter()
+        let nearbyCounter = LockedCounter()
+        let eventGate = DispatchSemaphore(value: 0)
+        let liveGate = DispatchSemaphore(value: 0)
+        let nearbyGate = DispatchSemaphore(value: 0)
+        defer {
+            eventGate.signal()
+            liveGate.signal()
+            nearbyGate.signal()
+        }
+
+        server.stub("GET", HomeFixtures.eventNewsPath) { _ in
+            if eventCounter.next() == 1 {
+                _ = eventGate.wait(timeout: .now() + 5)
+            }
+            return .json(EventNewsFixtures.listResponse())
+        }
+        server.stub("GET", HomeFixtures.matchesPath) { _ in
+            if liveCounter.next() == 1 {
+                _ = liveGate.wait(timeout: .now() + 5)
+            }
+            return SpectatorLobbyFixtures.listResponse([
+                SpectatorLobbyFixtures.itemJSON(id: 1, player1Name: "甲", player2Name: "乙"),
+            ])
+        }
+        server.stub("GET", HomeFixtures.nearbyPath) { _ in
+            if nearbyCounter.next() == 1 {
+                _ = nearbyGate.wait(timeout: .now() + 5)
+            }
+            return .json(VenueFixtures.listResponse([
+                VenueFixtures.venueJSON(id: 1, name: "星轨球房", distance: 860),
+            ]))
+        }
+        let home = await makeHome(server)
+
+        let first = Task { await home.model.onAppear() }
+        await waitUntil {
+            server.requestCount(HomeFixtures.eventNewsPath) == 1
+                && server.requestCount(HomeFixtures.matchesPath) == 1
+                && server.requestCount(HomeFixtures.nearbyPath) == 1
+                && home.model.eventPhase == .loading
+                && home.model.livePhase == .loading
+                && home.model.nearbyPhase == .loading
+        }
+
+        first.cancel()
+        await home.model.onAppear()
+
+        eventGate.signal()
+        liveGate.signal()
+        nearbyGate.signal()
+        await first.value
+
+        XCTAssertEqual(home.model.leaderboardPhase, .loaded)
+        XCTAssertEqual(home.model.eventPhase, .loaded)
+        XCTAssertEqual(home.model.livePhase, .loaded)
+        XCTAssertEqual(home.model.nearbyPhase, .loaded)
+        XCTAssertFalse(home.model.leaderboardTopThree.isEmpty)
+        XCTAssertNotNil(home.model.topEventNews)
+        XCTAssertFalse(home.model.liveMatches.isEmpty)
+        XCTAssertFalse(home.model.nearbyVenues.isEmpty)
+        XCTAssertFalse(home.model.isPageLoading)
+    }
 }

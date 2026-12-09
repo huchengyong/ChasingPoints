@@ -204,6 +204,12 @@ private struct ResponseStatus: Decodable {
 
 enum AppConfiguration {
     static let cdnBaseURL = "https://cdn.zhuifen.cn"
+    static let imageUserAgent: String = {
+        let raw = (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String)?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let version = (raw?.isEmpty == false) ? raw! : "1.0"
+        return "ChasingPoints-iOS/\(version)"
+    }()
 
     #if DEBUG
     static let apiBaseURL = URL(string: "https://api-zhuifen.kekemate.cn")!

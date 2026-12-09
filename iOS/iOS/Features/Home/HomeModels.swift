@@ -12,6 +12,10 @@ enum HomeSectionPhase: Equatable {
     case loading
     case loaded
     case failed(LoadFailure)
+
+    var isInitialLoading: Bool {
+        self == .idle || self == .loading
+    }
 }
 
 /// 「我的对局」卡，对应小程序 buildOngoingMatchCard。

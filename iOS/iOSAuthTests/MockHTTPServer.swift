@@ -4,8 +4,13 @@ struct RecordedRequest {
     let method: String
     let path: String
     let query: [String: String]
+    let headers: [String: String]
     let bearerToken: String?
     let body: Data
+
+    var userAgent: String? {
+        headers["User-Agent"] ?? headers.first { $0.key.caseInsensitiveCompare("User-Agent") == .orderedSame }?.value
+    }
 
     var bodyJSON: [String: Any] {
         (try? JSONSerialization.jsonObject(with: body)) as? [String: Any] ?? [:]
@@ -86,6 +91,7 @@ final class MockHTTPServer: @unchecked Sendable {
             method: request.httpMethod ?? "",
             path: request.url?.path ?? "",
             query: Self.queryItems(in: request),
+            headers: request.allHTTPHeaderFields ?? [:],
             bearerToken: Self.bearerToken(in: request),
             body: Self.readBody(request)
         )

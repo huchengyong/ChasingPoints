@@ -797,9 +797,7 @@ private struct RewardIcon: View {
             Image(systemName: "trophy.fill")
                 .foregroundStyle(AppTheme.primary)
             if let url {
-                AsyncImage(url: url) { image in
-                    image.resizable().scaledToFit()
-                } placeholder: {
+                RemoteImage(url: url, contentMode: .fit) {
                     Color.clear
                 }
                 .padding(6)

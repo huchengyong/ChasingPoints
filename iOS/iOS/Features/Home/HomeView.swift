@@ -374,7 +374,7 @@ struct HomeView: View {
                 .overlay {
                     RoundedRectangle(cornerRadius: 12).stroke(palette.border)
                 }
-            } else if model.isPageLoading {
+            } else if model.livePhase.isInitialLoading {
                 skeleton(height: 112)
             } else {
                 emptyCard(title: "暂无正在进行的对局", desc: "公开对局开打后会出现在这里。")
@@ -469,7 +469,7 @@ struct HomeView: View {
                 }
             } else if let card = model.topEventNews {
                 eventCard(card)
-            } else if model.isPageLoading {
+            } else if model.eventPhase.isInitialLoading {
                 skeleton(height: 190)
             } else {
                 emptyCard(title: "暂时没有赛讯", desc: "新的职业赛事公布后会出现在这里。")
@@ -582,7 +582,7 @@ struct HomeView: View {
                 }
             } else if !model.leaderboardTopThree.isEmpty {
                 rankingCard
-            } else if model.isPageLoading {
+            } else if model.leaderboardPhase.isInitialLoading {
                 skeleton(height: 170)
             } else {
                 emptyCard(title: "排行榜还在准备中", desc: "打一场排位赛，你的成绩也会出现在这里。")

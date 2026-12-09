@@ -446,10 +446,8 @@ struct MatchHistoryAvatar: View {
                 .scaledToFit()
                 .foregroundStyle(AppTheme.primary)
                 .padding(size * 0.12)
-            if !urlString.isEmpty, let url = URL(string: urlString) {
-                AsyncImage(url: url) { image in
-                    image.resizable().scaledToFill()
-                } placeholder: {
+            if !urlString.isEmpty, let url = CDNAsset.url(for: urlString) {
+                RemoteImage(url: url, contentMode: .fill) {
                     Color.clear
                 }
             }
