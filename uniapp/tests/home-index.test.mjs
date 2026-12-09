@@ -338,11 +338,15 @@ test('home page exposes nearby venues preview and configurable add venue CTA', (
 })
 
 test('home greeting follows local time of day', () => {
+  assert.equal(resolveHomeGreeting(0), '夜深了')
+  assert.equal(resolveHomeGreeting(2), '夜深了')
+  assert.equal(resolveHomeGreeting(4), '夜深了')
+  assert.equal(resolveHomeGreeting(5), '早上好')
   assert.equal(resolveHomeGreeting(7), '早上好')
   assert.equal(resolveHomeGreeting(12), '中午好')
   assert.equal(resolveHomeGreeting(15), '下午好')
   assert.equal(resolveHomeGreeting(21), '晚上好')
-  assert.equal(resolveHomeGreeting(2), '晚上好')
+  assert.equal(resolveHomeGreeting(23), '晚上好')
 })
 
 test('home nearby venues relocate only on first load, after the refresh interval or when forced', () => {

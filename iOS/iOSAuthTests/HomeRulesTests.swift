@@ -7,11 +7,15 @@ final class HomeRulesTests: XCTestCase {
     // MARK: - 问候语
 
     func testGreetingFollowsLocalTimeOfDay() {
+        XCTAssertEqual(HomeRules.greeting(hour: 0), "夜深了")
+        XCTAssertEqual(HomeRules.greeting(hour: 2), "夜深了")
+        XCTAssertEqual(HomeRules.greeting(hour: 4), "夜深了")
+        XCTAssertEqual(HomeRules.greeting(hour: 5), "早上好")
         XCTAssertEqual(HomeRules.greeting(hour: 7), "早上好")
         XCTAssertEqual(HomeRules.greeting(hour: 12), "中午好")
         XCTAssertEqual(HomeRules.greeting(hour: 15), "下午好")
         XCTAssertEqual(HomeRules.greeting(hour: 21), "晚上好")
-        XCTAssertEqual(HomeRules.greeting(hour: 2), "晚上好")
+        XCTAssertEqual(HomeRules.greeting(hour: 23), "晚上好")
     }
 
     // MARK: - 时长

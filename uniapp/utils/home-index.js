@@ -134,6 +134,7 @@ export const resolveHomeVenueEmptyAction = (rewardStatus) => {
 // 首页问候语按本地小时划分时段
 export const resolveHomeGreeting = (hour = new Date().getHours()) => {
   const value = Number(hour)
+  if (value >= 0 && value < 5) return '夜深了'
   if (value >= 5 && value < 11) return '早上好'
   if (value >= 11 && value < 13) return '中午好'
   if (value >= 13 && value < 18) return '下午好'

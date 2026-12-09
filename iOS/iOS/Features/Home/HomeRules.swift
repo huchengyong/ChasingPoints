@@ -13,6 +13,7 @@ enum HomeRules {
 
     /// 按本地小时划分时段，对应 `resolveHomeGreeting`。
     static func greeting(hour: Int) -> String {
+        if hour >= 0 && hour < 5 { return "夜深了" }
         if hour >= 5 && hour < 11 { return "早上好" }
         if hour >= 11 && hour < 13 { return "中午好" }
         if hour >= 13 && hour < 18 { return "下午好" }
