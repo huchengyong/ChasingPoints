@@ -495,6 +495,28 @@
   text-overflow: ellipsis;
 }
 
+.section-empty--icon {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+}
+
+.empty-icon {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 72rpx;
+  height: 72rpx;
+  border-radius: 50%;
+  background: var(--home-surface-secondary);
+}
+
+.empty-copy {
+  flex: 1;
+  min-width: 0;
+}
+
 .empty-title {
   display: block;
   font-size: 28rpx;
@@ -531,6 +553,10 @@
   display: flex;
   flex-direction: column;
   text-align: center;
+
+  .empty-icon {
+    margin: 0 auto 16rpx;
+  }
 
   .empty-action {
     align-self: center;

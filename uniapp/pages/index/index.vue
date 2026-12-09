@@ -177,9 +177,14 @@
               </view>
             </view>
             <view v-else-if="homeLoading" class="skeleton-card skeleton-card--event"></view>
-            <view v-else class="section-empty">
-              <text class="empty-title">暂时没有赛讯</text>
-              <text class="empty-desc">新的职业赛事公布后会出现在这里。</text>
+            <view v-else class="section-empty section-empty--icon">
+              <view class="empty-icon">
+                <uni-icons type="calendar" size="20" :color="mutedIconColor"></uni-icons>
+              </view>
+              <view class="empty-copy">
+                <text class="empty-title">暂时没有赛讯</text>
+                <text class="empty-desc">新的职业赛事公布后会出现在这里。</text>
+              </view>
             </view>
           </view>
 
@@ -218,9 +223,14 @@
               </view>
             </view>
             <view v-else-if="homeLoading" class="skeleton-card skeleton-card--ranking"></view>
-            <view v-else class="section-empty">
-              <text class="empty-title">排行榜还在准备中</text>
-              <text class="empty-desc">打一场排位赛，你的成绩也会出现在这里。</text>
+            <view v-else class="section-empty section-empty--icon">
+              <view class="empty-icon">
+                <uni-icons type="medal" size="20" :color="mutedIconColor"></uni-icons>
+              </view>
+              <view class="empty-copy">
+                <text class="empty-title">排行榜还在准备中</text>
+                <text class="empty-desc">打一场排位赛，你的成绩也会出现在这里。</text>
+              </view>
             </view>
           </view>
 
@@ -263,6 +273,9 @@
             </view>
 
             <view v-else class="section-empty venue-empty-card">
+              <view class="empty-icon">
+                <uni-icons type="map-pin-ellipse" size="20" :color="mutedIconColor"></uni-icons>
+              </view>
               <text class="empty-title">附近暂无球房</text>
               <text class="empty-desc">{{ homeVenueEmptyAction.desc }}</text>
               <view class="empty-action" @tap="goTo(homeVenueEmptyAction.url)">

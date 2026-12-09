@@ -413,3 +413,10 @@ test('home nearby venues load passively without repeated permission toasts', () 
   assert.match(homeIndexVueSource, /onPermissionDenied: \(permission\) => \{\s*if \(passive\) return/)
   assert.match(homeIndexVueSource, /shouldReloadHomeNearbyVenues\(\{ force, lastAttemptAt: nearbyVenueAttemptAt\.value \}\)/)
 })
+
+test('home empty states include muted icons for tournament, ranking and nearby venue', () => {
+  assert.match(homeIndexVueSource, /<uni-icons type="calendar"/)
+  assert.match(homeIndexVueSource, /<uni-icons type="medal"/)
+  assert.match(homeIndexVueSource, /<uni-icons type="map-pin-ellipse"/)
+})
+

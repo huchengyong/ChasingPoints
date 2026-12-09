@@ -478,7 +478,7 @@ struct HomeView: View {
             } else if model.eventPhase.isInitialLoading {
                 skeleton(height: 190)
             } else {
-                emptyCard(title: "暂时没有赛讯", desc: "新的职业赛事公布后会出现在这里。")
+                emptyCard(icon: "calendar", title: "暂时没有赛讯", desc: "新的职业赛事公布后会出现在这里。")
             }
         }
         .padding(.top, 20)
@@ -591,7 +591,7 @@ struct HomeView: View {
             } else if model.leaderboardPhase.isInitialLoading {
                 skeleton(height: 170)
             } else {
-                emptyCard(title: "排行榜还在准备中", desc: "打一场排位赛，你的成绩也会出现在这里。")
+                emptyCard(icon: "medal", title: "排行榜还在准备中", desc: "打一场排位赛，你的成绩也会出现在这里。")
             }
         }
         .padding(.top, 20)
@@ -803,6 +803,12 @@ struct HomeView: View {
                     .frame(height: 34)
                     .background(AppTheme.primary, in: Capsule())
             }
+            Image(systemName: "mappin.and.ellipse")
+                .font(.system(size: 16))
+                .foregroundStyle(palette.textMuted)
+                .frame(width: 36, height: 36)
+                .background(palette.subtle, in: Circle())
+                .accessibilityHidden(true)
             .buttonStyle(.plain)
             .padding(.top, 4)
         }
@@ -897,14 +903,23 @@ struct HomeView: View {
         .padding(.top, 10)
     }
 
-    private func emptyCard(title: String, desc: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title)
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(palette.textPrimary)
-            Text(desc)
-                .font(.system(size: 12))
-                .foregroundStyle(palette.textSecondary)
+    private func emptyCard(icon: String, title: String, desc: String) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: icon)
+                .font(.system(size: 16))
+                .foregroundStyle(palette.textMuted)
+                .frame(width: 36, height: 36)
+                .background(palette.subtle, in: Circle())
+                .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(palette.textPrimary)
+                Text(desc)
+                    .font(.system(size: 12))
+                    .foregroundStyle(palette.textSecondary)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 14)
