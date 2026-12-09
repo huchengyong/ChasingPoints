@@ -420,3 +420,10 @@ test('home empty states include muted icons for tournament, ranking and nearby v
   assert.match(homeIndexVueSource, /<uni-icons type="map-pin-ellipse"/)
 })
 
+test('home nearby venues defer locating until the section enters the viewport', () => {
+  assert.match(homeIndexVueSource, /createIntersectionObserver/)
+  assert.match(homeIndexVueSource, /\.observe\('\.nearby-venue-section'/)
+  assert.match(homeIndexVueSource, /nearbyVenueActivated\.value \? loadNearbyVenues\(/)
+  assert.match(homeIndexVueSource, /nearbyVenueObserver\?\.disconnect\(\)/)
+  assert.match(homeIndexVueSource, /v-else-if="\(!nearbyVenueActivated \|\| nearbyVenueLoading\) && nearbyVenues\.length === 0"/)
+})

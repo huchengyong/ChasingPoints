@@ -250,7 +250,7 @@
               <text class="section-error__action" @tap="retryNearbyVenues">重试</text>
             </view>
 
-            <view v-else-if="nearbyVenueLoading && nearbyVenues.length === 0" class="skeleton-card skeleton-card--venue"></view>
+            <view v-else-if="(!nearbyVenueActivated || nearbyVenueLoading) && nearbyVenues.length === 0" class="skeleton-card skeleton-card--venue"></view>
 
             <view v-else-if="nearbyVenues.length > 0" class="venue-card">
               <view
@@ -334,8 +334,8 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onUnmounted, ref } from 'vue'
-import { onShareAppMessage, onShow } from '@dcloudio/uni-app'
+import { computed, getCurrentInstance, nextTick, onUnmounted, ref } from 'vue'
+import { onReady, onShareAppMessage, onShow } from '@dcloudio/uni-app'
 import { useActivityStore } from '@/store/activity.js'
 import { usePublicReadStore } from '@/store/publicRead.js'
 import { useUserOverviewStore } from '@/store/userOverview.js'
@@ -380,6 +380,7 @@ const publicReadStore = usePublicReadStore()
 const userOverviewStore = useUserOverviewStore()
 const { isDarkMode } = usePageTheme()
 useMainTabBar('index')
+const instanceProxy = getCurrentInstance()?.proxy || null
 
 const statusBarHeight = ref(uni.getSystemInfoSync().statusBarHeight || 0)
 const isLoggedIn = computed(() => userStore.isLoggedIn)
@@ -420,6 +421,8 @@ const nearbyVenues = ref([])
 const nearbyVenueLoading = ref(false)
 const nearbyVenueError = ref(null)
 const nearbyVenueAttemptAt = ref(0)
+const nearbyVenueActivated = ref(false)
+let nearbyVenueObserver = null
 const favoriteVenueRewardStatus = ref(null)
 const homeSectionErrors = ref({ leaderboard: null, eventNews: null, liveMatches: null })
 const leaderboardError = computed(() => (
@@ -517,7 +520,8 @@ const loadData = async ({ force = false } = {}) => {
   homeSectionErrors.value = { leaderboard: null, eventNews: null, liveMatches: null }
 
   try {
-    const nearbyVenueRequest = loadNearbyVenues({ force, passive: !force })
+    // 附近球房进入可视区域后再激活，避免刚打开首页就触发小程序定位提示
+    const nearbyVenueRequest = nearbyVenueActivated.value ? loadNearbyVenues({ force, passive: !force }) : Promise.resolve()
     const requests = [
       publicReadStore.loadLeaderboardSummary({ game_type: 3 }, {
         force,
@@ -589,7 +593,33 @@ const loadData = async ({ force = false } = {}) => {
     await nearbyVenueRequest
   } catch (error) {
     homeState.value = rejectAsyncPageLoad(homeState.value, request, error)
+  } finally {
+    if (!nearbyVenueActivated.value) {
+      await nextTick()
+      observeNearbyVenueSection()
+    }
   }
+}
+
+const activateNearbyVenues = () => {
+  if (nearbyVenueActivated.value) return
+  nearbyVenueActivated.value = true
+  nearbyVenueObserver?.disconnect()
+  nearbyVenueObserver = null
+  loadNearbyVenues({ passive: true })
+}
+
+const observeNearbyVenueSection = () => {
+  if (nearbyVenueActivated.value) return
+  if (typeof uni.createIntersectionObserver !== 'function') {
+    activateNearbyVenues()
+    return
+  }
+  nearbyVenueObserver?.disconnect()
+  nearbyVenueObserver = uni.createIntersectionObserver(instanceProxy).relativeToViewport({ bottom: 100 })
+  nearbyVenueObserver.observe('.nearby-venue-section', (res) => {
+    if (res?.intersectionRatio > 0) activateNearbyVenues()
+  })
 }
 
 // passive：页面自动加载时不弹定位提示，结果只体现在区块内；用户点「重试」或下拉刷新才提示
@@ -640,7 +670,12 @@ const retryChallengeActivity = () => {
   activityStore.fetch(getActivityIdentity(), { force: true, silent: true })
 }
 
-const retryNearbyVenues = () => loadNearbyVenues({ force: true })
+const retryNearbyVenues = () => {
+  nearbyVenueActivated.value = true
+  nearbyVenueObserver?.disconnect()
+  nearbyVenueObserver = null
+  loadNearbyVenues({ force: true })
+}
 
 const handleHomeErrorAction = () => {
   if (homeState.value.error?.category === 'permission' || homeState.value.error?.category === 'not-found') {
@@ -798,12 +833,18 @@ const handleLiveMatchTap = (match) => {
 onShareAppMessage(() => buildHomeShareCard())
 // #endif
 
+onReady(() => {
+  observeNearbyVenueSection()
+})
+
 onShow(() => {
   greetingHour.value = new Date().getHours()
   loadData()
 })
 
 onUnmounted(() => {
+  nearbyVenueObserver?.disconnect()
+  nearbyVenueObserver = null
   if (showMatchQrModal.value) setMainTabBarVisible(true)
 })
 </script>

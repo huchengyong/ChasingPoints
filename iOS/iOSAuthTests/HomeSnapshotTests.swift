@@ -101,6 +101,7 @@ final class HomeSnapshotTests: XCTestCase {
         let activity = ActivityStore(session: session)
         let model = makeModel(server, session: session)
         await model.onAppear()
+        await model.activateNearby()
         XCTAssertTrue(model.hasPublicContent)
 
         try render("home-guest", session: session, model: model, activity: activity)
@@ -124,6 +125,7 @@ final class HomeSnapshotTests: XCTestCase {
         await activity.refresh()
         let model = makeModel(server, session: session)
         await model.onAppear()
+        await model.activateNearby()
 
         try render("home-signed-in", session: session, model: model, activity: activity)
     }
@@ -150,6 +152,7 @@ final class HomeSnapshotTests: XCTestCase {
         await activity.refresh()
         let model = makeModel(server, session: session)
         await model.onAppear()
+        await model.activateNearby()
         XCTAssertNotNil(activity.currentMatch)
 
         try render("home-ongoing-match", session: session, model: model, activity: activity)
@@ -165,6 +168,7 @@ final class HomeSnapshotTests: XCTestCase {
         let activity = ActivityStore(session: session)
         let model = makeModel(server, session: session)
         await model.onAppear()
+        await model.activateNearby()
         XCTAssertTrue(model.hasPublicContent)
         XCTAssertNil(model.pageFailure)
 
@@ -183,6 +187,7 @@ final class HomeSnapshotTests: XCTestCase {
         let activity = ActivityStore(session: session)
         let model = makeModel(server, session: session)
         await model.onAppear()
+        await model.activateNearby()
         XCTAssertFalse(model.hasPublicContent)
         XCTAssertNil(model.pageFailure)
 

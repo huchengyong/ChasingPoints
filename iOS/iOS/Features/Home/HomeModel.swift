@@ -23,6 +23,7 @@ final class HomeModel: ObservableObject {
     @Published private(set) var nearbyPhase: HomeSectionPhase = .idle
     @Published private(set) var nearbyVenues: [VenueInfo] = []
     @Published private(set) var nearbyLocationIssue: HomeLocationIssue?
+    @Published private(set) var isNearbyActivated = false
 
     @Published private(set) var isRefreshing = false
     /// 已登录时的常玩球馆奖励状态；读取失败或未登录保持 nil（按不可领取处理）。
@@ -98,7 +99,7 @@ final class HomeModel: ObservableObject {
         async let leaderboard: Void = loadLeaderboard(force: false)
         async let event: Void = loadEventNews(force: false)
         async let live: Void = loadLiveMatches(force: false)
-        async let nearby: Void = loadNearby(force: false)
+        async let nearby: Void = reloadIfNeeded(isNearbyActivated) { await loadNearby(force: false) }
         async let reward: Void = loadFavoriteVenueReward()
         _ = await (leaderboard, event, live, nearby, reward)
     }
@@ -123,7 +124,7 @@ final class HomeModel: ObservableObject {
         async let leaderboard: Void = loadLeaderboard(force: true)
         async let event: Void = loadEventNews(force: true)
         async let live: Void = loadLiveMatches(force: true)
-        async let nearby: Void = loadNearby(force: true)
+        async let nearby: Void = reloadIfNeeded(isNearbyActivated) { await loadNearby(force: true) }
         async let reward: Void = loadFavoriteVenueReward()
         _ = await (leaderboard, event, live, nearby, reward)
         isRefreshing = false
@@ -143,7 +144,17 @@ final class HomeModel: ObservableObject {
     func retryLeaderboard() async { await loadLeaderboard(force: true) }
     func retryEventNews() async { await loadEventNews(force: true) }
     func retryLiveMatches() async { await loadLiveMatches(force: true) }
-    func retryNearby() async { await loadNearby(force: true) }
+    func retryNearby() async {
+        isNearbyActivated = true
+        await loadNearby(force: true)
+    }
+
+    /// 附近球房区块进入可视区域后才开始定位与读取，避免刚打开首页就触发系统定位提示。
+    func activateNearby() async {
+        guard !isNearbyActivated else { return }
+        isNearbyActivated = true
+        await loadNearby(force: false)
+    }
 
     // MARK: - 推导状态
 

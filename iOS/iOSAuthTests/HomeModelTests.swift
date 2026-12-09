@@ -64,6 +64,7 @@ final class HomeModelTests: XCTestCase {
         let home = await makeHome(server)
 
         await home.model.onAppear()
+        await home.model.activateNearby()
 
         guard case .failed = home.model.leaderboardPhase else { return XCTFail("排行榜应失败") }
         XCTAssertEqual(home.model.eventPhase, .loaded)
@@ -165,6 +166,7 @@ final class HomeModelTests: XCTestCase {
         let home = await makeHome(server)
 
         await home.model.onAppear()
+        await home.model.activateNearby()
         await home.model.refresh()
 
         XCTAssertEqual(server.requestCount(HomeFixtures.leaderboardPath), 2)
@@ -176,6 +178,30 @@ final class HomeModelTests: XCTestCase {
     }
 
     // MARK: - 附近球房
+
+    func testNearbyWaitsForActivationBeforeLocating() async {
+        let server = MockHTTPServer()
+        stubAll(server)
+        let home = await makeHome(server)
+
+        await home.model.onAppear()
+        XCTAssertEqual(home.location.callCount, 0)
+        XCTAssertEqual(server.requestCount(HomeFixtures.nearbyPath), 0)
+        XCTAssertEqual(home.model.nearbyPhase, .idle)
+
+        await home.model.refresh()
+        XCTAssertEqual(home.location.callCount, 0)
+        XCTAssertEqual(server.requestCount(HomeFixtures.nearbyPath), 0)
+
+        await home.model.activateNearby()
+        XCTAssertEqual(home.location.callCount, 1)
+        XCTAssertEqual(server.requestCount(HomeFixtures.nearbyPath), 1)
+        XCTAssertEqual(home.model.nearbyPhase, .loaded)
+
+        await home.model.activateNearby()
+        XCTAssertEqual(home.location.callCount, 1)
+        XCTAssertEqual(server.requestCount(HomeFixtures.nearbyPath), 1)
+    }
 
     func testVenueEmptyActionUsesFavoriteVenueRewardWhenSignedIn() async {
         let server = MockHTTPServer()
@@ -235,6 +261,7 @@ final class HomeModelTests: XCTestCase {
         let home = await makeHome(server)
 
         await home.model.onAppear()
+        await home.model.activateNearby()
         XCTAssertEqual(home.location.callCount, 1)
         XCTAssertEqual(server.requestCount(HomeFixtures.nearbyPath), 1)
 
@@ -254,6 +281,7 @@ final class HomeModelTests: XCTestCase {
         let home = await makeHome(server, location: .failure(.denied))
 
         await home.model.onAppear()
+        await home.model.activateNearby()
 
         XCTAssertEqual(home.model.nearbyLocationIssue, .denied)
         XCTAssertEqual(home.model.nearbyPhase, .loaded)
@@ -273,6 +301,7 @@ final class HomeModelTests: XCTestCase {
         let home = await makeHome(server, location: .success(Coordinate(latitude: 0, longitude: 0)))
 
         await home.model.onAppear()
+        await home.model.activateNearby()
 
         XCTAssertEqual(home.model.nearbyLocationIssue, .unavailable)
         XCTAssertEqual(home.model.nearbyFeedback?.title, "暂时无法获取位置")
@@ -286,6 +315,7 @@ final class HomeModelTests: XCTestCase {
         let home = await makeHome(server)
 
         await home.model.onAppear()
+        await home.model.activateNearby()
         guard case .failed = home.model.nearbyPhase else { return XCTFail("附近球房应失败") }
         XCTAssertEqual(home.model.nearbyFeedback?.title, "服务暂不可用")
 
@@ -433,6 +463,7 @@ final class HomeModelTests: XCTestCase {
         )
 
         let appear = Task { await model.onAppear() }
+        let activate = Task { await model.activateNearby() }
         await waitUntil {
             server.requestCount(HomeFixtures.eventNewsPath) == 1
                 && server.requestCount(HomeFixtures.matchesPath) == 1
@@ -450,6 +481,7 @@ final class HomeModelTests: XCTestCase {
         liveGate.signal()
         nearbyGate.signal()
         await appear.value
+        await activate.value
 
         XCTAssertEqual(model.leaderboardPhase, .loaded)
         XCTAssertEqual(model.eventPhase, .loaded)
@@ -514,6 +546,7 @@ final class HomeModelTests: XCTestCase {
         )
 
         let appear = Task { await model.onAppear() }
+        let activate = Task { await model.activateNearby() }
         await waitUntil {
             server.requestCount(HomeFixtures.eventNewsPath) == 1
                 && server.requestCount(HomeFixtures.matchesPath) == 1
@@ -528,6 +561,7 @@ final class HomeModelTests: XCTestCase {
         liveGate.signal()
         nearbyGate.signal()
         await appear.value
+        await activate.value
 
         XCTAssertEqual(model.eventPhase, .idle)
         XCTAssertEqual(model.livePhase, .idle)
@@ -567,6 +601,7 @@ final class HomeModelTests: XCTestCase {
         let home = await makeHome(server)
 
         let appear = Task { await home.model.onAppear() }
+        let activate = Task { await home.model.activateNearby() }
         await waitUntil {
             server.requestCount(HomeFixtures.nearbyPath) == 1 && home.model.nearbyPhase == .loading
         }
@@ -577,6 +612,7 @@ final class HomeModelTests: XCTestCase {
 
         nearbyGate.signal()
         await appear.value
+        await activate.value
 
         XCTAssertEqual(home.model.nearbyPhase, .loaded)
         XCTAssertEqual(home.model.nearbyVenues.map(\.id), [1])
@@ -622,6 +658,7 @@ final class HomeModelTests: XCTestCase {
         let home = await makeHome(server)
 
         let first = Task { await home.model.onAppear() }
+        let firstActivate = Task { await home.model.activateNearby() }
         await waitUntil {
             server.requestCount(HomeFixtures.eventNewsPath) == 1
                 && server.requestCount(HomeFixtures.matchesPath) == 1
@@ -632,12 +669,14 @@ final class HomeModelTests: XCTestCase {
         }
 
         first.cancel()
+        firstActivate.cancel()
         await home.model.onAppear()
 
         eventGate.signal()
         liveGate.signal()
         nearbyGate.signal()
         await first.value
+        await firstActivate.value
 
         XCTAssertEqual(home.model.leaderboardPhase, .loaded)
         XCTAssertEqual(home.model.eventPhase, .loaded)

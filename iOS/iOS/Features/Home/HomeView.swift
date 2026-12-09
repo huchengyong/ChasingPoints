@@ -13,6 +13,8 @@ struct HomeView: View {
     @State private var greetingHour = Calendar.current.component(.hour, from: Date())
     @State private var isVisible = false
     @State private var appearToken = 0
+    @State private var scrollViewportHeight: CGFloat = 0
+    @State private var nearbySectionMinY: CGFloat = .infinity
 
     init(session: SessionStore, model: HomeModel? = nil) {
         _model = StateObject(wrappedValue: model ?? HomeModel(session: session))
@@ -87,6 +89,10 @@ struct HomeView: View {
                 }
             }
             .padding(.horizontal, 12)
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+            scrollViewportHeight = height
+            activateNearbyIfVisible()
         }
         .background(palette.page.ignoresSafeArea())
         .navigationTitle("追分")
@@ -710,7 +716,7 @@ struct HomeView: View {
                 sectionError(feedback) {
                     Task { await model.retryNearby() }
                 }
-            } else if model.nearbyPhase == .loading, model.nearbyVenues.isEmpty {
+            } else if (model.nearbyPhase == .loading || model.nearbyPhase == .idle) && model.nearbyVenues.isEmpty {
                 skeleton(height: 96)
             } else if !model.nearbyVenues.isEmpty {
                 VStack(spacing: 0) {
@@ -734,6 +740,17 @@ struct HomeView: View {
             }
         }
         .padding(.top, 20)
+        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .scrollView).minY } action: { minY in
+            nearbySectionMinY = minY
+            activateNearbyIfVisible()
+        }
+    }
+
+    private func activateNearbyIfVisible() {
+        guard !model.isNearbyActivated, scrollViewportHeight > 0 else { return }
+        if nearbySectionMinY < scrollViewportHeight + 100 {
+            Task { await model.activateNearby() }
+        }
     }
 
     private func venueRow(_ venue: VenueInfo) -> some View {
@@ -786,6 +803,12 @@ struct HomeView: View {
     private var venueEmptyCard: some View {
         let action = model.venueEmptyAction
         return VStack(spacing: 8) {
+            Image(systemName: "mappin.and.ellipse")
+                .font(.system(size: 16))
+                .foregroundStyle(palette.textMuted)
+                .frame(width: 36, height: 36)
+                .background(palette.subtle, in: Circle())
+                .accessibilityHidden(true)
             Text("附近暂无球房")
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(palette.textPrimary)
@@ -803,12 +826,6 @@ struct HomeView: View {
                     .frame(height: 34)
                     .background(AppTheme.primary, in: Capsule())
             }
-            Image(systemName: "mappin.and.ellipse")
-                .font(.system(size: 16))
-                .foregroundStyle(palette.textMuted)
-                .frame(width: 36, height: 36)
-                .background(palette.subtle, in: Circle())
-                .accessibilityHidden(true)
             .buttonStyle(.plain)
             .padding(.top, 4)
         }
