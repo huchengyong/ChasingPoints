@@ -480,6 +480,21 @@
   box-sizing: border-box;
 }
 
+.section-empty--inline {
+  padding: 20rpx 24rpx;
+  background: var(--home-surface-secondary);
+  border-color: transparent;
+}
+
+.empty-inline-text {
+  display: block;
+  font-size: 24rpx;
+  color: var(--home-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .empty-title {
   display: block;
   font-size: 28rpx;

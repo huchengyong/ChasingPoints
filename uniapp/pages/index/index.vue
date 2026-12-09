@@ -67,7 +67,6 @@
 
           <view v-else-if="isLoggedIn" class="play-card">
             <text class="play-title">来一局</text>
-            <text class="play-desc">扫码或选择球友开局，比分实时同步给双方</text>
             <view class="play-actions">
               <button class="play-btn" @tap="handleStartMatch">发起对局</button>
               <button class="play-btn play-btn--ghost" @tap="goTo('/subPages/match/challengeCompose')">约球</button>
@@ -137,9 +136,9 @@
               </view>
             </view>
             <view v-else-if="homeLoading" class="skeleton-card skeleton-card--live"></view>
-            <view v-else class="section-empty">
-              <text class="empty-title">暂无正在进行的对局</text>
-              <text class="empty-desc">公开对局开打后会出现在这里。</text>
+            <!-- 空态压成一行，把首屏让给赛事与排行榜；观赛大厅入口在区块标题右侧 -->
+            <view v-else class="section-empty section-empty--inline">
+              <text class="empty-inline-text">暂无正在进行的对局，公开对局开打后会出现在这里</text>
             </view>
           </view>
 

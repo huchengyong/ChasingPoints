@@ -385,7 +385,8 @@ test('home shows a live-match preview after the play and challenge cards, with a
 
   // 入口在 section-header 里，不受空态或失败影响
   assert.match(homeIndexVueSource, /<text class="section-title">正在进行<\/text>[\s\S]*?goTo\('\/pages\/match\/index'\)[\s\S]*?<text>观赛大厅<\/text>[\s\S]*?v-if="liveMatchError"/)
-  assert.match(homeIndexVueSource, /暂无正在进行的对局/)
+  // 空态只占一行，不再是整张卡片
+  assert.match(homeIndexVueSource, /class="section-empty section-empty--inline">\s*<text class="empty-inline-text">暂无正在进行的对局/)
   assert.match(homeIndexVueSource, /publicReadStore\.loadLiveMatchPreview\(\{ force \}\)/)
   assert.match(homeIndexVueSource, /buildHomeLiveMatches\(liveMatchList\.value, \{\s*userId: userId\.value,\s*currentMatchId: ongoingCard\.value\?\.id/)
 })

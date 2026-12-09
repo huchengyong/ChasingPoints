@@ -223,9 +223,6 @@ struct HomeView: View {
             Text("来一局")
                 .font(.system(size: 18, weight: .bold))
                 .foregroundStyle(palette.textPrimary)
-            Text("扫码或选择球友开局，比分实时同步给双方")
-                .font(.system(size: 12))
-                .foregroundStyle(palette.textSecondary)
 
             HStack(spacing: 8) {
                 Button {
@@ -377,7 +374,16 @@ struct HomeView: View {
             } else if model.livePhase.isInitialLoading {
                 skeleton(height: 112)
             } else {
-                emptyCard(title: "暂无正在进行的对局", desc: "公开对局开打后会出现在这里。")
+                // 空态压成一行，把首屏让给赛事与排行榜；观赛大厅入口在区块标题右侧
+                Text("暂无正在进行的对局，公开对局开打后会出现在这里")
+                    .font(.system(size: 12))
+                    .foregroundStyle(palette.textMuted)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 10)
+                    .background(palette.subtle, in: RoundedRectangle(cornerRadius: 12))
             }
         }
         .padding(.top, 20)
