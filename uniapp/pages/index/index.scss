@@ -802,8 +802,9 @@
 }
 
 .ranking-medal--2 {
-  background: #B9B1A0;
-  color: #FFFFFF;
+  // 银牌用冷银渐变，避免暖灰看起来像「不可用」；浅底配深色数字保证对比度
+  background: linear-gradient(135deg, #E3E7EC 0%, #A9B2BD 100%);
+  color: #2F3640;
 }
 
 .ranking-medal--3 {

@@ -66,6 +66,8 @@
 
 媒体遮罩、封面压暗、图表配色允许使用冷色，但不得把冷色扩展为页面 / 卡片 / 输入框 / 弹层的基础表面体系。
 
+榜单前三名次徽章使用金 / 银 / 铜：金 `#E0AE12`（白字）、银 `#E3E7EC → #A9B2BD` 斜向渐变（文字 `#2F3640`）、铜 `#C2834B`（白字）。银牌的冷色仅限这类小尺寸荣誉标识，不扩展到其他表面；铜牌不得改用 `warning` 橙色。
+
 ### 3.3 实现映射
 
 - UniApp：在 `uniapp/App.vue` 的 `page` 与 `.dark-mode` 中提供 `--ui-*` CSS 变量；`uniapp/theme.json` 负责原生主题替换；`uniapp/utils/theme-application.js` 负责运行时导航栏与鸿蒙原生 TabBar，小程序自定义 TabBar 的主题由 `uniapp/utils/use-main-tab-bar.js` 在各 Tab 页下发；`uniapp/uni.scss` 保留 UniApp 默认变量。
