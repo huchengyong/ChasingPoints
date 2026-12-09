@@ -22,6 +22,7 @@
     </view>
     <view wx:if="{{index === 1}}" class="scan" bindtap="onTapScan" aria-role="button" aria-label="扫码">
       <image class="scan-icon" src="/static/tabbar/scan-button.png" mode="aspectFit" />
+      <text class="tab-text">扫码</text>
     </view>
   </block>
 </view>
