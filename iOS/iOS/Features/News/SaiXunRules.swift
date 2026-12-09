@@ -3,7 +3,7 @@ import Foundation
 /// 跟随设备当前时区展示时间；`shanghai` 保留给固定北京时区测试或显式需要北京日历的场景。
 enum SaiXunCalendar {
     /// 跟随设备当前时区的公历，用于按用户本地时区展示赛讯与赛程时间。
-    static var local: Calendar {
+    nonisolated static var local: Calendar {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .autoupdatingCurrent
         return calendar
@@ -319,10 +319,10 @@ enum SaiXunRules {
                 key: builder.key,
                 roundName: builder.roundName,
                 roundOrder: builder.roundOrder,
-                matches: builder.matches.sorted(by: compareMatches)
+                matches: builder.matches.sorted { compareMatches($0, $1) }
             )
         }
-        return rounds.sorted(by: compareRounds)
+        return rounds.sorted { compareRounds($0, $1) }
     }
 
     /// 赛程按状态分两栏，每场自带轮次名：进行中的场次还没打完，与未开始的一起放在「即将开始」并按时间正序；
@@ -333,12 +333,12 @@ enum SaiXunRules {
             SaiXunScheduleTab(
                 key: "ended",
                 label: "已结束",
-                matches: matches.filter(isEndedMatch).sorted(by: compareEndedMatches)
+                matches: matches.filter { isEndedMatch($0) }.sorted { compareEndedMatches($0, $1) }
             ),
             SaiXunScheduleTab(
                 key: "upcoming",
                 label: "即将开始",
-                matches: matches.filter { !isEndedMatch($0) }.sorted(by: compareMatches)
+                matches: matches.filter { !isEndedMatch($0) }.sorted { compareMatches($0, $1) }
             ),
         ]
     }
@@ -847,8 +847,8 @@ enum SaiXunRules {
 
     private static func compareRounds(_ left: SaiXunRound, _ right: SaiXunRound) -> Bool {
         if left.roundOrder != right.roundOrder { return left.roundOrder < right.roundOrder }
-        let leftTime = left.matches.first.map(matchStartValue) ?? .infinity
-        let rightTime = right.matches.first.map(matchStartValue) ?? .infinity
+        let leftTime = left.matches.first.map { matchStartValue($0) } ?? .infinity
+        let rightTime = right.matches.first.map { matchStartValue($0) } ?? .infinity
         return leftTime < rightTime
     }
 

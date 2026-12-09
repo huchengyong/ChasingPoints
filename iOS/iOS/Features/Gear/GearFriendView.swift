@@ -112,9 +112,9 @@ struct GearFriendView: View {
                         .foregroundStyle(palette.textPrimary)
                         .frame(width: 74, alignment: .leading)
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("球杆：\(row.cue.map(GearDisplayRules.itemTitle) ?? "未设置")")
+                        Text("球杆：\(row.cue.map { GearDisplayRules.itemTitle($0) } ?? "未设置")")
                         if row.supportsBreak {
-                            Text("冲杆：\(row.breakCue.map(GearDisplayRules.itemTitle) ?? "未设置")")
+                            Text("冲杆：\(row.breakCue.map { GearDisplayRules.itemTitle($0) } ?? "未设置")")
                         }
                     }
                     .font(.system(size: 13))

@@ -151,7 +151,7 @@ struct GearIndexView: View {
                     .font(.system(size: 11))
                     .foregroundStyle(palette.textMuted)
                 Spacer(minLength: 4)
-                Text(item.map(GearDisplayRules.itemTitle) ?? "未设置")
+                Text(item.map { GearDisplayRules.itemTitle($0) } ?? "未设置")
                     .font(.system(size: 13))
                     .foregroundStyle(item == nil ? palette.textMuted : palette.textPrimary)
                     .lineLimit(1)

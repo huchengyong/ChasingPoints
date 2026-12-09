@@ -11,7 +11,7 @@ struct SharePosterAssets {
 
 enum SharePosterImageDownloader {
     /// 单张 5 秒超时；失败返回 nil，由调用方退回默认头像或跳过头像框。
-    static func load(_ url: URL, loader: RemoteImageLoader = .shared) async -> UIImage? {
-        await loader.loadImage(url, timeout: 5)
+    static func load(_ url: URL, loader: RemoteImageLoader? = nil) async -> UIImage? {
+        await (loader ?? .shared).loadImage(url, timeout: 5)
     }
 }

@@ -1324,6 +1324,7 @@ final class LiveMatchModel: ObservableObject {
 
     // MARK: - 斯诺克 V2
 
+    @discardableResult
     private func submitSnookerV2Stroke(_ fields: [String: MatchActionValue], successMessage: String) async -> Bool {
         guard ensure(canScore, "当前只有裁判可以记分") else { return false }
         guard isSnookerV2 else { return false }
@@ -1339,6 +1340,7 @@ final class LiveMatchModel: ObservableObject {
         return response?.success == true
     }
 
+    @discardableResult
     private func submitSnookerV2FrameAction(_ fields: [String: MatchActionValue], successMessage: String) async -> Bool {
         guard ensure(canScore, "当前只有裁判可以处理局动作") else { return false }
         guard isSnookerV2 else { return false }

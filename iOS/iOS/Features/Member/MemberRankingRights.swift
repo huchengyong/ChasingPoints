@@ -98,10 +98,10 @@ enum MemberRankingRights {
 
         let details = match.myRankDetails ?? []
         let countedScore = details
-            .filter(isAchievementRankDetail)
+            .filter { isAchievementRankDetail($0) }
             .reduce(0) { $0 + max(0, $1.value) }
         let capReduction = details
-            .filter(isDailyCapDetail)
+            .filter { isDailyCapDetail($0) }
             .reduce(0) { $0 + abs(min(0, $1.value)) }
 
         guard !records.isEmpty else {

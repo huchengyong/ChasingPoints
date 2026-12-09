@@ -107,7 +107,7 @@ struct VenueDetailView: View {
 
     @ViewBuilder
     private func imageSection(_ venue: VenueInfo) -> some View {
-        let urls = venue.images.compactMap(CDNAsset.url(for:))
+        let urls = venue.images.compactMap { CDNAsset.url(for: $0) }
         if urls.isEmpty {
             VStack(spacing: 6) {
                 Image(systemName: "location")

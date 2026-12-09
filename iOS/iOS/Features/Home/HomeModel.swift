@@ -34,7 +34,7 @@ final class HomeModel: ObservableObject {
     private let profileAPI: ProfileAPI
     private let now: () -> Date
 
-    private final class CancellationFlag: @unchecked Sendable {
+    private nonisolated final class CancellationFlag: @unchecked Sendable {
         private let lock = NSLock()
         private var cancelled = false
 

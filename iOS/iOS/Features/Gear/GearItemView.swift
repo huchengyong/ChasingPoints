@@ -132,7 +132,7 @@ struct GearItemView: View {
 
     private var heroCard: some View {
         VStack(spacing: 0) {
-            GearImageView(source: model.item.map(GearImageSource.init(item:)) ?? GearImageSource(category: GearCategory.cue.rawValue))
+            GearImageView(source: model.item.map { GearImageSource(item: $0) } ?? GearImageSource(category: GearCategory.cue.rawValue))
                 .frame(maxWidth: .infinity)
                 .frame(height: 260)
                 .clipShape(RoundedRectangle(cornerRadius: 14))

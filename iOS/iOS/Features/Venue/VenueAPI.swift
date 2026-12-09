@@ -20,8 +20,8 @@ struct VenueReverseRegion: Decodable, Equatable {
 @MainActor
 struct VenueAPI {
     static let listPageSize = 10
-    static let nearbyRadius = 10000
-    static let nearbyLimit = 20
+    nonisolated static let nearbyRadius = 10000
+    nonisolated static let nearbyLimit = 20
 
     let session: SessionStore
 

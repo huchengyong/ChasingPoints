@@ -158,7 +158,7 @@ struct MatchReport: Decodable, Equatable {
 
     /// 已结算结果优先：整场认输时胜方可能局分较少；缺少 `result` 时按最终比分判定。
     var outcome: MatchOutcome {
-        result.flatMap(MatchOutcome.init(result:)) ?? MatchOutcome(myScore: myScore, opponentScore: opponentScore)
+        result.flatMap { MatchOutcome(result: $0) } ?? MatchOutcome(myScore: myScore, opponentScore: opponentScore)
     }
 
     var isMatchConcession: Bool { snookerFrameEndReason == "match_concession" }

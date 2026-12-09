@@ -17,7 +17,7 @@ final class SaiXunListModel: ObservableObject {
     }
 
     /// 与页面常驻时的重读新鲜度一致。
-    static let freshness: TimeInterval = 60
+    nonisolated static let freshness: TimeInterval = 60
     static let pageSize = 10
 
     struct StatusTab: Equatable, Identifiable {

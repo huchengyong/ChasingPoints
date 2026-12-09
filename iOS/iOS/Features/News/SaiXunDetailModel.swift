@@ -99,7 +99,7 @@ final class SaiXunDetailModel: ObservableObject {
     }
 
     /// 小程序 `setInterval(..., 30 * 1000)`。
-    static let autoRefreshInterval: TimeInterval = 30
+    nonisolated static let autoRefreshInterval: TimeInterval = 30
 
     @Published private(set) var phase: Phase = .idle
     @Published private(set) var detail: SaiXunDetail?

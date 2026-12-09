@@ -25,7 +25,7 @@ enum MatchResultPage {
 
     /// 已结算结果优先：整场认输时胜方可能局分较少；旧响应缺少 `result` 时按比分判断。
     static func outcome(result: Int?, myScore: Int, opponentScore: Int) -> MatchOutcome {
-        if let settled = result.flatMap(MatchOutcome.init(result:)) { return settled }
+        if let settled = result.flatMap({ MatchOutcome(result: $0) }) { return settled }
         return MatchOutcome(myScore: myScore, opponentScore: opponentScore)
     }
 

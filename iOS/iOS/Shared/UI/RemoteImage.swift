@@ -91,12 +91,12 @@ struct RemoteImage<Placeholder: View>: View {
     init(
         url: URL?,
         contentMode: ContentMode = .fill,
-        loader: RemoteImageLoader = .shared,
+        loader: RemoteImageLoader? = nil,
         @ViewBuilder placeholder: @escaping () -> Placeholder
     ) {
         self.url = url
         self.contentMode = contentMode
-        self.loader = loader
+        self.loader = loader ?? .shared
         self.placeholder = placeholder
     }
 

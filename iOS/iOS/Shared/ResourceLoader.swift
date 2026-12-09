@@ -42,7 +42,7 @@ final class ResourceLoader<Value>: ObservableObject {
     private var activeFirstLoadFlag: CancellationFlag?
     private var activeRefreshFlag: CancellationFlag?
 
-    private final class CancellationFlag: @unchecked Sendable {
+    private nonisolated final class CancellationFlag: @unchecked Sendable {
         private let lock = NSLock()
         private var cancelled = false
 

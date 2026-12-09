@@ -760,8 +760,9 @@ final class VenueLocationPickerModel: ObservableObject {
             }
         }
 
+        let shouldReverseGeocode = pinnedItem == nil
         async let placesTask = try? searchService.nearbyPlaces(around: target)
-        async let geocodedTask: MapPlaceItem? = pinnedItem == nil
+        async let geocodedTask: MapPlaceItem? = shouldReverseGeocode
             ? searchService.reverseGeocode(center: target)
             : nil
 

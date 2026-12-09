@@ -93,7 +93,7 @@ struct OpponentCandidatesResponse: Decodable, Equatable {
 /// 扫码开局、执裁与选择球友的请求门面；需要登录的接口统一走 authorizedPost / authorizedRequest。
 @MainActor
 struct MatchStartAPI {
-    static let opponentCandidateLimit = 30
+    nonisolated static let opponentCandidateLimit = 30
 
     let session: SessionStore
 
