@@ -113,7 +113,7 @@ enum AppRoute: Hashable {
         case .friendHonorWall: "荣誉墙"
         case .friendPkReport: "PK报表"
         case .tournamentDetail: "赛事详情"
-        case .venueList: "附近球馆"
+        case .venueList: "球馆"
         case .venueDetail: "球馆详情"
         case .venueSubmit: "上传球馆"
         case .rulesIndex: "规则百科"

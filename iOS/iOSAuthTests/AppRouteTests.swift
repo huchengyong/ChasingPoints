@@ -23,6 +23,7 @@ final class AppRouteTests: XCTestCase {
             (.friendPkReport(target: Self.target(1)), "PK报表"),
             (.gearFriend(userId: 1, name: "球友甲"), "TA 的装备"),
             (.opponentRecord(target: nil), "过往对手"),
+            (.venueList, "球馆"),
             (.venueDetail(id: 1), "球馆详情"),
             (.seasonIndex, "赛季"),
             (.seasonHistory(gameType: 3), "历届赛季"),

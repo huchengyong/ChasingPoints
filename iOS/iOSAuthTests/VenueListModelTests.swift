@@ -16,7 +16,9 @@ final class VenueListModelTests: XCTestCase {
         await model.loadIfNeeded()
 
         XCTAssertEqual(model.mode, .nearby)
-        XCTAssertEqual(model.locationText, "已获取位置")
+        XCTAssertEqual(model.locationStatus, .located)
+        XCTAssertEqual(model.locationTitle, "南山区附近")
+        XCTAssertEqual(model.locationDetail, "10 公里内 · 2 家")
         XCTAssertEqual(model.items.map(\.id), [1, 2])
         XCTAssertFalse(model.hasMore, "附近接口不再分页")
         guard case .loaded = model.phase else {
@@ -41,7 +43,9 @@ final class VenueListModelTests: XCTestCase {
         await model.loadIfNeeded()
 
         XCTAssertEqual(model.mode, .list)
-        XCTAssertEqual(model.locationText, "未授权定位")
+        XCTAssertEqual(model.locationStatus, .denied)
+        XCTAssertEqual(model.locationTitle, "定位未开启")
+        XCTAssertEqual(model.locationBanner?.actionTitle, "去开启")
         XCTAssertEqual(model.notice, "定位权限未开启，将仅展示全部球馆")
         XCTAssertEqual(model.items.map(\.id), [1])
         XCTAssertEqual(server.requestCount("/api/venue/nearby"), 0)
@@ -58,7 +62,9 @@ final class VenueListModelTests: XCTestCase {
         await model.loadIfNeeded()
 
         XCTAssertEqual(model.mode, .list)
-        XCTAssertEqual(model.locationText, "定位失败")
+        XCTAssertEqual(model.locationStatus, .unavailable)
+        XCTAssertEqual(model.locationTitle, "定位失败")
+        XCTAssertEqual(model.locationBanner?.actionTitle, "重试")
         XCTAssertEqual(model.notice, "定位失败，将仅展示全部球馆")
         XCTAssertEqual(model.phase, .empty)
     }
@@ -97,7 +103,7 @@ final class VenueListModelTests: XCTestCase {
         await model.loadIfNeeded()
 
         XCTAssertEqual(model.phase, .empty)
-        XCTAssertEqual(model.emptyTitle, "附近暂无球馆")
+        XCTAssertEqual(model.emptyTitle, "10 公里内暂无球馆")
     }
 
     func testEmptyListModeShowsListEmptyCopy() async {
@@ -137,5 +143,46 @@ final class VenueListModelTests: XCTestCase {
             return XCTFail("重试后应加载成功：\(model.phase)")
         }
         XCTAssertEqual(server.requestCount("/api/venue/nearby"), 2)
+    }
+
+    func testForegroundReturnAfterLocationDeniedSwitchesBackToNearby() async {
+        let server = MockHTTPServer()
+        let session = makeGuestVenueSession(server)
+        let provider = StubLocationProvider(result: .failure(.denied))
+        server.stub("GET", "/api/venue/list", .json(VenueFixtures.listResponse([VenueFixtures.venueJSON(id: 10)])))
+        server.stub("GET", "/api/venue/nearby", .json(VenueFixtures.listResponse([VenueFixtures.venueJSON(id: 20, distance: 420)])))
+
+        let model = VenueListModel(session: session, location: provider, api: VenueAPI(session: session))
+        await model.loadIfNeeded()
+        XCTAssertEqual(model.mode, .list)
+        XCTAssertEqual(model.locationStatus, .denied)
+
+        provider.result = .success(Coordinate(latitude: 22.54, longitude: 113.91))
+        await model.handleForegroundReturn()
+
+        XCTAssertEqual(model.locationStatus, .located)
+        XCTAssertEqual(model.mode, .nearby)
+        XCTAssertEqual(model.items.map(\.id), [20])
+        XCTAssertNil(model.locationBanner)
+    }
+
+    func testRequestCurrentLocationAfterUnavailableSwitchesBackToNearby() async {
+        let server = MockHTTPServer()
+        let session = makeGuestVenueSession(server)
+        let provider = StubLocationProvider(result: .failure(.unavailable))
+        server.stub("GET", "/api/venue/list", .json(VenueFixtures.listResponse([VenueFixtures.venueJSON(id: 10)])))
+        server.stub("GET", "/api/venue/nearby", .json(VenueFixtures.listResponse([VenueFixtures.venueJSON(id: 30, distance: 650)])))
+
+        let model = VenueListModel(session: session, location: provider, api: VenueAPI(session: session))
+        await model.loadIfNeeded()
+        XCTAssertEqual(model.mode, .list)
+        XCTAssertEqual(model.locationStatus, .unavailable)
+
+        provider.result = .success(Coordinate(latitude: 22.54, longitude: 113.91))
+        await model.requestCurrentLocation()
+
+        XCTAssertEqual(model.locationStatus, .located)
+        XCTAssertEqual(model.mode, .nearby)
+        XCTAssertEqual(model.items.map(\.id), [30])
     }
 }
