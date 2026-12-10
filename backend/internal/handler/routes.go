@@ -10,6 +10,7 @@ import (
 	admin "chasing_points/internal/handler/admin"
 	auth "chasing_points/internal/handler/auth"
 	challenge "chasing_points/internal/handler/challenge"
+	chasepoints "chasing_points/internal/handler/chasepoints"
 	eventnews "chasing_points/internal/handler/eventnews"
 	feedback "chasing_points/internal/handler/feedback"
 	follow "chasing_points/internal/handler/follow"
@@ -30,6 +31,7 @@ import (
 	tournament "chasing_points/internal/handler/tournament"
 	user "chasing_points/internal/handler/user"
 	venue "chasing_points/internal/handler/venue"
+	vitality "chasing_points/internal/handler/vitality"
 	"chasing_points/internal/svc"
 
 	"github.com/zeromicro/go-zero/rest"
@@ -436,6 +438,67 @@ func RegisterHandlers(server *rest.Server, serverCtx *svc.ServiceContext) {
 	server.AddRoutes(
 		[]rest.Route{
 			{
+				// 手工调整用户追分值（管理员）
+				Method:  http.MethodPost,
+				Path:    "/chase-points/adjust",
+				Handler: admin.AdminAdjustChasePointsHandler(serverCtx),
+			},
+			{
+				// 冻结或解冻用户追分值账户（管理员）
+				Method:  http.MethodPost,
+				Path:    "/chase-points/freeze",
+				Handler: admin.AdminFreezeChasePointsHandler(serverCtx),
+			},
+			{
+				// 查询用户活力值与追分值详情（管理员）
+				Method:  http.MethodGet,
+				Path:    "/chase-points/users",
+				Handler: admin.AdminGetUserVitalityChaseHandler(serverCtx),
+			},
+			{
+				// 对局判无效并冲正追分值与返还活力值（管理员）
+				Method:  http.MethodPost,
+				Path:    "/chase-points/void-match",
+				Handler: admin.AdminVoidMatchChasePointsHandler(serverCtx),
+			},
+			{
+				// 获取开台核验凭证列表（管理员）
+				Method:  http.MethodGet,
+				Path:    "/chase-points/vouchers",
+				Handler: admin.AdminListChaseVouchersHandler(serverCtx),
+			},
+			{
+				// 审核开台核验凭证（管理员）
+				Method:  http.MethodPost,
+				Path:    "/chase-points/vouchers/review",
+				Handler: admin.AdminReviewChaseVoucherHandler(serverCtx),
+			},
+			{
+				// 获取活力值与追分值配置（管理员）
+				Method:  http.MethodGet,
+				Path:    "/vitality-chase/config",
+				Handler: admin.AdminGetVitalityChaseConfigHandler(serverCtx),
+			},
+			{
+				// 更新活力值与追分值配置（管理员）
+				Method:  http.MethodPost,
+				Path:    "/vitality-chase/config",
+				Handler: admin.AdminUpdateVitalityChaseConfigHandler(serverCtx),
+			},
+			{
+				// 获取活力值与追分值日报及风控统计（管理员）
+				Method:  http.MethodGet,
+				Path:    "/vitality-chase/daily-report",
+				Handler: admin.AdminVitalityChaseDailyReportHandler(serverCtx),
+			},
+		},
+		rest.WithJwt(serverCtx.Config.Auth.AccessSecret),
+		rest.WithPrefix("/api/admin"),
+	)
+
+	server.AddRoutes(
+		[]rest.Route{
+			{
 				// 手机号登录/注册
 				Method:  http.MethodPost,
 				Path:    "/login",
@@ -559,6 +622,55 @@ func RegisterHandlers(server *rest.Server, serverCtx *svc.ServiceContext) {
 		},
 		rest.WithJwt(serverCtx.Config.Auth.AccessSecret),
 		rest.WithPrefix("/api/challenge"),
+	)
+
+	server.AddRoutes(
+		[]rest.Route{
+			{
+				// 获取追分值账户及当前赛季追分线
+				Method:  http.MethodGet,
+				Path:    "/account",
+				Handler: chasepoints.GetChasePointsAccountHandler(serverCtx),
+			},
+			{
+				// 获取追分值流水
+				Method:  http.MethodGet,
+				Path:    "/logs",
+				Handler: chasepoints.GetChasePointsLogsHandler(serverCtx),
+			},
+			{
+				// 用追分值兑换会员天数
+				Method:  http.MethodPost,
+				Path:    "/redeem",
+				Handler: chasepoints.RedeemChasePointsHandler(serverCtx),
+			},
+			{
+				// 获取会员兑换档位
+				Method:  http.MethodGet,
+				Path:    "/redeem/tiers",
+				Handler: chasepoints.GetChaseRedeemTiersHandler(serverCtx),
+			},
+			{
+				// 获取兑换记录
+				Method:  http.MethodGet,
+				Path:    "/redemptions",
+				Handler: chasepoints.GetChaseRedemptionsHandler(serverCtx),
+			},
+			{
+				// 提交开台订单核验凭证
+				Method:  http.MethodPost,
+				Path:    "/vouchers",
+				Handler: chasepoints.SubmitChaseVoucherHandler(serverCtx),
+			},
+			{
+				// 获取同日可复用的开台凭证
+				Method:  http.MethodGet,
+				Path:    "/vouchers/reusable",
+				Handler: chasepoints.GetReusableVouchersHandler(serverCtx),
+			},
+		},
+		rest.WithJwt(serverCtx.Config.Auth.AccessSecret),
+		rest.WithPrefix("/api/chase-points"),
 	)
 
 	server.AddRoutes(
@@ -1624,5 +1736,42 @@ func RegisterHandlers(server *rest.Server, serverCtx *svc.ServiceContext) {
 		},
 		rest.WithJwt(serverCtx.Config.Auth.AccessSecret),
 		rest.WithPrefix("/api/venue"),
+	)
+
+	server.AddRoutes(
+		[]rest.Route{
+			{
+				// 每日签到
+				Method:  http.MethodPost,
+				Path:    "/checkin",
+				Handler: vitality.DailyCheckinHandler(serverCtx),
+			},
+			{
+				// 领取会员每日复活卡
+				Method:  http.MethodPost,
+				Path:    "/claim-member-card",
+				Handler: vitality.ClaimMemberReviveCardHandler(serverCtx),
+			},
+			{
+				// 获取活力值流水
+				Method:  http.MethodGet,
+				Path:    "/logs",
+				Handler: vitality.GetVitalityLogsHandler(serverCtx),
+			},
+			{
+				// 使用复活卡回满活力值
+				Method:  http.MethodPost,
+				Path:    "/revive",
+				Handler: vitality.UseReviveCardHandler(serverCtx),
+			},
+			{
+				// 获取活力值、复活卡和签到状态
+				Method:  http.MethodGet,
+				Path:    "/status",
+				Handler: vitality.GetVitalityStatusHandler(serverCtx),
+			},
+		},
+		rest.WithJwt(serverCtx.Config.Auth.AccessSecret),
+		rest.WithPrefix("/api/vitality"),
 	)
 }

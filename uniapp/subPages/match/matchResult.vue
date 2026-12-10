@@ -166,6 +166,9 @@
 				<!-- 本场用杆：只对已完成对局的选手展示，读取失败只影响这张卡片 -->
 				<matchGearCard :match-id="matchId" :enabled="showMatchGear" />
 
+				<!-- 活力值变化与追分值核验卡片 -->
+				<matchVitalityChaseCard :match-id="matchId" :match-data="matchData" @submitted="loadMatchData" />
+
 				<view class="referee-card info-card" v-if="refereeCard.hasReferee">
 					<view class="referee-card-head">
 						<uni-icons type="person-filled" size="18" color="#E0AE12"></uni-icons>
@@ -269,6 +272,7 @@ import { formatDateTime, formatRelativeTime, parseDateTime } from '@/utils/forma
 import memberAvatar from '@/components/memberAvatar.vue'
 import matchGearCard from '@/components/matchGearCard.vue'
 import matchChasingScoreCard from '@/components/matchChasingScoreCard.vue'
+import matchVitalityChaseCard from '@/components/matchVitalityChaseCard.vue'
 import { resolveChasingScoreView } from '@/utils/chasing-score.js'
 import { shouldShowMatchGear } from '@/utils/gear-match.js'
 import { usePageTheme } from '@/utils/page-theme.js'

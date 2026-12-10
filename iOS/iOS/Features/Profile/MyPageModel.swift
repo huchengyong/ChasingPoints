@@ -190,6 +190,35 @@ final class MyPageModel: ObservableObject {
         UserHomepageRules.compactRewardEntry(overview.value?.availableFavoriteVenueReward)
     }
 
+    var vitalitySummaryText: String {
+        guard let v = overview.value?.vitality else {
+            return isOverviewLoading ? "同步中" : "3 / 3"
+        }
+        return "\(String(v.currentVitality)) / \(String(v.maxVitality))"
+    }
+
+    var vitalitySummarySub: String {
+        guard let v = overview.value?.vitality else { return "复活卡 · 签到" }
+        if v.availableReviveCards > 0 {
+            return "可用复活卡 \(String(v.availableReviveCards)) 张"
+        }
+        return v.checkinTodayDone ? "已连续签到 \(String(v.checkinStreakDays)) 天" : "去签到/领复活卡"
+    }
+
+    var chaseSummaryText: String {
+        guard let c = overview.value?.chasePoints else {
+            return isOverviewLoading ? "同步中" : "0"
+        }
+        return String(c.availablePoints)
+    }
+
+    var chaseSummarySub: String {
+        guard let c = overview.value?.chasePoints else { return "兑会员天数" }
+        if c.frozen { return "账户已冻结" }
+        if c.pendingPoints > 0 { return "待核验 +\(String(c.pendingPoints))" }
+        return "新高结算 · 兑会员"
+    }
+
     // MARK: - 私有
 
     private var isOverviewLoading: Bool {

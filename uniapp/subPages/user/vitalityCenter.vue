@@ -1,0 +1,574 @@
+<template>
+	<view class="vc-page" :class="{ 'dark-mode': isDarkMode }">
+		<scroll-view
+			class="vc-scroll"
+			scroll-y
+			:refresher-enabled="true"
+			:refresher-triggered="refreshing"
+			@refresherrefresh="handleRefresh"
+			@scrolltolower="handleLoadMore"
+		>
+			<!-- 活力概览英雄卡 -->
+			<view class="hero-card">
+				<view class="hero-head">
+					<view>
+						<text class="hero-kicker">今日排位活力</text>
+						<view class="hero-num-row">
+							<text class="hero-num">{{ status.current_vitality }}</text>
+							<text class="hero-max">/ {{ status.max_vitality }}</text>
+						</view>
+					</view>
+					<view class="hero-right">
+						<text class="rule-pill" @tap="openRules">规则说明</text>
+					</view>
+				</view>
+
+				<view class="vitality-bar">
+					<view
+						v-for="idx in maxDots"
+						:key="idx"
+						class="vitality-seg"
+						:class="{ 'is-active': idx <= status.current_vitality }"
+					></view>
+				</view>
+
+				<view class="hero-meta">
+					<text class="hero-tip">
+						{{ status.gate_enabled ? '排位输球扣 1 活力；定级赛前 10 场不扣，练习赛不限。' : '当前未开启活力门禁限制。' }}
+					</text>
+					<text v-if="status.next_refill_at" class="hero-refill">
+						下次自动补满：{{ formatShortTime(status.next_refill_at) }}
+					</text>
+				</view>
+			</view>
+
+			<!-- 复活卡获取入口 -->
+			<view class="section-card">
+				<view class="section-head">
+					<text class="section-title">恢复活力途径</text>
+					<text class="section-sub">可用复活卡 {{ status.available_revive_cards }} 张</text>
+				</view>
+
+				<view class="benefit-row">
+					<view class="benefit-copy">
+						<text class="benefit-title">会员每日领复活卡</text>
+						<text class="benefit-desc">
+							{{ status.is_member ? '当日有效（23:59:59 过期），使用立即回满活力' : '开通 VIP 每日可领 1 张限时复活卡' }}
+						</text>
+					</view>
+					<button
+						v-if="status.is_member"
+						class="action-btn"
+						:class="{ 'is-disabled': !status.member_daily_card_enabled || status.member_daily_card_claimed || acting }"
+						@tap="handleClaimMemberCard"
+					>
+						{{ status.member_daily_card_claimed ? '今日已领' : (status.member_daily_card_enabled ? '立即领取' : '暂未开启') }}
+					</button>
+					<button v-else class="action-btn is-outline" @tap="openMemberCenter">去开通</button>
+				</view>
+
+				<view class="benefit-row">
+					<view class="benefit-copy">
+						<text class="benefit-title">
+							连续签到 {{ status.checkin_streak_days }}/{{ status.checkin_target_days }} 天
+						</text>
+						<text class="benefit-desc">
+							连续签到满 {{ status.checkin_target_days }} 天赠 1 张复活卡（有效期 {{ status.checkin_card_valid_days }} 天）
+						</text>
+					</view>
+					<button
+						class="action-btn"
+						:class="{ 'is-disabled': status.checkin_today_done || acting }"
+						@tap="handleDailyCheckin"
+					>
+						{{ status.checkin_today_done ? '今日已签' : '立即签到' }}
+					</button>
+				</view>
+			</view>
+
+			<!-- 我的复活卡 -->
+			<view class="section-card">
+				<view class="section-head">
+					<text class="section-title">我的复活卡</text>
+					<text class="section-sub">{{ availableCards.length }} 张可用</text>
+				</view>
+
+				<view v-if="availableCards.length === 0" class="empty-box">
+					<text class="empty-text">暂无可用复活卡，可通过上方会员领取或连续签到获取</text>
+				</view>
+
+				<view v-for="card in availableCards" :key="card.id" class="card-row">
+					<view class="card-copy">
+						<text class="card-name">{{ getReviveCardTypeLabel(card.card_type) }}</text>
+						<text class="card-exp">过期时间：{{ formatShortTime(card.expires_at) }}</text>
+					</view>
+					<button
+						class="action-btn"
+						:class="{ 'is-disabled': status.current_vitality >= status.max_vitality || acting }"
+						@tap="handleUseCard(card)"
+					>
+						{{ status.current_vitality >= status.max_vitality ? '已满' : '立即使用' }}
+					</button>
+				</view>
+			</view>
+
+			<!-- 活力明细 -->
+			<view class="section-card">
+				<view class="section-head">
+					<text class="section-title">活力明细</text>
+					<text class="section-sub" v-if="logsTotal > 0">共 {{ logsTotal }} 条</text>
+				</view>
+
+				<view v-if="logsLoading && logs.length === 0" class="empty-box">
+					<text class="empty-text">正在加载明细...</text>
+				</view>
+				<view v-else-if="logs.length === 0" class="empty-box">
+					<text class="empty-text">暂无活力变化记录</text>
+				</view>
+				<view v-for="item in logs" :key="item.id" class="log-row">
+					<view class="log-copy">
+						<text class="log-title">{{ getVitalityBizTypeLabel(item.biz_type) }}</text>
+						<text v-if="item.remark" class="log-remark">{{ item.remark }}</text>
+						<text class="log-time">{{ formatShortTime(item.created_at) }} · 结余 {{ item.balance_after }}</text>
+					</view>
+					<text class="log-delta" :class="item.change_amount >= 0 ? 'is-pos' : 'is-neg'">
+						{{ item.change_amount > 0 ? `+${item.change_amount}` : item.change_amount }}
+					</text>
+				</view>
+				<view v-if="logs.length > 0" class="load-more">
+					<text>{{ hasMoreLogs ? '上拉加载更多' : '没有更多记录了' }}</text>
+				</view>
+			</view>
+		</scroll-view>
+	</view>
+</template>
+
+<script setup>
+import { computed, ref } from 'vue'
+import { onShow } from '@dcloudio/uni-app'
+import { usePageTheme } from '@/utils/page-theme.js'
+import { useUserStore } from '@/store/user.js'
+import { useUserOverviewStore } from '@/store/userOverview.js'
+import { useVitalityChaseStore } from '@/store/vitalityChase.js'
+import {
+	claimMemberReviveCard,
+	dailyCheckin,
+	getVitalityLogs,
+	useReviveCard
+} from '@/api/vitality.js'
+import {
+	getReviveCardTypeLabel,
+	getVitalityBizTypeLabel
+} from '@/utils/vitality-chase.js'
+
+const { isDarkMode } = usePageTheme()
+const userStore = useUserStore()
+const userOverviewStore = useUserOverviewStore()
+const vcStore = useVitalityChaseStore()
+
+const refreshing = ref(false)
+const acting = ref(false)
+const logs = ref([])
+const logsTotal = ref(0)
+const logsPage = ref(1)
+const logsLoading = ref(false)
+const hasMoreLogs = ref(false)
+
+const getIdentity = () => ({
+	userId: userStore.userId,
+	authGeneration: userStore.authGeneration
+})
+
+const status = computed(() => vcStore.vitalityStatus || {
+	gate_enabled: true,
+	current_vitality: 3,
+	max_vitality: 3,
+	next_refill_at: '',
+	is_member: false,
+	member_daily_card_enabled: true,
+	member_daily_card_claimed: false,
+	has_available_revive_card: false,
+	available_revive_cards: 0,
+	cards: [],
+	checkin_today_done: false,
+	checkin_streak_days: 0,
+	checkin_target_days: 3,
+	checkin_card_valid_days: 7
+})
+
+const maxDots = computed(() => {
+	const m = Number(status.value.max_vitality) || 3
+	return Array.from({ length: Math.max(1, m) }, (_, i) => i + 1)
+})
+
+const availableCards = computed(() => (
+	Array.isArray(status.value.cards)
+		? status.value.cards.filter((item) => item.status === 'available')
+		: []
+))
+
+const formatShortTime = (value) => {
+	if (!value) return '--'
+	return String(value).replace('T', ' ').slice(0, 16)
+}
+
+const loadStatus = async () => {
+	await vcStore.fetchVitality(getIdentity(), { silent: true })
+}
+
+const loadLogs = async ({ append = false } = {}) => {
+	if (logsLoading.value) return
+	const identity = getIdentity()
+	if (!identity.userId) return
+	const targetPage = append ? logsPage.value + 1 : 1
+	logsLoading.value = true
+	try {
+		const res = await getVitalityLogs({ page: targetPage, page_size: 20 })
+		if (identity.userId !== userStore.userId || identity.authGeneration !== userStore.authGeneration) return
+		if (res?.success) {
+			const list = Array.isArray(res.list) ? res.list : []
+			logs.value = append ? [...logs.value, ...list] : list
+			logsTotal.value = Number(res.total) || 0
+			logsPage.value = targetPage
+			hasMoreLogs.value = logs.value.length < logsTotal.value
+		}
+	} finally {
+		logsLoading.value = false
+	}
+}
+
+onShow(async () => {
+	if (!userStore.isLoggedIn) {
+		vcStore.clear()
+		logs.value = []
+		return
+	}
+	await Promise.allSettled([loadStatus(), loadLogs({ append: false })])
+})
+
+const handleRefresh = async () => {
+	refreshing.value = true
+	await Promise.allSettled([loadStatus(), loadLogs({ append: false })])
+	refreshing.value = false
+}
+
+const handleLoadMore = () => {
+	if (!hasMoreLogs.value || logsLoading.value) return
+	loadLogs({ append: true })
+}
+
+const handleClaimMemberCard = async () => {
+	if (acting.value || !status.value.member_daily_card_enabled || status.value.member_daily_card_claimed) return
+	acting.value = true
+	try {
+		const res = await claimMemberReviveCard()
+		uni.showToast({ title: res?.message || (res?.success ? '已领取' : '领取失败'), icon: res?.success ? 'success' : 'none' })
+		if (res?.success) {
+			userOverviewStore.markDirty()
+			await loadStatus()
+		}
+	} finally {
+		acting.value = false
+	}
+}
+
+const handleDailyCheckin = async () => {
+	if (acting.value || status.value.checkin_today_done) return
+	acting.value = true
+	try {
+		const res = await dailyCheckin()
+		uni.showToast({ title: res?.message || (res?.success ? '签到成功' : '签到失败'), icon: res?.success ? 'success' : 'none' })
+		if (res?.success) {
+			userOverviewStore.markDirty()
+			await loadStatus()
+		}
+	} finally {
+		acting.value = false
+	}
+}
+
+const handleUseCard = async (card) => {
+	if (acting.value || status.value.current_vitality >= status.value.max_vitality) return
+	acting.value = true
+	try {
+		const res = await useReviveCard({ card_id: Number(card?.id) || 0 })
+		uni.showToast({ title: res?.message || (res?.success ? '活力已回满' : '使用失败'), icon: res?.success ? 'success' : 'none' })
+		if (res?.success) {
+			userOverviewStore.markDirty()
+			await Promise.allSettled([loadStatus(), loadLogs({ append: false })])
+		}
+	} finally {
+		acting.value = false
+	}
+}
+
+const openMemberCenter = () => {
+	uni.navigateTo({ url: '/subPages/user/memberCenter' })
+}
+
+const openRules = () => {
+	uni.navigateTo({ url: '/subPages/user/vitalityChaseRules' })
+}
+</script>
+
+<style lang="scss" scoped>
+.vc-page {
+	--p-bg: #F7F4EC;
+	--p-surface: #FFFFFF;
+	--p-soft: #FAF7EE;
+	--p-border: #ECE4CC;
+	--p-text: #231C0B;
+	--p-sub: #6E6242;
+	--p-accent: #C69200;
+	--p-good: #18B05B;
+	min-height: 100vh;
+	background: var(--p-bg);
+
+	&.dark-mode {
+		--p-bg: #141109;
+		--p-surface: #1E180D;
+		--p-soft: #261E10;
+		--p-border: #3A2E16;
+		--p-text: #FFF7E1;
+		--p-sub: #D7C89B;
+		--p-accent: #F0C542;
+	}
+}
+
+.vc-scroll {
+	height: 100vh;
+	padding: 24rpx 24rpx calc(48rpx + env(safe-area-inset-bottom));
+	box-sizing: border-box;
+}
+
+.hero-card {
+	padding: 28rpx 26rpx;
+	border-radius: 26rpx;
+	background: linear-gradient(145deg, #2B2210 0%, #191308 100%);
+	border: 1rpx solid rgba(224, 174, 18, 0.35);
+	color: #FFF7E1;
+	margin-bottom: 20rpx;
+}
+
+.hero-head {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+}
+
+.hero-kicker {
+	font-size: 24rpx;
+	color: #D7C89B;
+}
+
+.hero-num-row {
+	margin-top: 8rpx;
+	display: flex;
+	align-items: baseline;
+	gap: 8rpx;
+}
+
+.hero-num {
+	font-size: 64rpx;
+	font-weight: 800;
+	color: #F0C542;
+	line-height: 1;
+}
+
+.hero-max {
+	font-size: 28rpx;
+	color: #D7C89B;
+}
+
+.rule-pill {
+	padding: 8rpx 18rpx;
+	border-radius: 999rpx;
+	background: rgba(240, 197, 66, 0.16);
+	border: 1rpx solid rgba(240, 197, 66, 0.38);
+	font-size: 22rpx;
+	color: #F0C542;
+}
+
+.vitality-bar {
+	margin-top: 22rpx;
+	display: flex;
+	gap: 12rpx;
+}
+
+.vitality-seg {
+	flex: 1;
+	height: 14rpx;
+	border-radius: 999rpx;
+	background: rgba(255, 255, 255, 0.14);
+
+	&.is-active {
+		background: linear-gradient(90deg, #F0C542 0%, #E0AE12 100%);
+	}
+}
+
+.hero-meta {
+	margin-top: 18rpx;
+	display: flex;
+	flex-direction: column;
+	gap: 6rpx;
+}
+
+.hero-tip,
+.hero-refill {
+	font-size: 22rpx;
+	color: #D7C89B;
+	line-height: 1.5;
+}
+
+.section-card {
+	padding: 24rpx;
+	border-radius: 24rpx;
+	background: var(--p-surface);
+	border: 1rpx solid var(--p-border);
+	margin-bottom: 20rpx;
+	box-sizing: border-box;
+}
+
+.section-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	margin-bottom: 16rpx;
+}
+
+.section-title {
+	font-size: 30rpx;
+	font-weight: 700;
+	color: var(--p-text);
+}
+
+.section-sub {
+	font-size: 24rpx;
+	color: var(--p-sub);
+}
+
+.benefit-row,
+.card-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 18rpx;
+	padding: 18rpx 16rpx;
+	border-radius: 18rpx;
+	background: var(--p-soft);
+	border: 1rpx solid var(--p-border);
+	margin-top: 12rpx;
+}
+
+.benefit-copy,
+.card-copy {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 6rpx;
+}
+
+.benefit-title,
+.card-name {
+	font-size: 26rpx;
+	font-weight: 700;
+	color: var(--p-text);
+}
+
+.benefit-desc,
+.card-exp {
+	font-size: 22rpx;
+	color: var(--p-sub);
+	line-height: 1.45;
+}
+
+.action-btn {
+	flex-shrink: 0;
+	min-width: 144rpx;
+	height: 64rpx;
+	line-height: 64rpx;
+	margin: 0;
+	padding: 0 22rpx;
+	border-radius: 999rpx;
+	background: linear-gradient(135deg, #F0C542 0%, #C69200 100%);
+	color: #231C0B;
+	font-size: 24rpx;
+	font-weight: 700;
+	border: none;
+
+	&::after {
+		display: none;
+	}
+
+	&.is-outline {
+		background: transparent;
+		border: 1rpx solid var(--p-accent);
+		color: var(--p-accent);
+	}
+
+	&.is-disabled {
+		opacity: 0.45;
+	}
+}
+
+.empty-box {
+	padding: 28rpx 16rpx;
+	text-align: center;
+}
+
+.empty-text {
+	font-size: 24rpx;
+	color: var(--p-sub);
+	line-height: 1.5;
+}
+
+.log-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16rpx;
+	padding: 18rpx 0;
+	border-top: 1rpx solid var(--p-border);
+}
+
+.log-copy {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 4rpx;
+}
+
+.log-title {
+	font-size: 26rpx;
+	font-weight: 600;
+	color: var(--p-text);
+}
+
+.log-remark,
+.log-time {
+	font-size: 22rpx;
+	color: var(--p-sub);
+}
+
+.log-delta {
+	font-size: 30rpx;
+	font-weight: 800;
+
+	&.is-pos {
+		color: var(--p-good);
+	}
+
+	&.is-neg {
+		color: #D97706;
+	}
+}
+
+.load-more {
+	padding: 18rpx 0 4rpx;
+	text-align: center;
+	font-size: 22rpx;
+	color: var(--p-sub);
+}
+</style>

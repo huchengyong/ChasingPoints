@@ -144,6 +144,9 @@ struct MatchReport: Decodable, Equatable {
     let myMaxScore: Int?
     let opponentMaxScore: Int?
     let scoreBreakdown: ChasingScoreBreakdown?
+    var vitalityChange: Int? = nil
+    var vitalityReason: String? = nil
+    var chasePoints: MatchChasePointsInfo? = nil
 
     var isRefereeView: Bool { viewerRole == "referee" }
 

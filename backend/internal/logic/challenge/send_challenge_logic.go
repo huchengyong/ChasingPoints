@@ -6,6 +6,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	logicx "chasing_points/internal/logic"
 	"chasing_points/internal/model"
 	"chasing_points/internal/svc"
 	"chasing_points/internal/types"
@@ -119,6 +120,20 @@ func (l *SendChallengeLogic) SendChallenge(req *types.SendChallengeReq) (resp *t
 		if openJoined != nil {
 			resp.Message = "你已有未结束的约球，请先处理当前约球"
 			return nil
+		}
+		if startReq.MatchMode == model.MatchModeRanked {
+			gateRes, gateErr := logicx.CheckRankedVitalityGateWithTx(tx, l.svcCtx, userId, req.ToUserId, now)
+			if gateErr != nil {
+				return gateErr
+			}
+			if gateRes.Blocked {
+				resp.Message = gateRes.Message
+				resp.BlockReason = gateRes.BlockReason
+				resp.HasReviveCard = gateRes.HasReviveCard
+				resp.AvailableReviveCards = gateRes.AvailableReviveCards
+				resp.IsMember = gateRes.IsMember
+				return nil
+			}
 		}
 
 		challenge := &model.Challenge{

@@ -68,6 +68,8 @@ func (l *GetUserRankInfoLogic) GetUserRankInfo(req *types.GetUserRankInfoReq) (r
 		l.Logger.Errorf("获取段位配置失败: 段位等级 %d 不存在", row.RankLevel)
 		return &types.GetUserRankInfoResp{Success: false}, nil
 	}
+	chaseEnabled, watermarks := loadUserCurrentChaseWatermarks(l.svcCtx, userId, now)
+	applyChaseLineToRankInfo(rankInfo, gameType, chaseEnabled, watermarks)
 
 	return &types.GetUserRankInfoResp{
 		Success:  true,

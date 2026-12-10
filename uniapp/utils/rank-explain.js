@@ -1,4 +1,5 @@
 import { resolveCdnAssetUrl } from './cdn-asset.js'
+import { formatChaseGapHint } from './vitality-chase.js'
 
 export const MAX_RANK_LEVEL = 6
 
@@ -72,13 +73,19 @@ export const buildRankHeroModel = ({ rankInfo = null, rankList = [] } = {}) => {
   if (!rankInfo) return null
   const level = Number(rankInfo.level) || 0
   const rankScore = Number(rankInfo.rank_score) || 0
+  const chaseLine = Number(rankInfo.chase_line) > 0 ? Number(rankInfo.chase_line) : 0
+  const chaseGap = Math.max(0, Number(rankInfo.chase_gap) || 0)
+  const chaseGapHint = formatChaseGapHint(rankInfo)
   const base = {
     level,
     name: rankInfo.name || '',
     icon: resolveCdnAssetUrl(rankInfo.icon || ''),
     rankScore,
     placementRemaining: Math.max(0, Number(rankInfo.placement_remaining) || 0),
-    isMax: level >= MAX_RANK_LEVEL
+    isMax: level >= MAX_RANK_LEVEL,
+    chaseLine,
+    chaseGap,
+    chaseGapHint
   }
   if (base.isMax) {
     return { ...base, progressPercent: 100 }

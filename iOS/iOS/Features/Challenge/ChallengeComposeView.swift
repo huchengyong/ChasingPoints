@@ -9,7 +9,13 @@ struct ChallengeComposeView: View {
 
     @StateObject private var model: ChallengeComposeModel
     @State private var pendingConflict: PendingConflict?
+    @State private var vitalityAlert: VitalityPromptAlert?
     @State private var isSelectingOpponent = false
+
+    private struct VitalityPromptAlert: Identifiable {
+        let prompt: VitalityGatePrompt
+        var id: String { prompt.message }
+    }
 
     private struct PendingConflict: Identifiable {
         let message: String
@@ -56,6 +62,18 @@ struct ChallengeComposeView: View {
                     navigator.open(.challengeWaiting(challengeId: item.challengeId))
                 },
                 secondaryButton: .cancel(Text("稍后再说"))
+            )
+        }
+        .alert(item: $vitalityAlert) { item in
+            Alert(
+                title: Text(item.prompt.title),
+                message: Text(item.prompt.message),
+                primaryButton: .default(Text(item.prompt.confirmText)) {
+                    navigator.open(.vitalityCenter)
+                },
+                secondaryButton: .cancel(Text(item.prompt.cancelText)) {
+                    model.matchMode = "practice"
+                }
             )
         }
     }
@@ -248,6 +266,12 @@ struct ChallengeComposeView: View {
             } else {
                 // 拿不到原约球 ID 时无法定位详情，按小程序的无 ID 分支只提示。
                 toast.show(message)
+            }
+        case .vitalityBlocked(let gatePrompt):
+            if gatePrompt.kind == .selfEmpty {
+                vitalityAlert = VitalityPromptAlert(prompt: gatePrompt)
+            } else {
+                toast.show(gatePrompt.message)
             }
         case .failure(let message):
             toast.show(message)

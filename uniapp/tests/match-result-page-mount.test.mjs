@@ -72,7 +72,8 @@ export const usePageTheme = () => ({ isDarkMode: ref(false) })
 	'@/utils/match-referee-view.js': `export * from '${real('utils/match-referee-view.js')}'`,
 	'@/utils/match-result-page.js': `export * from '${real('utils/match-result-page.js')}'`,
 	'@/utils/chasing-score.js': `export * from '${real('utils/chasing-score.js')}'`,
-	'@/components/matchChasingScoreCard.vue': `export { default } from './MatchChasingScoreCard.mjs'\n`
+	'@/components/matchChasingScoreCard.vue': `export { default } from './MatchChasingScoreCard.mjs'\n`,
+	'@/components/matchVitalityChaseCard.vue': 'export default { render: () => null }\n'
 }
 
 const chasingBreakdown = {

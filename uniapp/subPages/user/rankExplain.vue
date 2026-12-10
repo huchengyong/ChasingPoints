@@ -45,6 +45,7 @@
 								<text class="hero-score-unit">排位分</text>
 							</view>
 							<text v-if="heroModel.placementRemaining > 0" class="placement-pill">定级赛 · 还剩 {{ heroModel.placementRemaining }} 场</text>
+							<text v-if="heroModel.chaseGapHint" class="chase-gap-pill">{{ heroModel.chaseGapHint }}</text>
 						</view>
 						<image class="hero-badge" :src="heroModel.icon" mode="aspectFit"></image>
 					</view>
@@ -150,6 +151,13 @@
 							<text class="example-formula">{{ ruleExample.formula }}</text>
 						</view>
 					</view>
+					<button
+						class="vitality-chase-link"
+						hover-class="none"
+						@tap="openVitalityChaseRules"
+					>
+						<text class="vitality-chase-link-text">查看活力值与追分值说明</text>
+					</button>
 				</view>
 			</template>
 		</scroll-view>
@@ -318,6 +326,10 @@ const handleGameTypeChange = (gameType) => {
 	if (currentGameType.value === gameType) return
 	currentGameType.value = gameType
 	fetchData()
+}
+
+const openVitalityChaseRules = () => {
+	uni.navigateTo({ url: '/subPages/user/vitalityChaseRules' })
 }
 </script>
 

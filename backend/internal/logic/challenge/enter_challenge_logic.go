@@ -140,6 +140,20 @@ func (l *EnterChallengeLogic) EnterChallenge(req *types.EnterChallengeReq) (resp
 			resp.Action = enterActionWaiting
 			return nil
 		}
+		if model.NormalizeMatchMode(challenge.MatchMode) == model.MatchModeRanked {
+			gateRes, gateErr := logicx.CheckRankedVitalityGateWithTx(tx, l.svcCtx, userId, otherUser, now)
+			if gateErr != nil {
+				return gateErr
+			}
+			if gateRes.Blocked {
+				resp.Message = gateRes.Message
+				resp.BlockReason = gateRes.BlockReason
+				resp.HasReviveCard = gateRes.HasReviveCard
+				resp.AvailableReviveCards = gateRes.AvailableReviveCards
+				resp.IsMember = gateRes.IsMember
+				return nil
+			}
+		}
 
 		if challenge.WaitingUserId != nil && *challenge.WaitingUserId == otherUser {
 			// 第二人进入：双方用户行已锁，检查双方无冲突正式比赛。

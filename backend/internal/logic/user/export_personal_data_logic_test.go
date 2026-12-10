@@ -33,6 +33,8 @@ func newPersonalDataExportTestSvc(t *testing.T) *svc.ServiceContext {
 		&model.FavoriteVenueRewardRecord{}, &model.FeedbackTicket{}, &model.TournamentParticipant{},
 		&model.SeasonRecord{}, &model.SeasonChallengeSnapshot{},
 		&model.UserGearItem{}, &model.UserGearDefault{}, &model.MatchGearSnapshot{},
+		&model.UserVitalityLog{}, &model.UserReviveCard{}, &model.UserDailyCheckin{},
+		&model.UserChasePointLog{}, &model.ChasePointRedemption{},
 	); err != nil {
 		t.Fatalf("prepare export schema: %v", err)
 	}

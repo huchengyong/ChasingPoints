@@ -921,6 +921,7 @@ func (l *FinishMatchLogic) settleMatchResultTx(tx *gorm.DB, match *model.Match, 
 func (l *FinishMatchLogic) settleRatingV2WithTx(tx *gorm.DB, match *model.Match, result int, rounds []model.MatchRound, serverRevision int64) (finishMatchSettlement, error) {
 	input := logicx.CompetitiveProjectionInput{Match: match}
 	if match.OpponentId != nil && *match.OpponentId > 0 && *match.OpponentId != match.UserId {
+		completedAt := resolveRankChangeEffectiveAt(match)
 		settlement, err := logicx.SettleRatingV2WithTx(tx, l.svcCtx, logicx.RatingV2MatchFacts{
 			MatchId:     match.Id,
 			GameType:    match.GameType,
@@ -928,13 +929,41 @@ func (l *FinishMatchLogic) settleRatingV2WithTx(tx *gorm.DB, match *model.Match,
 			Player2Id:   *match.OpponentId,
 			Player1Won:  result == 1,
 			RaceLength:  logicx.RatingV2RaceLength(match, rounds),
-			CompletedAt: resolveRankChangeEffectiveAt(match),
+			CompletedAt: completedAt,
 		})
 		if err != nil {
 			return finishMatchSettlement{}, err
 		}
 		input.Player1Before, input.Player1After = settlement.Player1Before, settlement.Player1After
 		input.Player2Before, input.Player2After = settlement.Player2Before, settlement.Player2After
+		projection, err := projectCompetitiveReadModelWithTx(tx, l.svcCtx, input)
+		if err != nil {
+			return finishMatchSettlement{}, err
+		}
+		if settlement.Player1Before != nil && settlement.Player1After != nil && settlement.Player2Before != nil && settlement.Player2After != nil {
+			if err := logicx.SettleMatchVitalityAndChasePointsWithTx(tx, l.svcCtx, logicx.MatchVitalityAndChaseInput{
+				Match:                     match,
+				Player1Id:                 match.UserId,
+				Player2Id:                 *match.OpponentId,
+				Player1Won:                result == 1,
+				Rated:                     settlement.Player1Outcome.Rated,
+				Player1BeforeScore:        settlement.Player1Before.RankScore,
+				Player1AfterScore:         settlement.Player1After.RankScore,
+				Player1BeforeRatedMatches: settlement.Player1BeforeRatedMatches,
+				Player2BeforeScore:        settlement.Player2Before.RankScore,
+				Player2AfterScore:         settlement.Player2After.RankScore,
+				Player2BeforeRatedMatches: settlement.Player2BeforeRatedMatches,
+				CompletedAt:               completedAt,
+			}); err != nil {
+				return finishMatchSettlement{}, err
+			}
+		}
+		return finishMatchSettlement{
+			Result:               result,
+			ServerRevision:       serverRevision,
+			CompetitiveRevisions: projection.CompetitiveRevisions,
+			SeasonID:             projection.SeasonID,
+		}, nil
 	}
 	projection, err := projectCompetitiveReadModelWithTx(tx, l.svcCtx, input)
 	if err != nil {

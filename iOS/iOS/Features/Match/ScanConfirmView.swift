@@ -56,6 +56,20 @@ struct ScanConfirmView: View {
         } message: {
             Text(model.selfOngoingPrompt?.message ?? "")
         }
+        .alert(
+            model.selfVitalityPrompt?.title ?? "活力值不足",
+            isPresented: selfVitalityBinding
+        ) {
+            Button(model.selfVitalityPrompt?.confirmText ?? "前往活力中心") {
+                model.dismissSelfVitality()
+                navigator.open(.vitalityCenter)
+            }
+            Button(model.selfVitalityPrompt?.cancelText ?? "改打练习赛", role: .cancel) {
+                model.switchToPracticeMode()
+            }
+        } message: {
+            Text(model.selfVitalityPrompt?.message ?? "")
+        }
         .fullScreenCover(isPresented: $isRescanPresented) {
             QRScannerView { outcome in
                 isRescanPresented = false
@@ -316,6 +330,13 @@ struct ScanConfirmView: View {
         Binding(
             get: { model.selfOngoingPrompt != nil },
             set: { if !$0 { model.dismissSelfOngoing() } }
+        )
+    }
+
+    private var selfVitalityBinding: Binding<Bool> {
+        Binding(
+            get: { model.selfVitalityPrompt != nil },
+            set: { if !$0 { model.dismissSelfVitality() } }
         )
     }
 

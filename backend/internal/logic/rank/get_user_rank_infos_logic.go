@@ -54,6 +54,7 @@ func (l *GetUserRankInfosLogic) GetUserRankInfos() (*types.GetUserRankInfosResp,
 		byGameType[rankings[i].GameType] = info
 	}
 	gameTypes := model.SupportedRankingGameTypes()
+	chaseEnabled, watermarks := loadUserCurrentChaseWatermarks(l.svcCtx, userId, now)
 	rankInfos := make([]types.UserRankInfoItem, 0, len(gameTypes))
 	for _, gameType := range gameTypes {
 		info := byGameType[gameType]
@@ -64,6 +65,7 @@ func (l *GetUserRankInfosLogic) GetUserRankInfos() (*types.GetUserRankInfosResp,
 			l.Logger.Errorf("段位配置不完整: userId=%d gameType=%d", userId, gameType)
 			return &types.GetUserRankInfosResp{Success: false}, nil
 		}
+		applyChaseLineToRankInfo(info, gameType, chaseEnabled, watermarks)
 		rankInfos = append(rankInfos, types.UserRankInfoItem{GameType: gameType, RankInfo: info})
 	}
 	return &types.GetUserRankInfosResp{Success: true, RankInfos: rankInfos}, nil

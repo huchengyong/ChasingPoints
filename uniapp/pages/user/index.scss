@@ -474,12 +474,53 @@
 .shortcuts-card,
 .list-card,
 .guest-card,
-.reward-entry {
+.reward-entry,
+.vc-entry-card {
 	border: 1rpx solid var(--me-border);
 	border-radius: 24rpx;
 	background: var(--me-surface);
 	box-shadow: var(--me-shadow);
 	box-sizing: border-box;
+}
+
+.vc-entry-grid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 16rpx;
+	margin-top: 20rpx;
+}
+
+.vc-entry-card {
+	padding: 22rpx 24rpx;
+	display: flex;
+	flex-direction: column;
+	gap: 6rpx;
+}
+
+.vc-entry-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+}
+
+.vc-entry-label {
+	font-size: 24rpx;
+	color: var(--me-text-secondary);
+}
+
+.vc-entry-value {
+	font-size: 38rpx;
+	font-weight: 800;
+	color: var(--me-text-primary);
+
+	&.is-accent {
+		color: var(--me-accent-strong);
+	}
+}
+
+.vc-entry-sub {
+	font-size: 22rpx;
+	color: var(--me-text-muted);
 }
 
 .metrics-card {

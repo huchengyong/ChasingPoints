@@ -207,6 +207,15 @@ struct RankExplainView: View {
                                 }
                                 .padding(.top, 3)
                         }
+                        if !hero.chaseGapHint.isEmpty {
+                            Text(hero.chaseGapHint)
+                                .font(.system(size: 11, weight: .medium))
+                                .foregroundStyle(Color.white.opacity(0.92))
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 4)
+                                .background(Color.white.opacity(0.14), in: Capsule())
+                                .padding(.top, 3)
+                        }
                     }
 
                     Spacer(minLength: 6)
@@ -475,6 +484,19 @@ struct RankExplainView: View {
             }
             .buttonStyle(.plain)
             .accessibilityValue(isRuleDetailsOpen ? "已展开" : "已收起")
+
+            Button {
+                navigator.open(.vitalityChaseRules)
+            } label: {
+                Text("查看活力值与追分值说明")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(palette.brandStrong)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 36)
+                    .background(palette.brandTint, in: RoundedRectangle(cornerRadius: 11))
+            }
+            .buttonStyle(.plain)
+            .padding(.top, 8)
 
             if isRuleDetailsOpen {
                 VStack(spacing: 0) {

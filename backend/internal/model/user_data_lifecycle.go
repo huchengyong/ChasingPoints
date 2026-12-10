@@ -47,6 +47,11 @@ var personalDataExportCategories = []string{
 	"gear_items",
 	"gear_defaults",
 	"match_gear_snapshots",
+	"vitality_logs",
+	"revive_cards",
+	"daily_checkins",
+	"chase_point_logs",
+	"chase_point_redemptions",
 }
 
 type PersonalDataExportRecord struct {
@@ -101,6 +106,16 @@ func (m *UserDataLifecycleModel) DeleteAccountRelationsWithTx(tx *gorm.DB, userI
 		{"DELETE FROM user_gear_items WHERE user_id = ?", []any{userID}},
 		{"DELETE FROM user_gear_defaults WHERE user_id = ?", []any{userID}},
 		{"DELETE FROM match_gear_snapshots WHERE user_id = ?", []any{userID}},
+		{"DELETE FROM user_vitality_profiles WHERE user_id = ?", []any{userID}},
+		{"DELETE FROM user_vitality_logs WHERE user_id = ?", []any{userID}},
+		{"DELETE FROM user_revive_cards WHERE user_id = ?", []any{userID}},
+		{"DELETE FROM user_daily_checkins WHERE user_id = ?", []any{userID}},
+		{"DELETE FROM user_chase_point_accounts WHERE user_id = ?", []any{userID}},
+		{"DELETE FROM user_chase_watermarks WHERE user_id = ?", []any{userID}},
+		{"DELETE FROM chase_point_match_grants WHERE user_id = ?", []any{userID}},
+		{"DELETE FROM chase_point_vouchers WHERE user_id = ?", []any{userID}},
+		{"DELETE FROM user_chase_point_logs WHERE user_id = ?", []any{userID}},
+		{"DELETE FROM chase_point_redemptions WHERE user_id = ?", []any{userID}},
 	}
 	if strings.TrimSpace(phone) != "" {
 		statements = append(statements, accountDeletionStatement{"DELETE FROM verification_codes WHERE phone = ?", []any{phone}})
@@ -235,6 +250,16 @@ func (m *UserDataLifecycleModel) ListExportRecords(userID int64, category string
 		return m.listExportRows("user_gear_defaults", "id, game_type, slot, item_id, created_at, updated_at", "user_id = ?", []any{userID}, afterID, snapshotAt, limit, nil)
 	case "match_gear_snapshots":
 		return m.listExportRows("match_gear_snapshots", "id, match_id, cue_item_id, tip_product_id, chalk_product_id, break_item_id, source, created_at, updated_at", "user_id = ?", []any{userID}, afterID, snapshotAt, limit, nil)
+	case "vitality_logs":
+		return m.listExportRows("user_vitality_logs", "id, biz_type, biz_id, change_amount, balance_after, match_id, remark, biz_date, created_at", "user_id = ?", []any{userID}, afterID, snapshotAt, limit, nil)
+	case "revive_cards":
+		return m.listExportRows("user_revive_cards", "id, card_type, source_key, status, expires_at, used_at, created_at, updated_at", "user_id = ?", []any{userID}, afterID, snapshotAt, limit, nil)
+	case "daily_checkins":
+		return m.listExportRows("user_daily_checkins", "id, checkin_date, streak_days, reward_granted, created_at", "user_id = ?", []any{userID}, afterID, snapshotAt, limit, nil)
+	case "chase_point_logs":
+		return m.listExportRows("user_chase_point_logs", "id, biz_type, biz_id, available_change, pending_change, available_after, pending_after, match_id, season_id, remark, biz_date, created_at", "user_id = ?", []any{userID}, afterID, snapshotAt, limit, nil)
+	case "chase_point_redemptions":
+		return m.listExportRows("chase_point_redemptions", "id, request_no, tier_code, tier_name, points_cost, member_days, member_expires_before, member_expires_after, biz_date, created_at", "user_id = ?", []any{userID}, afterID, snapshotAt, limit, nil)
 	default:
 		return nil, false, fmt.Errorf("unsupported personal data export category: %s", category)
 	}

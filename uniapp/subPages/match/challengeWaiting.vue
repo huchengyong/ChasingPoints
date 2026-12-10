@@ -71,6 +71,7 @@ import { useActivityStore } from '@/store/activity.js'
 import { usePageTheme } from '@/utils/page-theme.js'
 import memberAvatar from '@/components/memberAvatar.vue'
 import { formatChallengeExpiry, formatChallengeSchedule } from '@/utils/challenge-view.js'
+import { resolveVitalityGatePrompt } from '@/utils/vitality-chase.js'
 
 const { isDarkMode } = usePageTheme()
 const userStore = useUserStore()
@@ -193,6 +194,23 @@ const pausePage = () => {
 onHide(pausePage)
 onUnload(pausePage)
 
+const handleVitalityOrToast = (res, fallback, identity) => {
+	const gatePrompt = resolveVitalityGatePrompt(res)
+	if (gatePrompt?.type === 'self_empty') {
+		uni.showModal({
+			title: gatePrompt.title,
+			content: gatePrompt.message,
+			confirmText: gatePrompt.confirmText,
+			cancelText: '知道了',
+			success: ({ confirm }) => {
+				if (confirm && pageActive && isSameIdentity(identity)) uni.navigateTo({ url: '/subPages/user/vitalityCenter' })
+			}
+		})
+	} else {
+		uni.showToast({ title: gatePrompt?.message || res?.message || fallback, icon: 'none' })
+	}
+}
+
 const acceptInvite = async (confirmed = false) => {
 	if (acting.value) return
 	acting.value = true
@@ -225,7 +243,7 @@ const acceptInvite = async (confirmed = false) => {
 			await loadDetail()
 		} else {
 			if (!pageActive) return
-			uni.showToast({ title: res?.message || '接受失败', icon: 'none' })
+			handleVitalityOrToast(res, '接受失败', identity)
 			loadDetail()
 		}
 	} catch (error) {
@@ -297,7 +315,7 @@ const enterChallengeNow = async (opponentWaiting) => {
 				return
 			}
 			if (!pageActive) return
-			uni.showToast({ title: res?.message || '进入失败', icon: 'none' })
+			handleVitalityOrToast(res, '进入失败', identity)
 			loadDetail()
 			return
 		}
@@ -350,7 +368,7 @@ const enterChallengeConfirmed = async () => {
 		if (!res?.success) {
 			// 提前确认后的失败（如约球已失效）必须给出原因并立即回源。
 			if (!pageActive) return
-			uni.showToast({ title: res?.message || '进入失败', icon: 'none' })
+			handleVitalityOrToast(res, '进入失败', identity)
 			loadDetail()
 		}
 	} catch (error) {

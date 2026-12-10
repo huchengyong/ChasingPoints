@@ -36,6 +36,9 @@ final class AppRouteTests: XCTestCase {
             (.liveMatch(matchId: 1), "对局"),
             (.shareResult(matchId: 1), "战绩海报"),
             (.linkEntry(url: EntryLink.base), "追分邀请"),
+            (.vitalityCenter, "活力中心"),
+            (.chasePoints, "追分值"),
+            (.vitalityChaseRules, "活力与追分说明"),
         ]
 
         for (route, title) in expected {

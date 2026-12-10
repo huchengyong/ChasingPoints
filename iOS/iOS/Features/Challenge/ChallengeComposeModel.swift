@@ -10,6 +10,7 @@ final class ChallengeComposeModel: ObservableObject {
         case success(challengeId: Int64)
         /// 已有待回应邀请；能拿到原约球 ID 时页面提供「查看并取消」。
         case pendingConflict(message: String, challengeId: Int64?)
+        case vitalityBlocked(VitalityGatePrompt)
         case failure(String)
         /// 身份或页面已变化，迟到的结果不弹提示、不导航。
         case discarded
@@ -155,6 +156,15 @@ final class ChallengeComposeModel: ObservableObject {
             guard isCurrent(identity, token) else { return .discarded }
             isSubmitting = false
             guard response.success else {
+                if let gatePrompt = VitalityChaseRules.resolveGatePrompt(
+                    blockReason: response.blockReason,
+                    message: response.message,
+                    hasReviveCard: response.hasReviveCard,
+                    availableReviveCards: response.availableReviveCards,
+                    isMember: response.isMember
+                ) {
+                    return .vitalityBlocked(gatePrompt)
+                }
                 return .failure(response.message ?? "发送失败")
             }
             activity.markDirty()
@@ -165,7 +175,18 @@ final class ChallengeComposeModel: ObservableObject {
             isSubmitting = false
             let apiError = error as? APIError
             let apiMessage = apiError?.message ?? ""
-            if let pendingId = apiError?.decodeBody(ChallengeFailureDetails.self)?.pendingChallengeId,
+            let details = apiError?.decodeBody(ChallengeFailureDetails.self)
+            if let details,
+               let gatePrompt = VitalityChaseRules.resolveGatePrompt(
+                   blockReason: details.blockReason,
+                   message: apiMessage,
+                   hasReviveCard: details.hasReviveCard,
+                   availableReviveCards: details.availableReviveCards,
+                   isMember: details.isMember
+               ) {
+                return .vitalityBlocked(gatePrompt)
+            }
+            if let pendingId = details?.pendingChallengeId,
                pendingId > 0 {
                 return .pendingConflict(message: apiMessage, challengeId: pendingId)
             }

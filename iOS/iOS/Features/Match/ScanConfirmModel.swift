@@ -33,6 +33,8 @@ final class ScanConfirmModel: ObservableObject {
     @Published private(set) var toastMessage: String?
     /// 自己还有未结束的对局：弹窗确认后进入该对局。
     @Published private(set) var selfOngoingPrompt: SelfOngoingPrompt?
+    /// 自己活力值不足：弹窗引导去活力中心或切到练习模式。
+    @Published private(set) var selfVitalityPrompt: VitalityGatePrompt?
 
     private let session: SessionStore
     private let api: MatchStartAPI
@@ -141,6 +143,16 @@ final class ScanConfirmModel: ObservableObject {
             ))
         } catch {
             guard pageIdentity == identity, isCurrentIdentity else { return }
+            if let apiError = error as? APIError,
+               let blocked = apiError.decodeBody(StartMatchResponse.self),
+               blocked.action == "blocked" {
+                handleStartOutcome(OngoingMatchGuard.resolveStartMatchGuardAction(
+                    response: blocked,
+                    selectedGameType: selectedGameType,
+                    scannedOpponent: scannedOpponent
+                ))
+                return
+            }
             errorMessage = Self.failureMessage(error, fallback: "匹配失败，请重试")
         }
     }
@@ -180,6 +192,17 @@ final class ScanConfirmModel: ObservableObject {
 
     func dismissSelfOngoing() {
         selfOngoingPrompt = nil
+    }
+
+    func dismissSelfVitality() {
+        selfVitalityPrompt = nil
+    }
+
+    func switchToPracticeMode() {
+        selfVitalityPrompt = nil
+        if let idx = StartMatch.modeOptions.firstIndex(where: { $0.matchMode == "practice" }) {
+            modeIndex = idx
+        }
     }
 
     func consumeNavigation() {
@@ -271,6 +294,10 @@ final class ScanConfirmModel: ObservableObject {
         case .promptSelfOngoing(let message, let match):
             selfOngoingPrompt = SelfOngoingPrompt(message: message, match: match)
         case .toastOpponentOngoing(let message):
+            toastMessage = message
+        case .promptSelfVitalityEmpty(let prompt):
+            selfVitalityPrompt = prompt
+        case .toastOpponentVitalityEmpty(let message):
             toastMessage = message
         case .error(let message):
             errorMessage = message
