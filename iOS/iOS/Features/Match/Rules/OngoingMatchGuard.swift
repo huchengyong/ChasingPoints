@@ -29,6 +29,8 @@ enum StartMatchGuardOutcome: Equatable {
     case resume(GuardedMatch)
     case promptSelfOngoing(message: String, match: GuardedMatch)
     case toastOpponentOngoing(message: String)
+    case promptSelfVitalityEmpty(VitalityGatePrompt)
+    case toastOpponentVitalityEmpty(message: String)
     case error(message: String)
 }
 
@@ -56,6 +58,22 @@ enum OngoingMatchGuard {
         selectedGameType: Int,
         scannedOpponent: StartMatchOpponent = StartMatchOpponent()
     ) -> StartMatchGuardOutcome {
+        if response.action == "blocked",
+           let gatePrompt = VitalityChaseRules.resolveGatePrompt(
+               blockReason: response.blockReason,
+               message: response.message,
+               hasReviveCard: response.hasReviveCard,
+               availableReviveCards: response.availableReviveCards,
+               isMember: response.isMember
+           ) {
+            switch gatePrompt.kind {
+            case .selfEmpty:
+                return .promptSelfVitalityEmpty(gatePrompt)
+            case .opponentEmpty:
+                return .toastOpponentVitalityEmpty(message: gatePrompt.message)
+            }
+        }
+
         guard response.success else {
             return .error(message: firstNonEmpty(response.message, "创建对局失败"))
         }

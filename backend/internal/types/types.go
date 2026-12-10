@@ -9,13 +9,17 @@ type AcceptChallengeReq struct {
 }
 
 type AcceptChallengeResp struct {
-	Success             bool   `json:"success"`
-	ChallengeId         int64  `json:"challenge_id"`      // 主记录 ID（含重复点击/已合并重放）
-	MatchId             int64  `json:"match_id,optional"` // 已开局时指向比赛
-	Message             string `json:"message,optional"`
-	TypeConflict        bool   `json:"type_conflict,optional"`          // 互邀但球种/类型不同
-	NeedConfirmCloseOwn bool   `json:"need_confirm_close_own,optional"` // 换人接受需要确认
-	PendingChallengeId  int64  `json:"pending_challenge_id,optional"`   // 需要关闭的自己待回应邀请
+	Success              bool   `json:"success"`
+	ChallengeId          int64  `json:"challenge_id"`      // 主记录 ID（含重复点击/已合并重放）
+	MatchId              int64  `json:"match_id,optional"` // 已开局时指向比赛
+	Message              string `json:"message,optional"`
+	TypeConflict         bool   `json:"type_conflict,optional"`          // 互邀但球种/类型不同
+	NeedConfirmCloseOwn  bool   `json:"need_confirm_close_own,optional"` // 换人接受需要确认
+	PendingChallengeId   int64  `json:"pending_challenge_id,optional"`   // 需要关闭的自己待回应邀请
+	BlockReason          string `json:"block_reason,optional"`
+	HasReviveCard        bool   `json:"has_revive_card,optional"`
+	AvailableReviveCards int    `json:"available_revive_cards,optional"`
+	IsMember             bool   `json:"is_member,optional"`
 }
 
 type AchievementDef struct {
@@ -38,9 +42,51 @@ type AchievementItem struct {
 	Count int    `json:"count"`
 }
 
+type AdminAdjustChasePointsReq struct {
+	UserId int64  `json:"user_id"`
+	Delta  int    `json:"delta"`
+	Reason string `json:"reason"`
+}
+
 type AdminChangePasswordReq struct {
 	OldPassword string `json:"old_password"`
 	NewPassword string `json:"new_password"`
+}
+
+type AdminChaseVoucherGrantItem struct {
+	GrantId         int64  `json:"grant_id"`
+	MatchId         int64  `json:"match_id"`
+	GameType        int    `json:"game_type"`
+	Points          int    `json:"points"`
+	Status          string `json:"status"`
+	ChaseLineBefore int    `json:"chase_line_before"`
+	ChaseLineAfter  int    `json:"chase_line_after"`
+	OpponentId      int64  `json:"opponent_id"`
+	OpponentName    string `json:"opponent_name"`
+}
+
+type AdminChaseVoucherItem struct {
+	Id                int64                        `json:"id"`
+	UserId            int64                        `json:"user_id"`
+	Nickname          string                       `json:"nickname"`
+	MatchId           int64                        `json:"match_id"`
+	BizDate           string                       `json:"biz_date"`
+	VenueId           int64                        `json:"venue_id"`
+	VenueName         string                       `json:"venue_name"`
+	OrderNo           string                       `json:"order_no"`
+	OrderStartAt      string                       `json:"order_start_at,optional"`
+	OrderEndAt        string                       `json:"order_end_at,optional"`
+	ImageUrls         []string                     `json:"image_urls"`
+	ImagesPurged      bool                         `json:"images_purged"`
+	Status            string                       `json:"status"`
+	Suspicious        bool                         `json:"suspicious"`
+	SuspiciousReasons string                       `json:"suspicious_reasons,optional"`
+	RejectReason      string                       `json:"reject_reason,optional"`
+	ReviewedBy        int64                        `json:"reviewed_by,optional"`
+	ReviewedAt        string                       `json:"reviewed_at,optional"`
+	TotalPoints       int                          `json:"total_points"`
+	Grants            []AdminChaseVoucherGrantItem `json:"grants"`
+	CreatedAt         string                       `json:"created_at"`
 }
 
 type AdminDashboardStatsResp struct {
@@ -261,6 +307,12 @@ type AdminFeedbackTicketProcessReq struct {
 	ProcessResult string `json:"process_result,optional"`
 }
 
+type AdminFreezeChasePointsReq struct {
+	UserId int64  `json:"user_id"`
+	Frozen bool   `json:"frozen"`
+	Reason string `json:"reason,optional"`
+}
+
 type AdminGearBrandInfo struct {
 	Id           int64  `json:"id"`
 	Name         string `json:"name"`
@@ -386,6 +438,41 @@ type AdminGearSaveResp struct {
 	Id      int64  `json:"id,optional"`
 }
 
+type AdminGetUserVitalityChaseReq struct {
+	UserId   int64 `form:"user_id"`
+	Page     int   `form:"page,default=1"`
+	PageSize int   `form:"page_size,default=20"`
+}
+
+type AdminGetUserVitalityChaseResp struct {
+	Code            int                   `json:"code"`
+	Success         bool                  `json:"success"`
+	Message         string                `json:"message"`
+	UserId          int64                 `json:"user_id"`
+	Nickname        string                `json:"nickname"`
+	IsMember        bool                  `json:"is_member"`
+	MemberExpiresAt string                `json:"member_expires_at,optional"`
+	CurrentVitality int                   `json:"current_vitality"`
+	MaxVitality     int                   `json:"max_vitality"`
+	AvailablePoints int                   `json:"available_points"`
+	PendingPoints   int                   `json:"pending_points"`
+	Frozen          bool                  `json:"frozen"`
+	FrozenReason    string                `json:"frozen_reason,optional"`
+	Cards           []ReviveCardItem      `json:"cards"`
+	LogTotal        int64                 `json:"log_total"`
+	Logs            []ChasePointLogItem   `json:"logs"`
+	Redemptions     []ChaseRedemptionItem `json:"redemptions"`
+}
+
+type AdminGetVitalityChaseConfigResp struct {
+	Code      int                             `json:"code"`
+	Success   bool                            `json:"success"`
+	Message   string                          `json:"message"`
+	Config    AdminVitalityChaseConfigPayload `json:"config"`
+	UpdatedAt string                          `json:"updated_at,optional"`
+	UpdatedBy int64                           `json:"updated_by,optional"`
+}
+
 type AdminInfo struct {
 	Id       int64  `json:"id"`
 	Email    string `json:"email"`
@@ -404,6 +491,25 @@ type AdminInitResp struct {
 	Code    int    `json:"code"`
 	Success bool   `json:"success"`
 	Message string `json:"message"`
+}
+
+type AdminListChaseVouchersReq struct {
+	Page       int    `form:"page,default=1"`
+	PageSize   int    `form:"page_size,default=20"`
+	Status     string `form:"status,optional"`
+	Suspicious int    `form:"suspicious,default=-1"` // -1:全部 0:正常 1:可疑
+	UserId     int64  `form:"user_id,optional"`
+	OrderNo    string `form:"order_no,optional"`
+}
+
+type AdminListChaseVouchersResp struct {
+	Code     int                     `json:"code"`
+	Success  bool                    `json:"success"`
+	Message  string                  `json:"message"`
+	Total    int64                   `json:"total"`
+	Page     int                     `json:"page"`
+	PageSize int                     `json:"page_size"`
+	List     []AdminChaseVoucherItem `json:"list"`
 }
 
 type AdminLlmConfigResp struct {
@@ -512,6 +618,13 @@ type AdminMemberRightsConfigResp struct {
 type AdminMemberRightsConfigUpdateReq struct {
 	GrowthRules   AdminMemberGrowthRules        `json:"growth_rules"`
 	RankingRights AdminMemberRankingRightsRules `json:"ranking_rights_rules"`
+}
+
+type AdminOrderReuseRiskItem struct {
+	OrderNo    string `json:"order_no"`
+	VenueName  string `json:"venue_name"`
+	ReuseCount int64  `json:"reuse_count"`
+	UserCount  int64  `json:"user_count"`
 }
 
 type AdminRecentMatch struct {
@@ -636,6 +749,12 @@ type AdminReputationSameOpponentRule struct {
 	RequireSameGameType bool `json:"require_same_game_type"`
 }
 
+type AdminReviewChaseVoucherReq struct {
+	VoucherId    int64  `json:"voucher_id"`
+	Action       string `json:"action"` // approve/reject
+	RejectReason string `json:"reject_reason,optional"`
+}
+
 type AdminSocialPostInfo struct {
 	Id            int64    `json:"id"`
 	UserId        int64    `json:"user_id"`
@@ -673,6 +792,10 @@ type AdminSocialPostReviewReq struct {
 	PostId       int64  `json:"post_id"`
 	Status       int    `json:"status"` // 1:通过 3:拒绝
 	RejectReason string `json:"reject_reason,optional"`
+}
+
+type AdminUpdateVitalityChaseConfigReq struct {
+	Config AdminVitalityChaseConfigPayload `json:"config"`
 }
 
 type AdminUserInfo struct {
@@ -813,6 +936,57 @@ type AdminVenueRewardRecordListResp struct {
 	List    []AdminVenueRewardRecordInfo `json:"list"`
 }
 
+type AdminVitalityChaseConfigPayload struct {
+	VitalityGateEnabled        bool                  `json:"vitality_gate_enabled"`
+	VitalityGateEffectiveAt    string                `json:"vitality_gate_effective_at"`
+	ChasePointsEnabled         bool                  `json:"chase_points_enabled"`
+	ChasePointsEffectiveAt     string                `json:"chase_points_effective_at"`
+	MaxVitality                int                   `json:"max_vitality"`
+	MemberDailyCardEnabled     bool                  `json:"member_daily_card_enabled"`
+	CheckinStreakDays          int                   `json:"checkin_streak_days"`
+	CheckinCardValidDays       int                   `json:"checkin_card_valid_days"`
+	VoucherUploadDeadlineHours int                   `json:"voucher_upload_deadline_hours"`
+	VoucherRetentionDays       int                   `json:"voucher_retention_days"`
+	SeasonQualifiedReward      int                   `json:"season_qualified_reward"`
+	SeasonRank1Reward          int                   `json:"season_rank1_reward"`
+	SeasonRank2Reward          int                   `json:"season_rank2_reward"`
+	SeasonRank3Reward          int                   `json:"season_rank3_reward"`
+	SeasonRank4To10Reward      int                   `json:"season_rank4_to_10_reward"`
+	RedeemTiers                []ChaseRedeemTierItem `json:"redeem_tiers"`
+}
+
+type AdminVitalityChaseDailyReportReq struct {
+	StartDate string `form:"start_date,optional"` // YYYY-MM-DD
+	EndDate   string `form:"end_date,optional"`   // YYYY-MM-DD
+}
+
+type AdminVitalityChaseDailyReportResp struct {
+	Code                      int                          `json:"code"`
+	Success                   bool                         `json:"success"`
+	Message                   string                       `json:"message"`
+	CirculatingAvailableTotal int64                        `json:"circulating_available_total"`
+	CirculatingPendingTotal   int64                        `json:"circulating_pending_total"`
+	SeasonEndDropOver300Users int64                        `json:"season_end_drop_over_300_users"`
+	Rows                      []AdminVitalityChaseDailyRow `json:"rows"`
+	ReusedOrders              []AdminOrderReuseRiskItem    `json:"reused_orders"`
+}
+
+type AdminVitalityChaseDailyRow struct {
+	BizDate             string `json:"biz_date"`
+	DepletedUsers       int64  `json:"depleted_users"`
+	CardsIssued         int64  `json:"cards_issued"`
+	CardsUsed           int64  `json:"cards_used"`
+	PendingPointsIssued int64  `json:"pending_points_issued"`
+	ApprovedPoints      int64  `json:"approved_points"`
+	InvalidatedPoints   int64  `json:"invalidated_points"`
+	RedeemedPoints      int64  `json:"redeemed_points"`
+}
+
+type AdminVoidMatchChasePointsReq struct {
+	MatchId int64  `json:"match_id"`
+	Reason  string `json:"reason"`
+}
+
 type AdminWriteResp struct {
 	Code         int    `json:"code"`
 	Success      bool   `json:"success"`
@@ -876,6 +1050,57 @@ type ChallengeInfo struct {
 	CreatedAt     string `json:"created_at"`
 }
 
+type ChasePointLogItem struct {
+	Id              int64  `json:"id"`
+	BizType         string `json:"biz_type"`
+	AvailableChange int    `json:"available_change"`
+	PendingChange   int    `json:"pending_change"`
+	AvailableAfter  int    `json:"available_after"`
+	PendingAfter    int    `json:"pending_after"`
+	MatchId         int64  `json:"match_id,optional"`
+	SeasonId        int64  `json:"season_id,optional"`
+	Remark          string `json:"remark"`
+	BizDate         string `json:"biz_date"`
+	CreatedAt       string `json:"created_at"`
+}
+
+type ChasePointWatermarkItem struct {
+	GameType       int    `json:"game_type"`
+	GameTypeName   string `json:"game_type_name"`
+	BaselineScore  int    `json:"baseline_score"`
+	WatermarkScore int    `json:"watermark_score"`
+	CurrentScore   int    `json:"current_score"`
+	Gap            int    `json:"gap"`
+}
+
+type ChasePointsOverviewSummary struct {
+	Enabled         bool   `json:"enabled"`
+	AvailablePoints int    `json:"available_points"`
+	PendingPoints   int    `json:"pending_points"`
+	Frozen          bool   `json:"frozen"`
+	FrozenReason    string `json:"frozen_reason,optional"`
+}
+
+type ChaseRedeemTierItem struct {
+	Code       string `json:"code"`
+	Name       string `json:"name"`
+	PointsCost int    `json:"points_cost"`
+	MemberDays int    `json:"member_days"`
+	Enabled    bool   `json:"enabled"`
+}
+
+type ChaseRedemptionItem struct {
+	Id                  int64  `json:"id"`
+	RequestNo           string `json:"request_no"`
+	TierCode            string `json:"tier_code"`
+	TierName            string `json:"tier_name"`
+	PointsCost          int    `json:"points_cost"`
+	MemberDays          int    `json:"member_days"`
+	MemberExpiresBefore string `json:"member_expires_before,optional"`
+	MemberExpiresAfter  string `json:"member_expires_after"`
+	CreatedAt           string `json:"created_at"`
+}
+
 type ChasingScoreBreakdown struct {
 	Available       bool                `json:"available"` // false=动作与最终比分对不上或动作超长，只有总分可信
 	Player1         ChasingScoreSide    `json:"player1"`
@@ -902,6 +1127,13 @@ type ChasingScoreSide struct {
 	FoulCount       int `json:"foul_count"`
 	FoulPointsGiven int `json:"foul_points_given"` // 本方犯规送给对手的分
 	OtherPoints     int `json:"other_points"`      // 无法归入胜法或犯规的历史得分
+}
+
+type ClaimMemberReviveCardResp struct {
+	Success        bool            `json:"success"`
+	Message        string          `json:"message"`
+	AlreadyClaimed bool            `json:"already_claimed"`
+	Card           *ReviveCardItem `json:"card,optional"`
 }
 
 type CommentPostReq struct {
@@ -1073,6 +1305,16 @@ type CurrentMatchInfo struct {
 	RefereeDurationSeconds        int64            `json:"referee_duration_seconds,optional"` // 裁判执裁时长
 }
 
+type DailyCheckinResp struct {
+	Success          bool            `json:"success"`
+	Message          string          `json:"message"`
+	AlreadyCheckedIn bool            `json:"already_checked_in"`
+	StreakDays       int             `json:"streak_days"`
+	TargetDays       int             `json:"target_days"`
+	RewardGranted    bool            `json:"reward_granted"`
+	Card             *ReviveCardItem `json:"card,optional"`
+}
+
 type DeleteAccountReq struct {
 	ConfirmText    string `json:"confirm_text"`
 	VerifyType     string `json:"verify_type"` // sms/oauth
@@ -1131,12 +1373,16 @@ type EnterChallengeReq struct {
 }
 
 type EnterChallengeResp struct {
-	Success      bool              `json:"success"`
-	Action       string            `json:"action,optional"` // waiting/match_created/confirm_early
-	ChallengeId  int64             `json:"challenge_id,optional"`
-	MatchId      int64             `json:"match_id,optional"`
-	Message      string            `json:"message,optional"`
-	OngoingMatch *CurrentMatchInfo `json:"ongoing_match,optional"`
+	Success              bool              `json:"success"`
+	Action               string            `json:"action,optional"` // waiting/match_created/confirm_early
+	ChallengeId          int64             `json:"challenge_id,optional"`
+	MatchId              int64             `json:"match_id,optional"`
+	Message              string            `json:"message,optional"`
+	OngoingMatch         *CurrentMatchInfo `json:"ongoing_match,optional"`
+	BlockReason          string            `json:"block_reason,optional"`
+	HasReviveCard        bool              `json:"has_revive_card,optional"`
+	AvailableReviveCards int               `json:"available_revive_cards,optional"`
+	IsMember             bool              `json:"is_member,optional"`
 }
 
 type EquipTitleReq struct {
@@ -1417,6 +1663,51 @@ type GetChallengeSummaryResp struct {
 	CurrentChallenge     *ChallengeInfo `json:"current_challenge"`
 	ReceivedPendingCount int            `json:"received_pending_count"`
 	ServerTime           string         `json:"server_time"`
+}
+
+type GetChasePointsAccountResp struct {
+	Success           bool                      `json:"success"`
+	Enabled           bool                      `json:"enabled"`
+	AvailablePoints   int                       `json:"available_points"`
+	PendingPoints     int                       `json:"pending_points"`
+	Frozen            bool                      `json:"frozen"`
+	FrozenReason      string                    `json:"frozen_reason,optional"`
+	CurrentSeasonId   int64                     `json:"current_season_id,optional"`
+	CurrentSeasonName string                    `json:"current_season_name,optional"`
+	Watermarks        []ChasePointWatermarkItem `json:"watermarks"`
+}
+
+type GetChasePointsLogsReq struct {
+	Page     int `form:"page,default=1"`
+	PageSize int `form:"page_size,default=20"`
+}
+
+type GetChasePointsLogsResp struct {
+	Success  bool                `json:"success"`
+	Total    int64               `json:"total"`
+	Page     int                 `json:"page"`
+	PageSize int                 `json:"page_size"`
+	List     []ChasePointLogItem `json:"list"`
+}
+
+type GetChaseRedeemTiersResp struct {
+	Success         bool                  `json:"success"`
+	AvailablePoints int                   `json:"available_points"`
+	Frozen          bool                  `json:"frozen"`
+	Tiers           []ChaseRedeemTierItem `json:"tiers"`
+}
+
+type GetChaseRedemptionsReq struct {
+	Page     int `form:"page,default=1"`
+	PageSize int `form:"page_size,default=20"`
+}
+
+type GetChaseRedemptionsResp struct {
+	Success  bool                  `json:"success"`
+	Total    int64                 `json:"total"`
+	Page     int                   `json:"page"`
+	PageSize int                   `json:"page_size"`
+	List     []ChaseRedemptionItem `json:"list"`
 }
 
 type GetCurrentMatchResp struct {
@@ -1890,6 +2181,7 @@ type GetPublicMatchDetailResp struct {
 
 type GetQiniuUploadTokenReq struct {
 	FileExt string `form:"file_ext,optional"`
+	Scene   string `form:"scene,optional"`
 }
 
 type GetQiniuUploadTokenResp struct {
@@ -1936,6 +2228,15 @@ type GetRecentTrendReq struct {
 type GetRecentTrendResp struct {
 	Success bool         `json:"success"`
 	List    []TrendPoint `json:"list"`
+}
+
+type GetReusableVouchersReq struct {
+	MatchId int64 `form:"match_id"`
+}
+
+type GetReusableVouchersResp struct {
+	Success bool                  `json:"success"`
+	List    []ReusableVoucherItem `json:"list"`
 }
 
 type GetRuleCategoriesResp struct {
@@ -2118,6 +2419,8 @@ type GetUserOverviewResp struct {
 	Reputation          *GetUserReputationResp         `json:"reputation"`
 	MemberStatus        *GetMemberStatusResp           `json:"member_status"`
 	FavoriteVenueReward *FavoriteVenueRewardStatusResp `json:"favorite_venue_reward"`
+	Vitality            *VitalityOverviewSummary       `json:"vitality,optional"`
+	ChasePoints         *ChasePointsOverviewSummary    `json:"chase_points,optional"`
 	CompetitiveRevision int64                          `json:"competitive_revision"`
 	Availability        map[string]bool                `json:"availability"`
 	PartialErrors       []ReadPartialError             `json:"partial_errors"`
@@ -2187,6 +2490,37 @@ type GetVenueListResp struct {
 	Success bool        `json:"success"`
 	Total   int64       `json:"total"`
 	List    []VenueInfo `json:"list"`
+}
+
+type GetVitalityLogsReq struct {
+	Page     int `form:"page,default=1"`
+	PageSize int `form:"page_size,default=20"`
+}
+
+type GetVitalityLogsResp struct {
+	Success  bool              `json:"success"`
+	Total    int64             `json:"total"`
+	Page     int               `json:"page"`
+	PageSize int               `json:"page_size"`
+	List     []VitalityLogItem `json:"list"`
+}
+
+type GetVitalityStatusResp struct {
+	Success                bool             `json:"success"`
+	GateEnabled            bool             `json:"gate_enabled"`
+	CurrentVitality        int              `json:"current_vitality"`
+	MaxVitality            int              `json:"max_vitality"`
+	NextRefillAt           string           `json:"next_refill_at"`
+	IsMember               bool             `json:"is_member"`
+	MemberDailyCardEnabled bool             `json:"member_daily_card_enabled"`
+	MemberDailyCardClaimed bool             `json:"member_daily_card_claimed"`
+	HasAvailableReviveCard bool             `json:"has_available_revive_card"`
+	AvailableReviveCards   int              `json:"available_revive_cards"`
+	Cards                  []ReviveCardItem `json:"cards"`
+	CheckinTodayDone       bool             `json:"checkin_today_done"`
+	CheckinStreakDays      int              `json:"checkin_streak_days"`
+	CheckinTargetDays      int              `json:"checkin_target_days"`
+	CheckinCardValidDays   int              `json:"checkin_card_valid_days"`
 }
 
 type GlossaryItemInfo struct {
@@ -2389,6 +2723,21 @@ type MatchAchievement struct {
 	Break147      int `json:"break_147"`      // 单杆147
 }
 
+type MatchChasePointsInfo struct {
+	Points           int      `json:"points"`
+	Status           string   `json:"status"` // none/pending_voucher/pending_review/approved/rejected/expired/voided
+	ReasonCode       string   `json:"reason_code,optional"`
+	ChaseLineBefore  int      `json:"chase_line_before,optional"`
+	ChaseLineAfter   int      `json:"chase_line_after,optional"`
+	UploadDeadlineAt string   `json:"upload_deadline_at,optional"`
+	VoucherId        int64    `json:"voucher_id,optional"`
+	VenueName        string   `json:"venue_name,optional"`
+	OrderNo          string   `json:"order_no,optional"`
+	ImageUrls        []string `json:"image_urls,optional"`
+	RejectReason     string   `json:"reject_reason,optional"`
+	ReviewedAt       string   `json:"reviewed_at,optional"`
+}
+
 type MatchDetailData struct {
 	Id                            int64                  `json:"id"`
 	ChallengeId                   int64                  `json:"challenge_id,optional"`
@@ -2480,6 +2829,9 @@ type MatchDetailData struct {
 	Rounds                        []RoundRecord          `json:"rounds,optional"`                // 局记录，固定选手1/选手2视角，不随查看者交换；九球追分不返回
 	Achievements                  MatchAchievement       `json:"achievements"`                   // 与 my_* 同视角：参与者为本人，裁判为选手1
 	OpponentAchievements          MatchAchievement       `json:"opponent_achievements,optional"` // 另一方战绩
+	VitalityChange                int                    `json:"vitality_change,optional"`
+	VitalityReason                string                 `json:"vitality_reason,optional"`
+	ChasePoints                   *MatchChasePointsInfo  `json:"chase_points,optional"`
 	CreatedAt                     string                 `json:"created_at"`
 }
 
@@ -3009,6 +3361,9 @@ type RankInfo struct {
 	NextScore          int    `json:"next_score"`          // 晋级所需分数
 	Progress           int    `json:"progress"`            // 晋级进度百分比
 	PlacementRemaining int    `json:"placement_remaining"` // 排位规则 V2 下剩余定级赛场次，0 表示已定级或旧规则
+	ChaseLine          int    `json:"chase_line,optional"` // 本赛季当前追分线
+	ChaseGap           int    `json:"chase_gap,optional"`  // 距离追分线还差多少分
+	ChasePointsEnabled bool   `json:"chase_points_enabled,optional"`
 }
 
 type RankItem struct {
@@ -3022,6 +3377,21 @@ type RankItem struct {
 type ReadPartialError struct {
 	Scope   string `json:"scope"`
 	Message string `json:"message"`
+}
+
+type RedeemChasePointsReq struct {
+	TierCode  string `json:"tier_code"`
+	RequestNo string `json:"request_no"`
+}
+
+type RedeemChasePointsResp struct {
+	Success            bool   `json:"success"`
+	Message            string `json:"message"`
+	RedemptionId       int64  `json:"redemption_id,optional"`
+	PointsCost         int    `json:"points_cost,optional"`
+	MemberDays         int    `json:"member_days,optional"`
+	AvailableAfter     int    `json:"available_after"`
+	MemberExpiresAfter string `json:"member_expires_after,optional"`
 }
 
 type RefereeHistoryItem struct {
@@ -3140,6 +3510,17 @@ type ReplayWinTypeStat struct {
 	OpponentCount int    `json:"opponent_count"`
 }
 
+type ReusableVoucherItem struct {
+	Id        int64    `json:"id"`
+	BizDate   string   `json:"biz_date"`
+	VenueId   int64    `json:"venue_id,optional"`
+	VenueName string   `json:"venue_name"`
+	OrderNo   string   `json:"order_no"`
+	ImageUrls []string `json:"image_urls"`
+	Status    string   `json:"status"`
+	CreatedAt string   `json:"created_at"`
+}
+
 type ReverseVenueRegionReq struct {
 	Latitude  float64 `form:"latitude"`
 	Longitude float64 `form:"longitude"`
@@ -3151,6 +3532,15 @@ type ReverseVenueRegionResp struct {
 	Province string `json:"province"`
 	City     string `json:"city"`
 	District string `json:"district"`
+}
+
+type ReviveCardItem struct {
+	Id        int64  `json:"id"`
+	CardType  string `json:"card_type"` // member_daily/checkin
+	SourceKey string `json:"source_key"`
+	Status    string `json:"status"` // available/used/expired
+	ExpiresAt string `json:"expires_at"`
+	UsedAt    string `json:"used_at,optional"`
 }
 
 type RoundRecord struct {
@@ -3291,10 +3681,14 @@ type SendChallengeReq struct {
 }
 
 type SendChallengeResp struct {
-	Success            bool   `json:"success"`
-	ChallengeId        int64  `json:"challenge_id"`
-	Message            string `json:"message,optional"`
-	PendingChallengeId int64  `json:"pending_challenge_id,optional"` // 被拦截时指向自己仍待回应的邀请
+	Success              bool   `json:"success"`
+	ChallengeId          int64  `json:"challenge_id"`
+	Message              string `json:"message,optional"`
+	PendingChallengeId   int64  `json:"pending_challenge_id,optional"` // 被拦截时指向自己仍待回应的邀请
+	BlockReason          string `json:"block_reason,optional"`
+	HasReviveCard        bool   `json:"has_revive_card,optional"`
+	AvailableReviveCards int    `json:"available_revive_cards,optional"`
+	IsMember             bool   `json:"is_member,optional"`
 }
 
 type SendFriendRequestReq struct {
@@ -3405,13 +3799,16 @@ type StartMatchReq struct {
 }
 
 type StartMatchResp struct {
-	Success      bool              `json:"success"`
-	Action       string            `json:"action,optional"`       // created/resume_existing/blocked
-	BlockReason  string            `json:"block_reason,optional"` // self_ongoing/opponent_ongoing
-	Message      string            `json:"message,optional"`
-	MatchId      int64             `json:"match_id"`
-	Match        *CurrentMatchInfo `json:"match,optional"`
-	OngoingMatch *CurrentMatchInfo `json:"ongoing_match,optional"`
+	Success              bool              `json:"success"`
+	Action               string            `json:"action,optional"`       // created/resume_existing/blocked
+	BlockReason          string            `json:"block_reason,optional"` // self_ongoing/opponent_ongoing/self_vitality_empty/opponent_vitality_empty
+	Message              string            `json:"message,optional"`
+	MatchId              int64             `json:"match_id"`
+	Match                *CurrentMatchInfo `json:"match,optional"`
+	OngoingMatch         *CurrentMatchInfo `json:"ongoing_match,optional"`
+	HasReviveCard        bool              `json:"has_revive_card,optional"`
+	AvailableReviveCards int               `json:"available_revive_cards,optional"`
+	IsMember             bool              `json:"is_member,optional"`
 }
 
 type StartNextRoundReq struct {
@@ -3432,6 +3829,25 @@ type StartNextRoundResp struct {
 	CurrentFrameOpponentScore int               `json:"current_frame_opponent_score,optional"`
 	MyScore                   int               `json:"my_score"`       // 我方总分
 	OpponentScore             int               `json:"opponent_score"` // 对手总分
+}
+
+type SubmitChaseVoucherReq struct {
+	MatchId        int64    `json:"match_id"`
+	ReuseVoucherId int64    `json:"reuse_voucher_id,optional"`
+	VenueId        int64    `json:"venue_id,optional"`
+	VenueName      string   `json:"venue_name,optional"`
+	OrderNo        string   `json:"order_no,optional"`
+	OrderStartAt   string   `json:"order_start_at,optional"`
+	OrderEndAt     string   `json:"order_end_at,optional"`
+	ImageUrls      []string `json:"image_urls,optional"`
+}
+
+type SubmitChaseVoucherResp struct {
+	Success    bool   `json:"success"`
+	Message    string `json:"message"`
+	VoucherId  int64  `json:"voucher_id,optional"`
+	Status     string `json:"status,optional"`
+	Suspicious bool   `json:"suspicious,optional"`
 }
 
 type TitleInfo struct {
@@ -3605,6 +4021,19 @@ type UpdateUserProfileResp struct {
 	UserInfo *UserInfo `json:"user_info"`
 }
 
+type UseReviveCardReq struct {
+	CardId int64 `json:"card_id,optional"`
+}
+
+type UseReviveCardResp struct {
+	Success         bool   `json:"success"`
+	Message         string `json:"message"`
+	CurrentVitality int    `json:"current_vitality"`
+	MaxVitality     int    `json:"max_vitality"`
+	UsedCardId      int64  `json:"used_card_id,optional"`
+	UsedCardType    string `json:"used_card_type,optional"`
+}
+
 type UserInfo struct {
 	Id        int64  `json:"id"`
 	Phone     string `json:"phone"`
@@ -3686,6 +4115,29 @@ type VenueInfo struct {
 	Distance      float64  `json:"distance,omitempty"`
 	CheckinCount  int      `json:"checkin_count"`
 	Status        int      `json:"status"`
+}
+
+type VitalityLogItem struct {
+	Id           int64  `json:"id"`
+	BizType      string `json:"biz_type"`
+	ChangeAmount int    `json:"change_amount"`
+	BalanceAfter int    `json:"balance_after"`
+	MatchId      int64  `json:"match_id,optional"`
+	Remark       string `json:"remark"`
+	BizDate      string `json:"biz_date"`
+	CreatedAt    string `json:"created_at"`
+}
+
+type VitalityOverviewSummary struct {
+	GateEnabled            bool   `json:"gate_enabled"`
+	CurrentVitality        int    `json:"current_vitality"`
+	MaxVitality            int    `json:"max_vitality"`
+	HasAvailableReviveCard bool   `json:"has_available_revive_card"`
+	AvailableReviveCards   int    `json:"available_revive_cards"`
+	CheckinTodayDone       bool   `json:"checkin_today_done"`
+	CheckinStreakDays      int    `json:"checkin_streak_days"`
+	CheckinTargetDays      int    `json:"checkin_target_days"`
+	NextRefillAt           string `json:"next_refill_at,optional"`
 }
 
 type WSTicketResp struct {

@@ -57,11 +57,15 @@ func (s *UploadService) Enabled() bool {
 }
 
 func (s *UploadService) IssueAvatarUpload(userID int64, fileExt string, now time.Time) (*UploadCredential, error) {
+	return s.IssueUpload(userID, "avatar", fileExt, now)
+}
+
+func (s *UploadService) IssueUpload(userID int64, scene, fileExt string, now time.Time) (*UploadCredential, error) {
 	if !s.Enabled() {
 		return nil, fmt.Errorf("qiniu upload service is not configured")
 	}
 
-	key := BuildAvatarObjectKey(userID, fileExt, now)
+	key := BuildObjectKey(userID, scene, fileExt, now)
 	policy := qiniustorage.PutPolicy{
 		Scope:   fmt.Sprintf("%s:%s", s.bucket, key),
 		Expires: uint64(defaultUploadExpiry.Seconds()),
@@ -76,9 +80,17 @@ func (s *UploadService) IssueAvatarUpload(userID int64, fileExt string, now time
 	}, nil
 }
 
-func BuildAvatarObjectKey(userID int64, fileExt string, now time.Time) string {
+func BuildObjectKey(userID int64, scene, fileExt string, now time.Time) string {
 	ext := normalizeFileExt(fileExt)
-	return fmt.Sprintf("avatars/%d/%s/%d%s", userID, now.Format("20060102"), now.UnixNano(), ext)
+	prefix := "avatars"
+	if strings.TrimSpace(scene) == "table_voucher" {
+		prefix = "table-vouchers"
+	}
+	return fmt.Sprintf("%s/%d/%s/%d%s", prefix, userID, now.Format("20060102"), now.UnixNano(), ext)
+}
+
+func BuildAvatarObjectKey(userID int64, fileExt string, now time.Time) string {
+	return BuildObjectKey(userID, "avatar", fileExt, now)
 }
 
 func JoinPublicURL(domain, key string) string {

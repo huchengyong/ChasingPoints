@@ -120,8 +120,10 @@ struct MyPage: View {
         VStack(spacing: 0) {
             MyProfileHeaderSection(model: model) { isQRCodePresented = true }
             MyRankCardSection(model: model)
+            MyVitalityChaseSection(model: model)
+                .padding(.top, 12)
             MyCareerSection(model: model)
-                .padding(.top, 20)
+                .padding(.top, 14)
             MyShortcutSection(model: model)
                 .padding(.top, 12)
             if model.compactRewardEntry.inline {

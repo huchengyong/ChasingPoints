@@ -442,6 +442,7 @@ type UserReputationLogsResp {
 
 type GetQiniuUploadTokenReq {
 	FileExt string `form:"file_ext,optional"`
+	Scene   string `form:"scene,optional"`
 }
 
 type GetQiniuUploadTokenResp {
@@ -531,12 +532,34 @@ type GetUserBootstrapResp {
 	PartialErrors                 []ReadPartialError `json:"partial_errors"`
 }
 
+type VitalityOverviewSummary {
+	GateEnabled            bool   `json:"gate_enabled"`
+	CurrentVitality        int    `json:"current_vitality"`
+	MaxVitality            int    `json:"max_vitality"`
+	HasAvailableReviveCard bool   `json:"has_available_revive_card"`
+	AvailableReviveCards   int    `json:"available_revive_cards"`
+	CheckinTodayDone       bool   `json:"checkin_today_done"`
+	CheckinStreakDays      int    `json:"checkin_streak_days"`
+	CheckinTargetDays      int    `json:"checkin_target_days"`
+	NextRefillAt           string `json:"next_refill_at,optional"`
+}
+
+type ChasePointsOverviewSummary {
+	Enabled         bool   `json:"enabled"`
+	AvailablePoints int    `json:"available_points"`
+	PendingPoints   int    `json:"pending_points"`
+	Frozen          bool   `json:"frozen"`
+	FrozenReason    string `json:"frozen_reason,optional"`
+}
+
 type GetUserOverviewResp {
 	Success             bool                           `json:"success"`
 	Stats               *UserStatsResp                 `json:"stats"`
 	Reputation          *GetUserReputationResp         `json:"reputation"`
 	MemberStatus        *GetMemberStatusResp           `json:"member_status"`
 	FavoriteVenueReward *FavoriteVenueRewardStatusResp `json:"favorite_venue_reward"`
+	Vitality            *VitalityOverviewSummary       `json:"vitality,optional"`
+	ChasePoints         *ChasePointsOverviewSummary    `json:"chase_points,optional"`
 	CompetitiveRevision int64                          `json:"competitive_revision"`
 	Availability        map[string]bool                `json:"availability"`
 	PartialErrors       []ReadPartialError             `json:"partial_errors"`
@@ -1024,13 +1047,16 @@ type StartMatchReq {
 }
 
 type StartMatchResp {
-	Success      bool              `json:"success"`
-	Action       string            `json:"action,optional"` // created/resume_existing/blocked
-	BlockReason  string            `json:"block_reason,optional"` // self_ongoing/opponent_ongoing
-	Message      string            `json:"message,optional"`
-	MatchId      int64             `json:"match_id"`
-	Match        *CurrentMatchInfo `json:"match,optional"`
-	OngoingMatch *CurrentMatchInfo `json:"ongoing_match,optional"`
+	Success              bool              `json:"success"`
+	Action               string            `json:"action,optional"` // created/resume_existing/blocked
+	BlockReason          string            `json:"block_reason,optional"` // self_ongoing/opponent_ongoing/self_vitality_empty/opponent_vitality_empty
+	Message              string            `json:"message,optional"`
+	MatchId              int64             `json:"match_id"`
+	Match                *CurrentMatchInfo `json:"match,optional"`
+	OngoingMatch         *CurrentMatchInfo `json:"ongoing_match,optional"`
+	HasReviveCard        bool              `json:"has_revive_card,optional"`
+	AvailableReviveCards int               `json:"available_revive_cards,optional"`
+	IsMember             bool              `json:"is_member,optional"`
 }
 
 // 加分
@@ -1723,7 +1749,25 @@ type MatchDetailData {
 	Rounds                        []RoundRecord          `json:"rounds,optional"` // 局记录，固定选手1/选手2视角，不随查看者交换；九球追分不返回
 	Achievements                  MatchAchievement       `json:"achievements"` // 与 my_* 同视角：参与者为本人，裁判为选手1
 	OpponentAchievements          MatchAchievement       `json:"opponent_achievements,optional"` // 另一方战绩
+	VitalityChange                int                    `json:"vitality_change,optional"`
+	VitalityReason                string                 `json:"vitality_reason,optional"`
+	ChasePoints                   *MatchChasePointsInfo  `json:"chase_points,optional"`
 	CreatedAt                     string                 `json:"created_at"`
+}
+
+type MatchChasePointsInfo {
+	Points           int      `json:"points"`
+	Status           string   `json:"status"` // none/pending_voucher/pending_review/approved/rejected/expired/voided
+	ReasonCode       string   `json:"reason_code,optional"`
+	ChaseLineBefore  int      `json:"chase_line_before,optional"`
+	ChaseLineAfter   int      `json:"chase_line_after,optional"`
+	UploadDeadlineAt string   `json:"upload_deadline_at,optional"`
+	VoucherId        int64    `json:"voucher_id,optional"`
+	VenueName        string   `json:"venue_name,optional"`
+	OrderNo          string   `json:"order_no,optional"`
+	ImageUrls        []string `json:"image_urls,optional"`
+	RejectReason     string   `json:"reject_reason,optional"`
+	ReviewedAt       string   `json:"reviewed_at,optional"`
 }
 
 type GetMatchRewardSummaryReq {
@@ -1970,6 +2014,9 @@ type RankInfo {
 	NextScore          int    `json:"next_score"` // 晋级所需分数
 	Progress           int    `json:"progress"` // 晋级进度百分比
 	PlacementRemaining int    `json:"placement_remaining"` // 排位规则 V2 下剩余定级赛场次，0 表示已定级或旧规则
+	ChaseLine          int    `json:"chase_line,optional"` // 本赛季当前追分线
+	ChaseGap           int    `json:"chase_gap,optional"` // 距离追分线还差多少分
+	ChasePointsEnabled bool   `json:"chase_points_enabled,optional"`
 }
 
 // 获取用户段位信息
@@ -2633,10 +2680,14 @@ type SendChallengeReq {
 }
 
 type SendChallengeResp {
-	Success            bool   `json:"success"`
-	ChallengeId        int64  `json:"challenge_id"`
-	Message            string `json:"message,optional"`
-	PendingChallengeId int64  `json:"pending_challenge_id,optional"` // 被拦截时指向自己仍待回应的邀请
+	Success              bool   `json:"success"`
+	ChallengeId          int64  `json:"challenge_id"`
+	Message              string `json:"message,optional"`
+	PendingChallengeId   int64  `json:"pending_challenge_id,optional"` // 被拦截时指向自己仍待回应的邀请
+	BlockReason          string `json:"block_reason,optional"`
+	HasReviveCard        bool   `json:"has_revive_card,optional"`
+	AvailableReviveCards int    `json:"available_revive_cards,optional"`
+	IsMember             bool   `json:"is_member,optional"`
 }
 
 type AcceptChallengeReq {
@@ -2645,13 +2696,17 @@ type AcceptChallengeReq {
 }
 
 type AcceptChallengeResp {
-	Success             bool   `json:"success"`
-	ChallengeId         int64  `json:"challenge_id"` // 主记录 ID（含重复点击/已合并重放）
-	MatchId             int64  `json:"match_id,optional"` // 已开局时指向比赛
-	Message             string `json:"message,optional"`
-	TypeConflict        bool   `json:"type_conflict,optional"` // 互邀但球种/类型不同
-	NeedConfirmCloseOwn bool   `json:"need_confirm_close_own,optional"` // 换人接受需要确认
-	PendingChallengeId  int64  `json:"pending_challenge_id,optional"` // 需要关闭的自己待回应邀请
+	Success              bool   `json:"success"`
+	ChallengeId          int64  `json:"challenge_id"` // 主记录 ID（含重复点击/已合并重放）
+	MatchId              int64  `json:"match_id,optional"` // 已开局时指向比赛
+	Message              string `json:"message,optional"`
+	TypeConflict         bool   `json:"type_conflict,optional"` // 互邀但球种/类型不同
+	NeedConfirmCloseOwn  bool   `json:"need_confirm_close_own,optional"` // 换人接受需要确认
+	PendingChallengeId   int64  `json:"pending_challenge_id,optional"` // 需要关闭的自己待回应邀请
+	BlockReason          string `json:"block_reason,optional"`
+	HasReviveCard        bool   `json:"has_revive_card,optional"`
+	AvailableReviveCards int    `json:"available_revive_cards,optional"`
+	IsMember             bool   `json:"is_member,optional"`
 }
 
 type HandleChallengeReq {
@@ -2671,12 +2726,16 @@ type EnterChallengeReq {
 }
 
 type EnterChallengeResp {
-	Success      bool              `json:"success"`
-	Action       string            `json:"action,optional"` // waiting/match_created/confirm_early
-	ChallengeId  int64             `json:"challenge_id,optional"`
-	MatchId      int64             `json:"match_id,optional"`
-	Message      string            `json:"message,optional"`
-	OngoingMatch *CurrentMatchInfo `json:"ongoing_match,optional"`
+	Success              bool              `json:"success"`
+	Action               string            `json:"action,optional"` // waiting/match_created/confirm_early
+	ChallengeId          int64             `json:"challenge_id,optional"`
+	MatchId              int64             `json:"match_id,optional"`
+	Message              string            `json:"message,optional"`
+	OngoingMatch         *CurrentMatchInfo `json:"ongoing_match,optional"`
+	BlockReason          string            `json:"block_reason,optional"`
+	HasReviveCard        bool              `json:"has_revive_card,optional"`
+	AvailableReviveCards int               `json:"available_revive_cards,optional"`
+	IsMember             bool              `json:"is_member,optional"`
 }
 
 type GetChallengeSummaryResp {
@@ -5020,5 +5079,506 @@ service chasing_points-api {
 	@doc "把未收录型号关联到目录型号（管理员）"
 	@handler AdminLinkGearPending
 	post /pending/link (AdminGearPendingLinkReq) returns (AdminGearPendingLinkResp)
+}
+
+// ==================== 活力值与复活卡 ====================
+type ReviveCardItem {
+	Id        int64  `json:"id"`
+	CardType  string `json:"card_type"` // member_daily/checkin
+	SourceKey string `json:"source_key"`
+	Status    string `json:"status"` // available/used/expired
+	ExpiresAt string `json:"expires_at"`
+	UsedAt    string `json:"used_at,optional"`
+}
+
+type GetVitalityStatusResp {
+	Success                bool             `json:"success"`
+	GateEnabled            bool             `json:"gate_enabled"`
+	CurrentVitality        int              `json:"current_vitality"`
+	MaxVitality            int              `json:"max_vitality"`
+	NextRefillAt           string           `json:"next_refill_at"`
+	IsMember               bool             `json:"is_member"`
+	MemberDailyCardEnabled bool             `json:"member_daily_card_enabled"`
+	MemberDailyCardClaimed bool             `json:"member_daily_card_claimed"`
+	HasAvailableReviveCard bool             `json:"has_available_revive_card"`
+	AvailableReviveCards   int              `json:"available_revive_cards"`
+	Cards                  []ReviveCardItem `json:"cards"`
+	CheckinTodayDone       bool             `json:"checkin_today_done"`
+	CheckinStreakDays      int              `json:"checkin_streak_days"`
+	CheckinTargetDays      int              `json:"checkin_target_days"`
+	CheckinCardValidDays   int              `json:"checkin_card_valid_days"`
+}
+
+type UseReviveCardReq {
+	CardId int64 `json:"card_id,optional"`
+}
+
+type UseReviveCardResp {
+	Success         bool   `json:"success"`
+	Message         string `json:"message"`
+	CurrentVitality int    `json:"current_vitality"`
+	MaxVitality     int    `json:"max_vitality"`
+	UsedCardId      int64  `json:"used_card_id,optional"`
+	UsedCardType    string `json:"used_card_type,optional"`
+}
+
+type ClaimMemberReviveCardResp {
+	Success        bool            `json:"success"`
+	Message        string          `json:"message"`
+	AlreadyClaimed bool            `json:"already_claimed"`
+	Card           *ReviveCardItem `json:"card,optional"`
+}
+
+type DailyCheckinResp {
+	Success          bool            `json:"success"`
+	Message          string          `json:"message"`
+	AlreadyCheckedIn bool            `json:"already_checked_in"`
+	StreakDays       int             `json:"streak_days"`
+	TargetDays       int             `json:"target_days"`
+	RewardGranted    bool            `json:"reward_granted"`
+	Card             *ReviveCardItem `json:"card,optional"`
+}
+
+type GetVitalityLogsReq {
+	Page     int `form:"page,default=1"`
+	PageSize int `form:"page_size,default=20"`
+}
+
+type VitalityLogItem {
+	Id           int64  `json:"id"`
+	BizType      string `json:"biz_type"`
+	ChangeAmount int    `json:"change_amount"`
+	BalanceAfter int    `json:"balance_after"`
+	MatchId      int64  `json:"match_id,optional"`
+	Remark       string `json:"remark"`
+	BizDate      string `json:"biz_date"`
+	CreatedAt    string `json:"created_at"`
+}
+
+type GetVitalityLogsResp {
+	Success  bool              `json:"success"`
+	Total    int64             `json:"total"`
+	Page     int               `json:"page"`
+	PageSize int               `json:"page_size"`
+	List     []VitalityLogItem `json:"list"`
+}
+
+@server (
+	jwt:    Auth
+	prefix: /api/vitality
+	group:  vitality
+)
+service chasing_points-api {
+	@doc "获取活力值、复活卡和签到状态"
+	@handler GetVitalityStatus
+	get /status returns (GetVitalityStatusResp)
+
+	@doc "使用复活卡回满活力值"
+	@handler UseReviveCard
+	post /revive (UseReviveCardReq) returns (UseReviveCardResp)
+
+	@doc "领取会员每日复活卡"
+	@handler ClaimMemberReviveCard
+	post /claim-member-card returns (ClaimMemberReviveCardResp)
+
+	@doc "每日签到"
+	@handler DailyCheckin
+	post /checkin returns (DailyCheckinResp)
+
+	@doc "获取活力值流水"
+	@handler GetVitalityLogs
+	get /logs (GetVitalityLogsReq) returns (GetVitalityLogsResp)
+}
+
+// ==================== 追分值（积分） ====================
+type ChasePointWatermarkItem {
+	GameType       int    `json:"game_type"`
+	GameTypeName   string `json:"game_type_name"`
+	BaselineScore  int    `json:"baseline_score"`
+	WatermarkScore int    `json:"watermark_score"`
+	CurrentScore   int    `json:"current_score"`
+	Gap            int    `json:"gap"`
+}
+
+type GetChasePointsAccountResp {
+	Success           bool                      `json:"success"`
+	Enabled           bool                      `json:"enabled"`
+	AvailablePoints   int                       `json:"available_points"`
+	PendingPoints     int                       `json:"pending_points"`
+	Frozen            bool                      `json:"frozen"`
+	FrozenReason      string                    `json:"frozen_reason,optional"`
+	CurrentSeasonId   int64                     `json:"current_season_id,optional"`
+	CurrentSeasonName string                    `json:"current_season_name,optional"`
+	Watermarks        []ChasePointWatermarkItem `json:"watermarks"`
+}
+
+type GetChasePointsLogsReq {
+	Page     int `form:"page,default=1"`
+	PageSize int `form:"page_size,default=20"`
+}
+
+type ChasePointLogItem {
+	Id              int64  `json:"id"`
+	BizType         string `json:"biz_type"`
+	AvailableChange int    `json:"available_change"`
+	PendingChange   int    `json:"pending_change"`
+	AvailableAfter  int    `json:"available_after"`
+	PendingAfter    int    `json:"pending_after"`
+	MatchId         int64  `json:"match_id,optional"`
+	SeasonId        int64  `json:"season_id,optional"`
+	Remark          string `json:"remark"`
+	BizDate         string `json:"biz_date"`
+	CreatedAt       string `json:"created_at"`
+}
+
+type GetChasePointsLogsResp {
+	Success  bool                `json:"success"`
+	Total    int64               `json:"total"`
+	Page     int                 `json:"page"`
+	PageSize int                 `json:"page_size"`
+	List     []ChasePointLogItem `json:"list"`
+}
+
+type GetReusableVouchersReq {
+	MatchId int64 `form:"match_id"`
+}
+
+type ReusableVoucherItem {
+	Id        int64    `json:"id"`
+	BizDate   string   `json:"biz_date"`
+	VenueId   int64    `json:"venue_id,optional"`
+	VenueName string   `json:"venue_name"`
+	OrderNo   string   `json:"order_no"`
+	ImageUrls []string `json:"image_urls"`
+	Status    string   `json:"status"`
+	CreatedAt string   `json:"created_at"`
+}
+
+type GetReusableVouchersResp {
+	Success bool                  `json:"success"`
+	List    []ReusableVoucherItem `json:"list"`
+}
+
+type SubmitChaseVoucherReq {
+	MatchId        int64    `json:"match_id"`
+	ReuseVoucherId int64    `json:"reuse_voucher_id,optional"`
+	VenueId        int64    `json:"venue_id,optional"`
+	VenueName      string   `json:"venue_name,optional"`
+	OrderNo        string   `json:"order_no,optional"`
+	OrderStartAt   string   `json:"order_start_at,optional"`
+	OrderEndAt     string   `json:"order_end_at,optional"`
+	ImageUrls      []string `json:"image_urls,optional"`
+}
+
+type SubmitChaseVoucherResp {
+	Success    bool   `json:"success"`
+	Message    string `json:"message"`
+	VoucherId  int64  `json:"voucher_id,optional"`
+	Status     string `json:"status,optional"`
+	Suspicious bool   `json:"suspicious,optional"`
+}
+
+type ChaseRedeemTierItem {
+	Code       string `json:"code"`
+	Name       string `json:"name"`
+	PointsCost int    `json:"points_cost"`
+	MemberDays int    `json:"member_days"`
+	Enabled    bool   `json:"enabled"`
+}
+
+type GetChaseRedeemTiersResp {
+	Success         bool                  `json:"success"`
+	AvailablePoints int                   `json:"available_points"`
+	Frozen          bool                  `json:"frozen"`
+	Tiers           []ChaseRedeemTierItem `json:"tiers"`
+}
+
+type RedeemChasePointsReq {
+	TierCode  string `json:"tier_code"`
+	RequestNo string `json:"request_no"`
+}
+
+type RedeemChasePointsResp {
+	Success            bool   `json:"success"`
+	Message            string `json:"message"`
+	RedemptionId       int64  `json:"redemption_id,optional"`
+	PointsCost         int    `json:"points_cost,optional"`
+	MemberDays         int    `json:"member_days,optional"`
+	AvailableAfter     int    `json:"available_after"`
+	MemberExpiresAfter string `json:"member_expires_after,optional"`
+}
+
+type GetChaseRedemptionsReq {
+	Page     int `form:"page,default=1"`
+	PageSize int `form:"page_size,default=20"`
+}
+
+type ChaseRedemptionItem {
+	Id                  int64  `json:"id"`
+	RequestNo           string `json:"request_no"`
+	TierCode            string `json:"tier_code"`
+	TierName            string `json:"tier_name"`
+	PointsCost          int    `json:"points_cost"`
+	MemberDays          int    `json:"member_days"`
+	MemberExpiresBefore string `json:"member_expires_before,optional"`
+	MemberExpiresAfter  string `json:"member_expires_after"`
+	CreatedAt           string `json:"created_at"`
+}
+
+type GetChaseRedemptionsResp {
+	Success  bool                  `json:"success"`
+	Total    int64                 `json:"total"`
+	Page     int                   `json:"page"`
+	PageSize int                   `json:"page_size"`
+	List     []ChaseRedemptionItem `json:"list"`
+}
+
+@server (
+	jwt:    Auth
+	prefix: /api/chase-points
+	group:  chasepoints
+)
+service chasing_points-api {
+	@doc "获取追分值账户及当前赛季追分线"
+	@handler GetChasePointsAccount
+	get /account returns (GetChasePointsAccountResp)
+
+	@doc "获取追分值流水"
+	@handler GetChasePointsLogs
+	get /logs (GetChasePointsLogsReq) returns (GetChasePointsLogsResp)
+
+	@doc "获取同日可复用的开台凭证"
+	@handler GetReusableVouchers
+	get /vouchers/reusable (GetReusableVouchersReq) returns (GetReusableVouchersResp)
+
+	@doc "提交开台订单核验凭证"
+	@handler SubmitChaseVoucher
+	post /vouchers (SubmitChaseVoucherReq) returns (SubmitChaseVoucherResp)
+
+	@doc "获取会员兑换档位"
+	@handler GetChaseRedeemTiers
+	get /redeem/tiers returns (GetChaseRedeemTiersResp)
+
+	@doc "用追分值兑换会员天数"
+	@handler RedeemChasePoints
+	post /redeem (RedeemChasePointsReq) returns (RedeemChasePointsResp)
+
+	@doc "获取兑换记录"
+	@handler GetChaseRedemptions
+	get /redemptions (GetChaseRedemptionsReq) returns (GetChaseRedemptionsResp)
+}
+
+// ==================== Admin 活力值与追分值 ====================
+type AdminVitalityChaseConfigPayload {
+	VitalityGateEnabled        bool                  `json:"vitality_gate_enabled"`
+	VitalityGateEffectiveAt    string                `json:"vitality_gate_effective_at"`
+	ChasePointsEnabled         bool                  `json:"chase_points_enabled"`
+	ChasePointsEffectiveAt     string                `json:"chase_points_effective_at"`
+	MaxVitality                int                   `json:"max_vitality"`
+	MemberDailyCardEnabled     bool                  `json:"member_daily_card_enabled"`
+	CheckinStreakDays          int                   `json:"checkin_streak_days"`
+	CheckinCardValidDays       int                   `json:"checkin_card_valid_days"`
+	VoucherUploadDeadlineHours int                   `json:"voucher_upload_deadline_hours"`
+	VoucherRetentionDays       int                   `json:"voucher_retention_days"`
+	SeasonQualifiedReward      int                   `json:"season_qualified_reward"`
+	SeasonRank1Reward          int                   `json:"season_rank1_reward"`
+	SeasonRank2Reward          int                   `json:"season_rank2_reward"`
+	SeasonRank3Reward          int                   `json:"season_rank3_reward"`
+	SeasonRank4To10Reward      int                   `json:"season_rank4_to_10_reward"`
+	RedeemTiers                []ChaseRedeemTierItem `json:"redeem_tiers"`
+}
+
+type AdminGetVitalityChaseConfigResp {
+	Code      int                             `json:"code"`
+	Success   bool                            `json:"success"`
+	Message   string                          `json:"message"`
+	Config    AdminVitalityChaseConfigPayload `json:"config"`
+	UpdatedAt string                          `json:"updated_at,optional"`
+	UpdatedBy int64                           `json:"updated_by,optional"`
+}
+
+type AdminUpdateVitalityChaseConfigReq {
+	Config AdminVitalityChaseConfigPayload `json:"config"`
+}
+
+type AdminListChaseVouchersReq {
+	Page       int    `form:"page,default=1"`
+	PageSize   int    `form:"page_size,default=20"`
+	Status     string `form:"status,optional"`
+	Suspicious int    `form:"suspicious,default=-1"` // -1:全部 0:正常 1:可疑
+	UserId     int64  `form:"user_id,optional"`
+	OrderNo    string `form:"order_no,optional"`
+}
+
+type AdminChaseVoucherGrantItem {
+	GrantId         int64  `json:"grant_id"`
+	MatchId         int64  `json:"match_id"`
+	GameType        int    `json:"game_type"`
+	Points          int    `json:"points"`
+	Status          string `json:"status"`
+	ChaseLineBefore int    `json:"chase_line_before"`
+	ChaseLineAfter  int    `json:"chase_line_after"`
+	OpponentId      int64  `json:"opponent_id"`
+	OpponentName    string `json:"opponent_name"`
+}
+
+type AdminChaseVoucherItem {
+	Id                int64                        `json:"id"`
+	UserId            int64                        `json:"user_id"`
+	Nickname          string                       `json:"nickname"`
+	MatchId           int64                        `json:"match_id"`
+	BizDate           string                       `json:"biz_date"`
+	VenueId           int64                        `json:"venue_id"`
+	VenueName         string                       `json:"venue_name"`
+	OrderNo           string                       `json:"order_no"`
+	OrderStartAt      string                       `json:"order_start_at,optional"`
+	OrderEndAt        string                       `json:"order_end_at,optional"`
+	ImageUrls         []string                     `json:"image_urls"`
+	ImagesPurged      bool                         `json:"images_purged"`
+	Status            string                       `json:"status"`
+	Suspicious        bool                         `json:"suspicious"`
+	SuspiciousReasons string                       `json:"suspicious_reasons,optional"`
+	RejectReason      string                       `json:"reject_reason,optional"`
+	ReviewedBy        int64                        `json:"reviewed_by,optional"`
+	ReviewedAt        string                       `json:"reviewed_at,optional"`
+	TotalPoints       int                          `json:"total_points"`
+	Grants            []AdminChaseVoucherGrantItem `json:"grants"`
+	CreatedAt         string                       `json:"created_at"`
+}
+
+type AdminListChaseVouchersResp {
+	Code     int                     `json:"code"`
+	Success  bool                    `json:"success"`
+	Message  string                  `json:"message"`
+	Total    int64                   `json:"total"`
+	Page     int                     `json:"page"`
+	PageSize int                     `json:"page_size"`
+	List     []AdminChaseVoucherItem `json:"list"`
+}
+
+type AdminReviewChaseVoucherReq {
+	VoucherId    int64  `json:"voucher_id"`
+	Action       string `json:"action"` // approve/reject
+	RejectReason string `json:"reject_reason,optional"`
+}
+
+type AdminGetUserVitalityChaseReq {
+	UserId   int64 `form:"user_id"`
+	Page     int   `form:"page,default=1"`
+	PageSize int   `form:"page_size,default=20"`
+}
+
+type AdminGetUserVitalityChaseResp {
+	Code            int                   `json:"code"`
+	Success         bool                  `json:"success"`
+	Message         string                `json:"message"`
+	UserId          int64                 `json:"user_id"`
+	Nickname        string                `json:"nickname"`
+	IsMember        bool                  `json:"is_member"`
+	MemberExpiresAt string                `json:"member_expires_at,optional"`
+	CurrentVitality int                   `json:"current_vitality"`
+	MaxVitality     int                   `json:"max_vitality"`
+	AvailablePoints int                   `json:"available_points"`
+	PendingPoints   int                   `json:"pending_points"`
+	Frozen          bool                  `json:"frozen"`
+	FrozenReason    string                `json:"frozen_reason,optional"`
+	Cards           []ReviveCardItem      `json:"cards"`
+	LogTotal        int64                 `json:"log_total"`
+	Logs            []ChasePointLogItem   `json:"logs"`
+	Redemptions     []ChaseRedemptionItem `json:"redemptions"`
+}
+
+type AdminAdjustChasePointsReq {
+	UserId int64  `json:"user_id"`
+	Delta  int    `json:"delta"`
+	Reason string `json:"reason"`
+}
+
+type AdminFreezeChasePointsReq {
+	UserId int64  `json:"user_id"`
+	Frozen bool   `json:"frozen"`
+	Reason string `json:"reason,optional"`
+}
+
+type AdminVoidMatchChasePointsReq {
+	MatchId int64  `json:"match_id"`
+	Reason  string `json:"reason"`
+}
+
+type AdminVitalityChaseDailyReportReq {
+	StartDate string `form:"start_date,optional"` // YYYY-MM-DD
+	EndDate   string `form:"end_date,optional"` // YYYY-MM-DD
+}
+
+type AdminVitalityChaseDailyRow {
+	BizDate             string `json:"biz_date"`
+	DepletedUsers       int64  `json:"depleted_users"`
+	CardsIssued         int64  `json:"cards_issued"`
+	CardsUsed           int64  `json:"cards_used"`
+	PendingPointsIssued int64  `json:"pending_points_issued"`
+	ApprovedPoints      int64  `json:"approved_points"`
+	InvalidatedPoints   int64  `json:"invalidated_points"`
+	RedeemedPoints      int64  `json:"redeemed_points"`
+}
+
+type AdminOrderReuseRiskItem {
+	OrderNo    string `json:"order_no"`
+	VenueName  string `json:"venue_name"`
+	ReuseCount int64  `json:"reuse_count"`
+	UserCount  int64  `json:"user_count"`
+}
+
+type AdminVitalityChaseDailyReportResp {
+	Code                      int                          `json:"code"`
+	Success                   bool                         `json:"success"`
+	Message                   string                       `json:"message"`
+	CirculatingAvailableTotal int64                        `json:"circulating_available_total"`
+	CirculatingPendingTotal   int64                        `json:"circulating_pending_total"`
+	SeasonEndDropOver300Users int64                        `json:"season_end_drop_over_300_users"`
+	Rows                      []AdminVitalityChaseDailyRow `json:"rows"`
+	ReusedOrders              []AdminOrderReuseRiskItem    `json:"reused_orders"`
+}
+
+@server (
+	prefix: /api/admin
+	group:  admin
+	jwt:    Auth
+)
+service chasing_points-api {
+	@doc "获取活力值与追分值配置（管理员）"
+	@handler AdminGetVitalityChaseConfig
+	get /vitality-chase/config returns (AdminGetVitalityChaseConfigResp)
+
+	@doc "更新活力值与追分值配置（管理员）"
+	@handler AdminUpdateVitalityChaseConfig
+	post /vitality-chase/config (AdminUpdateVitalityChaseConfigReq) returns (AdminWriteResp)
+
+	@doc "获取开台核验凭证列表（管理员）"
+	@handler AdminListChaseVouchers
+	get /chase-points/vouchers (AdminListChaseVouchersReq) returns (AdminListChaseVouchersResp)
+
+	@doc "审核开台核验凭证（管理员）"
+	@handler AdminReviewChaseVoucher
+	post /chase-points/vouchers/review (AdminReviewChaseVoucherReq) returns (AdminWriteResp)
+
+	@doc "查询用户活力值与追分值详情（管理员）"
+	@handler AdminGetUserVitalityChase
+	get /chase-points/users (AdminGetUserVitalityChaseReq) returns (AdminGetUserVitalityChaseResp)
+
+	@doc "手工调整用户追分值（管理员）"
+	@handler AdminAdjustChasePoints
+	post /chase-points/adjust (AdminAdjustChasePointsReq) returns (AdminWriteResp)
+
+	@doc "冻结或解冻用户追分值账户（管理员）"
+	@handler AdminFreezeChasePoints
+	post /chase-points/freeze (AdminFreezeChasePointsReq) returns (AdminWriteResp)
+
+	@doc "对局判无效并冲正追分值与返还活力值（管理员）"
+	@handler AdminVoidMatchChasePoints
+	post /chase-points/void-match (AdminVoidMatchChasePointsReq) returns (AdminWriteResp)
+
+	@doc "获取活力值与追分值日报及风控统计（管理员）"
+	@handler AdminVitalityChaseDailyReport
+	get /vitality-chase/daily-report (AdminVitalityChaseDailyReportReq) returns (AdminVitalityChaseDailyReportResp)
 }
 

@@ -19,6 +19,9 @@ struct StartMatchResponse: Decodable, Equatable {
     let matchId: Int64?
     let match: OngoingMatchRef?
     let ongoingMatch: OngoingMatchRef?
+    var hasReviveCard: Bool? = nil
+    var availableReviveCards: Int? = nil
+    var isMember: Bool? = nil
 }
 
 /// `GetCurrentMatchResp`。

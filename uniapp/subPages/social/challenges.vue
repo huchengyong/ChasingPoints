@@ -111,6 +111,7 @@ import { useActivityStore } from '@/store/activity.js'
 import { usePageTheme } from '@/utils/page-theme.js'
 import memberAvatar from '@/components/memberAvatar.vue'
 import { formatChallengeExpiry, formatChallengeSchedule } from '@/utils/challenge-view.js'
+import { resolveVitalityGatePrompt } from '@/utils/vitality-chase.js'
 import {
 	ASYNC_PAGE_STATUS,
 	beginAsyncPageLoad,
@@ -476,7 +477,20 @@ const handleAccept = (item) => {
 			return
 		}
 		if (!pageActive) return
-		uni.showToast({ title: res?.message || '接受失败', icon: 'none' })
+		const gatePrompt = resolveVitalityGatePrompt(res)
+		if (gatePrompt?.type === 'self_empty') {
+			uni.showModal({
+				title: gatePrompt.title,
+				content: gatePrompt.message,
+				confirmText: gatePrompt.confirmText,
+				cancelText: '知道了',
+				success: ({ confirm }) => {
+					if (confirm && pageActive && isSameIdentity(identity)) uni.navigateTo({ url: '/subPages/user/vitalityCenter' })
+				}
+			})
+		} else {
+			uni.showToast({ title: gatePrompt?.message || res?.message || '接受失败', icon: 'none' })
+		}
 	}).catch(() => {
 		if (pageActive && isSameIdentity(identity)) uni.showToast({ title: '操作失败', icon: 'none' })
 	})

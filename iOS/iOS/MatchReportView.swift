@@ -9,6 +9,7 @@ struct MatchReportView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dismiss) private var dismiss
     @StateObject private var model: MatchReportModel
+    @State private var isVoucherSheetPresented = false
     private let fromHistory: Bool
 
     init(session: SessionStore, matchId: Int64, fromHistory: Bool = false, model: MatchReportModel? = nil) {
@@ -53,9 +54,16 @@ struct MatchReportView: View {
                             reward: rewardView,
                             session: session,
                             showGear: gearEnabled(report),
-                            onHonorWall: { openHonorWall(report) }
+                            onHonorWall: { openHonorWall(report) },
+                            onUploadVoucher: { isVoucherSheetPresented = true },
+                            onOpenVitalityRules: { navigator.open(.vitalityChaseRules) }
                         )
                         .padding(20)
+                    }
+                    .sheet(isPresented: $isVoucherSheetPresented) {
+                        VoucherUploadSheet(session: session, matchId: report.id) {
+                            Task { await model.load() }
+                        }
                     }
                 }
             }
@@ -174,6 +182,8 @@ private struct MatchResultContent: View {
     let session: SessionStore
     let showGear: Bool
     let onHonorWall: () -> Void
+    let onUploadVoucher: () -> Void
+    let onOpenVitalityRules: () -> Void
 
     private var palette: AppPalette { AppTheme.palette(for: colorScheme) }
     private var config: RefereeResultViewConfig {
@@ -207,6 +217,9 @@ private struct MatchResultContent: View {
             if showRankChange {
                 rankSection
             }
+            if showVitalityChaseCard {
+                vitalityChaseSection
+            }
             if reward.visible {
                 rewardSection
             }
@@ -224,6 +237,111 @@ private struct MatchResultContent: View {
             }
             if config.showPersonalInsights {
                 statsSection
+            }
+        }
+    }
+
+    private var showVitalityChaseCard: Bool {
+        !isReferee && (report.chasePoints != nil || (report.vitalityReason?.isEmpty == false) || (report.vitalityChange ?? 0) != 0)
+    }
+
+    private var vitalityChaseSection: some View {
+        ReportCard {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Text("活力与追分值")
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundStyle(palette.textPrimary)
+                    Spacer()
+                    Button("规则说明", action: onOpenVitalityRules)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(palette.brandStrong)
+                        .buttonStyle(.plain)
+                }
+
+                HStack(spacing: 10) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("活力变化")
+                            .font(.system(size: 11))
+                            .foregroundStyle(palette.textSecondary)
+                        let vChange = report.vitalityChange ?? 0
+                        Text(VitalityChaseRules.vitalityReasonLabel(report.vitalityReason, change: vChange))
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundStyle(vChange < 0 ? AppTheme.warning : palette.textPrimary)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(10)
+                    .background(palette.subtle, in: RoundedRectangle(cornerRadius: 10))
+
+                    if let cp = report.chasePoints {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("追分值状态")
+                                .font(.system(size: 11))
+                                .foregroundStyle(palette.textSecondary)
+                            let statusLabel = VitalityChaseRules.chaseStatusLabel(cp.status)
+                            Text(cp.points > 0 ? "+\(String(cp.points)) (\(statusLabel))" : statusLabel)
+                                .font(.system(size: 13, weight: .bold))
+                                .foregroundStyle(cp.status == "approved" ? palette.success : ((cp.status == "pending_voucher" || cp.status == "rejected") ? AppTheme.warning : palette.textPrimary))
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(10)
+                        .background(palette.subtle, in: RoundedRectangle(cornerRadius: 10))
+                    }
+                }
+
+                if let cp = report.chasePoints {
+                    if let before = cp.chaseLineBefore, let after = cp.chaseLineAfter, (before > 0 || after > 0) {
+                        HStack {
+                            Text("追分线变化")
+                                .font(.system(size: 12))
+                                .foregroundStyle(palette.textSecondary)
+                            Spacer()
+                            Text("\(String(before)) → \(String(after))")
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(palette.textPrimary)
+                        }
+                    }
+                    let reasonText = VitalityChaseRules.chaseReasonLabel(cp.reasonCode)
+                    if !reasonText.isEmpty {
+                        HStack {
+                            Text("未获得原因")
+                                .font(.system(size: 12))
+                                .foregroundStyle(palette.textSecondary)
+                            Spacer()
+                            Text(reasonText)
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(palette.textPrimary)
+                        }
+                    }
+                    if cp.status == "pending_voucher" {
+                        let countdown = VitalityChaseRules.formatVoucherCountdown(deadlineISO: cp.uploadDeadlineAt)
+                        if !countdown.isEmpty {
+                            HStack {
+                                Text("核验倒计时")
+                                    .font(.system(size: 12))
+                                    .foregroundStyle(palette.textSecondary)
+                                Spacer()
+                                Text(countdown)
+                                    .font(.system(size: 12, weight: .semibold))
+                                    .foregroundStyle(AppTheme.warning)
+                            }
+                        }
+                    }
+                    if let rejectReason = cp.rejectReason, !rejectReason.isEmpty {
+                        Text("驳回原因：\(rejectReason)")
+                            .font(.system(size: 12))
+                            .foregroundStyle(AppTheme.warning)
+                            .padding(8)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(AppTheme.warning.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
+                    }
+                    if cp.status == "pending_voucher" || cp.status == "rejected" {
+                        Button(action: onUploadVoucher) {
+                            Text(cp.status == "rejected" ? "重新提交开台凭证" : "上传开台凭证激活追分值")
+                        }
+                        .buttonStyle(.appPrimary)
+                    }
+                }
             }
         }
     }

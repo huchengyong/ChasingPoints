@@ -3,8 +3,10 @@ package rank
 import (
 	"time"
 
+	logicx "chasing_points/internal/logic"
 	"chasing_points/internal/model"
 	"chasing_points/internal/ranking"
+	"chasing_points/internal/svc"
 	"chasing_points/internal/types"
 )
 
@@ -79,4 +81,37 @@ func buildRankInfo(row *model.UserRanking, configByLevel map[int]model.RankConfi
 		NextScore: nextScore, Progress: progress,
 		PlacementRemaining: placementRemaining(rules, row, now),
 	}
+}
+
+func loadUserCurrentChaseWatermarks(svcCtx *svc.ServiceContext, userID int64, now time.Time) (bool, map[int]model.UserChaseWatermark) {
+	if svcCtx == nil || svcCtx.ChasePointModel == nil {
+		return false, nil
+	}
+	_, cfg, err := logicx.NewVitalityChaseConfigService(svcCtx).GetConfig()
+	if err != nil {
+		return false, nil
+	}
+	enabled := logicx.ChasePointsActiveAt(cfg, now)
+	if !enabled {
+		return false, nil
+	}
+	seasonID, _ := logicx.ResolveMatchSeasonIDWithTx(nil, svcCtx, now)
+	wm, err := svcCtx.ChasePointModel.ListWatermarksByUserAndSeason(userID, seasonID)
+	if err != nil {
+		return enabled, nil
+	}
+	return enabled, wm
+}
+
+func applyChaseLineToRankInfo(info *types.RankInfo, gameType int, enabled bool, watermarks map[int]model.UserChaseWatermark) {
+	if info == nil || !enabled {
+		return
+	}
+	info.ChasePointsEnabled = true
+	chaseLine := max(ranking.InitialRating, info.RankScore)
+	if wm, ok := watermarks[gameType]; ok {
+		chaseLine = wm.WatermarkScore
+	}
+	info.ChaseLine = chaseLine
+	info.ChaseGap = max(chaseLine-info.RankScore, 0)
 }

@@ -130,6 +130,25 @@
 					</view>
 				</view>
 
+				<view class="vc-entry-grid">
+					<view class="vc-entry-card" @click="openRoute('/subPages/user/vitalityCenter')">
+						<view class="vc-entry-head">
+							<text class="vc-entry-label">排位活力</text>
+							<uni-icons type="right" size="14" :color="mutedIconColor"></uni-icons>
+						</view>
+						<text class="vc-entry-value">{{ vitalitySummaryText }}</text>
+						<text class="vc-entry-sub">{{ vitalitySummarySub }}</text>
+					</view>
+					<view class="vc-entry-card" @click="openRoute('/subPages/user/chasePoints')">
+						<view class="vc-entry-head">
+							<text class="vc-entry-label">追分值</text>
+							<uni-icons type="right" size="14" :color="mutedIconColor"></uni-icons>
+						</view>
+						<text class="vc-entry-value is-accent">{{ chaseSummaryText }}</text>
+						<text class="vc-entry-sub">{{ chaseSummarySub }}</text>
+					</view>
+				</view>
+
 				<view class="me-section">
 					<view class="section-header">
 						<view class="section-title-row">
@@ -326,6 +345,8 @@ const favoriteVenueRewardStatus = ref(null)
 const memberStatus = ref(null)
 const floatRewardVisible = ref(false)
 const reputationStatus = ref(null)
+const vitalityStatus = ref(null)
+const chasePointsStatus = ref(null)
 const coreDataLoading = ref(false)
 const homepageLoading = ref(false)
 const statsReady = ref(false)
@@ -368,6 +389,30 @@ const memberIdentity = computed(() => resolveSelfMemberIdentity({
 	now: new Date()
 }))
 const rankAvatarFrame = computed(() => memberIdentity.value.frameUrl)
+
+const vitalitySummaryText = computed(() => {
+	const v = vitalityStatus.value
+	if (!v) return coreDataLoading.value ? '同步中' : '3 / 3'
+	return `${v.current_vitality ?? 3} / ${v.max_vitality ?? 3}`
+})
+const vitalitySummarySub = computed(() => {
+	const v = vitalityStatus.value
+	if (!v) return '复活卡 · 签到'
+	if (Number(v.available_revive_cards) > 0) return `可用复活卡 ${v.available_revive_cards} 张`
+	return v.checkin_today_done ? `已连续签到 ${v.checkin_streak_days || 0} 天` : '去签到/领复活卡'
+})
+const chaseSummaryText = computed(() => {
+	const c = chasePointsStatus.value
+	if (!c) return coreDataLoading.value ? '同步中' : '0'
+	return String(c.available_points ?? 0)
+})
+const chaseSummarySub = computed(() => {
+	const c = chasePointsStatus.value
+	if (!c) return '兑会员天数'
+	if (c.frozen) return '账户已冻结'
+	if (Number(c.pending_points) > 0) return `待核验 +${c.pending_points}`
+	return '新高结算 · 兑会员'
+})
 
 const careerState = computed(() => {
 	if (statsReady.value) return userStats.totalMatches > 0 ? 'ready' : 'empty'
@@ -429,6 +474,8 @@ const applyUserOverview = (overview = {}) => {
 		? overview.favoriteVenueRewardStatus
 		: null
 	memberStatus.value = overview.memberStatus?.success ? overview.memberStatus : null
+	vitalityStatus.value = overview.vitality || null
+	chasePointsStatus.value = overview.chasePoints || null
 }
 
 const loadHomepageData = async ({ force = false } = {}) => {
@@ -468,6 +515,8 @@ const resetHomepageState = () => {
 	favoriteVenueRewardStatus.value = null
 	memberStatus.value = null
 	reputationStatus.value = null
+	vitalityStatus.value = null
+	chasePointsStatus.value = null
 	floatRewardVisible.value = false
 	coreDataLoading.value = false
 	homepageLoading.value = false

@@ -68,6 +68,9 @@ enum AppRoute: Hashable {
     case gearFriend(userId: Int64, name: String)
     case scanConfirm
     case opponentSelector
+    case vitalityCenter
+    case chasePoints
+    case vitalityChaseRules
 
     /// 导航栏标题，取自 pages.json 的 navigationBarTitleText。
     var title: String {
@@ -125,6 +128,9 @@ enum AppRoute: Hashable {
         case .gearFriend: "TA 的装备"
         case .scanConfirm: "确认对局"
         case .opponentSelector: "选择球友"
+        case .vitalityCenter: "活力中心"
+        case .chasePoints: "追分值"
+        case .vitalityChaseRules: "活力与追分说明"
         }
     }
 }
@@ -256,6 +262,12 @@ struct AppRouteDestination: View {
             ChallengeWaitingDestination(session: session, challengeId: challengeId)
         case .challenges(let tab):
             ChallengesDestination(session: session, initialTab: tab)
+        case .vitalityCenter:
+            VitalityCenterView(session: session)
+        case .chasePoints:
+            ChasePointsDestination(session: session)
+        case .vitalityChaseRules:
+            VitalityChaseRulesView()
         }
     }
 }
@@ -317,5 +329,16 @@ private struct ChallengesDestination: View {
 
     var body: some View {
         ChallengesView(session: session, activity: activity, initialTab: initialTab)
+    }
+}
+
+private struct ChasePointsDestination: View {
+    let session: SessionStore
+    @EnvironmentObject private var activity: ActivityStore
+
+    var body: some View {
+        ChasePointsView(session: session) {
+            activity.markDirty()
+        }
     }
 }

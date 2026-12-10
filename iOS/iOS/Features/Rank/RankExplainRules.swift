@@ -41,6 +41,7 @@ struct RankHeroModel: Equatable {
     let earned: Int?
     let span: Int?
     let remaining: Int?
+    var chaseGapHint: String = ""
 }
 
 struct RankRuleStat: Equatable {
@@ -179,6 +180,11 @@ enum RankExplainRules {
         let level = rankInfo.level
         let isMax = level >= maxRankLevel
         let placementRemaining = max(0, rankInfo.placementRemaining ?? 0)
+        let chaseGapHint = VitalityChaseRules.formatChaseGapHint(
+            enabled: rankInfo.chasePointsEnabled,
+            chaseLine: rankInfo.chaseLine,
+            chaseGap: rankInfo.chaseGap
+        )
         if isMax {
             return RankHeroModel(
                 level: level,
@@ -192,7 +198,8 @@ enum RankExplainRules {
                 nextScore: nil,
                 earned: nil,
                 span: nil,
-                remaining: nil
+                remaining: nil,
+                chaseGapHint: chaseGapHint
             )
         }
 
@@ -217,7 +224,8 @@ enum RankExplainRules {
             nextScore: nextScore,
             earned: earned,
             span: span,
-            remaining: max(0, nextScore - rankInfo.rankScore)
+            remaining: max(0, nextScore - rankInfo.rankScore),
+            chaseGapHint: chaseGapHint
         )
     }
 

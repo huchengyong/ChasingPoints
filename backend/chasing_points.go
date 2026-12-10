@@ -83,6 +83,7 @@ func main() {
 	go matchlogic.NewFinishRequestExpiryWorker(svcCtx).Start(context.Background())
 	go matchlogic.NewAchievementSyncWorker(svcCtx).Start(context.Background())
 	go tournamentlogic.NewTournamentBracketGenerationWorker(svcCtx).Start(context.Background())
+	go logicx.NewChasePointMaintenanceWorker(svcCtx).Start(context.Background())
 
 	fmt.Printf("Starting server at %s:%d...\n", c.Host, c.Port)
 	server.StartWithOpts(withWechatMessagePushRoute(c))

@@ -2,7 +2,9 @@ package user
 
 import (
 	"context"
+	"time"
 
+	logicx "chasing_points/internal/logic"
 	memberlogic "chasing_points/internal/logic/member"
 	"chasing_points/internal/svc"
 	"chasing_points/internal/types"
@@ -90,6 +92,47 @@ func (l *GetUserOverviewLogic) GetUserOverview() (resp *types.GetUserOverviewRes
 	} else {
 		result.FavoriteVenueReward = reward
 		result.Availability["favorite_venue_reward"] = true
+	}
+	if l.svcCtx.VitalityModel != nil && l.svcCtx.ChasePointModel != nil {
+		now := time.Now()
+		if snap, vitErr := logicx.ComputeVitalitySnapshot(l.svcCtx, userID, now); vitErr != nil {
+			appendOverviewPartial(result, "vitality", "活力值读取失败")
+		} else {
+			result.Vitality = &types.VitalityOverviewSummary{
+				GateEnabled:            snap.GateEnabled,
+				CurrentVitality:        snap.CurrentVitality,
+				MaxVitality:            snap.MaxVitality,
+				HasAvailableReviveCard: snap.HasAvailableReviveCard,
+				AvailableReviveCards:   snap.AvailableReviveCardsCount,
+				CheckinTodayDone:       snap.CheckinTodayDone,
+				CheckinStreakDays:      snap.CheckinStreakDays,
+				CheckinTargetDays:      snap.CheckinTargetDays,
+				NextRefillAt:           logicx.FormatUTC8RFC3339(snap.NextRefillAt),
+			}
+			result.Availability["vitality"] = true
+		}
+
+		_, cfg, cfgErr := logicx.NewVitalityChaseConfigService(l.svcCtx).GetConfig()
+		account, accErr := l.svcCtx.ChasePointModel.FindAccountByUserID(userID)
+		if cfgErr != nil || accErr != nil {
+			appendOverviewPartial(result, "chase_points", "追分值读取失败")
+		} else {
+			avail, pending, frozen, frozenReason := 0, 0, false, ""
+			if account != nil {
+				avail = account.AvailablePoints
+				pending = account.PendingPoints
+				frozen = account.Frozen
+				frozenReason = account.FrozenReason
+			}
+			result.ChasePoints = &types.ChasePointsOverviewSummary{
+				Enabled:         logicx.ChasePointsActiveAt(cfg, now),
+				AvailablePoints: avail,
+				PendingPoints:   pending,
+				Frozen:          frozen,
+				FrozenReason:    frozenReason,
+			}
+			result.Availability["chase_points"] = true
+		}
 	}
 	return result, nil
 }

@@ -76,6 +76,7 @@ const activeMenu = computed(() => route.path)
 const openMenuGroups = computed(() => {
   if (route.path.startsWith('/venues/')) return ['/venues']
   if (route.path.startsWith('/gear/')) return ['/gear']
+  if (route.path.startsWith('/chase-points/')) return ['/chase-points']
   if (route.path.startsWith('/settings/')) return ['/settings']
   return []
 })
@@ -107,12 +108,23 @@ const menuList = [
     ]
   },
   {
+    path: '/chase-points',
+    title: '活力与追分',
+    icon: 'Coin',
+    children: [
+      { path: '/chase-points/vouchers', title: '凭证核验队列' },
+      { path: '/chase-points/users', title: '用户资产与操作' },
+      { path: '/chase-points/daily-report', title: '数据日报' }
+    ]
+  },
+  {
     path: '/settings',
     title: '配置管理',
     icon: 'Setting',
     children: [
       { path: '/settings/member-rewards', title: 'VIP奖励配置' },
       { path: '/settings/member-ranking-rights', title: 'VIP排位权益配置' },
+      { path: '/settings/vitality-chase', title: '活力与追分配置' },
       { path: '/settings/llm', title: '大模型配置' }
     ]
   },

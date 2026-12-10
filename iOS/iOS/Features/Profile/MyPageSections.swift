@@ -292,6 +292,69 @@ struct MyRankCardSection: View {
 
 // MARK: - 生涯数据
 
+struct MyVitalityChaseSection: View {
+    @EnvironmentObject private var navigator: AppNavigator
+    @Environment(\.colorScheme) private var colorScheme
+    @ObservedObject var model: MyPageModel
+
+    private var palette: AppPalette { AppTheme.palette(for: colorScheme) }
+
+    var body: some View {
+        HStack(spacing: 10) {
+            entryCard(
+                label: "排位活力",
+                value: model.vitalitySummaryText,
+                sub: model.vitalitySummarySub,
+                accentValue: false
+            ) {
+                navigator.open(.vitalityCenter)
+            }
+
+            entryCard(
+                label: "追分值",
+                value: model.chaseSummaryText,
+                sub: model.chaseSummarySub,
+                accentValue: true
+            ) {
+                navigator.open(.chasePoints)
+            }
+        }
+    }
+
+    private func entryCard(
+        label: String,
+        value: String,
+        sub: String,
+        accentValue: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text(label)
+                        .font(.system(size: 12))
+                        .foregroundStyle(palette.textSecondary)
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(palette.textMuted)
+                }
+                Text(value)
+                    .font(.system(size: 20, weight: .bold))
+                    .foregroundStyle(accentValue ? palette.brandStrong : palette.textPrimary)
+                    .lineLimit(1)
+                Text(sub)
+                    .font(.system(size: 11))
+                    .foregroundStyle(palette.textMuted)
+                    .lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .appCard(padding: 12)
+        }
+        .buttonStyle(.plain)
+    }
+}
+
 struct MyCareerSection: View {
     @EnvironmentObject private var navigator: AppNavigator
     @Environment(\.colorScheme) private var colorScheme

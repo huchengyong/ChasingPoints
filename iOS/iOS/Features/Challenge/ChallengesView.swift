@@ -471,6 +471,15 @@ struct ChallengesView: View {
                 },
                 secondaryButton: .cancel(Text("知道了"))
             )
+        case .vitalityEmpty(let gatePrompt):
+            return Alert(
+                title: Text(gatePrompt.title),
+                message: Text(gatePrompt.message),
+                primaryButton: .default(Text(gatePrompt.confirmText)) {
+                    navigator.open(.vitalityCenter)
+                },
+                secondaryButton: .cancel(Text("知道了"))
+            )
         }
     }
 }

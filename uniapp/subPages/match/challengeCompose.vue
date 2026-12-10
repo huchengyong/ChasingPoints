@@ -83,6 +83,7 @@ import { useUserStore } from '@/store/user.js'
 import { GAME_TYPE_OPTIONS } from '@/utils/game-types.js'
 import { usePageTheme } from '@/utils/page-theme.js'
 import { resolveAvatarUrl } from '@/utils/user-profile.js'
+import { resolveVitalityGatePrompt } from '@/utils/vitality-chase.js'
 import {
 	CHALLENGE_DAY_OFFSETS,
 	availableStartHours,
@@ -297,7 +298,25 @@ const submit = async () => {
 				})
 			} else {
 				if (!pageActive) return
-				uni.showToast({ title: res?.message || '发送失败', icon: 'none' })
+				const gatePrompt = resolveVitalityGatePrompt(res)
+				if (gatePrompt?.type === 'self_empty') {
+					uni.showModal({
+						title: gatePrompt.title,
+						content: gatePrompt.message,
+						confirmText: gatePrompt.confirmText,
+						cancelText: gatePrompt.cancelText,
+						success: ({ confirm }) => {
+							if (!pageActive || !isSameIdentity(identity)) return
+							if (confirm) {
+								uni.navigateTo({ url: '/subPages/user/vitalityCenter' })
+							} else {
+								matchMode.value = 'practice'
+							}
+						}
+					})
+				} else {
+					uni.showToast({ title: gatePrompt?.message || res?.message || '发送失败', icon: 'none' })
+				}
 			}
 			return
 		}

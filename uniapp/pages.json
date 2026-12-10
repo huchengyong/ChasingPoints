@@ -212,6 +212,24 @@
 					"style": {
 						"navigationBarTitleText": "表现分析"
 					}
+				},
+				{
+					"path": "vitalityCenter",
+					"style": {
+						"navigationBarTitleText": "活力中心"
+					}
+				},
+				{
+					"path": "chasePoints",
+					"style": {
+						"navigationBarTitleText": "追分值"
+					}
+				},
+				{
+					"path": "vitalityChaseRules",
+					"style": {
+						"navigationBarTitleText": "活力与追分说明"
+					}
 				}
 			]
 		},

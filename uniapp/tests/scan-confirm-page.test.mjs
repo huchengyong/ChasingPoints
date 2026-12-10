@@ -38,7 +38,8 @@ const realModules = [
   '@/utils/game-types.js',
   '@/utils/game-type-preference.js',
   '@/utils/ongoing-match-guard.js',
-  '@/utils/start-match.js'
+  '@/utils/start-match.js',
+  '@/utils/vitality-chase.js'
 ]
 
 const harness = createPageHarness({

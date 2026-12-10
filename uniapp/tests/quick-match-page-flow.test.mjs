@@ -66,7 +66,7 @@ export const formatChallengeExpiry = () => ''
 }
 
 // 纯逻辑工具直接复用真实实现，避免在测试里复写业务规则。
-const realModules = ['@/utils/async-page-state.js', '@/utils/request-errors.js', '@/utils/challenge-time.js']
+const realModules = ['@/utils/async-page-state.js', '@/utils/request-errors.js', '@/utils/challenge-time.js', '@/utils/vitality-chase.js']
 
 const defer = () => {
   let resolve

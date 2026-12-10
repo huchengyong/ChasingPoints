@@ -137,6 +137,36 @@ const routes = [
         name: 'LlmSettings',
         component: () => import('@/views/config/llm.vue'),
         meta: { title: '大模型配置', parent: '/settings' }
+      },
+      {
+        path: 'settings/vitality-chase',
+        name: 'VitalityChaseSettings',
+        component: () => import('@/views/config/vitality-chase.vue'),
+        meta: { title: '活力与追分配置', parent: '/settings' }
+      },
+      {
+        path: 'chase-points',
+        name: 'ChasePoints',
+        redirect: '/chase-points/vouchers',
+        meta: { title: '活力与追分', icon: 'Coin' }
+      },
+      {
+        path: 'chase-points/vouchers',
+        name: 'ChasePointsVouchers',
+        component: () => import('@/views/chase-points/vouchers.vue'),
+        meta: { title: '凭证核验队列', parent: '/chase-points' }
+      },
+      {
+        path: 'chase-points/users',
+        name: 'ChasePointsUsers',
+        component: () => import('@/views/chase-points/users.vue'),
+        meta: { title: '用户资产与操作', parent: '/chase-points' }
+      },
+      {
+        path: 'chase-points/daily-report',
+        name: 'ChasePointsDailyReport',
+        component: () => import('@/views/chase-points/daily-report.vue'),
+        meta: { title: '数据日报', parent: '/chase-points' }
       }
     // 合规收口：动态审核入口暂时隐藏，页面文件保留以便后续持证后快速恢复。
     ].concat(socialReviewRoutes)

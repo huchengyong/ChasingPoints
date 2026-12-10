@@ -74,6 +74,9 @@ type ServiceContext struct {
 	MemberGrowthProfileModel        *model.MemberGrowthProfileModel
 	MemberGrowthLogModel            *model.MemberGrowthLogModel
 	MemberRightsConfigModel         *model.MemberRightsConfigModel
+	VitalityChaseConfigModel        *model.VitalityChaseConfigModel
+	VitalityModel                   *model.VitalityModel
+	ChasePointModel                 *model.ChasePointModel
 	ReputationConfigModel           *model.ReputationConfigModel
 	LlmConfigModel                  *model.LlmConfigModel
 	GearModel                       *model.GearModel
@@ -146,6 +149,9 @@ func NewServiceContext(c config.Config) *ServiceContext {
 		MemberGrowthProfileModel:        models.MemberGrowthProfileModel,
 		MemberGrowthLogModel:            models.MemberGrowthLogModel,
 		MemberRightsConfigModel:         models.MemberRightsConfigModel,
+		VitalityChaseConfigModel:        models.VitalityChaseConfigModel,
+		VitalityModel:                   models.VitalityModel,
+		ChasePointModel:                 models.ChasePointModel,
 		ReputationConfigModel:           models.ReputationConfigModel,
 		LlmConfigModel:                  models.LlmConfigModel,
 		GearModel:                       models.GearModel,
@@ -212,6 +218,9 @@ type serviceModels struct {
 	MemberGrowthProfileModel        *model.MemberGrowthProfileModel
 	MemberGrowthLogModel            *model.MemberGrowthLogModel
 	MemberRightsConfigModel         *model.MemberRightsConfigModel
+	VitalityChaseConfigModel        *model.VitalityChaseConfigModel
+	VitalityModel                   *model.VitalityModel
+	ChasePointModel                 *model.ChasePointModel
 	ReputationConfigModel           *model.ReputationConfigModel
 	LlmConfigModel                  *model.LlmConfigModel
 	GearModel                       *model.GearModel
@@ -283,6 +292,9 @@ func (s *ServiceContext) WithContext(ctx context.Context) *ServiceContext {
 	scoped.MemberGrowthProfileModel = models.MemberGrowthProfileModel
 	scoped.MemberGrowthLogModel = models.MemberGrowthLogModel
 	scoped.MemberRightsConfigModel = models.MemberRightsConfigModel
+	scoped.VitalityChaseConfigModel = models.VitalityChaseConfigModel
+	scoped.VitalityModel = models.VitalityModel
+	scoped.ChasePointModel = models.ChasePointModel
 	scoped.ReputationConfigModel = models.ReputationConfigModel
 	scoped.LlmConfigModel = models.LlmConfigModel
 	scoped.GearModel = models.GearModel
@@ -358,6 +370,9 @@ func newServiceModels(db *gorm.DB) serviceModels {
 	memberGrowthProfileModel := model.NewMemberGrowthProfileModel(db)
 	memberGrowthLogModel := model.NewMemberGrowthLogModel(db)
 	memberRightsConfigModel := model.NewMemberRightsConfigModel(db)
+	vitalityChaseConfigModel := model.NewVitalityChaseConfigModel(db)
+	vitalityModel := model.NewVitalityModel(db)
+	chasePointModel := model.NewChasePointModel(db)
 	reputationConfigModel := model.NewReputationConfigModel(db)
 	llmConfigModel := model.NewLlmConfigModel(db)
 	userReputationProfileModel := model.NewUserReputationProfileModel(db)
@@ -400,6 +415,9 @@ func newServiceModels(db *gorm.DB) serviceModels {
 		MemberGrowthProfileModel:        memberGrowthProfileModel,
 		MemberGrowthLogModel:            memberGrowthLogModel,
 		MemberRightsConfigModel:         memberRightsConfigModel,
+		VitalityChaseConfigModel:        vitalityChaseConfigModel,
+		VitalityModel:                   vitalityModel,
+		ChasePointModel:                 chasePointModel,
 		ReputationConfigModel:           reputationConfigModel,
 		LlmConfigModel:                  llmConfigModel,
 		GearModel:                       model.NewGearModel(db),

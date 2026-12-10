@@ -2,6 +2,7 @@ package match
 
 import (
 	"context"
+	"encoding/json"
 	"time"
 
 	logicx "chasing_points/internal/logic"
@@ -372,6 +373,8 @@ func (l *GetMatchDetailLogic) GetMatchDetail(req *types.GetMatchDetailReq) (resp
 	matchFormat, targetWins := normalizedPoolMatchFormat(match)
 	finishRequestExpiresAt, finishRequestRemainingSeconds := match.FinishRequestCountdown(time.Now())
 
+	vitalityChange, vitalityReason, chaseInfo := loadViewerMatchVitalityAndChase(l.svcCtx, match, userId, capabilities.ViewerRole, rankRulesVersion, time.Now())
+
 	return &types.GetMatchDetailResp{
 		Success: true,
 		Match: types.MatchDetailData{
@@ -465,7 +468,66 @@ func (l *GetMatchDetailLogic) GetMatchDetail(req *types.GetMatchDetailReq) (resp
 			Rounds:                        rounds,
 			Achievements:                  achievements,
 			OpponentAchievements:          opponentAchievements,
+			VitalityChange:                vitalityChange,
+			VitalityReason:                vitalityReason,
+			ChasePoints:                   chaseInfo,
 			CreatedAt:                     logicx.FormatUTC8RFC3339(match.CreatedAt),
 		},
 	}, nil
+}
+
+func loadViewerMatchVitalityAndChase(
+	svcCtx *svc.ServiceContext,
+	match *model.Match,
+	viewerID int64,
+	viewerRole string,
+	rankRulesVersion int,
+	now time.Time,
+) (int, string, *types.MatchChasePointsInfo) {
+	if svcCtx == nil || match == nil || match.Status != 2 || svcCtx.ChasePointModel == nil {
+		return 0, "", nil
+	}
+	if viewerRole != matchViewerRolePlayer1 && viewerRole != matchViewerRolePlayer2 {
+		return 0, "", nil
+	}
+	if model.NormalizeMatchMode(match.MatchMode) != model.MatchModeRanked {
+		return 0, "", nil
+	}
+	grant, err := svcCtx.ChasePointModel.FindMatchGrantByUserAndMatch(viewerID, match.Id)
+	if err != nil {
+		return 0, "", nil
+	}
+	if grant == nil {
+		if rankRulesVersion == ranking.RulesVersionLegacy && (match.Result == nil || *match.Result != 3) {
+			return 0, "", &types.MatchChasePointsInfo{
+				Status:     model.GrantStatusNone,
+				ReasonCode: model.GrantReasonLegacyRules,
+			}
+		}
+		return 0, "", nil
+	}
+	info := &types.MatchChasePointsInfo{
+		Points:           grant.Points,
+		Status:           logicx.ComputeLiveGrantStatus(grant, now),
+		ReasonCode:       grant.ReasonCode,
+		ChaseLineBefore:  grant.ChaseLineBefore,
+		ChaseLineAfter:   grant.ChaseLineAfter,
+		UploadDeadlineAt: logicx.FormatUTC8RFC3339Ptr(grant.UploadDeadlineAt),
+		VoucherId:        grant.VoucherId,
+		RejectReason:     grant.RejectReason,
+		ReviewedAt:       logicx.FormatUTC8RFC3339Ptr(grant.ReviewedAt),
+	}
+	if grant.VoucherId > 0 {
+		if voucher, vErr := svcCtx.ChasePointModel.FindVoucherByID(grant.VoucherId); vErr == nil && voucher != nil {
+			info.VenueName = voucher.VenueName
+			info.OrderNo = voucher.OrderNo
+			var imgs []string
+			_ = json.Unmarshal([]byte(voucher.ImageURLsJSON), &imgs)
+			info.ImageUrls = imgs
+			if info.RejectReason == "" {
+				info.RejectReason = voucher.RejectReason
+			}
+		}
+	}
+	return grant.VitalityChange, grant.VitalityReason, info
 }

@@ -108,6 +108,7 @@ import { useUserStore } from '@/store/user.js'
 import { GAME_TYPE_OPTIONS } from '@/utils/game-types.js'
 import { readDefaultGameType, saveDefaultGameType } from '@/utils/game-type-preference.js'
 import { buildPlayingRoute, resolveStartMatchGuardAction } from '@/utils/ongoing-match-guard.js'
+import { resolveVitalityGatePrompt } from '@/utils/vitality-chase.js'
 import { usePageTheme } from '@/utils/page-theme.js'
 import { openManualMatchCode, startQuickScan, takeScanHandoff } from '@/utils/quick-scan-entry.js'
 import { START_MATCH_MODE_OPTIONS, buildStartMatchPayload } from '@/utils/start-match.js'
@@ -242,7 +243,31 @@ const handleStartOutcome = (outcome) => {
 		})
 		return
 	}
-	if (outcome.type === 'toast_opponent_ongoing') {
+	if (outcome.type === 'prompt_self_vitality_empty') {
+		const prompt = resolveVitalityGatePrompt({
+			block_reason: 'self_vitality_empty',
+			message: outcome.message,
+			has_revive_card: outcome.hasReviveCard,
+			available_revive_cards: outcome.availableReviveCards,
+			is_member: outcome.isMember
+		})
+		uni.showModal({
+			title: prompt?.title || '活力值不足',
+			content: prompt?.message || outcome.message,
+			confirmText: prompt?.confirmText || '前往活力中心',
+			cancelText: prompt?.cancelText || '改打练习赛',
+			success: ({ confirm }) => {
+				if (confirm) {
+					uni.navigateTo({ url: '/subPages/user/vitalityCenter' })
+				} else {
+					const practiceIdx = modeOptions.findIndex((item) => item.matchMode === 'practice')
+					if (practiceIdx >= 0) modeIndex.value = practiceIdx
+				}
+			}
+		})
+		return
+	}
+	if (outcome.type === 'toast_opponent_ongoing' || outcome.type === 'toast_opponent_vitality_empty') {
 		uni.showToast({ title: outcome.message, icon: 'none' })
 		return
 	}
@@ -281,7 +306,16 @@ const handleStart = async () => {
 		}))
 	} catch (error) {
 		console.error('扫码开局失败:', error)
-		if (pageIdentity === identity && isCurrentIdentity()) errorMessage.value = '匹配失败，请重试'
+		if (pageIdentity === identity && isCurrentIdentity()) {
+			const gatePrompt = resolveVitalityGatePrompt(error)
+			if (gatePrompt) {
+				handleStartOutcome(gatePrompt.type === 'self_empty'
+					? { type: 'prompt_self_vitality_empty', ...gatePrompt }
+					: { type: 'toast_opponent_vitality_empty', message: gatePrompt.message })
+			} else {
+				errorMessage.value = '匹配失败，请重试'
+			}
+		}
 	} finally {
 		submitting.value = false
 	}

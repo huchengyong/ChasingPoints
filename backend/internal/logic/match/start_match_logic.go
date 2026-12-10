@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"chasing_points/internal/config"
+	logicx "chasing_points/internal/logic"
 	"chasing_points/internal/model"
 	"chasing_points/internal/pkg/ws"
 	"chasing_points/internal/svc"
@@ -93,6 +94,7 @@ func (l *StartMatchLogic) StartMatch(req *types.StartMatchReq) (resp *types.Star
 
 	var (
 		decision     startMatchDecision
+		vitalityGate logicx.VitalityGateResult
 		createdMatch *model.Match
 	)
 
@@ -117,6 +119,21 @@ func (l *StartMatchLogic) StartMatch(req *types.StartMatchReq) (resp *types.Star
 		decision = evaluateStartMatchDecision(userId, req, existing, opponentCurrent)
 		if decision.Action != startMatchActionCreated {
 			return nil
+		}
+		if req.MatchMode == model.MatchModeRanked {
+			gateRes, gateErr := logicx.CheckRankedVitalityGateWithTx(tx, l.svcCtx, userId, req.OpponentId, time.Now())
+			if gateErr != nil {
+				return gateErr
+			}
+			if gateRes.Blocked {
+				vitalityGate = gateRes
+				decision = startMatchDecision{
+					Action:      startMatchActionBlocked,
+					BlockReason: gateRes.BlockReason,
+					Message:     gateRes.Message,
+				}
+				return nil
+			}
 		}
 
 		var opponentId *int64
@@ -189,10 +206,13 @@ func (l *StartMatchLogic) StartMatch(req *types.StartMatchReq) (resp *types.Star
 		}, nil
 	case startMatchActionBlocked:
 		resp := &types.StartMatchResp{
-			Success:     true,
-			Action:      decision.Action,
-			BlockReason: decision.BlockReason,
-			Message:     decision.Message,
+			Success:              true,
+			Action:               decision.Action,
+			BlockReason:          decision.BlockReason,
+			Message:              decision.Message,
+			HasReviveCard:        vitalityGate.HasReviveCard,
+			AvailableReviveCards: vitalityGate.AvailableReviveCards,
+			IsMember:             vitalityGate.IsMember,
 		}
 		if decision.BlockReason == startMatchBlockReasonSelfOngoing && decision.Match != nil {
 			resp.MatchId = decision.Match.Id

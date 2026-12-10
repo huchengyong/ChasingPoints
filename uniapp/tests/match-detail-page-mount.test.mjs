@@ -29,6 +29,7 @@ export const matchWS = globalThis.__DETAIL_PAGE__.ws
 `,
 	'@/components/memberAvatar.vue': 'export default { render: () => null }\n',
 	'@/components/matchGearCard.vue': 'export default { render: () => null }\n',
+	'@/components/matchVitalityChaseCard.vue': 'export default { render: () => null }\n',
 	'@/store/user.js': 'export const useUserStore = () => globalThis.__DETAIL_PAGE__.user\n',
 	'@/utils/page-theme.js': `
 import { ref } from 'vue'
