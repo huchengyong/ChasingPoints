@@ -104,10 +104,10 @@
 					</view>
 					<button
 						class="action-btn"
-						:class="{ 'is-disabled': status.current_vitality >= status.max_vitality || acting }"
+						:class="{ 'is-disabled': status.current_vitality > 0 || acting }"
 						@tap="handleUseCard(card)"
 					>
-						{{ status.current_vitality >= status.max_vitality ? '已满' : '立即使用' }}
+						{{ status.current_vitality >= status.max_vitality ? '已满' : (status.current_vitality > 0 ? '未耗尽' : '立即使用') }}
 					</button>
 				</view>
 			</view>
@@ -288,7 +288,7 @@ const handleDailyCheckin = async () => {
 }
 
 const handleUseCard = async (card) => {
-	if (acting.value || status.value.current_vitality >= status.value.max_vitality) return
+	if (acting.value || status.value.current_vitality > 0) return
 	acting.value = true
 	try {
 		const res = await useReviveCard({ card_id: Number(card?.id) || 0 })

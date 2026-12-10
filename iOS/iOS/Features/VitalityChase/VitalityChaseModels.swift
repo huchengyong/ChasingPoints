@@ -150,15 +150,14 @@ struct ChasePointsLogsResponse: Decodable, Equatable {
 }
 
 struct ReusableVoucherItem: Decodable, Equatable, Identifiable {
-    let voucherId: Int64
+    let id: Int64
+    let bizDate: String?
     let venueId: Int64?
     let venueName: String
     let orderNo: String
     let imageUrls: [String]
     let status: String
     let createdAt: String
-
-    var id: Int64 { voucherId }
 }
 
 struct ReusableVouchersResponse: Decodable, Equatable {

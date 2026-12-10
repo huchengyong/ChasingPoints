@@ -2,6 +2,7 @@ package model
 
 import (
 	"errors"
+	"strings"
 	"time"
 
 	"gorm.io/gorm"
@@ -32,6 +33,7 @@ const (
 	ChaseLogBizMatchPending      = "match_pending"
 	ChaseLogBizVoucherApprove    = "voucher_approve"
 	ChaseLogBizVoucherReject     = "voucher_reject"
+	ChaseLogBizVoucherResubmit   = "voucher_resubmit"
 	ChaseLogBizVoucherExpire     = "voucher_expire"
 	ChaseLogBizSeasonQualified   = "season_qualified"
 	ChaseLogBizSeasonRank        = "season_rank"
@@ -336,6 +338,15 @@ func (m *ChasePointModel) ListMatchGrantsByVoucherIDs(voucherIDs []int64) ([]Cha
 	return rows, err
 }
 
+func (m *ChasePointModel) ListMatchGrantsByUserAndMatchIDs(userID int64, matchIDs []int64) ([]ChasePointMatchGrant, error) {
+	if len(matchIDs) == 0 {
+		return nil, nil
+	}
+	var rows []ChasePointMatchGrant
+	err := m.db.Where("user_id = ? AND match_id IN ?", userID, matchIDs).Find(&rows).Error
+	return rows, err
+}
+
 func (m *ChasePointModel) ListExpiredPendingGrants(now time.Time, limit int) ([]ChasePointMatchGrant, error) {
 	if limit <= 0 {
 		limit = 100
@@ -376,13 +387,18 @@ func (m *ChasePointModel) SaveVoucherWithTx(tx *gorm.DB, row *ChasePointVoucher)
 	return m.dbWith(tx).Save(row).Error
 }
 
-func (m *ChasePointModel) ListReusableVouchers(userID int64, bizDate string, limit int) ([]ChasePointVoucher, error) {
+func (m *ChasePointModel) ListReusableVouchers(userID int64, cutoff time.Time, venueID int64, venueName string, limit int) ([]ChasePointVoucher, error) {
 	if limit <= 0 {
 		limit = 20
 	}
+	q := m.db.Where("user_id = ? AND created_at >= ? AND status != ? AND images_purged_at IS NULL", userID, cutoff, VoucherStatusRejected)
+	if venueID > 0 {
+		q = q.Where("venue_id = ?", venueID)
+	} else if trimmed := strings.TrimSpace(venueName); trimmed != "" {
+		q = q.Where("LOWER(TRIM(venue_name)) = LOWER(?)", trimmed)
+	}
 	var rows []ChasePointVoucher
-	err := m.db.Where("user_id = ? AND biz_date = ? AND status != ? AND images_purged_at IS NULL", userID, bizDate, VoucherStatusRejected).
-		Order("id DESC").
+	err := q.Order("id DESC").
 		Limit(limit).
 		Find(&rows).Error
 	return rows, err

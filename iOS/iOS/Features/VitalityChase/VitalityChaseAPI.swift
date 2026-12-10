@@ -47,8 +47,18 @@ struct VitalityChaseAPI {
         return try await session.authorizedRequest(path)
     }
 
-    func fetchReusableVouchers(matchId: Int64) async throws -> ReusableVouchersResponse {
-        let path = APIQuery.path("/api/chase-points/vouchers/reusable", ["match_id": matchId])
+    func fetchReusableVouchers(matchId: Int64, venueId: Int64? = nil, venueName: String? = nil) async throws -> ReusableVouchersResponse {
+        var params: [String: CustomStringConvertible?] = ["match_id": matchId]
+        if let venueId, venueId > 0 {
+            params["venue_id"] = venueId
+        }
+        if let venueName {
+            let trimmed = venueName.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !trimmed.isEmpty {
+                params["venue_name"] = trimmed
+            }
+        }
+        let path = APIQuery.path("/api/chase-points/vouchers/reusable", params)
         return try await session.authorizedRequest(path)
     }
 

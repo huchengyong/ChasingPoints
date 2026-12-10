@@ -475,3 +475,171 @@ func TestPRDAcceptanceCases6To13ChasePointsAndSeasonRewards(t *testing.T) {
 	}
 	_ = fmt.Sprintf("verified all 13 cases")
 }
+
+func TestVitalityChaseVoucherResubmitAndReuseWindow(t *testing.T) {
+	svcCtx := newVitalityChaseAcceptanceSvc(t)
+	loc := BizLocation(svcCtx)
+	now := time.Now().In(loc).Truncate(time.Second)
+	seasonStart := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, loc)
+	seasonEnd := seasonStart.AddDate(0, 1, 0)
+	_ = seedVitalityChaseSeason(t, svcCtx, seasonStart, seasonEnd, 1, "STest")
+
+	seedAcceptanceUser(t, svcCtx, 301, "重提玩家", nil)
+	seedAcceptanceUser(t, svcCtx, 302, "对手A", nil)
+	seedAcceptanceUser(t, svcCtx, 303, "对手B", nil)
+	seedAcceptanceUser(t, svcCtx, 304, "对手C", nil)
+	seedAcceptanceRanking(t, svcCtx, 301, 3, 1340, 10)
+	seedAcceptanceRanking(t, svcCtx, 302, 3, 1340, 15)
+	seedAcceptanceRanking(t, svcCtx, 303, 3, 1385, 15)
+	seedAcceptanceRanking(t, svcCtx, 304, 3, 1430, 15)
+
+	// 1. 连打三场突破新高（间隔均 <= 1 小时），分别生成 pending_voucher
+	t1 := now.Add(-2 * time.Hour)
+	t2 := now.Add(-1 * time.Hour)
+	t3 := now.Add(-30 * time.Minute)
+	runTestRankedMatch(t, svcCtx, 9001, 301, 302, true, 5, t1) // +45 (1340->1385)
+	runTestRankedMatch(t, svcCtx, 9002, 301, 303, true, 5, t2) // +45 (1385->1430)
+	runTestRankedMatch(t, svcCtx, 9003, 301, 304, true, 5, t3) // +45 (1430->1475)
+
+	g1, _ := svcCtx.ChasePointModel.FindMatchGrantByUserAndMatch(301, 9001)
+	g2, _ := svcCtx.ChasePointModel.FindMatchGrantByUserAndMatch(301, 9002)
+	g3, _ := svcCtx.ChasePointModel.FindMatchGrantByUserAndMatch(301, 9003)
+	if g1 == nil || g2 == nil || g3 == nil || g1.Points <= 0 || g2.Points <= 0 || g3.Points <= 0 {
+		t.Fatalf("expected 3 pending grants, got g1=%+v g2=%+v g3=%+v", g1, g2, g3)
+	}
+	expectedTotal := g1.Points + g2.Points + g3.Points
+
+	// 2. P1-2: 提交 V1 -> 驳回 V1 -> 48h 内重提 V2 -> 再次驳回 V2（无幂等键冲突）
+	s1, err := SubmitChaseVoucher(context.Background(), svcCtx, 301, SubmitChaseVoucherInput{
+		MatchId:   9001,
+		VenueId:   10,
+		VenueName: "星牌A馆",
+		OrderNo:   "ORD-A1",
+		ImageURLs: []string{"https://cdn.zhuifen.cn/v1.jpg"},
+	}, t1.Add(5*time.Minute))
+	if err != nil || !s1.Success {
+		t.Fatalf("submit V1 failed: %+v err=%v", s1, err)
+	}
+	if _, err := ReviewChaseVoucher(context.Background(), svcCtx, 99, s1.VoucherId, "reject", "截图模糊", t1.Add(10*time.Minute)); err != nil {
+		t.Fatalf("reject V1 failed: %v", err)
+	}
+	accAfterReject1, _ := svcCtx.ChasePointModel.FindAccountByUserID(301)
+	if accAfterReject1.PendingPoints != expectedTotal-g1.Points {
+		t.Fatalf("expected pending deducted on reject1, got %d want %d", accAfterReject1.PendingPoints, expectedTotal-g1.Points)
+	}
+
+	s2, err := SubmitChaseVoucher(context.Background(), svcCtx, 301, SubmitChaseVoucherInput{
+		MatchId:   9001,
+		VenueId:   10,
+		VenueName: "星牌A馆",
+		OrderNo:   "ORD-A2",
+		ImageURLs: []string{"https://cdn.zhuifen.cn/v2.jpg"},
+	}, t1.Add(20*time.Minute))
+	if err != nil || !s2.Success || s2.Status != model.GrantStatusPendingReview {
+		t.Fatalf("resubmit V2 failed: %+v err=%v", s2, err)
+	}
+	accAfterResubmit1, _ := svcCtx.ChasePointModel.FindAccountByUserID(301)
+	if accAfterResubmit1.PendingPoints != expectedTotal {
+		t.Fatalf("expected pending restored on resubmit V2, got %d want %d", accAfterResubmit1.PendingPoints, expectedTotal)
+	}
+	g1Resubmitted, _ := svcCtx.ChasePointModel.FindMatchGrantByUserAndMatch(301, 9001)
+	if g1Resubmitted.RejectReason != "" || g1Resubmitted.VoucherId != s2.VoucherId {
+		t.Fatalf("expected reject_reason cleared and voucher updated, got %+v", g1Resubmitted)
+	}
+
+	if _, err := ReviewChaseVoucher(context.Background(), svcCtx, 99, s2.VoucherId, "reject", "仍缺订单时间", t1.Add(25*time.Minute)); err != nil {
+		t.Fatalf("reject V2 failed (should not hit idempotency conflict): %v", err)
+	}
+	accAfterReject2, _ := svcCtx.ChasePointModel.FindAccountByUserID(301)
+	if accAfterReject2.PendingPoints != expectedTotal-g1.Points {
+		t.Fatalf("expected pending deducted again on reject2, got %d want %d", accAfterReject2.PendingPoints, expectedTotal-g1.Points)
+	}
+
+	// 3. P1-4 + P1-2: 对局 9002 在星牌A馆上传待审凭证 V3，校验仅同场馆 6 小时内可查可复用（跨场馆/超 6 小时均拒绝）
+	s3, err := SubmitChaseVoucher(context.Background(), svcCtx, 301, SubmitChaseVoucherInput{
+		MatchId:   9002,
+		VenueId:   10,
+		VenueName: "星牌A馆",
+		OrderNo:   "ORD-A3",
+		ImageURLs: []string{"https://cdn.zhuifen.cn/v3.jpg"},
+	}, t2.Add(5*time.Minute))
+	if err != nil || !s3.Success {
+		t.Fatalf("submit V3 failed: %+v err=%v", s3, err)
+	}
+	if err := svcCtx.DB.Model(&model.ChasePointVoucher{}).Where("id = ?", s3.VoucherId).Update("created_at", now.Add(-10*time.Minute)).Error; err != nil {
+		t.Fatalf("set V3 created_at: %v", err)
+	}
+
+	candsSameVenue, err := svcCtx.ChasePointModel.ListReusableVouchers(301, now.Add(-VoucherReuseWindow), 10, "星牌A馆", 20)
+	if err != nil || len(candsSameVenue) != 1 || candsSameVenue[0].Id != s3.VoucherId {
+		t.Fatalf("expected V3 reusable for same venue within 6h, got %+v err=%v", candsSameVenue, err)
+	}
+	candsOtherVenue, err := svcCtx.ChasePointModel.ListReusableVouchers(301, now.Add(-VoucherReuseWindow), 20, "星牌B馆", 20)
+	if err != nil || len(candsOtherVenue) != 0 {
+		t.Fatalf("expected cross-venue excluded, got %+v err=%v", candsOtherVenue, err)
+	}
+
+	// 跨场馆直接传 reuse_voucher_id 提交应被拦截
+	crossReuse, err := SubmitChaseVoucher(context.Background(), svcCtx, 301, SubmitChaseVoucherInput{
+		MatchId:        9003,
+		ReuseVoucherId: s3.VoucherId,
+		VenueId:        20,
+		VenueName:      "星牌B馆",
+	}, now)
+	if err != nil || crossReuse.Success {
+		t.Fatalf("expected cross-venue reuse blocked, got %+v err=%v", crossReuse, err)
+	}
+
+	// 超过 6 小时窗口（对局距今 7h 且凭证创建于 7h 前）应被拦截
+	expiredReuseMatchAt := t2.Add(7 * time.Hour)
+	_ = svcCtx.DB.Model(&model.Match{}).Where("id = ?", 9003).Update("completed_at", expiredReuseMatchAt).Error
+	_ = svcCtx.DB.Model(&model.ChasePointMatchGrant{}).Where("match_id = ? AND user_id = ?", 9003, 301).Update("match_completed_at", expiredReuseMatchAt).Error
+	g3Updated, _ := svcCtx.ChasePointModel.FindMatchGrantByUserAndMatch(301, 9003)
+	v3Loaded, _ := svcCtx.ChasePointModel.FindVoucherByID(s3.VoucherId)
+	if IsVoucherWithinReuseWindow(g3Updated, v3Loaded, g2, now) {
+		t.Fatalf("expected >6h match gap excluded from reuse window")
+	}
+	// 还原 9003 完成时间为 t3，测驳回后的 9001 通过复用同馆 6h 待审 V3 重提并审核入账
+	_ = svcCtx.DB.Model(&model.Match{}).Where("id = ?", 9003).Update("completed_at", t3).Error
+	_ = svcCtx.DB.Model(&model.ChasePointMatchGrant{}).Where("match_id = ? AND user_id = ?", 9003, 301).Update("match_completed_at", t3).Error
+
+	reuseResub, err := SubmitChaseVoucher(context.Background(), svcCtx, 301, SubmitChaseVoucherInput{
+		MatchId:        9001,
+		ReuseVoucherId: s3.VoucherId,
+		VenueId:        10,
+		VenueName:      "星牌A馆",
+	}, now)
+	if err != nil || !reuseResub.Success || reuseResub.VoucherId != s3.VoucherId {
+		t.Fatalf("expected rejected 9001 to resubmit by reusing same-venue 6h pending V3, got %+v err=%v", reuseResub, err)
+	}
+	if _, err := ReviewChaseVoucher(context.Background(), svcCtx, 99, s3.VoucherId, "approve", "", now.Add(time.Minute)); err != nil {
+		t.Fatalf("approve V3 (linked to 9001+9002) failed: %v", err)
+	}
+	accApproved, _ := svcCtx.ChasePointModel.FindAccountByUserID(301)
+	if accApproved.AvailablePoints != g1.Points+g2.Points || accApproved.PendingPoints != g3.Points {
+		t.Fatalf("expected available=%d pending=%d after approving V3, got %+v", g1.Points+g2.Points, g3.Points, accApproved)
+	}
+
+	// 4. 超过 48h 后，已驳回的 9003（先提交再驳回）不可重提，且不误扣 pending_points
+	s4, _ := SubmitChaseVoucher(context.Background(), svcCtx, 301, SubmitChaseVoucherInput{
+		MatchId:   9003,
+		VenueId:   10,
+		VenueName: "星牌A馆",
+		ImageURLs: []string{"https://cdn.zhuifen.cn/v4.jpg"},
+	}, now)
+	_, _ = ReviewChaseVoucher(context.Background(), svcCtx, 99, s4.VoucherId, "reject", "超期前驳回", now.Add(2*time.Minute))
+	accBeforeLate, _ := svcCtx.ChasePointModel.FindAccountByUserID(301)
+	lateResub, err := SubmitChaseVoucher(context.Background(), svcCtx, 301, SubmitChaseVoucherInput{
+		MatchId:   9003,
+		VenueId:   10,
+		VenueName: "星牌A馆",
+		ImageURLs: []string{"https://cdn.zhuifen.cn/v5.jpg"},
+	}, t3.Add(49*time.Hour))
+	if err != nil || lateResub.Success {
+		t.Fatalf("expected rejected grant past 48h deadline refused, got %+v err=%v", lateResub, err)
+	}
+	accAfterLate, _ := svcCtx.ChasePointModel.FindAccountByUserID(301)
+	if accAfterLate.PendingPoints != accBeforeLate.PendingPoints {
+		t.Fatalf("expected pending unchanged on refused late resubmit: %d vs %d", accBeforeLate.PendingPoints, accAfterLate.PendingPoints)
+	}
+}

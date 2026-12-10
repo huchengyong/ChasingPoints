@@ -2231,7 +2231,9 @@ type GetRecentTrendResp struct {
 }
 
 type GetReusableVouchersReq struct {
-	MatchId int64 `form:"match_id"`
+	MatchId   int64  `form:"match_id"`
+	VenueId   int64  `form:"venue_id,optional"`
+	VenueName string `form:"venue_name,optional"`
 }
 
 type GetReusableVouchersResp struct {

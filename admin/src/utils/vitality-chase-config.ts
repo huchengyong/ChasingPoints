@@ -198,7 +198,8 @@ export function formatChaseBizTypeLabel(bizType: string): string {
     season_rank: '赛季名次奖励',
     redeem_member: '兑换会员天数',
     admin_adjust: '后台手工调整',
-    match_void_clawback: '对局作废扣回'
+    match_void_clawback: '对局作废扣回',
+    voucher_resubmit: '重新提交开台凭证'
   }
   return map[bizType] || bizType
 }

@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs'
 import {
   VITALITY_CHASE_RULE_SECTIONS,
   buildRedeemRequestNo,
+  canUploadChaseVoucher,
   formatChaseGapHint,
   formatVoucherCountdown,
   getChaseBizTypeLabel,
@@ -23,11 +24,13 @@ const readAppFile = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url),
 test('vitality & chase points formatters and labels cover all core codes', () => {
   assert.equal(getChaseStatusLabel('pending_voucher'), '待上传凭证')
   assert.equal(getChaseStatusLabel('approved'), '已入账')
+  assert.equal(getChaseReasonLabel(''), '')
   assert.equal(getChaseReasonLabel('not_new_high'), '未刷新本赛季该球种最高排位分')
   assert.equal(getChaseReasonLabel('in_placement'), '你仍在定级赛中，定级完成后开始累计追分值')
   assert.equal(getVitalityReasonLabel('loss_deduct', -1), '排位负场 −1 活力值')
   assert.equal(getVitalityReasonLabel('placement_protected', 0), '定级保护未扣减活力值')
   assert.equal(getChaseBizTypeLabel('voucher_approve'), '凭证核验通过')
+  assert.equal(getChaseBizTypeLabel('voucher_resubmit'), '重新提交开台凭证')
   assert.equal(getVitalityBizTypeLabel('revive_card'), '使用复活卡回满')
   assert.equal(getReviveCardTypeLabel('member_daily'), '会员每日复活卡')
   assert.match(buildRedeemRequestNo('vip_7d'), /^redeem_vip_7d_/)
@@ -50,15 +53,35 @@ test('formatVoucherCountdown and formatChaseGapHint render exact bounds', () => 
 })
 
 test('resolveVitalityGatePrompt and ongoing-match-guard handle self and opponent vitality blocks', () => {
-  const selfPrompt = resolveVitalityGatePrompt({
+  const selfPromptCard = resolveVitalityGatePrompt({
     block_reason: 'self_vitality_empty',
     has_revive_card: true,
     available_revive_cards: 2,
     is_member: true
   })
-  assert.equal(selfPrompt.type, 'self_empty')
-  assert.equal(selfPrompt.confirmText, '去用复活卡')
-  assert.equal(selfPrompt.cancelText, '改打练习赛')
+  assert.equal(selfPromptCard.type, 'self_empty')
+  assert.equal(selfPromptCard.confirmText, '用复活卡')
+  assert.equal(selfPromptCard.cancelText, '打练习赛')
+  assert.ok(selfPromptCard.confirmText.length <= 4 && selfPromptCard.cancelText.length <= 4)
+
+  const selfPromptMember = resolveVitalityGatePrompt({
+    block_reason: 'self_vitality_empty',
+    has_revive_card: false,
+    is_member: true
+  })
+  assert.equal(selfPromptMember.confirmText, '活力中心')
+  assert.ok(selfPromptMember.confirmText.length <= 4 && selfPromptMember.cancelText.length <= 4)
+
+  const selfPromptCheckin = resolveVitalityGatePrompt({
+    block_reason: 'self_vitality_empty',
+    has_revive_card: false,
+    is_member: false
+  })
+  assert.equal(selfPromptCheckin.confirmText, '签到领卡')
+  assert.ok(selfPromptCheckin.confirmText.length <= 4 && selfPromptCheckin.cancelText.length <= 4)
+
+  assert.equal(canUploadChaseVoucher({ status: 'rejected', upload_deadline_at: '2026-12-10T10:00:00Z' }, Date.parse('2026-12-10T09:00:00Z')), true)
+  assert.equal(canUploadChaseVoucher({ status: 'rejected', upload_deadline_at: '2026-12-10T08:00:00Z' }, Date.parse('2026-12-10T09:00:00Z')), false)
 
   const oppPrompt = resolveVitalityGatePrompt({
     block_reason: 'opponent_vitality_empty',
@@ -165,4 +188,12 @@ test('new vitality/chase UniApp pages keep mini-program-safe CSS rules and rule 
     assert.doesNotMatch(src, /(^|[\s,{>])\*(?=\s|\{|:)/m, `${rel} must not use * selector`)
     assert.doesNotMatch(src, /:disabled\b/, `${rel} must not use :disabled`)
   }
+  const cardSrc = readAppFile('components/matchVitalityChaseCard.vue')
+  assert.doesNotMatch(cardSrc, /item\.voucher_id/)
+  assert.match(cardSrc, /item\.id/)
+  const scanSrc = readAppFile('subPages/match/scanConfirm.vue')
+  assert.match(scanSrc, /confirmText:\s*prompt\?\.confirmText \|\| '活力中心'/)
+  assert.match(scanSrc, /cancelText:\s*prompt\?\.cancelText \|\| '打练习赛'/)
+  const vcSrc = readAppFile('subPages/user/vitalityCenter.vue')
+  assert.match(vcSrc, /status\.current_vitality > 0/)
 })

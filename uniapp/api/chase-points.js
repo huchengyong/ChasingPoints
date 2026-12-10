@@ -15,8 +15,12 @@ export const getChasePointsLogs = (params = {}, options = {}) => {
   return get('/api/chase-points/logs', params, options)
 }
 
-export const getReusableVouchers = (matchId, options = {}) => {
-  return get('/api/chase-points/vouchers/reusable', { match_id: matchId }, options)
+export const getReusableVouchers = (matchId, params = {}, options = {}) => {
+  const query = { match_id: matchId }
+  if (Number(params?.venue_id) > 0) query.venue_id = Number(params.venue_id)
+  const venueName = String(params?.venue_name || '').trim()
+  if (venueName) query.venue_name = venueName
+  return get('/api/chase-points/vouchers/reusable', query, options)
 }
 
 export const submitChaseVoucher = (data = {}) => {

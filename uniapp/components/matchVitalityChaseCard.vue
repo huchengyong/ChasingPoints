@@ -49,17 +49,17 @@
 						<text>正在查找同场馆 6 小时内可复用凭证...</text>
 					</view>
 					<view v-else-if="reusableList.length > 0" class="vc-reuse-box">
-						<text class="vc-reuse-title">同场馆 6 小时内已核验凭证（点击一键关联）</text>
+						<text class="vc-reuse-title">同场馆 6 小时内可复用凭证（点击一键关联）</text>
 						<view
 							v-for="item in reusableList"
-							:key="item.voucher_id"
+							:key="item.id"
 							class="vc-reuse-item"
 							:class="{ 'is-disabled': submitting }"
 							@tap="handleReuseVoucher(item)"
 						>
 							<view class="vc-reuse-copy">
-								<text class="vc-reuse-name">{{ item.venue_name || '已核验球房订单' }}</text>
-								<text class="vc-reuse-sub">{{ item.order_no ? `订单号 ${item.order_no}` : `凭证 #${item.voucher_id}` }}</text>
+								<text class="vc-reuse-name">{{ item.venue_name || '球房开台订单' }}</text>
+								<text class="vc-reuse-sub">{{ item.order_no ? `订单号 ${item.order_no}` : `凭证 #${item.id}` }} · {{ item.status === 'approved' ? '已通过' : '待审核' }}</text>
 							</view>
 							<text class="vc-reuse-action">直接关联</text>
 						</view>
@@ -113,6 +113,7 @@ import { usePageTheme } from '@/utils/page-theme.js'
 import { getReusableVouchers, submitChaseVoucher } from '@/api/chase-points.js'
 import { uploadVoucherImages } from '@/utils/voucher-upload.js'
 import {
+	canUploadChaseVoucher,
 	formatVoucherCountdown,
 	getChaseReasonLabel,
 	getChaseStatusLabel,
@@ -168,16 +169,20 @@ const grantToneClass = computed(() => {
 	return ''
 })
 
-const reasonLabel = computed(() => getChaseReasonLabel(grant.value?.reason_code))
+const reasonLabel = computed(() => {
+	if (!grant.value) return ''
+	const status = String(grant.value.status || '')
+	if (Number(grant.value.points) > 0 || (status && status !== 'none')) return ''
+	return getChaseReasonLabel(grant.value.reason_code)
+})
 const countdownText = computed(() => {
-	if (grant.value?.status !== 'pending_voucher') return ''
+	if (!canUploadChaseVoucher(grant.value)) return ''
 	return formatVoucherCountdown(grant.value?.upload_deadline_at)
 })
 
 const canUploadVoucher = computed(() => {
 	if (props.spectating) return false
-	const status = grant.value?.status
-	return status === 'pending_voucher' || status === 'rejected'
+	return canUploadChaseVoucher(grant.value)
 })
 
 const openRules = () => {
@@ -190,7 +195,7 @@ const openVoucherPanel = async () => {
 	if (!mid) return
 	reusableLoading.value = true
 	try {
-		const res = await getReusableVouchers(mid)
+		const res = await getReusableVouchers(mid, { venue_name: venueName.value.trim() })
 		reusableList.value = Array.isArray(res?.list) ? res.list : []
 	} catch {
 		reusableList.value = []
@@ -220,12 +225,13 @@ const removeImage = (idx) => {
 const handleReuseVoucher = async (item) => {
 	if (submitting.value) return
 	const mid = Number(props.matchId) || 0
-	if (!mid || !item?.voucher_id) return
+	if (!mid || !item?.id) return
 	submitting.value = true
 	try {
 		const res = await submitChaseVoucher({
 			match_id: mid,
-			reuse_voucher_id: Number(item.voucher_id)
+			reuse_voucher_id: Number(item.id),
+			venue_name: venueName.value.trim()
 		})
 		if (!res?.success) {
 			uni.showToast({ title: res?.message || '复用凭证失败', icon: 'none' })

@@ -246,6 +246,75 @@ type SubmitChaseVoucherResult struct {
 	Suspicious bool
 }
 
+const VoucherReuseWindow = 6 * time.Hour
+
+// MatchesVoucherVenue 校验候选凭证是否属于目标球馆（未传目标球馆信息时默认放行）。
+func MatchesVoucherVenue(v *model.ChasePointVoucher, targetVenueID int64, targetVenueName string) bool {
+	if targetVenueID > 0 {
+		return v != nil && v.VenueId > 0 && v.VenueId == targetVenueID
+	}
+	trimmed := strings.TrimSpace(targetVenueName)
+	if trimmed != "" {
+		return v != nil && strings.TrimSpace(v.VenueName) != "" && strings.EqualFold(strings.TrimSpace(v.VenueName), trimmed)
+	}
+	return true
+}
+
+// IsVoucherWithinReuseWindow 校验复用凭证是否在 6 小时时间窗内（同时校验上传创建时间与对局时间间隔）。
+func IsVoucherWithinReuseWindow(grant *model.ChasePointMatchGrant, orig *model.ChasePointVoucher, origGrant *model.ChasePointMatchGrant, now time.Time) bool {
+	if grant == nil || orig == nil {
+		return false
+	}
+	if orig.CreatedAt.IsZero() || orig.CreatedAt.Before(now.Add(-VoucherReuseWindow)) {
+		return false
+	}
+	refTime := orig.CreatedAt
+	if origGrant != nil && !origGrant.MatchCompletedAt.IsZero() {
+		refTime = origGrant.MatchCompletedAt
+	}
+	if grant.MatchCompletedAt.IsZero() {
+		return true
+	}
+	diff := grant.MatchCompletedAt.Sub(refTime)
+	if diff < 0 {
+		diff = -diff
+	}
+	return diff <= VoucherReuseWindow
+}
+
+func restoreRejectedPendingOnResubmitWithTx(tx *gorm.DB, svcCtx *svc.ServiceContext, grant *model.ChasePointMatchGrant, voucherID int64, now time.Time) error {
+	if grant == nil || grant.Points <= 0 {
+		return nil
+	}
+	account, err := svcCtx.ChasePointModel.EnsureAccountForUpdateWithTx(tx, grant.UserId)
+	if err != nil {
+		return err
+	}
+	newPending := account.PendingPoints + grant.Points
+	inserted, err := svcCtx.ChasePointModel.CreateLogIfAbsentWithTx(tx, &model.UserChasePointLog{
+		UserId:         grant.UserId,
+		BizType:        model.ChaseLogBizVoucherResubmit,
+		BizId:          fmt.Sprintf("grant:%d:voucher:%d", grant.Id, voucherID),
+		PendingChange:  grant.Points,
+		AvailableAfter: account.AvailablePoints,
+		PendingAfter:   newPending,
+		MatchId:        grant.MatchId,
+		SeasonId:       grant.SeasonId,
+		Remark:         "驳回后重新提交开台凭证",
+		BizDate:        BizDateAt(svcCtx, now),
+	})
+	if err != nil {
+		return err
+	}
+	if inserted {
+		account.PendingPoints = newPending
+		if err := svcCtx.ChasePointModel.SaveAccountWithTx(tx, account); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func SubmitChaseVoucher(ctx context.Context, svcCtx *svc.ServiceContext, userID int64, in SubmitChaseVoucherInput, now time.Time) (SubmitChaseVoucherResult, error) {
 	if svcCtx == nil || svcCtx.DB == nil || svcCtx.ChasePointModel == nil {
 		return SubmitChaseVoucherResult{}, errors.New("chase points service unavailable")
@@ -297,15 +366,20 @@ func SubmitChaseVoucher(ctx context.Context, svcCtx *svc.ServiceContext, userID 
 			result = SubmitChaseVoucherResult{Success: true, Message: "凭证已提交，请等待或查看审核结果", VoucherId: grant.VoucherId, Status: grant.Status}
 			return nil
 		}
-		if grant.Status != model.GrantStatusPendingVoucher {
+		wasRejected := grant.Status == model.GrantStatusRejected
+		if grant.Status != model.GrantStatusPendingVoucher && !wasRejected {
 			result = SubmitChaseVoucherResult{Success: false, Message: "该对局追分值当前状态不可提交凭证"}
 			return nil
 		}
 		if grant.UploadDeadlineAt != nil && !now.Before(*grant.UploadDeadlineAt) {
-			if err := expireGrantInTx(tx, svcCtx, grant, now); err != nil {
-				return err
+			if !wasRejected {
+				if err := expireGrantInTx(tx, svcCtx, grant, now); err != nil {
+					return err
+				}
+				result = SubmitChaseVoucherResult{Success: false, Message: "已超过 48 小时上传期限，该笔追分值已作废", Status: model.GrantStatusExpired}
+			} else {
+				result = SubmitChaseVoucherResult{Success: false, Message: "已超过 48 小时上传期限，无法重新提交", Status: model.GrantStatusRejected}
 			}
-			result = SubmitChaseVoucherResult{Success: false, Message: "已超过 48 小时上传期限，该笔追分值已作废", Status: model.GrantStatusExpired}
 			return nil
 		}
 
@@ -314,26 +388,49 @@ func SubmitChaseVoucher(ctx context.Context, svcCtx *svc.ServiceContext, userID 
 			if err != nil {
 				return err
 			}
-			if orig == nil || orig.UserId != userID || orig.BizDate != grant.BizDate || orig.Status == model.VoucherStatusRejected || orig.ImagesPurgedAt != nil {
-				result = SubmitChaseVoucherResult{Success: false, Message: "指定的同日凭证不可复用"}
+			if orig == nil || orig.UserId != userID || orig.MatchId == grant.MatchId || orig.Status == model.VoucherStatusRejected || orig.ImagesPurgedAt != nil {
+				result = SubmitChaseVoucherResult{Success: false, Message: "指定的凭证不可复用"}
+				return nil
+			}
+			var origGrant *model.ChasePointMatchGrant
+			if orig.MatchId > 0 {
+				origGrant, err = svcCtx.ChasePointModel.FindMatchGrantByUserAndMatchWithTx(tx, userID, orig.MatchId, false)
+				if err != nil {
+					return err
+				}
+			}
+			if !IsVoucherWithinReuseWindow(grant, orig, origGrant, now) {
+				result = SubmitChaseVoucherResult{Success: false, Message: "凭证已超过 6 小时复用时限，请重新上传开台凭证"}
+				return nil
+			}
+			if !MatchesVoucherVenue(orig, in.VenueId, venueName) {
+				result = SubmitChaseVoucherResult{Success: false, Message: "跨场馆凭证不可复用，请上传当前球馆开台凭证"}
 				return nil
 			}
 			if orig.Status == model.VoucherStatusPending {
+				if wasRejected {
+					if err := restoreRejectedPendingOnResubmitWithTx(tx, svcCtx, grant, orig.Id, now); err != nil {
+						return err
+					}
+				}
 				grant.VoucherId = orig.Id
 				grant.Status = model.GrantStatusPendingReview
+				grant.RejectReason = ""
+				grant.ReviewedBy = 0
+				grant.ReviewedAt = nil
 				if err := svcCtx.ChasePointModel.SaveMatchGrantWithTx(tx, grant); err != nil {
 					return err
 				}
 				result = SubmitChaseVoucherResult{
 					Success:    true,
-					Message:    "已关联同日待审核凭证",
+					Message:    "已关联 6 小时内同场馆待审核凭证",
 					VoucherId:  orig.Id,
 					Status:     model.GrantStatusPendingReview,
 					Suspicious: orig.Suspicious,
 				}
 				return nil
 			}
-			// 已通过凭证复用时复制其内容建立新待审记录，保证同日同馆复核可控。
+			// 已通过凭证复用时复制其内容建立新待审记录，保证同馆 6 小时复核可控。
 			venueName = orig.VenueName
 			orderNo = orig.OrderNo
 			orderStartAt = orig.OrderStartAt
@@ -380,8 +477,16 @@ func SubmitChaseVoucher(ctx context.Context, svcCtx *svc.ServiceContext, userID 
 		if err := svcCtx.ChasePointModel.CreateVoucherWithTx(tx, voucher); err != nil {
 			return err
 		}
+		if wasRejected {
+			if err := restoreRejectedPendingOnResubmitWithTx(tx, svcCtx, grant, voucher.Id, now); err != nil {
+				return err
+			}
+		}
 		grant.VoucherId = voucher.Id
 		grant.Status = model.GrantStatusPendingReview
+		grant.RejectReason = ""
+		grant.ReviewedBy = 0
+		grant.ReviewedAt = nil
 		if err := svcCtx.ChasePointModel.SaveMatchGrantWithTx(tx, grant); err != nil {
 			return err
 		}
@@ -559,7 +664,7 @@ func ReviewChaseVoucher(ctx context.Context, svcCtx *svc.ServiceContext, adminID
 				inserted, err := svcCtx.ChasePointModel.CreateLogIfAbsentWithTx(tx, &model.UserChasePointLog{
 					UserId:         g.UserId,
 					BizType:        model.ChaseLogBizVoucherReject,
-					BizId:          fmt.Sprintf("grant:%d", g.Id),
+					BizId:          fmt.Sprintf("grant:%d:voucher:%d", g.Id, voucher.Id),
 					PendingChange:  -g.Points,
 					AvailableAfter: account.AvailablePoints,
 					PendingAfter:   newPending,
@@ -604,7 +709,7 @@ func ReviewChaseVoucher(ctx context.Context, svcCtx *svc.ServiceContext, adminID
 	if trimmedAction == "approve" {
 		return "核验已通过，追分值已入账", nil
 	}
-	return "核验已驳回，对应待核验追分值已作废", nil
+	return "核验已驳回，用户可在上传期限内重新提交", nil
 }
 
 type RedeemChasePointsResult struct {

@@ -35,7 +35,8 @@ export const CHASE_BIZ_TYPE_TEXT = Object.freeze({
   season_rank: '赛季名次奖励',
   redeem_member: '兑换会员天数',
   admin_adjust: '平台手工调整',
-  match_void_clawback: '无效对局扣回'
+  match_void_clawback: '无效对局扣回',
+  voucher_resubmit: '重新提交开台凭证'
 })
 
 export const VITALITY_BIZ_TYPE_TEXT = Object.freeze({
@@ -50,6 +51,7 @@ export const REVIVE_CARD_TYPE_TEXT = Object.freeze({
 })
 
 export const getChaseReasonLabel = (reasonCode = '') => {
+  if (!reasonCode) return ''
   return CHASE_REASON_TEXT[reasonCode] || '未产生追分值'
 }
 
@@ -84,6 +86,16 @@ export const formatVoucherCountdown = (deadlineISO = '', nowMs = Date.now()) => 
   const hours = Math.floor(totalMinutes / 60)
   const minutes = totalMinutes % 60
   return `剩余 ${hours} 小时 ${minutes} 分钟`
+}
+
+export const canUploadChaseVoucher = (grant = null, nowMs = Date.now()) => {
+  const status = String(grant?.status || '')
+  if (status !== 'pending_voucher' && status !== 'rejected') return false
+  const deadlineISO = grant?.upload_deadline_at || ''
+  if (!deadlineISO) return true
+  const deadlineMs = Date.parse(deadlineISO)
+  if (Number.isFinite(deadlineMs) && deadlineMs <= nowMs) return false
+  return true
 }
 
 export const formatChaseGapHint = (rankInfo = null) => {
@@ -121,8 +133,8 @@ export const resolveVitalityGatePrompt = (payload = {}) => {
     hasReviveCard: hasCard,
     availableReviveCards: Number(payload.available_revive_cards) || 0,
     isMember,
-    confirmText: hasCard ? '去用复活卡' : (isMember ? '前往活力中心' : '去签到领卡'),
-    cancelText: '改打练习赛'
+    confirmText: hasCard ? '用复活卡' : (isMember ? '活力中心' : '签到领卡'),
+    cancelText: '打练习赛'
   }
 }
 

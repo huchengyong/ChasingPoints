@@ -34,16 +34,16 @@ struct VoucherUploadSheet: View {
                             .frame(maxWidth: .infinity, alignment: .center)
                     } else if !reusableList.isEmpty {
                         VStack(alignment: .leading, spacing: 8) {
-                            Text("同场馆 6 小时内已核验凭证（点击直接关联）")
+                            Text("同场馆 6 小时内可复用凭证（点击直接关联）")
                                 .font(.system(size: 13, weight: .bold))
                                 .foregroundStyle(palette.textPrimary)
                             ForEach(reusableList) { item in
                                 HStack {
                                     VStack(alignment: .leading, spacing: 2) {
-                                        Text(item.venueName.isEmpty ? "已核验球房订单" : item.venueName)
+                                        Text(item.venueName.isEmpty ? "球房开台订单" : item.venueName)
                                             .font(.system(size: 14, weight: .semibold))
                                             .foregroundStyle(palette.textPrimary)
-                                        Text(item.orderNo.isEmpty ? "凭证 #\(String(item.voucherId))" : "订单号 \(item.orderNo)")
+                                        Text("\(item.orderNo.isEmpty ? "凭证 #\(String(item.id))" : "订单号 \(item.orderNo)") · \(item.status == "approved" ? "已通过" : "待审核")")
                                             .font(.system(size: 12))
                                             .foregroundStyle(palette.textSecondary)
                                     }
@@ -138,7 +138,11 @@ struct VoucherUploadSheet: View {
         loadingReusable = true
         defer { loadingReusable = false }
         let api = VitalityChaseAPI(session: session)
-        reusableList = (try? await api.fetchReusableVouchers(matchId: matchId).list) ?? []
+        let trimmedVenue = venueName.trimmingCharacters(in: .whitespacesAndNewlines)
+        reusableList = (try? await api.fetchReusableVouchers(
+            matchId: matchId,
+            venueName: trimmedVenue.isEmpty ? nil : trimmedVenue
+        ).list) ?? []
     }
 
     private func loadPickedImages(_ items: [PhotosPickerItem]) async {
@@ -157,12 +161,13 @@ struct VoucherUploadSheet: View {
         defer { submitting = false }
         do {
             let api = VitalityChaseAPI(session: session)
+            let trimmedVenue = venueName.trimmingCharacters(in: .whitespacesAndNewlines)
             let resp = try await api.submitVoucher(
                 SubmitChaseVoucherRequest(
                     matchId: matchId,
-                    reuseVoucherId: item.voucherId,
+                    reuseVoucherId: item.id,
                     venueId: nil,
-                    venueName: nil,
+                    venueName: trimmedVenue.isEmpty ? nil : trimmedVenue,
                     orderNo: nil,
                     orderStartAt: nil,
                     orderEndAt: nil,

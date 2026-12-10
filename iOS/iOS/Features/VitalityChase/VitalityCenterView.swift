@@ -232,7 +232,11 @@ struct VitalityCenterView: View {
                                 .foregroundStyle(palette.textSecondary)
                         }
                         Spacer()
-                        Button(status.currentVitality >= status.maxVitality ? "已满" : "立即使用") {
+                        let cardAction = VitalityChaseRules.reviveCardActionState(
+                            currentVitality: status.currentVitality,
+                            maxVitality: status.maxVitality
+                        )
+                        Button(cardAction.title) {
                             Task { await model.useReviveCard(card) }
                         }
                         .font(.system(size: 12, weight: .bold))
@@ -240,8 +244,8 @@ struct VitalityCenterView: View {
                         .padding(.horizontal, 12)
                         .padding(.vertical, 7)
                         .background(AppTheme.primary, in: Capsule())
-                        .disabled(status.currentVitality >= status.maxVitality || model.isActing)
-                        .opacity(status.currentVitality >= status.maxVitality ? 0.45 : 1)
+                        .disabled(cardAction.disabled || model.isActing)
+                        .opacity(cardAction.disabled ? 0.45 : 1)
                     }
                     .padding(12)
                     .background(palette.subtle, in: RoundedRectangle(cornerRadius: 12))

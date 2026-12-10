@@ -33,6 +33,27 @@ final class VitalityChaseModelsTests: XCTestCase {
         XCTAssertEqual(overview.vitality?.currentVitality, 2)
         XCTAssertEqual(overview.chasePoints?.availablePoints, 320)
         XCTAssertEqual(overview.chasePoints?.pendingPoints, 45)
+
+        let reusableJSON = """
+        {
+          "success": true,
+          "list": [
+            {
+              "id": 18,
+              "biz_date": "2026-12-10",
+              "venue_id": 10,
+              "venue_name": "星牌球房",
+              "order_no": "ORD-18",
+              "image_urls": ["https://cdn.zhuifen.cn/v18.jpg"],
+              "status": "pending",
+              "created_at": "2026-12-10T10:00:00+08:00"
+            }
+          ]
+        }
+        """.data(using: .utf8)!
+        let reusable = try decoder.decode(ReusableVouchersResponse.self, from: reusableJSON)
+        XCTAssertEqual(reusable.list.first?.id, 18)
+        XCTAssertEqual(reusable.list.first?.venueName, "星牌球房")
     }
 
     func testVitalityAndChaseModelsFetchAndIsolateByAccount() async throws {

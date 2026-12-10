@@ -313,7 +313,7 @@ private struct MatchResultContent: View {
                                 .foregroundStyle(palette.textPrimary)
                         }
                     }
-                    if cp.status == "pending_voucher" {
+                    if VitalityChaseRules.canUploadVoucher(status: cp.status, deadlineISO: cp.uploadDeadlineAt) {
                         let countdown = VitalityChaseRules.formatVoucherCountdown(deadlineISO: cp.uploadDeadlineAt)
                         if !countdown.isEmpty {
                             HStack {
@@ -335,7 +335,7 @@ private struct MatchResultContent: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .background(AppTheme.warning.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
                     }
-                    if cp.status == "pending_voucher" || cp.status == "rejected" {
+                    if VitalityChaseRules.canUploadVoucher(status: cp.status, deadlineISO: cp.uploadDeadlineAt) {
                         Button(action: onUploadVoucher) {
                             Text(cp.status == "rejected" ? "重新提交开台凭证" : "上传开台凭证激活追分值")
                         }

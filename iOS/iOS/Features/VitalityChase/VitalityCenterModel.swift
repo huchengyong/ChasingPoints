@@ -123,6 +123,10 @@ final class VitalityCenterModel: ObservableObject {
 
     func useReviveCard(_ card: ReviveCardItem) async {
         guard !isActing, let identity = session.identity else { return }
+        if (status?.currentVitality ?? 0) > 0 {
+            toastMessage = "当前活力值未耗尽，无需使用复活卡"
+            return
+        }
         isActing = true
         defer { isActing = false }
         do {

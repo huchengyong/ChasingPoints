@@ -63,7 +63,8 @@ enum VitalityChaseRules {
         "season_rank": "赛季名次奖励",
         "redeem_member": "兑换会员天数",
         "admin_adjust": "平台手工调整",
-        "match_void_clawback": "无效对局扣回"
+        "match_void_clawback": "无效对局扣回",
+        "voucher_resubmit": "重新提交开台凭证"
     ]
 
     static let vitalityBizTypeText: [String: String] = [
@@ -150,6 +151,23 @@ enum VitalityChaseRules {
         let hours = totalMinutes / 60
         let minutes = totalMinutes % 60
         return "剩余 \(String(hours)) 小时 \(String(minutes)) 分钟"
+    }
+
+    static func canUploadVoucher(status: String?, deadlineISO: String?, now: Date = Date()) -> Bool {
+        guard status == "pending_voucher" || status == "rejected" else { return false }
+        guard let deadlineISO, !deadlineISO.isEmpty else { return true }
+        guard let deadline = parseISO(deadlineISO) else { return true }
+        return deadline > now
+    }
+
+    static func reviveCardActionState(currentVitality: Int, maxVitality: Int) -> (title: String, disabled: Bool) {
+        if currentVitality >= maxVitality {
+            return ("已满", true)
+        }
+        if currentVitality > 0 {
+            return ("未耗尽", true)
+        }
+        return ("立即使用", false)
     }
 
     static func formatChaseGapHint(enabled: Bool?, chaseLine: Int?, chaseGap: Int?) -> String {

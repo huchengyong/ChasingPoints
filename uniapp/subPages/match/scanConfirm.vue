@@ -254,8 +254,8 @@ const handleStartOutcome = (outcome) => {
 		uni.showModal({
 			title: prompt?.title || '活力值不足',
 			content: prompt?.message || outcome.message,
-			confirmText: prompt?.confirmText || '前往活力中心',
-			cancelText: prompt?.cancelText || '改打练习赛',
+			confirmText: prompt?.confirmText || '活力中心',
+			cancelText: prompt?.cancelText || '打练习赛',
 			success: ({ confirm }) => {
 				if (confirm) {
 					uni.navigateTo({ url: '/subPages/user/vitalityCenter' })
