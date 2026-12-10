@@ -17,11 +17,19 @@ struct FriendRequestsView: View {
     }
 
     private var palette: AppPalette { AppTheme.palette(for: colorScheme) }
+    private var isDark: Bool { colorScheme == .dark }
+    private var cardBorderColor: Color {
+        isDark ? Color(hex: 0xF0C542, opacity: 0.10) : Color(hex: 0xECE5D5)
+    }
 
     var body: some View {
         Group {
             if session.identity == nil {
-                StateMessageView(icon: "lock.fill", title: "登录后查看好友申请", actionTitle: "去登录") {
+                StateMessageView(
+                    icon: "lock.fill",
+                    title: "登录后查看好友申请",
+                    actionTitle: "去登录"
+                ) {
                     navigator.openLogin()
                 }
             } else {
@@ -31,6 +39,7 @@ struct FriendRequestsView: View {
         .background(palette.page.ignoresSafeArea())
         .navigationTitle("好友申请")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .tabBar)
         .task { await model.onAppear() }
         .onChange(of: session.identity) { _, _ in
             Task { await model.identityChanged() }
@@ -158,7 +167,7 @@ struct FriendRequestsView: View {
         .padding(.vertical, 12)
         .background(palette.card, in: RoundedRectangle(cornerRadius: 14))
         .overlay {
-            RoundedRectangle(cornerRadius: 14).stroke(palette.brandTint, lineWidth: 1)
+            RoundedRectangle(cornerRadius: 14).stroke(cardBorderColor, lineWidth: 1)
         }
     }
 
@@ -226,16 +235,52 @@ struct FriendRequestsView: View {
     }
 
     private var emptyState: some View {
-        VStack(spacing: 10) {
-            Text("📬")
-                .font(.system(size: 40))
-                .accessibilityHidden(true)
-            Text("暂无好友请求")
-                .font(.system(size: 14))
+        let outerRing = isDark ? Color(hex: 0xF0C542, opacity: 0.06) : Color(hex: 0xE0AE12, opacity: 0.08)
+        let innerRing = isDark ? Color(hex: 0xF0C542, opacity: 0.13) : Color(hex: 0xE0AE12, opacity: 0.14)
+        let ringBorder = isDark ? Color(hex: 0xF0C542, opacity: 0.20) : Color(hex: 0xE0AE12, opacity: 0.22)
+
+        return VStack(spacing: 0) {
+            ZStack {
+                Circle()
+                    .fill(outerRing)
+                    .frame(width: 88, height: 88)
+                Circle()
+                    .fill(innerRing)
+                    .frame(width: 60, height: 60)
+                    .overlay(Circle().stroke(ringBorder, lineWidth: 1))
+                Image(systemName: "envelope.badge")
+                    .font(.system(size: 25, weight: .medium))
+                    .foregroundStyle(palette.brandStrong)
+            }
+            .accessibilityHidden(true)
+
+            Text("暂无好友申请")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(palette.textPrimary)
+                .padding(.top, 16)
+
+            Text("新收到的球友申请会第一时间显示在这里")
+                .font(.system(size: 12))
                 .foregroundStyle(palette.textMuted)
+                .multilineTextAlignment(.center)
+                .padding(.top, 6)
+
+            Button {
+                navigator.open(.addFriend)
+            } label: {
+                Text("去添加球友")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(palette.brandStrong)
+                    .padding(.horizontal, 18)
+                    .frame(height: 34)
+                    .background(palette.brandTint, in: Capsule())
+                    .overlay(Capsule().stroke(ringBorder, lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+            .padding(.top, 18)
         }
         .frame(maxWidth: .infinity)
-        .padding(.top, 140)
+        .padding(.top, 100)
     }
 
     private func refreshBanner(_ message: String) -> some View {

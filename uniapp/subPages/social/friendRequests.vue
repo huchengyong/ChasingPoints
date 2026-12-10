@@ -68,8 +68,14 @@
 
 		<!-- 空状态 -->
 		<view v-else-if="requestState.status === ASYNC_PAGE_STATUS.EMPTY" class="empty-state">
-			<text class="empty-icon">📬</text>
-			<text class="empty-text">暂无好友请求</text>
+			<view class="empty-badge-outer">
+				<view class="empty-badge-inner">
+					<uni-icons type="email" size="30" :color="accentIconColor"></uni-icons>
+				</view>
+			</view>
+			<text class="empty-text">暂无好友申请</text>
+			<text class="empty-hint">新收到的球友申请会第一时间显示在这里</text>
+			<button class="empty-cta" @tap="goToAddFriend">去添加球友</button>
 		</view>
 	</view>
 </template>
@@ -80,7 +86,7 @@ import { onLoad, onShow, onPullDownRefresh } from '@dcloudio/uni-app'
 import { getFriendRequests, acceptFriendRequest, rejectFriendRequest, blacklistFriend } from '@/api/friend.js'
 import { useFriendRequestStore } from '@/store/friendRequest.js'
 import { useUserStore } from '@/store/user.js'
-import { formatRelativeTime } from '@/utils/format.js'
+import { formatRelativeTime, parseDateTime } from '@/utils/format.js'
 import { resolveFriendRequestUserId } from '@/utils/friend-entry.js'
 import { usePageTheme } from '@/utils/page-theme.js'
 import { resolveAvatarUrl } from '@/utils/user-profile.js'
@@ -96,6 +102,7 @@ import {
 import { createRequestError } from '@/utils/request-errors.js'
 
 const { isDarkMode } = usePageTheme()
+const accentIconColor = computed(() => (isDarkMode.value ? '#F0C542' : '#C69200'))
 
 const loading = ref(true)
 const requestList = ref([])
@@ -136,9 +143,13 @@ const currentIdentityKey = () => {
 
 const formatRequestTime = (dateTime) => {
 	if (!dateTime) return ''
-	const parsed = new Date(dateTime)
-	if (Number.isNaN(parsed.getTime())) return String(dateTime)
+	const parsed = parseDateTime(dateTime)
+	if (!(parsed instanceof Date) || Number.isNaN(parsed.getTime())) return String(dateTime)
 	return formatRelativeTime(parsed)
+}
+
+const goToAddFriend = () => {
+	uni.navigateTo({ url: '/subPages/social/addFriend' })
 }
 
 const loadData = async (isRefresh = false) => {
@@ -470,11 +481,11 @@ onPullDownRefresh(() => {
 			.action-reject {
 				background: #FAF8F2;
 				color: #6E6242;
-				border: 1rpx solid rgba(148, 163, 184, 0.24);
+				border: 1rpx solid #E9E2CF;
 			}
 
 			.action-accept {
-				background: linear-gradient(135deg, #E0AE12 0%, #F59E0B 100%);
+				background: linear-gradient(135deg, #D9A617 0%, #BB8400 100%);
 				color: #ffffff;
 				box-shadow: 0 10rpx 24rpx rgba(224, 174, 18, 0.24);
 			}
@@ -493,7 +504,7 @@ onPullDownRefresh(() => {
 				font-weight: 500;
 
 				&.accepted {
-					color: #0f766e;
+					color: #18B05B;
 				}
 
 				&.rejected {
@@ -518,15 +529,61 @@ onPullDownRefresh(() => {
 	display: flex;
 	flex-direction: column;
 	align-items: center;
-	padding-top: 240rpx;
+	padding: 180rpx 48rpx 48rpx;
+	text-align: center;
 
-	.empty-icon {
-		font-size: 80rpx;
-		margin-bottom: 24rpx;
+	.empty-badge-outer {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 168rpx;
+		height: 168rpx;
+		margin-bottom: 32rpx;
+		border-radius: 50%;
+		background: rgba(224, 174, 18, 0.08);
 	}
+
+	.empty-badge-inner {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 116rpx;
+		height: 116rpx;
+		border-radius: 50%;
+		box-sizing: border-box;
+		border: 1rpx solid rgba(224, 174, 18, 0.22);
+		background: rgba(224, 174, 18, 0.14);
+	}
+
 	.empty-text {
-		font-size: 28rpx;
+		font-size: 30rpx;
+		font-weight: 600;
+		color: #231C0B;
+	}
+
+	.empty-hint {
+		margin-top: 10rpx;
+		font-size: 24rpx;
+		line-height: 1.6;
 		color: #9A8C67;
+	}
+
+	.empty-cta {
+		height: 68rpx;
+		line-height: 68rpx;
+		margin: 36rpx 0 0;
+		padding: 0 36rpx;
+		border-radius: 999rpx;
+		box-sizing: border-box;
+		border: 1rpx solid rgba(224, 174, 18, 0.24);
+		background: rgba(224, 174, 18, 0.14);
+		color: #C69200;
+		font-size: 26rpx;
+		font-weight: 600;
+
+		&::after {
+			display: none;
+		}
 	}
 }
 
@@ -571,14 +628,18 @@ onPullDownRefresh(() => {
 
 	.request-list .request-item {
 		background: #1e180d;
-		border-color: #3a2e16;
+		border-color: rgba(240, 197, 66, 0.12);
 		box-shadow: none;
 
 		.request-avatar,
 		.request-actions .action-reject,
 		.request-status .status-text.rejected {
 			background: #2a2110;
-			border-color: #3a2e16;
+			border-color: rgba(240, 197, 66, 0.14);
+		}
+
+		.request-status .status-text.accepted {
+			color: #22C55E;
 		}
 
 		.request-name {
@@ -597,9 +658,33 @@ onPullDownRefresh(() => {
 		}
 	}
 
+	.empty-state {
+		.empty-badge-outer {
+			background: rgba(240, 197, 66, 0.06);
+		}
+
+		.empty-badge-inner {
+			background: rgba(240, 197, 66, 0.13);
+			border-color: rgba(240, 197, 66, 0.20);
+		}
+
+		.empty-text {
+			color: #FFF7E1;
+		}
+
+		.empty-hint {
+			color: #9F926E;
+		}
+
+		.empty-cta {
+			background: rgba(224, 174, 18, 0.18);
+			border-color: rgba(240, 197, 66, 0.22);
+			color: #F0C542;
+		}
+	}
+
 	.loading-text,
-	.load-more-text,
-	.empty-text {
+	.load-more-text {
 		color: #9f926e;
 	}
 }

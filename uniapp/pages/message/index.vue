@@ -12,25 +12,30 @@
 		<template v-else>
 			<!-- 待处理事项入口：数量取自共享的活动快照 -->
 			<view class="entry-card">
-				<view v-for="entry in entries" :key="entry.key" class="entry-item" @tap="openEntry(entry)">
-					<view class="entry-icon">
-						<uni-icons :type="entry.icon" size="22" :color="accentIconColor"></uni-icons>
+				<template v-for="(entry, index) in entries" :key="entry.key">
+					<view v-if="index > 0" class="entry-divider"></view>
+					<view class="entry-item" @tap="openEntry(entry)">
+						<view class="entry-icon">
+							<uni-icons :type="entry.icon" size="21" :color="accentIconColor"></uni-icons>
+						</view>
+						<view class="entry-copy">
+							<text class="entry-title">{{ entry.title }}</text>
+							<text class="entry-desc" :class="{ 'is-highlight': Boolean(entry.countText) }">{{ entry.desc }}</text>
+						</view>
+						<view v-if="entry.countText" class="entry-count">
+							<text>{{ entry.countText }}</text>
+						</view>
+						<uni-icons type="right" size="15" :color="mutedIconColor"></uni-icons>
 					</view>
-					<view class="entry-copy">
-						<text class="entry-title">{{ entry.title }}</text>
-						<text class="entry-desc">{{ entry.desc }}</text>
-					</view>
-					<view v-if="entry.countText" class="entry-count">
-						<text>{{ entry.countText }}</text>
-					</view>
-					<uni-icons type="right" size="16" :color="mutedIconColor"></uni-icons>
-				</view>
+				</template>
 			</view>
 
 			<!-- 顶部操作栏 -->
 			<view class="top-bar">
-				<text class="page-subtitle">全部消息</text>
-				<text class="read-all-btn" @tap="handleReadAll">全部已读</text>
+				<text class="page-subtitle">全部消息{{ unreadSummaryText }}</text>
+				<text class="read-all-btn" :class="{ 'is-muted': unreadInListCount === 0 }" @tap="handleReadAll">
+					{{ unreadInListCount > 0 ? '全部已读' : '已全部已读' }}
+				</text>
 			</view>
 
 			<!-- 通知列表 -->
@@ -39,27 +44,42 @@
 					<text>{{ notificationRefreshError.description }}</text>
 					<text class="refresh-error-action" @tap="retryNotifications">重试</text>
 				</view>
-				<view
-					v-for="item in notificationList"
-					:key="item.id"
-					class="notification-item"
-					:class="{ unread: !item.is_read }"
-					@tap="handleTapNotification(item)"
-				>
-					<view class="item-icon" :class="getTypeClass(item.type)">
-						<text class="icon-text">{{ getTypeIcon(item.type) }}</text>
-					</view>
-					<view class="item-content">
-						<view class="item-header">
-							<text class="item-title">{{ item.title }}</text>
-							<view v-if="!item.is_read" class="unread-dot"></view>
+				<view class="notification-group">
+					<template v-for="(item, index) in notificationList" :key="item.id">
+						<view v-if="index > 0" class="notification-divider"></view>
+						<view class="notification-swipe-item">
+							<view class="swipe-actions" :class="{ 'is-active': isSwipeItemActive(item) }">
+								<view class="swipe-action-btn item-delete" @tap.stop="handleDelete(item.id)">
+									<uni-icons type="trash" size="17" color="#FFFFFF"></uni-icons>
+									<text>删除</text>
+								</view>
+							</view>
+							<view
+								class="notification-item"
+								:class="{ unread: !item.is_read, 'is-read': Boolean(item.is_read) }"
+								:style="getNotificationItemStyle(item)"
+								@tap="handleNotificationRowTap(item)"
+								@touchstart="handleItemTouchStart(item, $event)"
+								@touchmove="handleItemTouchMove(item, $event)"
+								@touchend="handleItemTouchEnd(item)"
+								@touchcancel="handleItemTouchEnd(item)"
+							>
+								<view class="item-icon" :class="getTypeToneClass(item.type)">
+									<uni-icons :type="getTypeIconName(item.type)" size="19" :color="getTypeIconColor(item.type)"></uni-icons>
+								</view>
+								<view class="item-content">
+									<view class="item-header">
+										<view class="item-title-row">
+											<text class="item-title">{{ item.title }}</text>
+											<view v-if="!item.is_read" class="unread-dot"></view>
+										</view>
+										<text class="item-time">{{ formatTime(item.created_at) }}</text>
+									</view>
+									<text class="item-body">{{ item.content }}</text>
+								</view>
+							</view>
 						</view>
-						<text class="item-body">{{ item.content }}</text>
-						<text class="item-time">{{ item.created_at }}</text>
-					</view>
-					<view class="item-delete" @tap.stop="handleDelete(item.id)">
-						<uni-icons type="trash" size="18" color="#9A8C67"></uni-icons>
-					</view>
+					</template>
 				</view>
 			</view>
 
@@ -72,9 +92,13 @@
 
 			<!-- 空状态 -->
 			<view v-else-if="notificationState.status === ASYNC_PAGE_STATUS.EMPTY" class="empty-state">
-				<text class="empty-icon">🔔</text>
-				<text class="empty-text">暂无消息</text>
-				<text class="empty-hint">有新消息时会在这里通知你</text>
+				<view class="empty-badge-outer">
+					<view class="empty-badge-inner">
+						<uni-icons type="notification" size="30" :color="accentIconColor"></uni-icons>
+					</view>
+				</view>
+				<text class="empty-text">暂无消息通知</text>
+				<text class="empty-hint">对局战报、约球提醒与赛事通知都会汇聚在这里</text>
 			</view>
 
 			<!-- 加载中 -->
@@ -105,8 +129,11 @@ import { useMessageCounts } from '@/utils/use-message-counts.js'
 import {
 	NOTIFICATION_REFRESH_DEBOUNCE_MS,
 	buildMessageEntries,
+	formatNotificationTime,
+	resolveNotificationIcon,
 	resolveNotificationReload
 } from '@/utils/message-center.js'
+import { clampFriendSwipeOffset, resolveFriendSwipeEndOffset } from '@/utils/friend-swipe.js'
 import {
 	ASYNC_PAGE_STATUS,
 	beginAsyncPageLoad,
@@ -169,22 +196,145 @@ const currentIdentityKey = () => {
 	return `${identity.userId}:${identity.authGeneration}`
 }
 
-const getTypeIcon = (type) => {
-	const map = {
-		challenge: '🎯',
-		tournament: '🏆',
-		friend_request: '👥',
-		follow: '⭐',
-		match_result: '🏁',
-		rank_change: '📊',
-		season_rollover: '🔄',
-		system: '📢'
-	}
-	return map[type] || '🔔'
+const unreadInListCount = computed(() => notificationList.value.filter((item) => !item.is_read).length)
+const unreadSummaryText = computed(() => (unreadInListCount.value > 0 ? ` · ${unreadInListCount.value} 条未读` : ''))
+
+const formatTime = (createdAt) => formatNotificationTime(createdAt)
+
+const getTypeMeta = (type) => resolveNotificationIcon(type)
+const getTypeIconName = (type) => getTypeMeta(type).icon
+const getTypeToneClass = (type) => `tone-${getTypeMeta(type).tone}`
+const getTypeIconColor = (type) => {
+	const tone = getTypeMeta(type).tone
+	if (tone === 'info') return isDarkMode.value ? '#60A5FA' : '#2563EB'
+	if (tone === 'success') return isDarkMode.value ? '#22C55E' : '#18B05B'
+	if (tone === 'neutral') return mutedIconColor.value
+	return accentIconColor.value
 }
 
-const getTypeClass = (type) => {
-	return 'type-' + (type || 'system')
+// ========== 左滑删除手势 ==========
+const NOTIFICATION_ACTION_WIDTH_RPX = 148
+const createEmptyTouchState = () => ({
+	id: 0,
+	startX: 0,
+	startY: 0,
+	startOffset: 0,
+	direction: ''
+})
+const actionWidth = computed(() => (
+	typeof uni !== 'undefined' && typeof uni.upx2px === 'function'
+		? uni.upx2px(NOTIFICATION_ACTION_WIDTH_RPX)
+		: 74
+))
+const openSwipeId = ref(0)
+const swipeOffsets = ref({})
+const touchState = ref(createEmptyTouchState())
+
+const resetSwipeState = () => {
+	swipeOffsets.value = {}
+	openSwipeId.value = 0
+	touchState.value = createEmptyTouchState()
+}
+
+const getTouchClient = (event) => {
+	const touch = event?.touches?.[0] || event?.changedTouches?.[0]
+	return {
+		x: touch?.clientX ?? touch?.pageX ?? touch?.x ?? 0,
+		y: touch?.clientY ?? touch?.pageY ?? touch?.y ?? 0
+	}
+}
+
+const getNotificationOffset = (id) => swipeOffsets.value[id] || 0
+const isSwipeItemActive = (item) => getNotificationOffset(item.id) < 0
+const setNotificationOffset = (id, offset) => {
+	swipeOffsets.value = {
+		...swipeOffsets.value,
+		[id]: offset
+	}
+}
+
+const closeSwipeItem = (id) => {
+	if (!id) return
+	setNotificationOffset(id, 0)
+	if (openSwipeId.value === id) {
+		openSwipeId.value = 0
+	}
+}
+
+const closeOtherSwipeItems = (activeId = 0) => {
+	const nextOffsets = {}
+	Object.keys(swipeOffsets.value).forEach((key) => {
+		const currentId = Number(key)
+		nextOffsets[currentId] = currentId === activeId ? swipeOffsets.value[currentId] || 0 : 0
+	})
+	swipeOffsets.value = nextOffsets
+	if (openSwipeId.value && openSwipeId.value !== activeId) {
+		openSwipeId.value = 0
+	}
+}
+
+const getNotificationItemStyle = (item) => ({
+	transform: `translate3d(${getNotificationOffset(item.id)}px, 0, 0)`
+})
+
+const handleItemTouchStart = (item, event) => {
+	if (!item?.id) return
+	closeOtherSwipeItems(item.id)
+	const point = getTouchClient(event)
+	touchState.value = {
+		id: item.id,
+		startX: point.x,
+		startY: point.y,
+		startOffset: getNotificationOffset(item.id),
+		direction: ''
+	}
+}
+
+const handleItemTouchMove = (item, event) => {
+	const current = touchState.value
+	if (!item?.id || current.id !== item.id) return
+	const point = getTouchClient(event)
+	const deltaX = point.x - current.startX
+	const deltaY = point.y - current.startY
+	const absX = Math.abs(deltaX)
+	const absY = Math.abs(deltaY)
+
+	if (!current.direction) {
+		if (absY > absX && absY > 8) {
+			touchState.value = { ...current, direction: 'vertical' }
+			return
+		}
+		if (absX > 8) {
+			touchState.value = { ...current, direction: 'horizontal' }
+		}
+	}
+
+	if (touchState.value.direction !== 'horizontal') return
+	const nextOffset = clampFriendSwipeOffset(current.startOffset + deltaX, actionWidth.value)
+	setNotificationOffset(item.id, nextOffset)
+}
+
+const handleItemTouchEnd = (item) => {
+	const current = touchState.value
+	if (!item?.id || current.id !== item.id) return
+	if (current.direction === 'horizontal') {
+		const nextOffset = resolveFriendSwipeEndOffset(getNotificationOffset(item.id), actionWidth.value)
+		setNotificationOffset(item.id, nextOffset)
+		openSwipeId.value = nextOffset < 0 ? item.id : 0
+	}
+	touchState.value = createEmptyTouchState()
+}
+
+const handleNotificationRowTap = (item) => {
+	if (openSwipeId.value && openSwipeId.value !== item.id) {
+		closeSwipeItem(openSwipeId.value)
+		return
+	}
+	if (getNotificationOffset(item.id) < 0) {
+		closeSwipeItem(item.id)
+		return
+	}
+	handleTapNotification(item)
 }
 
 const parseNotificationData = (data) => {
@@ -279,6 +429,7 @@ const handleDelete = async (id) => {
 			}
 			notificationList.value.splice(idx, 1)
 		}
+		closeSwipeItem(id)
 		uni.showToast({ title: '已删除', icon: 'success' })
 	} catch (e) {
 		console.error('删除通知失败:', e)
@@ -323,6 +474,7 @@ const loadNotifications = async (isRefresh = false) => {
 
 		if (isRefresh) {
 			notificationList.value = list
+			resetSwipeState()
 			// 以首屏请求开始时的失效版本为准：加载期间到达的新通知会让下一次显示再刷新
 			loadedScopeVersion.value = requestScopeVersion
 		} else {
@@ -367,6 +519,7 @@ const handleNotificationErrorAction = () => {
 const resetList = () => {
 	latestRequestId.value += 1
 	notificationList.value = []
+	resetSwipeState()
 	page.value = 1
 	hasMore.value = true
 	loading.value = false

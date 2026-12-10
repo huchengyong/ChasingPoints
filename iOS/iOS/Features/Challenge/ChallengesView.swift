@@ -23,6 +23,19 @@ struct ChallengesView: View {
     }
 
     private var palette: AppPalette { AppTheme.palette(for: colorScheme) }
+    private var isDark: Bool { colorScheme == .dark }
+    private var tipBgColor: Color {
+        isDark ? Color(hex: 0xE0AE12, opacity: 0.08) : Color(hex: 0xFCF8EA)
+    }
+    private var tipBorderColor: Color {
+        isDark ? Color(hex: 0xF0C542, opacity: 0.16) : Color(hex: 0xE0AE12, opacity: 0.24)
+    }
+    private var trackBgColor: Color {
+        isDark ? Color(hex: 0x1A150B) : Color(hex: 0xEFEAE0)
+    }
+    private var trackBorderColor: Color {
+        isDark ? Color(hex: 0xFFF7E1, opacity: 0.06) : Color(hex: 0xE9E2CF, opacity: 0.72)
+    }
 
     var body: some View {
         Group {
@@ -41,6 +54,7 @@ struct ChallengesView: View {
         .background(palette.page.ignoresSafeArea())
         .navigationTitle("约球")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .tabBar)
         .task { await model.onAppear() }
         .onChange(of: session.identity) { _, _ in
             Task { await model.onAppear() }
@@ -83,29 +97,35 @@ struct ChallengesView: View {
     }
     private var tip: some View {
         HStack(alignment: .top, spacing: 8) {
-            Image(systemName: "info.circle.fill")
-                .font(.system(size: 14))
-                .foregroundStyle(AppTheme.primary)
-            Text("约好后双方各点一次进入即正式开局；未打成的约球不会产生比赛。")
+            Image(systemName: "info.circle")
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(palette.brandStrong)
+            Text("双方各点一次「进入」即正式开局，未达成的约球不产生比赛。")
                 .font(.system(size: 12))
                 .foregroundStyle(palette.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }
         .padding(12)
-        .background(palette.brandTint, in: RoundedRectangle(cornerRadius: 12))
+        .background(tipBgColor, in: RoundedRectangle(cornerRadius: 12))
+        .overlay {
+            RoundedRectangle(cornerRadius: 12).stroke(tipBorderColor, lineWidth: 1)
+        }
     }
 
     private var tabBar: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 4) {
             tabButton("收到", tab: .received) {
                 badge(model.receivedCount)
             }
             tabButton("发出", tab: .sent)
             tabButton("约球记录", tab: .history)
         }
-        .padding(5)
-        .background(palette.card, in: RoundedRectangle(cornerRadius: 14))
+        .padding(4)
+        .background(trackBgColor, in: RoundedRectangle(cornerRadius: 12))
+        .overlay {
+            RoundedRectangle(cornerRadius: 12).stroke(trackBorderColor, lineWidth: 1)
+        }
     }
 
     private func tabButton<Accessory: View>(
@@ -113,21 +133,36 @@ struct ChallengesView: View {
         tab: ChallengeTab,
         @ViewBuilder accessory: () -> Accessory = { EmptyView() }
     ) -> some View {
-        Button {
+        let isActive = model.tab == tab
+        let activeBg = isDark ? Color(hex: 0x2B2314) : Color.white
+        let activeBorder = isDark ? Color(hex: 0xF0C542, opacity: 0.22) : Color(hex: 0xE9E2CF, opacity: 0.85)
+        let activeText = isDark ? palette.brandStrong : palette.textPrimary
+
+        return Button {
             Task { await model.switchTab(tab) }
         } label: {
             HStack(spacing: 4) {
                 Text(title)
-                    .font(.system(size: 13, weight: model.tab == tab ? .semibold : .regular))
-                    .foregroundStyle(model.tab == tab ? palette.brandStrong : palette.textMuted)
+                    .font(.system(size: 13, weight: isActive ? .semibold : .medium))
+                    .foregroundStyle(isActive ? activeText : palette.textMuted)
                 accessory()
             }
             .frame(maxWidth: .infinity)
-            .frame(height: 36)
-            .background(
-                model.tab == tab ? palette.brandTint : Color.clear,
-                in: RoundedRectangle(cornerRadius: 10)
-            )
+            .frame(height: 34)
+            .background {
+                if isActive {
+                    RoundedRectangle(cornerRadius: 9)
+                        .fill(activeBg)
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 9).stroke(activeBorder, lineWidth: 1)
+                        }
+                        .shadow(
+                            color: isDark ? Color.black.opacity(0.32) : Color(hex: 0x231C0B, opacity: 0.07),
+                            radius: isDark ? 6 : 4,
+                            y: 2
+                        )
+                }
+            }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -178,16 +213,7 @@ struct ChallengesView: View {
             .frame(maxWidth: .infinity)
             .padding(.top, 90)
         case .empty:
-            VStack(spacing: 10) {
-                Text("🎱")
-                    .font(.system(size: 34))
-                    .accessibilityHidden(true)
-                Text(model.emptyText)
-                    .font(.system(size: 13))
-                    .foregroundStyle(palette.textMuted)
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.top, 90)
+            emptyStateView
         case .loaded:
             LazyVStack(spacing: 12) {
                 ForEach(model.items) { item in
@@ -198,6 +224,58 @@ struct ChallengesView: View {
                 }
             }
         }
+    }
+
+    private var emptyStateView: some View {
+        let slotBorder = isDark ? Color(hex: 0xF0C542, opacity: 0.22) : Color(hex: 0xE0AE12, opacity: 0.24)
+        return VStack(spacing: 0) {
+            HStack(spacing: 12) {
+                Text("我")
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundStyle(palette.brandStrong)
+                    .frame(width: 52, height: 52)
+                    .background(palette.brandTint, in: Circle())
+                    .overlay(Circle().stroke(slotBorder, lineWidth: 1))
+
+                Text("VS")
+                    .font(.system(size: 13, weight: .heavy))
+                    .tracking(1)
+                    .foregroundStyle(palette.brandStrong)
+
+                Text("?")
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(palette.textMuted)
+                    .frame(width: 52, height: 52)
+                    .overlay(
+                        Circle().stroke(palette.textMuted, style: StrokeStyle(lineWidth: 1.5, dash: [4, 4]))
+                    )
+                    .opacity(0.7)
+            }
+            .accessibilityHidden(true)
+
+            Text(model.emptyText)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(palette.textPrimary)
+                .padding(.top, 20)
+
+            Text(ChallengeRules.emptyDetail(tab: model.tab))
+                .font(.system(size: 12))
+                .foregroundStyle(palette.textMuted)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 240)
+                .padding(.top, 6)
+
+            if model.tab != .history {
+                Button("发起约球") {
+                    navigator.open(.challengeCompose(target: nil))
+                }
+                .buttonStyle(.appPill)
+                .padding(.top, 20)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, 48)
+        .padding(.bottom, 24)
     }
 
     private func card(_ item: ChallengeInfo) -> some View {

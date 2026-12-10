@@ -28,6 +28,7 @@ const honorWallStyle = readFileSync(new URL('../subPages/achievement/index.scss'
 const userTabSource = readFileSync(new URL('../pages/user/index.vue', import.meta.url), 'utf8')
 const friendHomepageSource = readFileSync(new URL('../subPages/social/friendHomepage.vue', import.meta.url), 'utf8')
 const notificationSource = readFileSync(new URL('../pages/message/index.vue', import.meta.url), 'utf8')
+const messageCenterSource = readFileSync(new URL('../utils/message-center.js', import.meta.url), 'utf8')
 const achievementApiSource = readFileSync(new URL('../api/achievement.js', import.meta.url), 'utf8')
 const pagesJsonSource = readFileSync(new URL('../pages.json', import.meta.url), 'utf8')
 
@@ -366,7 +367,7 @@ test('user and friend entries carry honor wall ownership and game type context',
 })
 
 test('notification mapping recognizes season rollover and honors its url payload', () => {
-  assert.match(notificationSource, /season_rollover:\s*'🔄'/)
+  assert.match(messageCenterSource, /season_rollover:\s*\{\s*icon:\s*'refreshempty',\s*tone:\s*'success'\s*\}/)
   assert.match(notificationSource, /data\.target \|\| data\.url/)
   assert.match(userTabSource, /presentLatestSeasonRollover/)
 })

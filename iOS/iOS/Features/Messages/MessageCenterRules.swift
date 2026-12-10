@@ -22,6 +22,28 @@ enum MessageCenterRules {
         return count > 99 ? "99+" : String(count)
     }
 
+    /// 通知列表友好时间戳：当天显示 HH:mm，昨天显示「昨天 HH:mm」，同年更早显示 MM-DD，跨年显示 YYYY-MM-DD。
+    static func formatNotificationTime(_ createdAt: String, now: Date = Date()) -> String {
+        guard !createdAt.isEmpty else { return "" }
+        guard let date = AppFormat.parseDateTime(createdAt) else { return createdAt }
+        let cal = AppFormat.beijingCalendar
+        let parts = cal.dateComponents([.year, .month, .day, .hour, .minute], from: date)
+        let hhmm = String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0)
+
+        if cal.isDate(date, inSameDayAs: now) {
+            return hhmm
+        }
+        if let yesterday = cal.date(byAdding: .day, value: -1, to: now),
+           cal.isDate(date, inSameDayAs: yesterday) {
+            return "昨天 \(hhmm)"
+        }
+        let nowYear = cal.component(.year, from: now)
+        if (parts.year ?? 0) == nowYear {
+            return String(format: "%02d-%02d", parts.month ?? 0, parts.day ?? 0)
+        }
+        return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
+    }
+
     static func buildMessageEntries(friendRequestCount: Int = 0, challengeCount: Int = 0) -> [MessageEntry] {
         let friends = max(0, friendRequestCount)
         let invites = max(0, challengeCount)

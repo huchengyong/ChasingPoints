@@ -199,6 +199,15 @@ final class ChallengeRulesTests: XCTestCase {
         XCTAssertTrue(ChallengeRules.isTerminal(terminal))
         XCTAssertFalse(ChallengeRules.isTerminal(pending))
     }
+
+    func testEmptyCopyCoversAllChallengeTabs() {
+        XCTAssertEqual(ChallengeRules.emptyText(tab: .received), "还没有人约你")
+        XCTAssertEqual(ChallengeRules.emptyText(tab: .sent), "暂无进行中的约球")
+        XCTAssertEqual(ChallengeRules.emptyText(tab: .history), "暂无约球记录")
+        XCTAssertFalse(ChallengeRules.emptyDetail(tab: .received).isEmpty)
+        XCTAssertFalse(ChallengeRules.emptyDetail(tab: .sent).isEmpty)
+        XCTAssertFalse(ChallengeRules.emptyDetail(tab: .history).isEmpty)
+    }
 }
 
 private extension ChallengeInfo {
