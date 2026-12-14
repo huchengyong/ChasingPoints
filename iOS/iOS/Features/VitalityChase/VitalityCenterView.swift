@@ -135,7 +135,7 @@ struct VitalityCenterView: View {
                     .font(.system(size: 16, weight: .bold))
                     .foregroundStyle(palette.textPrimary)
                 Spacer()
-                Text("可用 \(String(status.availableReviveCards)) 张")
+                Text(channelSummaryText(status))
                     .font(.system(size: 12))
                     .foregroundStyle(palette.textMuted)
             }
@@ -145,22 +145,20 @@ struct VitalityCenterView: View {
                     Text("会员每日领复活卡")
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(palette.textPrimary)
-                    Text(status.isMember ? "当日有效（23:59:59 过期），使用立即回满" : "开通 VIP 每日可领 1 张限时复活卡")
+                    Text(status.isMember ? "当日业务日有效（详见卡券到期时间），使用立即回满" : "开通 VIP 每日可领 1 张限时复活卡")
                         .font(.system(size: 12))
                         .foregroundStyle(palette.textSecondary)
                 }
                 Spacer(minLength: 8)
                 if status.isMember {
-                    Button(status.memberDailyCardClaimed ? "今日已领" : (status.memberDailyCardEnabled ? "立即领取" : "未开启")) {
-                        Task { await model.claimMemberCard() }
-                    }
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(Color(hex: 0x231C0B))
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 7)
-                    .background(AppTheme.primary, in: Capsule())
-                    .disabled(!status.memberDailyCardEnabled || status.memberDailyCardClaimed || model.isActing)
-                    .opacity((!status.memberDailyCardEnabled || status.memberDailyCardClaimed) ? 0.45 : 1)
+                    let memberCardDisabled = !status.memberDailyCardEnabled || status.memberDailyCardClaimed || model.isActing
+                    pillButtonStyle(
+                        Button(status.memberDailyCardClaimed ? "今日已领" : (status.memberDailyCardEnabled ? "立即领取" : "未开启")) {
+                            Task { await model.claimMemberCard() }
+                        }
+                        .disabled(memberCardDisabled),
+                        disabled: memberCardDisabled
+                    )
                 } else {
                     Button("去开通") {
                         navigator.open(.memberCenter)
@@ -185,21 +183,40 @@ struct VitalityCenterView: View {
                         .foregroundStyle(palette.textSecondary)
                 }
                 Spacer(minLength: 8)
-                Button(status.checkinTodayDone ? "今日已签" : "立即签到") {
-                    Task { await model.dailyCheckin() }
-                }
-                .font(.system(size: 12, weight: .bold))
-                .foregroundStyle(Color(hex: 0x231C0B))
-                .padding(.horizontal, 12)
-                .padding(.vertical, 7)
-                .background(AppTheme.primary, in: Capsule())
-                .disabled(status.checkinTodayDone || model.isActing)
-                .opacity(status.checkinTodayDone ? 0.45 : 1)
+                let checkinDisabled = status.checkinTodayDone || model.isActing
+                pillButtonStyle(
+                    Button(status.checkinTodayDone ? "今日已签" : "立即签到") {
+                        Task { await model.dailyCheckin() }
+                    }
+                    .disabled(checkinDisabled),
+                    disabled: checkinDisabled
+                )
             }
             .padding(12)
             .background(palette.subtle, in: RoundedRectangle(cornerRadius: 12))
         }
         .appCard()
+    }
+
+    private func channelSummaryText(_ status: VitalityStatusResponse) -> String {
+        let bagCount = model.availableCards.count
+        if status.isMember && status.memberDailyCardEnabled && !status.memberDailyCardClaimed {
+            return "包内 \(bagCount) 张 · 今日可领 1 张"
+        }
+        return "包内 \(bagCount) 张"
+    }
+
+    private func pillButtonStyle<V: View>(_ button: V, disabled: Bool) -> some View {
+        button
+            .font(.system(size: 12, weight: .bold))
+            .foregroundStyle(disabled ? palette.textMuted : Color(hex: 0x231C0B))
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
+            .background(disabled ? palette.card : AppTheme.primary, in: Capsule())
+            .overlay(
+                Capsule()
+                    .stroke(disabled ? palette.border : Color.clear, lineWidth: 1)
+            )
     }
 
     private func cardsSection(_ status: VitalityStatusResponse) -> some View {
@@ -236,16 +253,14 @@ struct VitalityCenterView: View {
                             currentVitality: status.currentVitality,
                             maxVitality: status.maxVitality
                         )
-                        Button(cardAction.title) {
-                            Task { await model.useReviveCard(card) }
-                        }
-                        .font(.system(size: 12, weight: .bold))
-                        .foregroundStyle(Color(hex: 0x231C0B))
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 7)
-                        .background(AppTheme.primary, in: Capsule())
-                        .disabled(cardAction.disabled || model.isActing)
-                        .opacity(cardAction.disabled ? 0.45 : 1)
+                        let useCardDisabled = cardAction.disabled || model.isActing
+                        pillButtonStyle(
+                            Button(cardAction.title) {
+                                Task { await model.useReviveCard(card) }
+                            }
+                            .disabled(useCardDisabled),
+                            disabled: useCardDisabled
+                        )
                     }
                     .padding(12)
                     .background(palette.subtle, in: RoundedRectangle(cornerRadius: 12))

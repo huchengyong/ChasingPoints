@@ -94,6 +94,7 @@ func ComputeVitalitySnapshot(svcCtx *svc.ServiceContext, userID int64, now time.
 	snap.AvailableCards = cards
 	snap.AvailableReviveCardsCount = len(cards)
 
+	hasUnclaimedMemberCard := false
 	if cfg.MemberDailyCardEnabled && snap.IsMember {
 		memberCard, err := svcCtx.VitalityModel.FindCardBySourceWithTx(nil, userID, model.ReviveCardTypeMemberDaily, today)
 		if err != nil {
@@ -102,10 +103,10 @@ func ComputeVitalitySnapshot(svcCtx *svc.ServiceContext, userID int64, now time.
 		if memberCard != nil {
 			snap.MemberDailyCardClaimed = true
 		} else {
-			snap.AvailableReviveCardsCount++
+			hasUnclaimedMemberCard = true
 		}
 	}
-	snap.HasAvailableReviveCard = snap.AvailableReviveCardsCount > 0
+	snap.HasAvailableReviveCard = snap.AvailableReviveCardsCount > 0 || hasUnclaimedMemberCard
 
 	latestCheckin, err := svcCtx.VitalityModel.FindLatestCheckin(userID)
 	if err != nil {
@@ -166,24 +167,26 @@ func CheckRankedVitalityGateWithTx(tx *gorm.DB, svcCtx *svc.ServiceContext, call
 			return VitalityGateResult{}, cardErr
 		}
 		availCount := len(cards)
+		hasUnclaimedMemberCard := false
 		if cfg.MemberDailyCardEnabled && isMember {
 			memberCard, mErr := svcCtx.VitalityModel.FindCardBySourceWithTx(tx, callerID, model.ReviveCardTypeMemberDaily, today)
 			if mErr != nil {
 				return VitalityGateResult{}, mErr
 			}
 			if memberCard == nil {
-				availCount++
+				hasUnclaimedMemberCard = true
 			}
 		}
+		hasCard := availCount > 0 || hasUnclaimedMemberCard
 		msg := "活力值不足，今日无法继续排位，次日 0 点将自动回满"
-		if availCount > 0 {
+		if hasCard {
 			msg = "活力值不足，可使用复活卡恢复满值后继续排位"
 		}
 		return VitalityGateResult{
 			Blocked:              true,
 			BlockReason:          "self_vitality_empty",
 			Message:              msg,
-			HasReviveCard:        availCount > 0,
+			HasReviveCard:        hasCard,
 			AvailableReviveCards: availCount,
 			IsMember:             isMember,
 		}, nil

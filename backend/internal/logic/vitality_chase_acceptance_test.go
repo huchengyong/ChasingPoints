@@ -643,3 +643,38 @@ func TestVitalityChaseVoucherResubmitAndReuseWindow(t *testing.T) {
 		t.Fatalf("expected pending unchanged on refused late resubmit: %d vs %d", accBeforeLate.PendingPoints, accAfterLate.PendingPoints)
 	}
 }
+
+func TestPRDVitalityAvailableCardsCountSeparatesUnclaimedMemberDailyCard(t *testing.T) {
+	svcCtx := newVitalityChaseAcceptanceSvc(t)
+	loc := BizLocation(svcCtx)
+	day1 := time.Date(2026, 12, 6, 12, 0, 0, 0, loc)
+	seedVitalityChaseSeason(t, svcCtx, time.Date(2026, 12, 1, 0, 0, 0, 0, loc), time.Date(2026, 12, 31, 0, 0, 0, 0, loc), 1, "S12")
+	memberExp := day1.AddDate(0, 1, 0)
+	seedAcceptanceUser(t, svcCtx, 401, "未领卡会员", &memberExp)
+	seedAcceptanceUser(t, svcCtx, 402, "对手", nil)
+	seedAcceptanceRanking(t, svcCtx, 401, 3, 1500, 15)
+	seedAcceptanceRanking(t, svcCtx, 402, 3, 1500, 15)
+
+	for i := 1; i <= 3; i++ {
+		runTestRankedMatch(t, svcCtx, int64(9400+i), 401, 402, false, 5, day1.Add(time.Duration(i)*time.Minute))
+	}
+
+	snap, err := ComputeVitalitySnapshot(svcCtx, 401, day1.Add(10*time.Minute))
+	if err != nil {
+		t.Fatalf("ComputeVitalitySnapshot failed: %v", err)
+	}
+	if snap.AvailableReviveCardsCount != len(snap.AvailableCards) || snap.AvailableReviveCardsCount != 0 {
+		t.Fatalf("expected bag card count strictly 0 before claiming member daily card, got count=%d len=%d", snap.AvailableReviveCardsCount, len(snap.AvailableCards))
+	}
+	if snap.MemberDailyCardClaimed || !snap.HasAvailableReviveCard {
+		t.Fatalf("expected unclaimed member daily card still flags HasAvailableReviveCard=true, got claimed=%v hasCard=%v", snap.MemberDailyCardClaimed, snap.HasAvailableReviveCard)
+	}
+
+	_ = svcCtx.DB.Transaction(func(tx *gorm.DB) error {
+		gate, err := CheckRankedVitalityGateWithTx(tx, svcCtx, 401, 402, day1.Add(11*time.Minute))
+		if err != nil || !gate.Blocked || !gate.HasReviveCard || gate.AvailableReviveCards != 0 {
+			t.Fatalf("expected gate blocked with HasReviveCard=true and AvailableReviveCards=0, got %+v err=%v", gate, err)
+		}
+		return nil
+	})
+}

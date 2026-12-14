@@ -225,3 +225,19 @@ export function formatSuspiciousReasons(raw: string): string {
     .filter(Boolean)
     .join('；')
 }
+
+const SHANGHAI_OFFSET_MS = 8 * 60 * 60 * 1000
+
+export function formatShanghaiDate(date: Date = new Date()): string {
+  const shifted = new Date(date.getTime() + SHANGHAI_OFFSET_MS)
+  const y = shifted.getUTCFullYear()
+  const m = String(shifted.getUTCMonth() + 1).padStart(2, '0')
+  const d = String(shifted.getUTCDate()).padStart(2, '0')
+  return `${y}-${m}-${d}`
+}
+
+export function getDefaultDailyReportDateRange(now: Date = new Date(), spanDays = 7): [string, string] {
+  const days = Math.max(1, Math.trunc(spanDays))
+  const start = new Date(now.getTime() - (days - 1) * 86400 * 1000)
+  return [formatShanghaiDate(start), formatShanghaiDate(now)]
+}

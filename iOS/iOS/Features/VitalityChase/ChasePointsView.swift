@@ -250,6 +250,7 @@ struct ChasePointsView: View {
                                 .font(.system(size: 12))
                                 .foregroundStyle(palette.textSecondary)
 
+                            let buttonDisabled = !enabled || model.isRedeeming
                             Button("立即兑换") {
                                 if enabled {
                                     confirmTier = tier
@@ -258,11 +259,14 @@ struct ChasePointsView: View {
                                 }
                             }
                             .font(.system(size: 12, weight: .bold))
-                            .foregroundStyle(Color(hex: 0x231C0B))
+                            .foregroundStyle(buttonDisabled ? palette.textMuted : Color(hex: 0x231C0B))
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 7)
-                            .background(AppTheme.primary, in: Capsule())
-                            .opacity((enabled && !model.isRedeeming) ? 1 : 0.45)
+                            .background(buttonDisabled ? palette.card : AppTheme.primary, in: Capsule())
+                            .overlay(
+                                Capsule()
+                                    .stroke(buttonDisabled ? palette.border : Color.clear, lineWidth: 1)
+                            )
                             .disabled(model.isRedeeming)
                         }
                         .padding(12)

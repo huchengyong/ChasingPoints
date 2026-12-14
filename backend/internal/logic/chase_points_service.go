@@ -548,7 +548,7 @@ func hasOrderTimeMismatch(match *model.Match, completedAt time.Time, orderStart,
 
 func parseFlexibleTime(raw string, loc *time.Location) (time.Time, error) {
 	trimmed := strings.TrimSpace(raw)
-	if t, err := time.Parse(time.RFC3339, trimmed); err == nil {
+	if t, err := ParseInstant(trimmed); err == nil {
 		return t, nil
 	}
 	if t, err := time.ParseInLocation("2006-01-02 15:04:05", trimmed, loc); err == nil {
@@ -777,7 +777,7 @@ func RedeemChasePoints(ctx context.Context, svcCtx *svc.ServiceContext, userID i
 				PointsCost:         existing.PointsCost,
 				MemberDays:         existing.MemberDays,
 				AvailableAfter:     avail,
-				MemberExpiresAfter: FormatUTC8RFC3339(existing.MemberExpiresAfter),
+				MemberExpiresAfter: FormatInstant(existing.MemberExpiresAfter),
 			}
 			return nil
 		}
@@ -836,7 +836,7 @@ func RedeemChasePoints(ctx context.Context, svcCtx *svc.ServiceContext, userID i
 			PointsCost:         targetTier.PointsCost,
 			MemberDays:         targetTier.MemberDays,
 			AvailableAfter:     account.AvailablePoints,
-			MemberExpiresAfter: FormatUTC8RFC3339(afterExp),
+			MemberExpiresAfter: FormatInstant(afterExp),
 		}
 		return nil
 	})
@@ -942,8 +942,12 @@ func AdminVoidMatchChasePoints(ctx context.Context, svcCtx *svc.ServiceContext, 
 		if len(grants) == 0 {
 			return errors.New("未找到该对局的活力/追分记录")
 		}
+		touchedVoucherIDs := make(map[int64]struct{})
 		for i := range grants {
 			g := &grants[i]
+			if g.VoucherId > 0 {
+				touchedVoucherIDs[g.VoucherId] = struct{}{}
+			}
 			if g.Status == model.GrantStatusVoided {
 				continue
 			}
@@ -1024,6 +1028,40 @@ func AdminVoidMatchChasePoints(ctx context.Context, svcCtx *svc.ServiceContext, 
 						return err
 					}
 				}
+			}
+		}
+		for vid := range touchedVoucherIDs {
+			voucher, err := svcCtx.ChasePointModel.FindVoucherByIDWithTx(tx, vid, true)
+			if err != nil {
+				return err
+			}
+			if voucher == nil || voucher.Status != model.VoucherStatusPending {
+				continue
+			}
+			siblingGrants, err := svcCtx.ChasePointModel.ListMatchGrantsByVoucherForUpdateWithTx(tx, vid)
+			if err != nil {
+				return err
+			}
+			hasPendingReview := false
+			for i := range siblingGrants {
+				if siblingGrants[i].Status == model.GrantStatusPendingReview {
+					hasPendingReview = true
+					break
+				}
+			}
+			if hasPendingReview {
+				continue
+			}
+			voucher.Status = model.VoucherStatusRejected
+			if trimmedReason != "" {
+				voucher.RejectReason = "关联对局已判无效：" + trimmedReason
+			} else {
+				voucher.RejectReason = "关联对局已判无效"
+			}
+			voucher.ReviewedBy = adminID
+			voucher.ReviewedAt = &now
+			if err := svcCtx.ChasePointModel.SaveVoucherWithTx(tx, voucher); err != nil {
+				return err
 			}
 		}
 		return nil

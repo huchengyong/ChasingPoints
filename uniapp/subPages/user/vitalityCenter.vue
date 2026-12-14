@@ -46,14 +46,14 @@
 			<view class="section-card">
 				<view class="section-head">
 					<text class="section-title">恢复活力途径</text>
-					<text class="section-sub">可用复活卡 {{ status.available_revive_cards }} 张</text>
+					<text class="section-sub">{{ cardSummarySub }}</text>
 				</view>
 
 				<view class="benefit-row">
 					<view class="benefit-copy">
 						<text class="benefit-title">会员每日领复活卡</text>
 						<text class="benefit-desc">
-							{{ status.is_member ? '当日有效（23:59:59 过期），使用立即回满活力' : '开通 VIP 每日可领 1 张限时复活卡' }}
+							{{ status.is_member ? '当日业务日有效（详见卡券到期时间），使用立即回满活力' : '开通 VIP 每日可领 1 张限时复活卡' }}
 						</text>
 					</view>
 					<button
@@ -160,6 +160,7 @@ import {
 	getReviveCardTypeLabel,
 	getVitalityBizTypeLabel
 } from '@/utils/vitality-chase.js'
+import { formatShortDateTime } from '@/utils/format.js'
 
 const { isDarkMode } = usePageTheme()
 const userStore = useUserStore()
@@ -207,9 +208,17 @@ const availableCards = computed(() => (
 		: []
 ))
 
+const cardSummarySub = computed(() => {
+	const bagCount = availableCards.value.length
+	if (status.value.is_member && status.value.member_daily_card_enabled && !status.value.member_daily_card_claimed) {
+		return `包内 ${bagCount} 张 · 今日可领 1 张`
+	}
+	return `包内 ${bagCount} 张`
+})
+
 const formatShortTime = (value) => {
 	if (!value) return '--'
-	return String(value).replace('T', ' ').slice(0, 16)
+	return formatShortDateTime(value) || '--'
 }
 
 const loadStatus = async () => {

@@ -4,8 +4,10 @@ import {
   buildUpdateVitalityChaseConfigPayload,
   createDefaultVitalityChaseConfig,
   formatChaseBizTypeLabel,
+  formatShanghaiDate,
   formatSuspiciousReasons,
   formatVoucherStatusLabel,
+  getDefaultDailyReportDateRange,
   normalizeVitalityChaseConfig,
   validateVitalityChaseConfig
 } from '../src/utils/vitality-chase-config.ts'
@@ -56,4 +58,11 @@ test('label formatters cover biz types, voucher statuses, and suspicious reasons
     formatSuspiciousReasons('duplicate_order_over_2_users,order_time_mismatch'),
     '同订单被超过2人使用；订单时间与对局时间不重合'
   )
+})
+
+test('daily report default range uses Asia/Shanghai business date across UTC boundaries', () => {
+  // 2026-12-10 21:15 UTC = 2026-12-11 05:15 Asia/Shanghai (PST 13:15 Dec 10)
+  const sample = new Date('2026-12-10T21:15:00.000Z')
+  assert.equal(formatShanghaiDate(sample), '2026-12-11')
+  assert.deepEqual(getDefaultDailyReportDateRange(sample), ['2026-12-05', '2026-12-11'])
 })

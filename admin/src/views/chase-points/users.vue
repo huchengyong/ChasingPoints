@@ -21,7 +21,7 @@
             <el-tag :type="detail.is_member ? 'warning' : 'info'" size="small">
               {{ detail.is_member ? '有效会员' : '非会员' }}
             </el-tag>
-            <span v-if="detail.member_expires_at" class="sub-text"> 到期 {{ detail.member_expires_at }}</span>
+            <span v-if="detail.member_expires_at" class="sub-text"> 到期 {{ formatLocalDateTime(detail.member_expires_at) }}</span>
           </el-descriptions-item>
           <el-descriptions-item label="当前活力值">{{ detail.current_vitality }} / {{ detail.max_vitality }}</el-descriptions-item>
           <el-descriptions-item label="可用追分值">{{ detail.available_points }}</el-descriptions-item>
@@ -62,7 +62,9 @@
           </el-table-column>
           <el-table-column prop="match_id" label="对局ID" width="90" />
           <el-table-column prop="remark" label="备注" min-width="200" />
-          <el-table-column prop="created_at" label="时间" width="180" />
+          <el-table-column prop="created_at" label="时间" width="180">
+            <template #default="{ row }">{{ formatLocalDateTime(row.created_at) }}</template>
+          </el-table-column>
         </el-table>
 
         <div class="pagination-wrap">
@@ -81,8 +83,29 @@
           <el-table-column prop="card_type" label="类型" width="140" />
           <el-table-column prop="source_key" label="来源键" width="160" />
           <el-table-column prop="status" label="状态" width="100" />
-          <el-table-column prop="expires_at" label="过期时间" />
-          <el-table-column prop="used_at" label="使用时间" />
+          <el-table-column prop="expires_at" label="过期时间">
+            <template #default="{ row }">{{ formatLocalDateTime(row.expires_at) }}</template>
+          </el-table-column>
+          <el-table-column prop="used_at" label="使用时间">
+            <template #default="{ row }">{{ formatLocalDateTime(row.used_at) }}</template>
+          </el-table-column>
+        </el-table>
+
+        <div class="section-heading">会员兑换记录（最近 50 条）</div>
+        <el-table :data="detail.redemptions || []" border size="small">
+          <el-table-column prop="id" label="记录ID" width="80" />
+          <el-table-column prop="tier_name" label="兑换档位" width="140" />
+          <el-table-column prop="points_cost" label="消耗追分值" width="110" />
+          <el-table-column prop="member_days" label="增加天数" width="100" />
+          <el-table-column prop="member_expires_before" label="兑换前到期" min-width="160">
+            <template #default="{ row }">{{ formatLocalDateTime(row.member_expires_before) }}</template>
+          </el-table-column>
+          <el-table-column prop="member_expires_after" label="兑换后到期" min-width="160">
+            <template #default="{ row }">{{ formatLocalDateTime(row.member_expires_after) }}</template>
+          </el-table-column>
+          <el-table-column prop="created_at" label="兑换时间" min-width="160">
+            <template #default="{ row }">{{ formatLocalDateTime(row.created_at) }}</template>
+          </el-table-column>
         </el-table>
       </template>
     </el-card>
@@ -131,6 +154,7 @@ import {
   type AdminGetUserVitalityChaseResp
 } from '@/api/vitality-chase'
 import { formatChaseBizTypeLabel } from '@/utils/vitality-chase-config'
+import { formatLocalDateTime } from '@/utils/datetime'
 
 const userIdInput = ref('')
 const loading = ref(false)

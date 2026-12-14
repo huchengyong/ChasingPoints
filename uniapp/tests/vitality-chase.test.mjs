@@ -196,4 +196,6 @@ test('new vitality/chase UniApp pages keep mini-program-safe CSS rules and rule 
   assert.match(scanSrc, /cancelText:\s*prompt\?\.cancelText \|\| '打练习赛'/)
   const vcSrc = readAppFile('subPages/user/vitalityCenter.vue')
   assert.match(vcSrc, /status\.current_vitality > 0/)
+  assert.match(vcSrc, /cardSummarySub/)
+  assert.doesNotMatch(vcSrc, /可用复活卡 \{\{ status\.available_revive_cards \}\} 张/)
 })

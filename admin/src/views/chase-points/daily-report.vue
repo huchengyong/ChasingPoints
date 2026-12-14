@@ -3,7 +3,12 @@
     <el-card>
       <template #header>
         <div class="card-header">
-          <span>活力值与追分值日报及风控统计</span>
+          <span
+            >活力值与追分值日报及风控统计<span
+              style="margin-left: 8px; font-size: 12px; color: #909399"
+              >（业务日口径：UTC+8）</span
+            ></span
+          >
           <div class="filter-bar">
             <el-date-picker
               v-model="dateRange"
@@ -64,18 +69,9 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { getAdminVitalityChaseDailyReport, type AdminVitalityChaseDailyReportResp } from '@/api/vitality-chase'
+import { getDefaultDailyReportDateRange } from '@/utils/vitality-chase-config'
 
-const formatDate = (d: Date) => {
-  const y = d.getFullYear()
-  const m = String(d.getMonth() + 1).padStart(2, '0')
-  const day = String(d.getDate()).padStart(2, '0')
-  return `${y}-${m}-${day}`
-}
-
-const today = new Date()
-const weekAgo = new Date(today.getTime() - 6 * 86400 * 1000)
-
-const dateRange = ref<[string, string]>([formatDate(weekAgo), formatDate(today)])
+const dateRange = ref<[string, string]>(getDefaultDailyReportDateRange())
 const loading = ref(false)
 const report = ref<AdminVitalityChaseDailyReportResp | null>(null)
 

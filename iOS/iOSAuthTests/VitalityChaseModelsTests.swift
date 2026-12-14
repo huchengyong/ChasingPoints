@@ -154,12 +154,90 @@ final class VitalityChaseModelsTests: XCTestCase {
         XCTAssertTrue(chaseModel.tiers.isEmpty)
     }
 
-    func testSnapshotsRenderLightAndDark() throws {
-        let image = try renderSnapshot("vitality-chase-rules", colorScheme: .dark) {
+    func testSnapshotsRenderLightAndDark() async throws {
+        let rulesImage = try renderSnapshot("vitality-chase-rules", colorScheme: .dark) {
             NavigationStack {
                 VitalityChaseRulesView()
             }
         }
-        XCTAssertEqual(image.size, CGSize(width: 393, height: 852))
+        XCTAssertEqual(rulesImage.size, CGSize(width: 393, height: 852))
+
+        let server = MockHTTPServer()
+        server.stub("GET", "/api/vitality/status", .json([
+            "success": true,
+            "gate_enabled": true,
+            "current_vitality": 3,
+            "max_vitality": 3,
+            "next_refill_at": "2026-12-10T00:00:00+08:00",
+            "is_member": true,
+            "member_daily_card_enabled": true,
+            "member_daily_card_claimed": true,
+            "has_available_revive_card": true,
+            "available_revive_cards": 1,
+            "cards": [[
+                "id": 10,
+                "card_type": "member_daily",
+                "source_key": "2026-12-09",
+                "status": "available",
+                "expires_at": "2026-12-09T23:59:59+08:00"
+            ]],
+            "checkin_today_done": true,
+            "checkin_streak_days": 2,
+            "checkin_target_days": 3,
+            "checkin_card_valid_days": 7
+        ]))
+        server.stub("GET", "/api/vitality/logs", .json(["success": true, "total": 0, "page": 1, "page_size": 20, "list": []]))
+        server.stub("GET", "/api/chase-points/account", .json([
+            "success": true, "enabled": true, "available_points": 120, "pending_points": 45, "frozen": false
+        ]))
+        server.stub("GET", "/api/chase-points/redeem/tiers", .json([
+            "success": true,
+            "available_points": 120,
+            "frozen": false,
+            "tiers": [[
+                "code": "vip_7d",
+                "name": "7天会员",
+                "points_cost": 300,
+                "member_days": 7,
+                "enabled": true
+            ]]
+        ]))
+        server.stub("GET", "/api/chase-points/logs", .json(["success": true, "total": 0, "page": 1, "page_size": 20, "list": []]))
+        server.stub("GET", "/api/chase-points/redemptions", .json(["success": true, "total": 0, "page": 1, "page_size": 20, "list": []]))
+        server.stub("GET", "/api/chase-points/vouchers/reusable", .json(["success": true, "list": []]))
+
+        let session = await makeRestoredAccountSession(server)
+        let vitalityModel = VitalityCenterModel(session: session)
+        await vitalityModel.syncIdentityAndLoad()
+        let chaseModel = ChasePointsModel(session: session)
+        await chaseModel.syncIdentityAndLoad()
+
+        for scheme in [ColorScheme.light, .dark] {
+            let vcImage = try renderSnapshot("vitality-center", colorScheme: scheme) {
+                NavigationStack {
+                    VitalityCenterView(session: session, model: vitalityModel)
+                }
+                .environmentObject(session)
+                .environmentObject(AppNavigator())
+                .environmentObject(ToastCenter())
+            }
+            XCTAssertEqual(vcImage.size, CGSize(width: 393, height: 852))
+
+            let cpImage = try renderSnapshot("chase-points", colorScheme: scheme) {
+                NavigationStack {
+                    ChasePointsView(session: session, model: chaseModel)
+                }
+                .environmentObject(session)
+                .environmentObject(AppNavigator())
+                .environmentObject(ToastCenter())
+            }
+            XCTAssertEqual(cpImage.size, CGSize(width: 393, height: 852))
+        }
+
+        let sheetImage = try renderSnapshot("voucher-upload-sheet", colorScheme: .dark) {
+            VoucherUploadSheet(session: session, matchId: 101) {}
+                .environmentObject(ToastCenter())
+        }
+        XCTAssertEqual(sheetImage.size, CGSize(width: 393, height: 852))
     }
 }

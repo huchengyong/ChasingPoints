@@ -17,6 +17,8 @@ struct VoucherUploadSheet: View {
     @State private var venueName = ""
     @State private var orderNo = ""
     @State private var submitting = false
+    @State private var inlineErrorMessage: String?
+    @StateObject private var sheetToast = ToastCenter()
 
     private var palette: AppPalette { AppTheme.palette(for: colorScheme) }
 
@@ -24,6 +26,21 @@ struct VoucherUploadSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
+                    if let inlineErrorMessage {
+                        HStack(alignment: .top, spacing: 8) {
+                            Image(systemName: "exclamationmark.triangle.fill")
+                                .foregroundStyle(AppTheme.danger)
+                                .font(.system(size: 14))
+                            Text(inlineErrorMessage)
+                                .font(.system(size: 13))
+                                .foregroundStyle(AppTheme.danger)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Spacer(minLength: 0)
+                        }
+                        .padding(12)
+                        .background(AppTheme.danger.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+                    }
+
                     Text("上传真实球房付费开台订单截图（1–3 张），审核通过后即可兑换会员天数。")
                         .font(.system(size: 13))
                         .foregroundStyle(palette.textSecondary)
@@ -131,6 +148,7 @@ struct VoucherUploadSheet: View {
             .onChange(of: selectedItems) { _, newItems in
                 Task { await loadPickedImages(newItems) }
             }
+            .toastOverlay(sheetToast)
         }
     }
 
@@ -157,6 +175,7 @@ struct VoucherUploadSheet: View {
 
     private func reuse(_ item: ReusableVoucherItem) async {
         guard !submitting else { return }
+        inlineErrorMessage = nil
         submitting = true
         defer { submitting = false }
         do {
@@ -174,19 +193,25 @@ struct VoucherUploadSheet: View {
                     imageUrls: nil
                 )
             )
-            toast.show(resp.message)
             if resp.success {
+                toast.show(resp.message)
                 onSubmitted()
                 dismiss()
+            } else {
+                inlineErrorMessage = resp.message
+                sheetToast.show(resp.message)
             }
         } catch {
-            toast.show((error as? APIError)?.message ?? "复用凭证失败")
+            let msg = (error as? APIError)?.message ?? "复用凭证失败"
+            inlineErrorMessage = msg
+            sheetToast.show(msg)
         }
     }
 
     private func submitNewVoucher() async {
         guard !submitting, !selectedImagesData.isEmpty,
               let identity = session.identity, let user = session.user else { return }
+        inlineErrorMessage = nil
         submitting = true
         defer { submitting = false }
         do {
@@ -210,13 +235,18 @@ struct VoucherUploadSheet: View {
                     imageUrls: urls
                 )
             )
-            toast.show(resp.message)
             if resp.success {
+                toast.show(resp.message)
                 onSubmitted()
                 dismiss()
+            } else {
+                inlineErrorMessage = resp.message
+                sheetToast.show(resp.message)
             }
         } catch {
-            toast.show((error as? APIError)?.message ?? "上传失败，请重试")
+            let msg = (error as? APIError)?.message ?? "上传失败，请重试"
+            inlineErrorMessage = msg
+            sheetToast.show(msg)
         }
     }
 }
