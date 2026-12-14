@@ -153,29 +153,33 @@ test('resolveFavoriteVenueRewardTaskCard does not use new-user wording for the d
   assert.doesNotMatch(card.title, /新用户福利/)
 })
 
-test('resolveFavoriteVenueMemberCard returns active member summary for rewarded users', () => {
+test('resolveFavoriteVenueMemberCard returns active member summary for rewarded users', async () => {
+  const { formatFullDateTime } = await import('../utils/format.js')
+  const expiresAt = '2026-04-26T04:00:00Z'
   const card = resolveFavoriteVenueMemberCard({
     reward_days: 30,
-    member_expires_at: '2026-04-26 12:00:00'
+    member_expires_at: expiresAt
   }, new Date('2026-03-26T12:00:00+08:00'))
 
   assert.equal(card.visible, true)
   assert.equal(card.statusText, 'VIP中')
   assert.equal(card.title, 'VIP生效中')
-  assert.equal(card.description, '有效期至 2026-04-26 12:00:00')
+  assert.equal(card.description, `有效期至 ${formatFullDateTime(expiresAt)}`)
   assert.deepEqual(card.benefits, [])
 })
 
-test('resolveFavoriteVenueMemberCard returns expired summary after member expires', () => {
+test('resolveFavoriteVenueMemberCard returns expired summary after member expires', async () => {
+  const { formatFullDateTime } = await import('../utils/format.js')
+  const expiresAt = '2026-04-01T04:00:00Z'
   const card = resolveFavoriteVenueMemberCard({
     reward_days: 30,
-    member_expires_at: '2026-04-01 12:00:00'
+    member_expires_at: expiresAt
   }, new Date('2026-04-02T12:00:00+08:00'))
 
   assert.equal(card.visible, true)
   assert.equal(card.statusText, '已到期')
   assert.equal(card.title, '订阅VIP已到期')
-  assert.match(card.description, /2026-04-01 12:00:00/)
+  assert.ok(card.description.includes(formatFullDateTime(expiresAt)))
 })
 
 test('getFavoriteVenueRewardFloatSnoozeKey scopes snooze by user id and status', () => {

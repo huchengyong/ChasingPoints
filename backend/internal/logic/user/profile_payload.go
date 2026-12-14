@@ -29,6 +29,6 @@ func buildUserInfoPayload(user *model.User) *types.UserInfo {
 		Nickname:  user.Nickname,
 		Avatar:    user.Avatar,
 		Status:    user.Status,
-		CreatedAt: logicx.FormatUTC8Time(user.CreatedAt),
+		CreatedAt: logicx.FormatInstant(user.CreatedAt),
 	}
 }

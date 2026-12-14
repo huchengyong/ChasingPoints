@@ -3,6 +3,7 @@ package social
 import (
 	"context"
 
+	logicx "chasing_points/internal/logic"
 	"chasing_points/internal/model"
 	"chasing_points/internal/svc"
 	"chasing_points/internal/types"
@@ -73,7 +74,7 @@ func (l *GetPostCommentsLogic) GetPostComments(req *types.GetPostCommentsReq) (r
 			Nickname:  nickname,
 			Avatar:    avatar,
 			Content:   comment.Content,
-			CreatedAt: comment.CreatedAt.Format("2006-01-02 15:04:05"),
+			CreatedAt: logicx.FormatInstant(comment.CreatedAt),
 		})
 	}
 

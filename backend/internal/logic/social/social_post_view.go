@@ -3,6 +3,7 @@ package social
 import (
 	"encoding/json"
 
+	logicx "chasing_points/internal/logic"
 	"chasing_points/internal/model"
 	"chasing_points/internal/svc"
 	"chasing_points/internal/types"
@@ -80,7 +81,7 @@ func buildSocialPostInfo(post model.SocialPost, view *socialPostViewData, curren
 		IsLiked:       isLiked,
 		Status:        post.Status,
 		StatusText:    socialPostStatusText(post.Status),
-		CreatedAt:     post.CreatedAt.Format("2006-01-02 15:04:05"),
+		CreatedAt:     logicx.FormatInstant(post.CreatedAt),
 	}
 	if post.MatchId != nil {
 		item.MatchId = *post.MatchId

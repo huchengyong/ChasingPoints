@@ -46,5 +46,5 @@ func (l *GetMemberPlansLogic) GetMemberPlans() (resp *types.GetMemberPlansResp, 
 		l.Logger.Errorf("获取会员套餐缓存失败: %v", err)
 		return &types.GetMemberPlansResp{Success: false}, nil
 	}
-	return &types.GetMemberPlansResp{Success: true, CurrentTime: logicx.FormatUTC8Time(logicx.NowUTC8()), Plans: items}, nil
+	return &types.GetMemberPlansResp{Success: true, CurrentTime: logicx.NowInstant(), Plans: items}, nil
 }

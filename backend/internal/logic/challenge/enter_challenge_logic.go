@@ -54,10 +54,11 @@ func (l *EnterChallengeLogic) EnterChallenge(req *types.EnterChallengeReq) (resp
 		return resp, nil
 	}
 	// 与扫码开局一致的开局限制：信誉禁赛不能绕过。
-	if blocked, message, err := checkStartReputationBlock(l.svcCtx, userId); err != nil {
+	if blocked, message, banUntil, err := checkStartReputationBlock(l.svcCtx, userId); err != nil {
 		l.Logger.Errorf("检查信誉状态失败: userId=%d err=%v", userId, err)
 	} else if blocked {
 		resp.Message = message
+		resp.BanUntil = banUntil
 		return resp, nil
 	}
 
@@ -120,7 +121,8 @@ func (l *EnterChallengeLogic) EnterChallenge(req *types.EnterChallengeReq) (resp
 			resp.Message = "约球尚未接受或已结束"
 			return nil
 		}
-		if challenge.ScheduledDate == nil || challenge.StartHour == nil {
+		scheduledStart := ResolveChallengeStartAt(challenge.ScheduledStartAt, challenge.ScheduledDate, challenge.StartHour)
+		if scheduledStart == nil {
 			resp.Message = "约球信息不完整"
 			return nil
 		}
@@ -208,8 +210,8 @@ func (l *EnterChallengeLogic) EnterChallenge(req *types.EnterChallengeReq) (resp
 		}
 
 		// 无人等待：提前且未确认则要求一次确认，不写等待。
-		scheduledStart := ChallengeScheduledStartTime(*challenge.ScheduledDate, *challenge.StartHour)
-		if scheduledStart.After(now) && !req.ConfirmEarly {
+		scheduledStart = ResolveChallengeStartAt(challenge.ScheduledStartAt, challenge.ScheduledDate, challenge.StartHour)
+		if scheduledStart != nil && scheduledStart.After(now) && !req.ConfirmEarly {
 			resp.Action = enterActionConfirmEarly
 			resp.Message = "尚未到预约开始时间，确认提前进入？"
 			return nil
@@ -317,21 +319,22 @@ func buildLockUserIds(ids ...int64) []int64 {
 }
 
 // checkStartReputationBlock 与扫码开局共用同一信誉禁赛限制。
-func checkStartReputationBlock(svcCtx *svc.ServiceContext, userId int64) (bool, string, error) {
+func checkStartReputationBlock(svcCtx *svc.ServiceContext, userId int64) (bool, string, string, error) {
 	if svcCtx.UserReputationProfileModel == nil || svcCtx.ReputationConfigModel == nil {
-		return false, "", nil
+		return false, "", "", nil
 	}
-	profile, err := logicx.NewReputationService(svcCtx, logicx.NowUTC8).GetOrCreateProfile(userId)
+	profile, err := logicx.NewReputationService(svcCtx, time.Now).GetOrCreateProfile(userId)
 	if err != nil {
-		return false, "", err
+		return false, "", "", err
 	}
 	if profile == nil || profile.BanUntil == nil {
-		return false, "", nil
+		return false, "", "", nil
 	}
-	if logicx.InUTC8(*profile.BanUntil).After(logicx.InUTC8(logicx.NowUTC8())) {
-		return true, "当前处于禁赛状态，暂时无法开始对局", nil
+	now := time.Now()
+	if profile.BanUntil.After(now) {
+		return true, "当前处于禁赛状态，暂时无法开始对局", logicx.FormatInstantPtr(profile.BanUntil), nil
 	}
-	return false, "", nil
+	return false, "", "", nil
 }
 
 // createChallengeMatchWithTx 按邀请固定的球种与比赛类型创建比赛；排位无需双方确认。

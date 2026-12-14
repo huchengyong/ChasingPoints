@@ -169,6 +169,7 @@ import {
 	buildRedeemRequestNo,
 	getChaseBizTypeLabel
 } from '@/utils/vitality-chase.js'
+import { formatShortDateTime } from '@/utils/format.js'
 
 const { isDarkMode } = usePageTheme()
 const userStore = useUserStore()
@@ -215,7 +216,7 @@ const hasMoreCurrent = computed(() => (
 
 const formatShortTime = (value) => {
 	if (!value) return '--'
-	return String(value).replace('T', ' ').slice(0, 16)
+	return formatShortDateTime(value) || '--'
 }
 
 const canRedeem = (tier) => (

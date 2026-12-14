@@ -129,29 +129,52 @@ final class RankExplainRulesTests: XCTestCase {
     // MARK: - 规则切换
 
     func testRulesSwitchByEffectiveTimeEvenWhenCachedConfigStillSaysLegacy() throws {
+        let shanghai = try XCTUnwrap(TimeZone(identifier: "Asia/Shanghai"))
+        let la = try XCTUnwrap(TimeZone(identifier: "America/Los_Angeles"))
         let effectiveAt = "2026-11-01T00:00:00+08:00"
 
         let scheduled = RankExplainRules.rules(
             rulesVersion: 1,
             rulesEffectiveAt: effectiveAt,
-            now: try date("2026-10-31T23:59:59+08:00")
+            now: try date("2026-10-31T23:59:59+08:00"),
+            timeZone: shanghai
         )
         XCTAssertEqual(scheduled.version, 1)
         XCTAssertTrue(scheduled.notice.contains("2026年11月1日起生效"))
         XCTAssertTrue(scheduled.notice.contains("重算你的历史排位"))
 
+        let scheduledLA = RankExplainRules.rules(
+            rulesVersion: 1,
+            rulesEffectiveAt: effectiveAt,
+            now: try date("2026-10-31T23:59:59+08:00"),
+            timeZone: la
+        )
+        XCTAssertEqual(scheduledLA.version, 1)
+        XCTAssertTrue(scheduledLA.notice.contains("2026年10月31日起生效"))
+
         let active = RankExplainRules.rules(
             rulesVersion: 1,
             rulesEffectiveAt: effectiveAt,
-            now: try date("2026-11-01T00:00:00+08:00")
+            now: try date("2026-11-01T00:00:00+08:00"),
+            timeZone: shanghai
         )
         XCTAssertEqual(active.version, 2)
         XCTAssertTrue(active.notice.contains("已于2026年11月1日生效"))
 
+        let activeLA = RankExplainRules.rules(
+            rulesVersion: 1,
+            rulesEffectiveAt: effectiveAt,
+            now: try date("2026-11-01T00:00:00+08:00"),
+            timeZone: la
+        )
+        XCTAssertEqual(activeLA.version, 2)
+        XCTAssertTrue(activeLA.notice.contains("已于2026年10月31日生效"))
+
         let unconfigured = RankExplainRules.rules(
             rulesVersion: 1,
             rulesEffectiveAt: "",
-            now: try date("2026-10-31T00:00:00+08:00")
+            now: try date("2026-10-31T00:00:00+08:00"),
+            timeZone: shanghai
         )
         XCTAssertEqual(unconfigured.version, 1)
         XCTAssertEqual(unconfigured.notice, "")

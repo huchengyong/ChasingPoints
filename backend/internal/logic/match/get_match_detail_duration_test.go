@@ -93,17 +93,17 @@ func TestGetMatchDetailAndListFormatUTCTimesInBeijingTimezone(t *testing.T) {
 	if err != nil || !detail.Success {
 		t.Fatalf("get detail: resp=%#v err=%v", detail, err)
 	}
-	if detail.Match.CreatedAt != "2026-12-07T14:18:00+08:00" {
-		t.Fatalf("detail.CreatedAt = %q, want 2026-12-07T14:18:00+08:00", detail.Match.CreatedAt)
+	if detail.Match.CreatedAt != "2026-12-07T06:18:00Z" {
+		t.Fatalf("detail.CreatedAt = %q, want 2026-12-07T06:18:00Z", detail.Match.CreatedAt)
 	}
-	foundBeijingEnd := false
+	foundEnd := false
 	for _, stat := range detail.Match.SummaryStats {
-		if stat.Label == "结束时间" && stat.Value == "2026-12-07 14:20:00" {
-			foundBeijingEnd = true
+		if stat.Label == "结束时间" && stat.Value == "2026-12-07T06:20:00Z" {
+			foundEnd = true
 		}
 	}
-	if !foundBeijingEnd {
-		t.Fatalf("summary stats should display Beijing end time 2026-12-07 14:20:00, got %+v", detail.Match.SummaryStats)
+	if !foundEnd {
+		t.Fatalf("summary stats should display RFC3339 UTC end time 2026-12-07T06:20:00Z, got %+v", detail.Match.SummaryStats)
 	}
 
 	listResp, err := NewGetMatchListLogic(context.WithValue(context.Background(), "user_id", int64(1)), svcCtx).
@@ -111,7 +111,7 @@ func TestGetMatchDetailAndListFormatUTCTimesInBeijingTimezone(t *testing.T) {
 	if err != nil || !listResp.Success || len(listResp.List) != 1 {
 		t.Fatalf("get match list: resp=%#v err=%v", listResp, err)
 	}
-	if listResp.List[0].MatchTime != "2026-12-07T14:18:00+08:00" {
-		t.Fatalf("list MatchTime = %q, want 2026-12-07T14:18:00+08:00", listResp.List[0].MatchTime)
+	if listResp.List[0].MatchTime != "2026-12-07T06:18:00Z" {
+		t.Fatalf("list MatchTime = %q, want 2026-12-07T06:18:00Z", listResp.List[0].MatchTime)
 	}
 }

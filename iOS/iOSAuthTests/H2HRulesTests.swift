@@ -89,15 +89,19 @@ final class H2HRulesTests: XCTestCase {
         XCTAssertEqual(hero.badges, ["近期强势", "当前 3 连胜", "平均分差 +1.8"])
     }
 
-    func testCalendarAggregatesSameDayWinsAndLosses() {
+    func testCalendarAggregatesSameDayWinsAndLosses() throws {
+        let shanghai = try XCTUnwrap(TimeZone(identifier: "Asia/Shanghai"))
+        let la = try XCTUnwrap(TimeZone(identifier: "America/Los_Angeles"))
+        let history = [
+            matchItem(id: 1, result: 1, time: "2026-04-15T10:00:00+08:00"),
+            matchItem(id: 2, result: 1, time: "2026-04-15T12:00:00+08:00"),
+            matchItem(id: 3, result: 2, time: "2026-04-15T14:00:00+08:00"),
+            matchItem(id: 4, result: 2, time: "2026-04-17T18:00:00+08:00"),
+        ]
         let calendar = H2HRules.calendar(
-            history: [
-                matchItem(id: 1, result: 1, time: "2026-04-15T10:00:00+08:00"),
-                matchItem(id: 2, result: 1, time: "2026-04-15T12:00:00+08:00"),
-                matchItem(id: 3, result: 2, time: "2026-04-15T14:00:00+08:00"),
-                matchItem(id: 4, result: 2, time: "2026-04-17T18:00:00+08:00"),
-            ],
-            monthKey: "2026-04"
+            history: history,
+            monthKey: "2026-04",
+            timeZone: shanghai
         )
 
         XCTAssertEqual(calendar.title, "2026年4月")
@@ -113,6 +117,13 @@ final class H2HRulesTests: XCTestCase {
 
         XCTAssertEqual(calendar.cells.first?.dateKey, "2026-03-29")
         XCTAssertEqual(calendar.cells.first?.isCurrentMonth, false)
+
+        let laCalendar = H2HRules.calendar(
+            history: history,
+            monthKey: "2026-04",
+            timeZone: la
+        )
+        XCTAssertEqual(laCalendar.cells.first { $0.dateKey == "2026-04-14" }?.matchIds, [1, 2, 3])
     }
 
     func testMatchCardsProduceScoreDiffAndTags() {
@@ -219,27 +230,32 @@ final class H2HRulesTests: XCTestCase {
             H2HRules.historyParams(
                 opponentId: 18,
                 pageSize: 100,
-                startDate: "2026-04-01",
-                endDate: "2026-04-30"
+                startAt: "2026-04-01T00:00:00Z",
+                endAt: "2026-05-01T00:00:00Z"
             ),
             [
                 "opponent_id": "18",
                 "page": "1",
                 "page_size": "100",
-                "start_date": "2026-04-01",
-                "end_date": "2026-04-30",
+                "start_at": "2026-04-01T00:00:00Z",
+                "end_at": "2026-05-01T00:00:00Z",
             ]
         )
     }
 
-    func testMonthRangeCurrentMonthAndYearBoundaryShift() {
-        let range = H2HRules.monthDateRange("2026-04")
-        XCTAssertEqual(range?.startDate, "2026-04-01")
-        XCTAssertEqual(range?.endDate, "2026-04-30")
+    func testMonthRangeCurrentMonthAndYearBoundaryShiftAcrossTimeZones() throws {
+        let la = try XCTUnwrap(TimeZone(identifier: "America/Los_Angeles"))
+        let shanghai = try XCTUnwrap(TimeZone(identifier: "Asia/Shanghai"))
+        let laRange = H2HRules.monthDateRange("2026-04", timeZone: la)
+        let shanghaiRange = H2HRules.monthDateRange("2026-04", timeZone: shanghai)
+        XCTAssertEqual(laRange?.startAt, "2026-04-01T00:00:00-07:00")
+        XCTAssertEqual(laRange?.endAt, "2026-05-01T00:00:00-07:00")
+        XCTAssertEqual(shanghaiRange?.startAt, "2026-04-01T00:00:00+08:00")
+        XCTAssertEqual(shanghaiRange?.endAt, "2026-05-01T00:00:00+08:00")
         XCTAssertNil(H2HRules.monthDateRange("2026-13"))
 
         let april30 = AppFormat.parseDateTime("2026-04-30T10:00:00+08:00")!
-        XCTAssertEqual(H2HRules.currentMonthKey(april30), "2026-04")
+        XCTAssertEqual(H2HRules.currentMonthKey(april30, timeZone: shanghai), "2026-04")
         XCTAssertEqual(H2HRules.shiftMonthKey("2026-01", offset: -1), "2025-12")
         XCTAssertEqual(H2HRules.shiftMonthKey("2026-12", offset: 1), "2027-01")
     }

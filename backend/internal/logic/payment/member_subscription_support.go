@@ -182,18 +182,18 @@ func ClientIPFromContext(ctx context.Context) string {
 }
 
 func BuildMemberStatusResp(user *model.User) *types.GetMemberStatusResp {
-	now := logicx.NowUTC8()
+	now := time.Now()
 	resp := &types.GetMemberStatusResp{
 		Success:     true,
 		IsActive:    false,
-		CurrentTime: logicx.FormatUTC8Time(now),
+		CurrentTime: logicx.FormatInstant(now),
 	}
 	if user == nil || user.MemberExpiresAt == nil {
 		return resp
 	}
 
-	resp.MemberExpiresAt = logicx.FormatUTC8TimePtr(user.MemberExpiresAt)
-	resp.IsActive = logicx.InUTC8(*user.MemberExpiresAt).After(now)
+	resp.MemberExpiresAt = logicx.FormatInstantPtr(user.MemberExpiresAt)
+	resp.IsActive = user.MemberExpiresAt.After(now)
 	return resp
 }
 
@@ -214,9 +214,9 @@ func BuildMemberOrderStatusResp(order *model.MemberSubscriptionOrder) *types.Get
 		AmountFen:             order.AmountFen,
 		AmountYuan:            FormatAmountFenToYuan(order.AmountFen),
 		Status:                order.Status,
-		PaidAt:                logicx.FormatUTC8TimePtr(order.PaidAt),
-		MemberExpiresAtBefore: logicx.FormatUTC8TimePtr(order.MemberExpiresAtBefore),
-		MemberExpiresAtAfter:  logicx.FormatUTC8TimePtr(order.MemberExpiresAtAfter),
+		PaidAt:                logicx.FormatInstantPtr(order.PaidAt),
+		MemberExpiresAtBefore: logicx.FormatInstantPtr(order.MemberExpiresAtBefore),
+		MemberExpiresAtAfter:  logicx.FormatInstantPtr(order.MemberExpiresAtAfter),
 	}
 }
 

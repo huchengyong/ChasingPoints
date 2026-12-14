@@ -107,7 +107,7 @@ func (l *GetUserOverviewLogic) GetUserOverview() (resp *types.GetUserOverviewRes
 				CheckinTodayDone:       snap.CheckinTodayDone,
 				CheckinStreakDays:      snap.CheckinStreakDays,
 				CheckinTargetDays:      snap.CheckinTargetDays,
-				NextRefillAt:           logicx.FormatUTC8RFC3339(snap.NextRefillAt),
+				NextRefillAt:           logicx.FormatInstant(snap.NextRefillAt),
 			}
 			result.Availability["vitality"] = true
 		}

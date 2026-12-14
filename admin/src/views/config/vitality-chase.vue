@@ -7,7 +7,7 @@
             <span>活力值与追分值配置</span>
             <div class="card-subtitle">控制排位活力值门槛、复活卡发放、追分值开关、赛季奖励与会员兑换档位。</div>
           </div>
-          <div v-if="config.updated_at" class="update-meta">最近更新：{{ config.updated_at }}</div>
+          <div v-if="config.updated_at" class="update-meta">最近更新：{{ formatLocalDateTime(config.updated_at) }}</div>
         </div>
       </template>
 
@@ -150,6 +150,7 @@ import {
   type VitalityChaseConfig
 } from '@/api/vitality-chase'
 import { validateVitalityChaseConfig } from '@/utils/vitality-chase-config'
+import { formatLocalDateTime } from '@/utils/datetime'
 
 const loading = ref(false)
 const saving = ref(false)

@@ -40,7 +40,9 @@
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="created_at" label="发布时间" width="170" />
+        <el-table-column prop="created_at" label="发布时间" width="170">
+          <template #default="{ row }">{{ formatLocalDateTime(row.created_at) }}</template>
+        </el-table-column>
         <el-table-column label="操作" width="220" fixed="right">
           <template #default="{ row }">
             <el-button v-if="row.status === 2" link type="success" @click="handleReview(row, 1)">
@@ -76,7 +78,7 @@
             {{ currentPost.status_text || statusMap[currentPost.status]?.label || '未知' }}
           </el-tag>
         </el-descriptions-item>
-        <el-descriptions-item label="发布时间">{{ currentPost.created_at }}</el-descriptions-item>
+        <el-descriptions-item label="发布时间">{{ formatLocalDateTime(currentPost.created_at) }}</el-descriptions-item>
         <el-descriptions-item label="拒绝原因" :span="2">{{ currentPost.reject_reason || '-' }}</el-descriptions-item>
         <el-descriptions-item label="内容" :span="2">{{ currentPost.content || '-' }}</el-descriptions-item>
         <el-descriptions-item label="图片" :span="2">
@@ -136,6 +138,7 @@ import {
   reviewAdminSocialPost,
   type AdminSocialPost
 } from '@/api/social'
+import { formatLocalDateTime } from '@/utils/datetime'
 
 const loading = ref(false)
 const reviewing = ref(false)

@@ -37,6 +37,7 @@ const loadActivityStore = (mocks) => {
     'getUnreadCount',
     'useFriendRequestStore',
     'useNotificationStore',
+    'syncServerTime',
     `${source}; return useActivityStore`
   )(
     defineStore,
@@ -46,7 +47,8 @@ const loadActivityStore = (mocks) => {
     mocks.getNotificationList,
     mocks.getUnreadCount,
     () => ({ setPendingCount: () => {} }),
-    () => ({ setUnreadCount: () => {} })
+    () => ({ setUnreadCount: () => {} }),
+    () => {}
   )
 }
 

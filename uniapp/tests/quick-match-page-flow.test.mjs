@@ -62,11 +62,12 @@ export const resolveAvatarUrl = () => ''
   '@/utils/challenge-view.js': `
 export const formatChallengeSchedule = () => ''
 export const formatChallengeExpiry = () => ''
+export const isChallengeExpired = () => false
 `
 }
 
 // 纯逻辑工具直接复用真实实现，避免在测试里复写业务规则。
-const realModules = ['@/utils/async-page-state.js', '@/utils/request-errors.js', '@/utils/challenge-time.js', '@/utils/vitality-chase.js']
+const realModules = ['@/utils/async-page-state.js', '@/utils/request-errors.js', '@/utils/challenge-time.js', '@/utils/vitality-chase.js', '@/utils/format.js']
 
 const defer = () => {
   let resolve
@@ -195,17 +196,29 @@ test('发起页被替换的时间读取不得初始化默认时段', async () =>
     page.runHooks('onShow')
     page.runHooks('onHide')
     page.runHooks('onShow')
-    first.resolve({ success: true, server_time: '2026-09-24 15:19:50' })
+    const baseDay = new Date(2026, 8, 24)
+    const offsetStr = (d) => {
+      const m = -d.getTimezoneOffset()
+      if (m === 0) return 'Z'
+      const sign = m >= 0 ? '+' : '-'
+      const a = Math.abs(m)
+      return `${sign}${String(Math.floor(a / 60)).padStart(2, '0')}:${String(a % 60).padStart(2, '0')}`
+    }
+    const off = offsetStr(baseDay)
+    first.resolve({ success: true, server_time: `2026-09-24T15:19:50${off}` })
     await page.flushPromises()
-    second.resolve({ success: true, server_time: '2026-09-24 15:20:00' })
+    second.resolve({ success: true, server_time: `2026-09-24T15:20:00${off}` })
     await page.flushPromises()
 
     await page.wrapper.find('.submit-btn').trigger('tap')
     await page.flushPromises()
 
     assert.ok(posted, '两次时间读取结束后表单必须可以发送')
-    assert.equal(posted.scheduled_date, '2026-09-24')
-    assert.equal(posted.start_hour, 16)
+    const postedStart = new Date(posted.scheduled_start_at)
+    assert.equal(postedStart.getFullYear(), 2026)
+    assert.equal(postedStart.getMonth(), 8)
+    assert.equal(postedStart.getDate(), 24)
+    assert.equal(postedStart.getHours(), 16)
   } finally {
     await page.cleanup()
   }
@@ -405,8 +418,13 @@ test('首次历史读取途中恢复前台，旧批次结束后去重补读', as
   }
 })
 
-test('发起页持续停留跨午夜，按原实际日期提交且不额外预读时间', async () => {
-  let serverNow = '2026-09-24 23:59:50'
+test('发起页持续停留跨午夜，按原实际起止时刻提交且不额外预读时间', async () => {
+  const { toLocalRFC3339 } = await import('../utils/format.js')
+  const beforeMidnight = toLocalRFC3339(new Date(2026, 8, 24, 23, 59, 50))
+  const afterMidnight = toLocalRFC3339(new Date(2026, 8, 25, 0, 1, 0))
+  const wantStart = toLocalRFC3339(new Date(2026, 8, 25, 20, 0, 0))
+  const wantEnd = toLocalRFC3339(new Date(2026, 8, 25, 22, 0, 0))
+  let serverNow = beforeMidnight
   let timeReads = 0
   const posted = []
   const page = await mountPage({
@@ -417,11 +435,10 @@ test('发起页持续停留跨午夜，按原实际日期提交且不额外预�
         timeReads += 1
         return { success: true, server_time: serverNow }
       },
-      // 模拟服务端：只按提交时刻的北京时间校验实际日期在今天到后天之间。
       sendChallenge: async (payload) => {
         posted.push({ ...payload })
-        const offset = challengeTime.dayOffsetOfScheduledDate(serverNow, payload.scheduled_date)
-        return { success: offset >= 0 && offset <= 2, challenge_id: 79 }
+        const offset = challengeTime.dayOffsetOfDateTime(serverNow, payload.scheduled_start_at)
+        return { success: offset >= 0 && offset <= 3, challenge_id: 79 }
       }
     },
     globals: {
@@ -429,17 +446,18 @@ test('发起页持续停留跨午夜，按原实际日期提交且不额外预�
     }
   })
   try {
-    page.runHooks('onLoad', { opponent_id: 2, scheduled_date: '2026-09-25', start_hour: 20, end_hour: 22 })
+    page.runHooks('onLoad', { opponent_id: 2, scheduled_start_at: wantStart, scheduled_end_at: wantEnd })
     page.runHooks('onShow')
     await page.flushPromises()
 
-    // 页面保持打开跨过午夜：原「明天」仍按同一实际日期发送，不滚到另一天。
-    serverNow = '2026-09-25 00:01:00'
+    // 页面保持打开跨过午夜：原已选起止时刻保持不变，不滚到另一天。
+    serverNow = afterMidnight
     await page.wrapper.find('.submit-btn').trigger('tap')
     await page.flushPromises()
 
     assert.equal(posted.length, 1)
-    assert.equal(posted[0].scheduled_date, '2026-09-25')
+    assert.equal(posted[0].scheduled_start_at, wantStart)
+    assert.equal(posted[0].scheduled_end_at, wantEnd)
     assert.equal('day_offset' in posted[0], false, '不再提交相对日')
     assert.equal(timeReads, 1, '提交不得额外读取时间基准')
   } finally {
@@ -451,12 +469,13 @@ test('发起页持续停留跨午夜，按原实际日期提交且不额外预�
 
 
 test('发起页只提交球种与比赛类型，不携带赛制或公开范围', async () => {
+  const { toLocalRFC3339 } = await import('../utils/format.js')
   const writes = []
   const page = await mountPage({
     file: 'subPages/match/challengeCompose.vue',
     user: { userId: 1, authGeneration: 1 },
     api: {
-      getChallengeSummary: async () => ({ success: true, server_time: '2026-09-24 12:00:00' }),
+      getChallengeSummary: async () => ({ success: true, server_time: toLocalRFC3339(new Date(2026, 8, 24, 12, 0, 0)) }),
       sendChallenge: async (payload) => {
         writes.push({ ...payload })
         return { success: false, message: '仅检查请求体' }
@@ -474,7 +493,7 @@ test('发起页只提交球种与比赛类型，不携带赛制或公开范围',
     await page.flushPromises()
 
     assert.equal(writes.length, 1)
-    assert.deepEqual(Object.keys(writes[0]).sort(), ['end_hour', 'game_type', 'match_mode', 'message', 'scheduled_date', 'start_hour', 'to_user_id'])
+    assert.deepEqual(Object.keys(writes[0]).sort(), ['game_type', 'match_mode', 'message', 'scheduled_end_at', 'scheduled_start_at', 'to_user_id'])
     assert.equal(writes[0].match_mode, 'practice')
   } finally {
     await page.cleanup()

@@ -3,6 +3,7 @@ package notification
 import (
 	"context"
 
+	logicx "chasing_points/internal/logic"
 	"chasing_points/internal/svc"
 	"chasing_points/internal/types"
 	"chasing_points/internal/utils"
@@ -58,7 +59,7 @@ func (l *GetNotificationListLogic) GetNotificationList(req *types.GetNotificatio
 			Content:   item.Content,
 			Data:      data,
 			IsRead:    item.IsRead == 1,
-			CreatedAt: item.CreatedAt.Format("2006-01-02 15:04:05"),
+			CreatedAt: logicx.FormatInstant(item.CreatedAt),
 		})
 	}
 

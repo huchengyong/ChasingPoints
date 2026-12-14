@@ -9,6 +9,7 @@ struct HomeView: View {
     @EnvironmentObject private var activity: ActivityStore
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.timeZoneRevision) private var timeZoneRevision
     @StateObject private var model: HomeModel
     @State private var greetingHour = Calendar.current.component(.hour, from: Date())
     @State private var isVisible = false
@@ -59,6 +60,7 @@ struct HomeView: View {
     }
 
     var body: some View {
+        let _ = timeZoneRevision
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 Text(greetingText)
@@ -110,9 +112,12 @@ struct HomeView: View {
             _ = await (homeLoad, activityLoad)
         }
         .onAppear {
-            greetingHour = Calendar.current.component(.hour, from: Date())
+            greetingHour = AppFormat.calendar().component(.hour, from: Date())
             isVisible = true
             appearToken += 1
+        }
+        .onChange(of: timeZoneRevision) { _, _ in
+            greetingHour = AppFormat.calendar().component(.hour, from: Date())
         }
         .onDisappear {
             isVisible = false

@@ -60,8 +60,8 @@ func TestStartMatchBlocksWhenOpponentIsInReputationBan(t *testing.T) {
 	if !resp.Success || resp.Action != startMatchActionBlocked || resp.BlockReason != startMatchBlockReasonLowReputationBan {
 		t.Fatalf("expected opponent low reputation block, got %#v", resp)
 	}
-	if !strings.Contains(resp.Message, "对手") || !strings.Contains(resp.Message, logicx.FormatUTC8Time(banUntil)) {
-		t.Fatalf("expected opponent ban message with restore time, got %q", resp.Message)
+	if !strings.Contains(resp.Message, "对手") || resp.BanUntil != logicx.FormatInstant(banUntil) {
+		t.Fatalf("expected opponent ban message with ban_until %q, got ban_until=%q message=%q", logicx.FormatInstant(banUntil), resp.BanUntil, resp.Message)
 	}
 }
 

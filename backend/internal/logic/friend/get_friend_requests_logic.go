@@ -3,6 +3,7 @@ package friend
 import (
 	"context"
 
+	logicx "chasing_points/internal/logic"
 	"chasing_points/internal/svc"
 	"chasing_points/internal/types"
 	"chasing_points/internal/utils"
@@ -47,7 +48,7 @@ func (l *GetFriendRequestsLogic) GetFriendRequests(req *types.GetFriendRequestsR
 			Avatar:     item.Avatar,
 			Message:    item.Message,
 			Status:     item.Status,
-			CreatedAt:  item.CreatedAt.Format("2006-01-02 15:04:05"),
+			CreatedAt:  logicx.FormatInstant(item.CreatedAt),
 		})
 	}
 

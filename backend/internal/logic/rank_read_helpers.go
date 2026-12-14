@@ -14,7 +14,7 @@ func buildTrendPointsFromRankChanges(logs []model.RankChangeLog) []types.TrendPo
 	for _, item := range logs {
 		points = append(points, types.TrendPoint{
 			MatchId:   item.MatchId,
-			Date:      item.EffectiveAt.Format("2006-01-02"),
+			MatchTime: FormatInstant(item.EffectiveAt),
 			RankScore: item.AfterScore,
 			Result:    rankResultToTrendResult(item.Result),
 		})

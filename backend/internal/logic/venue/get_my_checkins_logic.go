@@ -3,6 +3,7 @@ package venue
 import (
 	"context"
 
+	logicx "chasing_points/internal/logic"
 	"chasing_points/internal/svc"
 	"chasing_points/internal/types"
 	"chasing_points/internal/utils"
@@ -53,7 +54,7 @@ func (l *GetMyCheckinsLogic) GetMyCheckins(req *types.GetMyCheckinsReq) (resp *t
 			Id:        checkin.Id,
 			VenueId:   checkin.VenueId,
 			VenueName: venueName,
-			CreatedAt: checkin.CreatedAt.Format("2006-01-02 15:04:05"),
+			CreatedAt: logicx.FormatInstant(checkin.CreatedAt),
 		})
 	}
 

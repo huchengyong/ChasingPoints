@@ -1,185 +1,318 @@
 import Foundation
 
-/// 约球规则，逐条对应小程序 `utils/challenge-view.js`、`challenge-time.js`、`challenge-entry.js`。
-/// 时间只按服务端北京时间字符串计算，不依赖设备时区。
+/// 约球规则：与后端 `challenge_time.go` 及小程序 `utils/challenge-time.js`/`challenge-view.js` 保持一致。
+/// 起止时刻与过期判定使用服务端绝对时刻，显示与选时跟随设备当前本地时区。
 enum ChallengeRules {
     // MARK: - 类型
-
-    struct DayParts: Equatable {
-        let year: Int
-        let month: Int
-        let day: Int
-        let hour: Int
-        let minute: Int
-    }
 
     struct DayOption: Equatable, Identifiable {
         let value: Int
         let label: String
+        let date: String
 
         var id: Int { value }
+    }
+
+    struct EndDurationOption: Equatable, Identifiable {
+        let durationHours: Int
+        let endAt: String
+        let label: String
+
+        var id: Int { durationHours }
     }
 
     struct Slot: Equatable {
         let dayOffset: Int
         let startHour: Int
-        let endHour: Int
+        let durationHours: Int
+        let scheduledDate: String
+        let scheduledStartAt: String
+        let scheduledEndAt: String
     }
 
-    static let dayOptionsBase: [DayOption] = [
-        DayOption(value: 0, label: "今天"),
-        DayOption(value: 1, label: "明天"),
-        DayOption(value: 2, label: "后天"),
-    ]
-
-    private static let serverTimePattern = #"^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?$"#
-    private static let datePattern = #"^(\d{4})-(\d{2})-(\d{2})$"#
+    private static let hourSeconds: TimeInterval = 3600
+    private static let daySeconds: TimeInterval = 24 * hourSeconds
+    private static let maxAdvanceSeconds: TimeInterval = 72 * hourSeconds
+    private static let minDurationHours = 1
+    private static let maxDurationHours = 24
 
     // MARK: - 时间
 
-    static func parseServerTime(_ value: String) -> DayParts? {
-        guard let match = groups(pattern: serverTimePattern, in: value),
-              let year = Int(match[0]),
-              let month = Int(match[1]),
-              let day = Int(match[2]),
-              let hour = Int(match[3]),
-              let minute = Int(match[4]) else { return nil }
-        return DayParts(year: year, month: month, day: day, hour: hour, minute: minute)
-    }
-
-    /// 按服务端日期 + 相对天数计算实际预约日。
-    static func computeScheduledDate(serverTime: String, dayOffset: Int) -> String {
-        guard let parts = parseServerTime(serverTime),
-              let base = utcDate(year: parts.year, month: parts.month, day: parts.day),
-              let shifted = utcCalendar.date(byAdding: .day, value: dayOffset, to: base) else { return "" }
-        return dateKey(shifted)
-    }
-
-    /// 当天开始小时需满足区间未完全过去；服务端时间缺失时返回全部小时。
-    static func availableStartHours(serverTime: String, dayOffset: Int) -> [Int] {
-        let all = Array(0...23)
-        guard let parts = parseServerTime(serverTime) else { return all }
-        if dayOffset > 0 { return all }
-        return all.filter { $0 >= parts.hour }
-    }
-
-    /// 默认选择下一个可用整点；当天没有可用区间则明天 0—1 点。
-    static func defaultSlot(serverTime: String) -> Slot {
-        let parts = parseServerTime(serverTime)
-        for dayOffset in [0, 1, 2] {
-            let hours = availableStartHours(serverTime: serverTime, dayOffset: dayOffset)
-            let candidates: [Int]
-            if let parts, dayOffset == 0 {
-                candidates = hours.filter { $0 > parts.hour || ($0 == parts.hour && parts.minute == 0) }
-            } else {
-                candidates = hours
-            }
-            guard let startHour = (candidates.isEmpty ? hours : candidates).first else { continue }
-            if dayOffset == 0, let parts, startHour == parts.hour, parts.minute > 0,
-               !candidates.contains(startHour) {
-                continue
-            }
-            if !hours.isEmpty {
-                return Slot(dayOffset: dayOffset, startHour: startHour, endHour: min(startHour + 1, 24))
-            }
+    private static func resolveBaseDate(_ serverTime: String, timeZone: TimeZone = AppFormat.currentTimeZone) -> Date {
+        if !serverTime.isEmpty, let parsed = AppFormat.parseDateTime(serverTime, timeZone: timeZone) {
+            return parsed
         }
-        return Slot(dayOffset: 1, startHour: 0, endHour: 1)
+        return ServerClock.now()
     }
 
-    /// 实际预约日相对服务端今天的天数差（可为负）；无法解析时返回 nil。
-    static func dayOffsetOfScheduledDate(serverTime: String, scheduledDate: String) -> Int? {
-        guard let parts = parseServerTime(serverTime),
-              let match = groups(pattern: datePattern, in: scheduledDate),
-              let year = Int(match[0]), let month = Int(match[1]), let day = Int(match[2]),
-              let today = utcDate(year: parts.year, month: parts.month, day: parts.day),
-              let scheduled = utcDate(year: year, month: month, day: day) else { return nil }
-        return utcCalendar.dateComponents([.day], from: today, to: scheduled).day
+    private static func localDayStart(_ date: Date, dayOffset: Int, calendar: Calendar) -> Date {
+        let startOfDay = calendar.startOfDay(for: date)
+        return calendar.date(byAdding: .day, value: dayOffset, to: startOfDay) ?? startOfDay
     }
 
-    /// 结束小时必须晚于开始，范围 1—24。
-    static func endHourOptions(startHour: Int) -> [Int] {
-        guard (0...23).contains(startHour) else { return [] }
-        return Array((startHour + 1)...24)
+    private static func isValidStartHour(nowDate: Date, dayOffset: Int, hour: Int, calendar: Calendar) -> Bool {
+        let dayStart = localDayStart(nowDate, dayOffset: dayOffset, calendar: calendar)
+        guard let start = calendar.date(bySettingHour: hour, minute: 0, second: 0, of: dayStart) else {
+            return false
+        }
+        let endMin = start.addingTimeInterval(hourSeconds)
+        return endMin > nowDate
+            && start >= nowDate.addingTimeInterval(-daySeconds)
+            && start <= nowDate.addingTimeInterval(maxAdvanceSeconds)
     }
 
-    static func hourLabel(_ hour: Int) -> String { "\(hour)点" }
+    /// 按服务端当前绝对时刻在目标本地时区下的相对天数计算 `YYYY-MM-DD`。
+    static func computeScheduledDate(
+        serverTime: String,
+        dayOffset: Int,
+        timeZone: TimeZone = AppFormat.currentTimeZone
+    ) -> String {
+        let cal = AppFormat.calendar(in: timeZone)
+        let nowDate = resolveBaseDate(serverTime, timeZone: timeZone)
+        let targetDay = localDayStart(nowDate, dayOffset: dayOffset, calendar: cal)
+        return AppFormat.dayKey(targetDay, timeZone: timeZone)
+    }
 
-    /// 服务端时间缺失时的本地兜底：按北京时间格式化当前时刻。
-    static func localServerTime(now: Date) -> String {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(secondsFromGMT: 8 * 3600) ?? .current
-        let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: now)
-        return String(
-            format: "%04d-%02d-%02d %02d:%02d:00",
-            parts.year ?? 0,
-            parts.month ?? 0,
-            parts.day ?? 0,
-            parts.hour ?? 0,
-            parts.minute ?? 0
+    /// 指定本地日期可选择的整点小时列表，满足 `endMin > now` 且 `start <= now + 72h`。
+    static func availableStartHours(
+        serverTime: String,
+        dayOffset: Int,
+        timeZone: TimeZone = AppFormat.currentTimeZone
+    ) -> [Int] {
+        let cal = AppFormat.calendar(in: timeZone)
+        let nowDate = resolveBaseDate(serverTime, timeZone: timeZone)
+        return (0...23).filter { isValidStartHour(nowDate: nowDate, dayOffset: dayOffset, hour: $0, calendar: cal) }
+    }
+
+    /// 构造带本地偏移的 RFC3339 起止时间窗口。
+    static func buildWindow(
+        localDate: String,
+        startHour: Int,
+        durationHours: Int = 1,
+        timeZone: TimeZone = AppFormat.currentTimeZone
+    ) -> (scheduledStartAt: String, scheduledEndAt: String) {
+        let parts = localDate.trimmingCharacters(in: .whitespacesAndNewlines).split(separator: "-")
+        guard parts.count == 3,
+              let year = Int(parts[0]),
+              let month = Int(parts[1]),
+              let day = Int(parts[2]),
+              (0...23).contains(startHour) else {
+            return ("", "")
+        }
+        let cal = AppFormat.calendar(in: timeZone)
+        var components = DateComponents()
+        components.year = year
+        components.month = month
+        components.day = day
+        components.hour = startHour
+        components.minute = 0
+        components.second = 0
+        guard let start = cal.date(from: components) else { return ("", "") }
+        let clampedDuration = min(max(durationHours, minDurationHours), maxDurationHours)
+        let end = start.addingTimeInterval(TimeInterval(clampedDuration) * hourSeconds)
+        return (
+            AppFormat.formatISO8601(start, timeZone: timeZone),
+            AppFormat.formatISO8601(end, timeZone: timeZone)
         )
     }
 
-    /// 发起页可选的相对日期；当天没有剩余时段时不展示今天。
-    static func dayOptions(serverTime: String) -> [DayOption] {
-        guard !serverTime.isEmpty else { return dayOptionsBase }
-        return dayOptionsBase.filter {
-            !availableStartHours(serverTime: serverTime, dayOffset: $0.value).isEmpty || $0.value > 0
+    /// 默认选择下一个可用本地整点及 1 小时区间（返回 RFC3339 起止时刻）。
+    static func defaultSlot(
+        serverTime: String,
+        timeZone: TimeZone = AppFormat.currentTimeZone
+    ) -> Slot {
+        let cal = AppFormat.calendar(in: timeZone)
+        let nowDate = resolveBaseDate(serverTime, timeZone: timeZone)
+        for dayOffset in 0...3 {
+            let hours = availableStartHours(serverTime: serverTime, dayOffset: dayOffset, timeZone: timeZone)
+            if hours.isEmpty { continue }
+            let dayStart = localDayStart(nowDate, dayOffset: dayOffset, calendar: cal)
+            let preferred = hours.filter { hour in
+                guard let start = cal.date(bySettingHour: hour, minute: 0, second: 0, of: dayStart) else { return false }
+                return start >= nowDate
+            }
+            if dayOffset == 0 && preferred.isEmpty { continue }
+            let startHour = (preferred.isEmpty ? hours : preferred)[0]
+            let scheduledDate = computeScheduledDate(serverTime: serverTime, dayOffset: dayOffset, timeZone: timeZone)
+            let window = buildWindow(localDate: scheduledDate, startHour: startHour, durationHours: 1, timeZone: timeZone)
+            return Slot(
+                dayOffset: dayOffset,
+                startHour: startHour,
+                durationHours: 1,
+                scheduledDate: scheduledDate,
+                scheduledStartAt: window.scheduledStartAt,
+                scheduledEndAt: window.scheduledEndAt
+            )
+        }
+        let scheduledDate = computeScheduledDate(serverTime: serverTime, dayOffset: 1, timeZone: timeZone)
+        let window = buildWindow(localDate: scheduledDate, startHour: 0, durationHours: 1, timeZone: timeZone)
+        return Slot(
+            dayOffset: 1,
+            startHour: 0,
+            durationHours: 1,
+            scheduledDate: scheduledDate,
+            scheduledStartAt: window.scheduledStartAt,
+            scheduledEndAt: window.scheduledEndAt
+        )
+    }
+
+    /// 目标时刻相对当前本地自然日的天数差。
+    static func dayOffsetOfDateTime(
+        serverTime: String,
+        targetDateTime: String,
+        timeZone: TimeZone = AppFormat.currentTimeZone
+    ) -> Int? {
+        guard let target = AppFormat.parseDateTime(targetDateTime, timeZone: timeZone) else { return nil }
+        let cal = AppFormat.calendar(in: timeZone)
+        let nowDate = resolveBaseDate(serverTime, timeZone: timeZone)
+        let todayStart = cal.startOfDay(for: nowDate)
+        let targetStart = cal.startOfDay(for: target)
+        return cal.dateComponents([.day], from: todayStart, to: targetStart).day
+    }
+
+    /// 结束时间选项（时长 1~24 小时，跨当地午夜附「次日 HH:mm」）。
+    static func endDurationOptions(
+        startAt: String,
+        timeZone: TimeZone = AppFormat.currentTimeZone
+    ) -> [EndDurationOption] {
+        guard let start = AppFormat.parseDateTime(startAt, timeZone: timeZone) else { return [] }
+        let startDayKey = AppFormat.dayKey(start, timeZone: timeZone)
+        return (minDurationHours...maxDurationHours).map { hours in
+            let end = start.addingTimeInterval(TimeInterval(hours) * hourSeconds)
+            let endDayKey = AppFormat.dayKey(end, timeZone: timeZone)
+            let timeText = AppFormat.clock(end, timeZone: timeZone)
+            let label = endDayKey == startDayKey ? timeText : "次日 \(timeText)"
+            return EndDurationOption(
+                durationHours: hours,
+                endAt: AppFormat.formatISO8601(end, timeZone: timeZone),
+                label: label
+            )
+        }
+    }
+
+    static func hourLabel(_ hour: Int) -> String {
+        String(format: "%02d:00", hour)
+    }
+
+    /// 服务端时间缺失时的本地兜底 RFC3339 串。
+    static func localServerTime(now: Date, timeZone: TimeZone = AppFormat.currentTimeZone) -> String {
+        AppFormat.formatISO8601(now, timeZone: timeZone)
+    }
+
+    /// 发起页可选日期（72 小时窗口覆盖今天到第 3 天）。
+    static func dayOptions(
+        serverTime: String,
+        timeZone: TimeZone = AppFormat.currentTimeZone
+    ) -> [DayOption] {
+        let cal = AppFormat.calendar(in: timeZone)
+        let nowDate = resolveBaseDate(serverTime, timeZone: timeZone)
+        return (0...3).compactMap { offset in
+            let hours = availableStartHours(serverTime: serverTime, dayOffset: offset, timeZone: timeZone)
+            guard !hours.isEmpty else { return nil }
+            let targetDay = localDayStart(nowDate, dayOffset: offset, calendar: cal)
+            let parts = cal.dateComponents([.month, .day], from: targetDay)
+            let label: String
+            switch offset {
+            case 0: label = "今天"
+            case 1: label = "明天"
+            case 2: label = "后天"
+            default: label = "\(String(parts.month ?? 0))月\(String(parts.day ?? 0))日"
+            }
+            return DayOption(
+                value: offset,
+                label: label,
+                date: AppFormat.dayKey(targetDay, timeZone: timeZone)
+            )
         }
     }
 
     // MARK: - 展示
 
-    /// 今天 / 明天 / 昨天 / 月日（跨年带年份）。
-    static func dayLabel(_ scheduledDate: String, serverTime: String) -> String {
-        let trimmed = scheduledDate.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let match = groups(pattern: datePattern, in: trimmed),
-              let targetYear = Int(match[0]), let targetMonth = Int(match[1]), let targetDay = Int(match[2]),
-              let now = parseServerTime(serverTime),
-              let target = utcDate(year: targetYear, month: targetMonth, day: targetDay),
-              let today = utcDate(year: now.year, month: now.month, day: now.day) else {
-            return String(trimmed.prefix(10))
-        }
-        let dayDiff = utcCalendar.dateComponents([.day], from: today, to: target).day ?? 0
+    /// 相对日期文案：今天 / 明天 / 昨天 / M月D日（跨年带年份）。
+    static func dayLabel(
+        _ targetDateTime: String,
+        serverTime: String,
+        timeZone: TimeZone = AppFormat.currentTimeZone
+    ) -> String {
+        guard let target = AppFormat.parseDateTime(targetDateTime, timeZone: timeZone) else { return "" }
+        let now = resolveBaseDate(serverTime, timeZone: timeZone)
+        return dayLabel(target, now: now, timeZone: timeZone)
+    }
+
+    static func dayLabel(
+        _ target: Date,
+        now: Date,
+        timeZone: TimeZone = AppFormat.currentTimeZone
+    ) -> String {
+        let cal = AppFormat.calendar(in: timeZone)
+        let todayStart = cal.startOfDay(for: now)
+        let targetStart = cal.startOfDay(for: target)
+        let dayDiff = cal.dateComponents([.day], from: todayStart, to: targetStart).day ?? 0
         if dayDiff == 0 { return "今天" }
         if dayDiff == 1 { return "明天" }
         if dayDiff == -1 { return "昨天" }
-        if targetYear == now.year { return "\(targetMonth)月\(targetDay)日" }
-        return "\(targetYear)年\(targetMonth)月\(targetDay)日"
-    }
-
-    /// 卡片/详情的预约时间行：`今天16点—17点`。
-    static func schedule(_ challenge: ChallengeInfo?, serverTime: String) -> String {
-        guard let challenge,
-              let scheduledDate = challenge.scheduledDate,
-              !scheduledDate.isEmpty else { return "" }
-        let day = dayLabel(scheduledDate, serverTime: serverTime)
-        guard let startHour = challenge.startHour, let endHour = challenge.endHour else { return day }
-        return "\(day)\(startHour)点—\(endHour)点"
-    }
-
-    /// 失效提示：今天/明天早晨 7 点失效；已过期或非次晨 7 点显示已失效。
-    static func expiry(_ challenge: ChallengeInfo?, serverTime: String) -> String {
-        guard let challenge, let expiresAt = challenge.expiresAt, !expiresAt.isEmpty else { return "" }
-        guard let now = parseServerTime(serverTime), let expiry = parseServerTime(expiresAt) else {
-            return "已失效"
+        let targetParts = cal.dateComponents([.year, .month, .day], from: target)
+        let nowYear = cal.component(.year, from: now)
+        if targetParts.year == nowYear {
+            return "\(String(targetParts.month ?? 0))月\(String(targetParts.day ?? 0))日"
         }
-        guard let expiryDate = utcDate(year: expiry.year, month: expiry.month, day: expiry.day),
-              let nowDate = utcDate(year: now.year, month: now.month, day: now.day) else { return "已失效" }
-        let dayDiff = utcCalendar.dateComponents([.day], from: nowDate, to: expiryDate).day ?? 0
-        let nowMinutes = now.hour * 60 + now.minute
-        let expiryMinutes = expiry.hour * 60 + expiry.minute
-        if dayDiff < 0 || (dayDiff == 0 && nowMinutes >= expiryMinutes) { return "已失效" }
-        if dayDiff == 0 && expiryMinutes == 420 { return "今天早晨7点失效" }
-        if dayDiff == 1 && expiryMinutes == 420 { return "明天早晨7点失效" }
-        return "已失效"
+        return "\(String(targetParts.year ?? 0))年\(String(targetParts.month ?? 0))月\(String(targetParts.day ?? 0))日"
     }
 
-    /// 首页/活动卡使用的有效状态判断：过期由服务端时间派生。
+    /// 卡片/详情的本地预约时间行：`今天 16:00—17:00` 或 `今天 23:00—次日 01:00`。
+    static func schedule(
+        _ challenge: ChallengeInfo?,
+        serverTime: String,
+        timeZone: TimeZone = AppFormat.currentTimeZone
+    ) -> String {
+        guard let challenge,
+              let startAt = challenge.scheduledStartAt,
+              !startAt.isEmpty,
+              let start = AppFormat.parseDateTime(startAt, timeZone: timeZone) else {
+            return ""
+        }
+        let now = resolveBaseDate(serverTime, timeZone: timeZone)
+        let day = dayLabel(start, now: now, timeZone: timeZone)
+        let startTime = AppFormat.clock(start, timeZone: timeZone)
+        guard let endAt = challenge.scheduledEndAt,
+              !endAt.isEmpty,
+              let end = AppFormat.parseDateTime(endAt, timeZone: timeZone) else {
+            return "\(day) \(startTime)"
+        }
+        let cal = AppFormat.calendar(in: timeZone)
+        let startDay = cal.startOfDay(for: start)
+        let endDay = cal.startOfDay(for: end)
+        let spanDays = cal.dateComponents([.day], from: startDay, to: endDay).day ?? 0
+        if spanDays == 0 {
+            return "\(day) \(startTime)—\(AppFormat.clock(end, timeZone: timeZone))"
+        }
+        let endPrefix = spanDays == 1 ? "次日" : dayLabel(end, now: now, timeZone: timeZone)
+        return "\(day) \(startTime)—\(endPrefix) \(AppFormat.clock(end, timeZone: timeZone))"
+    }
+
+    /// 失效提示：未过期按设备本地时区展示「明天 HH:mm 失效」，已过期展示「已失效」。
+    static func expiry(
+        _ challenge: ChallengeInfo?,
+        serverTime: String,
+        timeZone: TimeZone = AppFormat.currentTimeZone
+    ) -> String {
+        guard let challenge, let expiresAt = challenge.expiresAt, !expiresAt.isEmpty else { return "" }
+        guard let expiry = AppFormat.parseDateTime(expiresAt, timeZone: timeZone) else { return "已失效" }
+        let now = resolveBaseDate(serverTime, timeZone: timeZone)
+        if now >= expiry { return "已失效" }
+        return "\(dayLabel(expiry, now: now, timeZone: timeZone)) \(AppFormat.clock(expiry, timeZone: timeZone)) 失效"
+    }
+
+    /// 首页/活动卡及等待页使用的绝对时刻过期判定（不再做原始字符串大小写/字符比较）。
     static func isExpired(status: Int, expiresAt: String?, serverTime: String) -> Bool {
         if status == 3 { return true }
         guard status == 0 || status == 1 else { return false }
-        guard let expiresAt, !expiresAt.isEmpty, !serverTime.isEmpty else { return false }
-        return expiresAt <= serverTime
+        guard let expiresAt, !expiresAt.isEmpty,
+              let expiry = AppFormat.parseDateTime(expiresAt) else { return false }
+        let now = !serverTime.isEmpty
+            ? (AppFormat.parseDateTime(serverTime) ?? ServerClock.now())
+            : ServerClock.now()
+        return now >= expiry
     }
 
     /// 约球待办卡；不认识的状态返回 nil。

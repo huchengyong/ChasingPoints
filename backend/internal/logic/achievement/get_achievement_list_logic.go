@@ -64,9 +64,7 @@ func (l *GetAchievementListLogic) GetAchievementList(req *types.GetAchievementLi
 		if ua, exists := progressMap[achievement.Id]; exists {
 			progress = ua.Progress
 			unlocked = ua.Unlocked == 1
-			if ua.UnlockedAt != nil {
-				unlockedAt = ua.UnlockedAt.Format("2006-01-02 15:04:05")
-			}
+			unlockedAt = utils.FormatInstantPtr(ua.UnlockedAt)
 		}
 
 		list = append(list, types.AchievementDef{

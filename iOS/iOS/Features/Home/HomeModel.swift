@@ -15,7 +15,10 @@ final class HomeModel: ObservableObject {
     @Published private(set) var myRanking: LeaderboardItem?
 
     @Published private(set) var eventPhase: HomeSectionPhase = .idle
-    @Published private(set) var topEventNews: SaiXunCard?
+    @Published private(set) var topEventNewsInfo: EventNewsInfo?
+    var topEventNews: SaiXunCard? {
+        topEventNewsInfo.map { SaiXunRules.normalizeSaiXunCard($0, now: now()) }
+    }
 
     @Published private(set) var livePhase: HomeSectionPhase = .idle
     @Published private(set) var liveMatches: [SpectatorMatch] = []
@@ -335,7 +338,7 @@ final class HomeModel: ObservableObject {
                 if eventPhase == .loading { eventPhase = .idle }
                 return
             }
-            topEventNews = item.map { SaiXunRules.normalizeSaiXunCard($0, now: now()) }
+            topEventNewsInfo = item
             eventPhase = .loaded
             eventLoadedAt = now()
         } catch {

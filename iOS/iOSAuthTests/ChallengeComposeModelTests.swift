@@ -48,36 +48,41 @@ final class ChallengeComposeModelTests: XCTestCase {
         XCTAssertTrue(model.canSubmit)
     }
 
-    func testAppearLoadsServerTimeAndDefaultSlot() async {
+    func testAppearLoadsServerTimeAndDefaultSlot() async throws {
+        let localNow = AppFormat.calendar().date(from: DateComponents(year: 2026, month: 8, day: 25, hour: 15, minute: 20, second: 0))!
+        let localServerStr = AppFormat.formatISO8601(localNow)
         let server = MockHTTPServer()
-        server.stub("GET", "/api/challenge/summary", .json(ChallengeFixtures.summary(serverTime: "2026-08-25 15:20:00")))
+        server.stub("GET", "/api/challenge/summary", .json(ChallengeFixtures.summary(serverTime: localServerStr)))
         let (model, _, _) = await makeModel(server)
 
         await model.onAppear()
 
-        XCTAssertEqual(model.serverTime, "2026-08-25 15:20:00")
+        XCTAssertEqual(model.serverTime, localServerStr)
         XCTAssertEqual(model.scheduledDate, "2026-08-25")
         XCTAssertEqual(model.startHour, 16)
-        XCTAssertEqual(model.endHour, 17)
-        XCTAssertTrue(model.dayOptions.contains(ChallengeRules.DayOption(value: 0, label: "今天")))
+        let wantEnd = try XCTUnwrap(AppFormat.parseDateTime(model.scheduledEndAt))
+        let wantStart = try XCTUnwrap(AppFormat.parseDateTime(model.scheduledStartAt))
+        XCTAssertEqual(wantEnd.timeIntervalSince(wantStart), 3600, accuracy: 1)
+        XCTAssertTrue(model.dayOptions.contains { $0.value == 0 && $0.label == "今天" })
     }
 
-    func testAppearFallsBackToBeijingTimeWhenSummaryFails() async throws {
+    func testAppearFallsBackToLocalTimeWhenSummaryFails() async throws {
         let server = MockHTTPServer()
         server.stub("GET", "/api/challenge/summary", .raw("down", status: 503))
-        let now = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-08-25T07:20:00Z"))
+        let now = AppFormat.calendar().date(from: DateComponents(year: 2026, month: 8, day: 25, hour: 15, minute: 20, second: 0))!
         let (model, _, _) = await makeModel(server, now: now)
 
         await model.onAppear()
 
-        XCTAssertEqual(model.serverTime, "2026-08-25 15:20:00")
+        XCTAssertEqual(model.serverTime, AppFormat.formatISO8601(now))
         XCTAssertEqual(model.scheduledDate, "2026-08-25")
         XCTAssertEqual(model.startHour, 16)
     }
 
     func testChooseDayKeepsDateAndHoursConsistent() async {
+        let localNow = AppFormat.calendar().date(from: DateComponents(year: 2026, month: 8, day: 25, hour: 15, minute: 20, second: 0))!
         let server = MockHTTPServer()
-        server.stub("GET", "/api/challenge/summary", .json(ChallengeFixtures.summary(serverTime: "2026-08-25 15:20:00")))
+        server.stub("GET", "/api/challenge/summary", .json(ChallengeFixtures.summary(serverTime: AppFormat.formatISO8601(localNow))))
         let (model, _, _) = await makeModel(server)
         await model.onAppear()
 
@@ -86,7 +91,7 @@ final class ChallengeComposeModelTests: XCTestCase {
         XCTAssertEqual(model.scheduledDate, "2026-08-26")
         XCTAssertEqual(model.activeDayOffset, 1)
         XCTAssertEqual(model.startHour, 0)
-        XCTAssertEqual(model.endHour, 1)
+        XCTAssertEqual(model.endDisplayLabel, "01:00")
     }
 
     func testMessageTruncatesAtTwoHundredCharacters() async {
@@ -127,8 +132,9 @@ final class ChallengeComposeModelTests: XCTestCase {
     }
 
     func testSubmitSuccessSendsSelectionAndMarksActivityDirty() async {
+        let localNow = AppFormat.calendar().date(from: DateComponents(year: 2026, month: 8, day: 25, hour: 15, minute: 20, second: 0))!
         let server = MockHTTPServer()
-        server.stub("GET", "/api/challenge/summary", .json(ChallengeFixtures.summary(serverTime: "2026-08-25 15:20:00")))
+        server.stub("GET", "/api/challenge/summary", .json(ChallengeFixtures.summary(serverTime: AppFormat.formatISO8601(localNow))))
         server.stub("POST", "/api/challenge/send", .json(ChallengeFixtures.sendResponse(challengeId: 77)))
         let (model, activity, _) = await makeModel(server)
         await model.onAppear()
@@ -143,9 +149,11 @@ final class ChallengeComposeModelTests: XCTestCase {
         XCTAssertEqual(body?["game_type"] as? Int, 3)
         XCTAssertEqual(body?["match_mode"] as? String, "ranked")
         XCTAssertEqual(body?["message"] as? String, "今晚来一局")
-        XCTAssertEqual(body?["scheduled_date"] as? String, "2026-08-25")
-        XCTAssertEqual(body?["start_hour"] as? Int, 16)
-        XCTAssertEqual(body?["end_hour"] as? Int, 17)
+        XCTAssertEqual(body?["scheduled_start_at"] as? String, model.scheduledStartAt)
+        XCTAssertEqual(body?["scheduled_end_at"] as? String, model.scheduledEndAt)
+        XCTAssertNil(body?["scheduled_date"])
+        XCTAssertNil(body?["start_hour"])
+        XCTAssertNil(body?["end_hour"])
         XCTAssertGreaterThan(activity.dirtySeq, dirtyBefore)
     }
 

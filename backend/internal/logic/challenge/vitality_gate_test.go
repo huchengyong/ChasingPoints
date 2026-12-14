@@ -62,11 +62,13 @@ func TestChallengeVitalityGate(t *testing.T) {
 
 	ctx301 := context.WithValue(context.Background(), "user_id", int64(301))
 	ctx302 := context.WithValue(context.Background(), "user_id", int64(302))
-	tomorrow := logicx.InUTC8(now).AddDate(0, 0, 1).Format("2006-01-02")
+	slot1Start := now.Truncate(time.Hour).Add(24 * time.Hour)
+	slot1End := slot1Start.Add(2 * time.Hour)
 
 	// 1. 活力为 0 发送排位约球被拦
 	sendBlocked, err := NewSendChallengeLogic(ctx301, svcCtx).SendChallenge(&types.SendChallengeReq{
-		ToUserId: 302, GameType: 3, MatchMode: model.MatchModeRanked, ScheduledDate: tomorrow, StartHour: 14, EndHour: 16,
+		ToUserId: 302, GameType: 3, MatchMode: model.MatchModeRanked,
+		ScheduledStartAt: logicx.FormatInstant(slot1Start), ScheduledEndAt: logicx.FormatInstant(slot1End),
 	})
 	if err != nil || sendBlocked.Success || sendBlocked.BlockReason != "self_vitality_empty" {
 		t.Fatalf("expected send ranked blocked by self vitality, got %+v err=%v", sendBlocked, err)
@@ -74,7 +76,8 @@ func TestChallengeVitalityGate(t *testing.T) {
 
 	// 2. 练习约球放行
 	sendPractice, err := NewSendChallengeLogic(ctx301, svcCtx).SendChallenge(&types.SendChallengeReq{
-		ToUserId: 302, GameType: 3, MatchMode: model.MatchModePractice, ScheduledDate: tomorrow, StartHour: 14, EndHour: 16,
+		ToUserId: 302, GameType: 3, MatchMode: model.MatchModePractice,
+		ScheduledStartAt: logicx.FormatInstant(slot1Start), ScheduledEndAt: logicx.FormatInstant(slot1End),
 	})
 	if err != nil || !sendPractice.Success {
 		t.Fatalf("expected practice challenge sent, got %+v err=%v", sendPractice, err)
@@ -85,8 +88,11 @@ func TestChallengeVitalityGate(t *testing.T) {
 
 	// 3. 301 恢复后发排位约球，然后 302 耗尽活力再尝试 Accept/Enter 被拦
 	_ = svcCtx.DB.Model(&model.UserVitalityProfile{}).Where("user_id = 301").Update("current_vitality", 3).Error
+	slot2Start := slot1Start.Add(4 * time.Hour)
+	slot2End := slot2Start.Add(2 * time.Hour)
 	sendRanked, err := NewSendChallengeLogic(ctx301, svcCtx).SendChallenge(&types.SendChallengeReq{
-		ToUserId: 302, GameType: 3, MatchMode: model.MatchModeRanked, ScheduledDate: tomorrow, StartHour: 18, EndHour: 20,
+		ToUserId: 302, GameType: 3, MatchMode: model.MatchModeRanked,
+		ScheduledStartAt: logicx.FormatInstant(slot2Start), ScheduledEndAt: logicx.FormatInstant(slot2End),
 	})
 	if err != nil || !sendRanked.Success {
 		t.Fatalf("expected ranked challenge sent when both have vitality, got %+v err=%v", sendRanked, err)

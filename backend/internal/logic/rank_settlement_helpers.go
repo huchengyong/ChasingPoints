@@ -103,7 +103,7 @@ func rankSettlementDayRange(at time.Time) (time.Time, time.Time) {
 	if at.IsZero() {
 		at = time.Now()
 	}
-	location := at.Location()
-	dayStart := time.Date(at.Year(), at.Month(), at.Day(), 0, 0, 0, 0, location)
+	local := at.In(UTC8Location)
+	dayStart := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, UTC8Location)
 	return dayStart, dayStart.Add(24 * time.Hour)
 }

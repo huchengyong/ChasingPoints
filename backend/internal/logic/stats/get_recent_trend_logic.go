@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	logicx "chasing_points/internal/logic"
 	"chasing_points/internal/model"
 	"chasing_points/internal/svc"
 	"chasing_points/internal/types"
@@ -63,10 +64,10 @@ func (l *GetRecentTrendLogic) GetRecentTrend(req *types.GetRecentTrendReq) (resp
 			wins++
 		}
 		list = append(list, types.TrendPoint{
-			MatchId: row.MatchId,
-			Date:    row.CompletedAt.Format("2006-01-02"),
-			WinRate: float64(wins) / float64(i+1),
-			Result:  row.Result,
+			MatchId:   row.MatchId,
+			MatchTime: logicx.FormatInstant(row.CompletedAt),
+			WinRate:   float64(wins) / float64(i+1),
+			Result:    row.Result,
 		})
 	}
 
@@ -122,10 +123,10 @@ func (l *GetRecentTrendLogic) getLegacyRecentTrend(userID int64, req *types.GetR
 			wins++
 		}
 		list = append(list, types.TrendPoint{
-			MatchId: item.Id,
-			Date:    item.MatchTime.Format("2006-01-02"),
-			WinRate: float64(wins) / float64(index+1),
-			Result:  result,
+			MatchId:   item.Id,
+			MatchTime: logicx.FormatInstant(item.MatchTime),
+			WinRate:   float64(wins) / float64(index+1),
+			Result:    result,
 		})
 	}
 	return &types.GetRecentTrendResp{Success: true, List: list}, nil

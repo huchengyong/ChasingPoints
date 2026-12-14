@@ -208,7 +208,7 @@ import { usePageTheme } from '@/utils/page-theme.js'
 import { useUserStore } from '@/store/user.js'
 import { useUserDataInvalidationStore } from '@/store/userDataInvalidation.js'
 import { getH2HHistory, getH2HOverview } from '@/api/match.js'
-import { formatRelativeTime } from '@/utils/format.js'
+import { formatRelativeTime, parseDateTime } from '@/utils/format.js'
 import {
 	buildH2HCalendarViewModel,
 	buildH2HHeroViewModel,
@@ -436,8 +436,8 @@ const buildH2HParams = (page = 1) => {
 		page,
 		pageSize,
 		result: 0,
-		startDate: range?.startDate || '',
-		endDate: range?.endDate || ''
+		startAt: range?.startAt || '',
+		endAt: range?.endAt || ''
 	})
 }
 
@@ -626,7 +626,8 @@ const getAvatarText = (name) => {
 
 const formatMatchDate = (dateStr) => {
 	if (!dateStr) return ''
-	const date = new Date(dateStr)
+	const date = parseDateTime(dateStr)
+	if (Number.isNaN(date.getTime())) return ''
 	return `${date.getMonth() + 1}月${date.getDate()}日 · ${formatRelativeTime(dateStr)}`
 }
 

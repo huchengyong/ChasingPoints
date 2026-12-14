@@ -160,9 +160,9 @@ struct ChallengeComposeView: View {
                 Text("到")
                     .font(.system(size: 13))
                     .foregroundStyle(palette.textSecondary)
-                hourMenu(model.endHourChoices, current: model.endHour) { model.setEndHour($0) }
+                endMenu(model.endChoices, currentLabel: model.endDisplayLabel) { model.setEndAt($0) }
             }
-            hint("预计时间仅作提醒，明天早晨7点失效")
+            hint("预计时间按本机时区显示，到期 12 小时后自动失效")
 
             label("附言（选填）")
             TextField("给对方捎句话", text: $model.message, axis: .vertical)
@@ -237,6 +237,29 @@ struct ChallengeComposeView: View {
         } label: {
             HStack(spacing: 4) {
                 Text(ChallengeRules.hourLabel(current))
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(palette.textPrimary)
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(palette.textMuted)
+            }
+            .padding(.horizontal, 14)
+            .frame(height: 36)
+            .background(palette.subtle, in: RoundedRectangle(cornerRadius: 9))
+            .overlay {
+                RoundedRectangle(cornerRadius: 9).stroke(palette.border)
+            }
+        }
+    }
+
+    private func endMenu(_ choices: [ChallengeRules.EndDurationOption], currentLabel: String, select: @escaping (String) -> Void) -> some View {
+        Menu {
+            ForEach(choices) { option in
+                Button(option.label) { select(option.endAt) }
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Text(currentLabel)
                     .font(.system(size: 14, weight: .medium))
                     .foregroundStyle(palette.textPrimary)
                 Image(systemName: "chevron.down")

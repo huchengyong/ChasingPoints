@@ -85,7 +85,9 @@
             {{ row.match_id || '-' }}
           </template>
         </el-table-column>
-        <el-table-column prop="created_at" label="创建时间" width="170" />
+        <el-table-column prop="created_at" label="创建时间" width="170">
+          <template #default="{ row }">{{ formatLocalDateTime(row.created_at) }}</template>
+        </el-table-column>
         <el-table-column label="操作" width="110" fixed="right">
           <template #default="{ row }">
             <el-button link type="primary" @click="showDetail(row)">详情</el-button>
@@ -122,7 +124,7 @@
         <el-descriptions-item label="变更后">{{ currentLog.after_score }}</el-descriptions-item>
         <el-descriptions-item label="操作人">{{ currentLog.operator_text || '-' }}</el-descriptions-item>
         <el-descriptions-item label="操作人ID">{{ currentLog.operator_admin_id || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="创建时间">{{ currentLog.created_at }}</el-descriptions-item>
+        <el-descriptions-item label="创建时间">{{ formatLocalDateTime(currentLog.created_at) }}</el-descriptions-item>
         <el-descriptions-item label="原因码">{{ currentLog.reason_code || '-' }}</el-descriptions-item>
         <el-descriptions-item label="原因详情" :span="2">
           {{ currentLog.reason_detail || '-' }}
@@ -143,6 +145,7 @@ import {
   type AdminReputationLogItem,
   type AdminReputationLogListParams
 } from '@/api/reputation-log'
+import { formatLocalDateTime } from '@/utils/datetime'
 
 const loading = ref(false)
 const logList = ref<AdminReputationLogItem[]>([])

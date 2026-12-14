@@ -24,7 +24,7 @@ func TestSingleHighScoreReadsBoundedParticipantProjection(t *testing.T) {
 	if err != nil || !resp.Success || len(resp.List) != 1 {
 		t.Fatalf("get single high score: resp=%#v err=%v", resp, err)
 	}
-	if record := resp.List[0]; record.MatchId != 2 || record.Score != 9 || record.OpponentName != "乙" || record.Date != "2026-08-11" {
+	if record := resp.List[0]; record.MatchId != 2 || record.Score != 9 || record.OpponentName != "乙" || record.MatchTime != "2026-08-11T13:00:00Z" {
 		t.Fatalf("unexpected projected high score record: %#v", record)
 	}
 }

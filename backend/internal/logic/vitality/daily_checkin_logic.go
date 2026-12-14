@@ -44,7 +44,7 @@ func (l *DailyCheckinLogic) DailyCheckin() (resp *types.DailyCheckinResp, err er
 			CardType:  res.Card.CardType,
 			SourceKey: res.Card.SourceKey,
 			Status:    res.Card.Status,
-			ExpiresAt: logicx.FormatUTC8RFC3339(res.Card.ExpiresAt),
+			ExpiresAt: logicx.FormatInstant(res.Card.ExpiresAt),
 		}
 	}
 	return &types.DailyCheckinResp{

@@ -31,6 +31,7 @@ type startMatchDecision struct {
 	Action      string
 	BlockReason string
 	Message     string
+	BanUntil    string
 	Match       *model.Match
 }
 
@@ -73,6 +74,7 @@ func (l *StartMatchLogic) StartMatch(req *types.StartMatchReq) (resp *types.Star
 			Action:      decision.Action,
 			BlockReason: decision.BlockReason,
 			Message:     decision.Message,
+			BanUntil:    decision.BanUntil,
 		}, nil
 	}
 	opponentUser, err := l.svcCtx.UserModel.FindById(req.OpponentId)
@@ -89,6 +91,7 @@ func (l *StartMatchLogic) StartMatch(req *types.StartMatchReq) (resp *types.Star
 			Action:      decision.Action,
 			BlockReason: decision.BlockReason,
 			Message:     decision.Message,
+			BanUntil:    decision.BanUntil,
 		}, nil
 	}
 

@@ -129,30 +129,13 @@ struct MemberGrowthCard: Equatable {
     }
 }
 
-/// 服务端时间文本解析：`yyyy-MM-dd HH:mm:ss` 按北京时间（+08:00）解释。
+/// 服务端时间文本解析：统一委托 `AppFormat.parseDateTime` 解析 RFC3339 及无偏移日期时间。
 enum ServerTime {
     static func utc8(_ text: String?) -> Date? {
-        guard let text else { return nil }
-        let normalized = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !normalized.isEmpty else { return nil }
-        return beijingFormatter().date(from: normalized)
+        AppFormat.parseDateTime(text)
     }
 
-    /// 上述格式优先，其次按 ISO 8601 解析（对应页面里 `parseMemberExpiresAt` 的兜底）。
     static func flexible(_ text: String?) -> Date? {
-        if let date = utc8(text) { return date }
-        guard let text else { return nil }
-        let normalized = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime]
-        return formatter.date(from: normalized)
-    }
-
-    private static func beijingFormatter() -> DateFormatter {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = TimeZone(identifier: "Asia/Shanghai")
-        formatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
-        return formatter
+        AppFormat.parseDateTime(text)
     }
 }

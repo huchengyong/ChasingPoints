@@ -16,9 +16,8 @@ struct SendChallengeBody: Encodable, Equatable {
     let gameType: Int
     let matchMode: String
     let message: String
-    let scheduledDate: String
-    let startHour: Int
-    let endHour: Int
+    let scheduledStartAt: String
+    let scheduledEndAt: String
 }
 
 struct AcceptChallengeBody: Encodable, Equatable {
@@ -45,6 +44,7 @@ struct SendChallengeResponse: Decodable, Equatable {
     var hasReviveCard: Bool? = nil
     var availableReviveCards: Int? = nil
     var isMember: Bool? = nil
+    var banUntil: String? = nil
 }
 
 /// `AcceptChallengeResp`。
@@ -60,6 +60,7 @@ struct AcceptChallengeResponse: Decodable, Equatable {
     var hasReviveCard: Bool? = nil
     var availableReviveCards: Int? = nil
     var isMember: Bool? = nil
+    var banUntil: String? = nil
 }
 
 /// `ChallengeActionResp`：拒绝 / 取消 / 放弃 / 退出等待共用。
@@ -81,6 +82,7 @@ struct EnterChallengeResponse: Decodable, Equatable {
     var hasReviveCard: Bool? = nil
     var availableReviveCards: Int? = nil
     var isMember: Bool? = nil
+    var banUntil: String? = nil
 }
 
 /// `GetChallengeSummaryResp`。
@@ -120,6 +122,7 @@ struct ChallengeFailureDetails: Decodable, Equatable {
     var hasReviveCard: Bool? = nil
     var availableReviveCards: Int? = nil
     var isMember: Bool? = nil
+    var banUntil: String? = nil
 }
 
 // MARK: - 规则返回值

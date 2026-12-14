@@ -56,7 +56,7 @@ func loadMatchWriteState(svcCtx *svc.ServiceContext, userId int64, match *model.
 		}
 	}
 	if match.RefereeJoinedAt != nil {
-		state.Snapshot.RefereeJoinedAt = logicx.FormatUTC8RFC3339Ptr(match.RefereeJoinedAt)
+		state.Snapshot.RefereeJoinedAt = logicx.FormatInstantPtr(match.RefereeJoinedAt)
 	}
 
 	return state, nil

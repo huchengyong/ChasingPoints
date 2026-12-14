@@ -161,7 +161,6 @@
 					<text class="tips-item">VIP到期后成长会冻结但保留，续开VIP后会从原进度继续成长。</text>
 					<text class="tips-item">VIP不影响排位分：排位分只看胜负、对手实力与赛制长度，会员与普通用户规则相同；高光仍会记录在战报和成就里。</text>
 					<text class="tips-item">对局的基本流程对所有用户完整开放，VIP只提供身份展示与深度分析。</text>
-					<text class="tips-item">所有展示时间统一按 UTC+8 显示。</text>
 				</view>
 			</view>
 		</view>

@@ -256,8 +256,8 @@ final class UserHomepageRulesTests: XCTestCase {
     func testSelfIdentityHidesForGuestsOrdinaryExpiredAndFailedMembers() {
         let states: [MemberStatus?] = [
             nil,
-            ProfileFixtures.memberStatusModel(isActive: false, memberExpiresAt: "2026-08-01 12:00:00", growthLevel: 4),
-            ProfileFixtures.memberStatusModel(isActive: true, memberExpiresAt: "2026-07-20 12:00:00", growthLevel: 4),
+            ProfileFixtures.memberStatusModel(isActive: false, memberExpiresAt: "2026-08-01T12:00:00+08:00", growthLevel: 4),
+            ProfileFixtures.memberStatusModel(isActive: true, memberExpiresAt: "2026-07-20T12:00:00+08:00", growthLevel: 4),
             ProfileFixtures.memberStatusModel(isActive: true, memberExpiresAt: "invalid", growthLevel: 4),
         ]
 
@@ -276,7 +276,7 @@ final class UserHomepageRulesTests: XCTestCase {
         let guest = UserHomepageRules.selfMemberIdentity(
             isLoggedIn: false,
             memberStatus: ProfileFixtures.memberStatusModel(
-                isActive: true, memberExpiresAt: "2026-08-01 12:00:00", growthLevel: 4
+                isActive: true, memberExpiresAt: "2026-08-01T12:00:00+08:00", growthLevel: 4
             ),
             rankInfo: ProfileFixtures.rankInfoModel(level: 6),
             rankLoading: false,

@@ -47,6 +47,7 @@ import { previewPublicMatchInvite, resolveMatchInviteCode } from '@/api/match.js
 import { useUserStore } from '@/store/user.js'
 import { buildSpectateRoute, decodeLaunchQuery, parseEntryLink } from '@/utils/entry-link.js'
 import { createLinkEntryFlow } from '@/utils/link-entry-flow.js'
+import { parseDateTime } from '@/utils/format.js'
 import { usePageTheme } from '@/utils/page-theme.js'
 import { handoffResolvedScan } from '@/utils/quick-scan-entry.js'
 import { resolveAvatarUrl } from '@/utils/user-profile.js'
@@ -69,7 +70,7 @@ let started = false
 
 const remainingText = computed(() => {
 	if (!expiresAt.value) return ''
-	const remaining = new Date(expiresAt.value).getTime() - now.value
+	const remaining = parseDateTime(expiresAt.value).getTime() - now.value
 	if (!Number.isFinite(remaining) || remaining <= 0) return ''
 	const minutes = Math.ceil(remaining / 60000)
 	return `${minutes} 分钟内有效`

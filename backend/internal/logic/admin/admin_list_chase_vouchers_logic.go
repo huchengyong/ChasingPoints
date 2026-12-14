@@ -126,8 +126,8 @@ func (l *AdminListChaseVouchersLogic) AdminListChaseVouchers(req *types.AdminLis
 			VenueId:           v.VenueId,
 			VenueName:         v.VenueName,
 			OrderNo:           v.OrderNo,
-			OrderStartAt:      logicx.FormatUTC8RFC3339Ptr(v.OrderStartAt),
-			OrderEndAt:        logicx.FormatUTC8RFC3339Ptr(v.OrderEndAt),
+			OrderStartAt:      logicx.FormatInstantPtr(v.OrderStartAt),
+			OrderEndAt:        logicx.FormatInstantPtr(v.OrderEndAt),
 			ImageUrls:         imgs,
 			ImagesPurged:      v.ImagesPurgedAt != nil,
 			Status:            v.Status,
@@ -135,10 +135,10 @@ func (l *AdminListChaseVouchersLogic) AdminListChaseVouchers(req *types.AdminLis
 			SuspiciousReasons: v.SuspiciousReasons,
 			RejectReason:      v.RejectReason,
 			ReviewedBy:        v.ReviewedBy,
-			ReviewedAt:        logicx.FormatUTC8RFC3339Ptr(v.ReviewedAt),
+			ReviewedAt:        logicx.FormatInstantPtr(v.ReviewedAt),
 			TotalPoints:       totalPoints,
 			Grants:            grantItems,
-			CreatedAt:         logicx.FormatUTC8RFC3339(v.CreatedAt),
+			CreatedAt:         logicx.FormatInstant(v.CreatedAt),
 		})
 	}
 

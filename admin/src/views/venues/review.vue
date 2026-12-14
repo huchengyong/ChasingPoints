@@ -30,7 +30,9 @@
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="created_at" label="提交时间" width="160" />
+        <el-table-column prop="created_at" label="提交时间" width="170">
+          <template #default="{ row }">{{ formatLocalDateTime(row.created_at) }}</template>
+        </el-table-column>
         <el-table-column label="操作" width="200" fixed="right">
           <template #default="{ row }">
             <el-button
@@ -83,7 +85,7 @@
           </el-tag>
         </el-descriptions-item>
         <el-descriptions-item label="拒绝原因">{{ currentVenue.reject_reason || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="提交时间" :span="2">{{ currentVenue.created_at }}</el-descriptions-item>
+        <el-descriptions-item label="提交时间" :span="2">{{ formatLocalDateTime(currentVenue.created_at) }}</el-descriptions-item>
         <el-descriptions-item label="简介" :span="2">{{ currentVenue.description || '-' }}</el-descriptions-item>
       </el-descriptions>
       <template #footer>
@@ -111,6 +113,7 @@
 import { onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { getVenueList, reviewVenue, type Venue } from '@/api/venue'
+import { formatLocalDateTime } from '@/utils/datetime'
 
 const loading = ref(false)
 const venueList = ref<Venue[]>([])

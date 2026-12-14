@@ -1,45 +1,70 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  parseServerTime,
-  computeScheduledDate,
   availableStartHours,
+  buildChallengeWindowFromSlot,
+  challengeDayOptions,
+  computeScheduledDate,
+  dayOffsetOfDateTime,
   defaultChallengeSlot,
-  endHourOptions
+  endDurationOptions,
+  hourLabel
 } from '../utils/challenge-time.js'
+import { toLocalRFC3339 } from '../utils/format.js'
 
-test('parseServerTime reads Beijing server time without device timezone', () => {
-  const parts = parseServerTime('2026-08-25 15:20:30')
-  assert.deepEqual(parts, { year: 2026, month: 8, day: 25, hour: 15, minute: 20 })
-  assert.equal(parseServerTime(''), null)
-  assert.equal(parseServerTime('garbage'), null)
+const localIso = (y, m, d, h, min = 0) => toLocalRFC3339(new Date(y, m - 1, d, h, min, 0, 0))
+
+test('computeScheduledDate shifts by local day offset', () => {
+  const base = localIso(2026, 8, 25, 15, 20)
+  assert.equal(computeScheduledDate(base, 0), '2026-08-25')
+  assert.equal(computeScheduledDate(base, 1), '2026-08-26')
+  assert.equal(computeScheduledDate(localIso(2026, 8, 31, 23, 0), 2), '2026-09-02')
+  assert.equal(computeScheduledDate(base, Number.NaN), '')
 })
 
-test('computeScheduledDate shifts by day offset on server date', () => {
-  assert.equal(computeScheduledDate('2026-08-25 15:20:00', 0), '2026-08-25')
-  assert.equal(computeScheduledDate('2026-08-25 15:20:00', 1), '2026-08-26')
-  assert.equal(computeScheduledDate('2026-08-31 23:00:00', 2), '2026-09-02')
-  assert.equal(computeScheduledDate('', 0), '')
+test('availableStartHours enforces 72h advance window in local timezone', () => {
+  const base = localIso(2026, 8, 25, 15, 20)
+  assert.equal(availableStartHours(base, 0)[0], 15)
+  assert.equal(availableStartHours(base, 1).length, 24)
+  assert.equal(availableStartHours(base, 2).length, 24)
+  // 第 3 天仅保留 <= now + 72h 的时段（00:00..15:00）
+  assert.deepEqual(availableStartHours(base, 3).slice(-1), [15])
+  assert.equal(challengeDayOptions(base).length, 4)
 })
 
-test('availableStartHours limits today remaining hours', () => {
-  assert.equal(availableStartHours('2026-08-25 15:20:00', 0)[0], 15)
-  assert.equal(availableStartHours('2026-08-25 15:20:00', 1).length, 24)
-  assert.equal(availableStartHours('', 0).length, 24)
+test('defaultChallengeSlot picks next full local hour and generates RFC3339 schedule window', () => {
+  const afternoon = defaultChallengeSlot(localIso(2026, 8, 25, 15, 20))
+  assert.equal(afternoon.dayOffset, 0)
+  assert.equal(afternoon.startHour, 16)
+  assert.equal(afternoon.scheduledDate, '2026-08-25')
+  assert.equal(
+    new Date(afternoon.scheduledEndAt).getTime() - new Date(afternoon.scheduledStartAt).getTime(),
+    3600 * 1000
+  )
+
+  const exactHour = defaultChallengeSlot(localIso(2026, 8, 25, 16, 0))
+  assert.equal(exactHour.dayOffset, 0)
+  assert.equal(exactHour.startHour, 16)
+
+  const lateNight = defaultChallengeSlot(localIso(2026, 8, 25, 23, 20))
+  assert.equal(lateNight.dayOffset, 1)
+  assert.equal(lateNight.startHour, 0)
+  assert.equal(lateNight.scheduledDate, '2026-08-26')
 })
 
-test('defaultChallengeSlot picks next full hour, rolls to tomorrow when exhausted', () => {
-  // 15:20 → 下一可用整点为 16 点。
-  assert.deepEqual(defaultChallengeSlot('2026-08-25 15:20:00'), { dayOffset: 0, startHour: 16, endHour: 17 })
-  // 16:00 整点仍可选 16—17。
-  assert.deepEqual(defaultChallengeSlot('2026-08-25 16:00:00'), { dayOffset: 0, startHour: 16, endHour: 17 })
-  // 23:20 当天没有剩余区间 → 明天 0—1 点。
-  assert.deepEqual(defaultChallengeSlot('2026-08-25 23:20:00'), { dayOffset: 1, startHour: 0, endHour: 1 })
+test('dayOffsetOfDateTime computes local day difference reliably', () => {
+  const now = localIso(2026, 8, 25, 23, 0)
+  assert.equal(dayOffsetOfDateTime(now, localIso(2026, 8, 26, 1, 0)), 1)
+  assert.equal(dayOffsetOfDateTime(now, localIso(2026, 8, 25, 23, 30)), 0)
 })
 
-test('endHourOptions must be later than start and cap at 24', () => {
-  assert.deepEqual(endHourOptions(22), [23, 24])
-  assert.equal(endHourOptions(0)[0], 1)
-  assert.equal(endHourOptions(0).length, 24)
-  assert.deepEqual(endHourOptions(24), [])
+test('endDurationOptions supports 1..24 hours with next-day prefix across midnight', () => {
+  const options = endDurationOptions(localIso(2026, 8, 25, 23, 0))
+  assert.equal(options.length, 24)
+  assert.equal(options[0].durationHours, 1)
+  assert.equal(options[0].label, '次日 00:00')
+  assert.equal(hourLabel(9), '09:00')
+
+  const built = buildChallengeWindowFromSlot('2026-08-25', 22, 2)
+  assert.equal(new Date(built.scheduledEndAt).getTime() - new Date(built.scheduledStartAt).getTime(), 2 * 3600 * 1000)
 })

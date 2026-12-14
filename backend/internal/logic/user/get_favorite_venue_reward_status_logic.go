@@ -68,9 +68,9 @@ func (l *GetFavoriteVenueRewardStatusLogic) GetFavoriteVenueRewardStatus() (resp
 		resp.Status = "reward_granted"
 		resp.SubmittedVenueId = *snapshot.RecordVenueId
 		if user.MemberExpiresAt != nil {
-			resp.MemberExpiresAt = logicx.FormatUTC8TimePtr(user.MemberExpiresAt)
+			resp.MemberExpiresAt = logicx.FormatInstantPtr(user.MemberExpiresAt)
 		} else if snapshot.RecordMemberExpiresAtAfter != nil {
-			resp.MemberExpiresAt = logicx.FormatUTC8Time(*snapshot.RecordMemberExpiresAtAfter)
+			resp.MemberExpiresAt = logicx.FormatInstant(*snapshot.RecordMemberExpiresAtAfter)
 		}
 		return resp, nil
 	}

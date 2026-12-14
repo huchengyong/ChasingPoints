@@ -132,6 +132,7 @@ import { ref, computed } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { getSeasonReport } from '@/api/season.js'
 import { resolveCdnAssetUrl } from '@/utils/cdn-asset.js'
+import { formatDate } from '@/utils/format.js'
 import { GAME_TYPE_TABS, getGameTypeLabel } from '@/utils/game-types.js'
 import { usePageTheme } from '@/utils/page-theme.js'
 import {
@@ -170,7 +171,7 @@ const winRate = computed(() => {
 
 const formatUnlockTime = (value) => {
 	if (!value) return '已解锁'
-	return value.slice(0, 10)
+	return formatDate(value, 'YYYY-MM-DD') || String(value).slice(0, 10)
 }
 
 const fetchReport = async () => {

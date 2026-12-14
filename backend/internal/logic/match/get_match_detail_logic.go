@@ -98,7 +98,7 @@ func (l *GetMatchDetailLogic) GetMatchDetail(req *types.GetMatchDetailReq) (resp
 	}
 
 	if match.RefereeJoinedAt != nil {
-		refereeJoinedAt = logicx.FormatUTC8RFC3339Ptr(match.RefereeJoinedAt)
+		refereeJoinedAt = logicx.FormatInstantPtr(match.RefereeJoinedAt)
 	}
 
 	refereeDurationSeconds := int64(0)
@@ -349,7 +349,7 @@ func (l *GetMatchDetailLogic) GetMatchDetail(req *types.GetMatchDetailReq) (resp
 	}
 	endedAt := ""
 	if match.Status == 2 && match.EndTime != nil {
-		endedAt = logicx.FormatUTC8TimePtr(match.EndTime)
+		endedAt = logicx.FormatInstantPtr(match.EndTime)
 	}
 	summaryHighlights, summaryStats := buildMatchSummary(
 		match.GameType,
@@ -361,7 +361,7 @@ func (l *GetMatchDetailLogic) GetMatchDetail(req *types.GetMatchDetailReq) (resp
 		myMaxScore,
 		opponentMaxScore,
 		redBallCount,
-		logicx.FormatUTC8Time(match.CreatedAt),
+		logicx.FormatInstant(match.CreatedAt),
 		endedAt,
 		completedRounds,
 		actionsForSummary,
@@ -471,7 +471,7 @@ func (l *GetMatchDetailLogic) GetMatchDetail(req *types.GetMatchDetailReq) (resp
 			VitalityChange:                vitalityChange,
 			VitalityReason:                vitalityReason,
 			ChasePoints:                   chaseInfo,
-			CreatedAt:                     logicx.FormatUTC8RFC3339(match.CreatedAt),
+			CreatedAt:                     logicx.FormatInstant(match.CreatedAt),
 		},
 	}, nil
 }
@@ -512,10 +512,10 @@ func loadViewerMatchVitalityAndChase(
 		ReasonCode:       grant.ReasonCode,
 		ChaseLineBefore:  grant.ChaseLineBefore,
 		ChaseLineAfter:   grant.ChaseLineAfter,
-		UploadDeadlineAt: logicx.FormatUTC8RFC3339Ptr(grant.UploadDeadlineAt),
+		UploadDeadlineAt: logicx.FormatInstantPtr(grant.UploadDeadlineAt),
 		VoucherId:        grant.VoucherId,
 		RejectReason:     grant.RejectReason,
-		ReviewedAt:       logicx.FormatUTC8RFC3339Ptr(grant.ReviewedAt),
+		ReviewedAt:       logicx.FormatInstantPtr(grant.ReviewedAt),
 	}
 	if grant.VoucherId > 0 {
 		if voucher, vErr := svcCtx.ChasePointModel.FindVoucherByID(grant.VoucherId); vErr == nil && voucher != nil {

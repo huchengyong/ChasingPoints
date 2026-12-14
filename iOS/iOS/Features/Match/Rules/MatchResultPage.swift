@@ -147,9 +147,6 @@ enum MatchResultPage {
     }
 
     private static func isoString(_ date: Date) -> String {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime]
-        formatter.timeZone = TimeZone(identifier: "Asia/Shanghai")
-        return formatter.string(from: date)
+        AppFormat.formatISO8601(date)
     }
 }

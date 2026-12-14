@@ -90,7 +90,7 @@ func (l *GetReusableVouchersLogic) GetReusableVouchers(req *types.GetReusableVou
 			OrderNo:   v.OrderNo,
 			ImageUrls: imgs,
 			Status:    v.Status,
-			CreatedAt: logicx.FormatUTC8RFC3339(v.CreatedAt),
+			CreatedAt: logicx.FormatInstant(v.CreatedAt),
 		})
 	}
 	return &types.GetReusableVouchersResp{Success: true, List: items}, nil

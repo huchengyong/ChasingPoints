@@ -58,7 +58,7 @@ func (l *GetVitalityLogsLogic) GetVitalityLogs(req *types.GetVitalityLogsReq) (r
 			MatchId:      r.MatchId,
 			Remark:       r.Remark,
 			BizDate:      r.BizDate,
-			CreatedAt:    logicx.FormatUTC8RFC3339(r.CreatedAt),
+			CreatedAt:    logicx.FormatInstant(r.CreatedAt),
 		})
 	}
 	return &types.GetVitalityLogsResp{

@@ -174,6 +174,7 @@ final class ChallengeWaitingModel: ObservableObject {
             guard isCurrent(token, owner) else { return }
             if let summary, summary.success, !summary.serverTime.isEmpty {
                 serverTime = summary.serverTime
+                ServerClock.sync(serverTime: summary.serverTime)
             }
             if detail.success, let item = detail.challenge {
                 applyDetail(item)
@@ -241,7 +242,10 @@ final class ChallengeWaitingModel: ObservableObject {
                     feedback = gatePrompt.message
                 }
             } else {
-                feedback = message.isEmpty ? "接受失败" : message
+                let banTip = (failure?.banUntil?.isEmpty == false)
+                    ? "（\(AppFormat.shortDateTime(failure?.banUntil)) 解禁）"
+                    : ""
+                feedback = "\(message.isEmpty ? "接受失败" : message)\(banTip)"
                 await load()
             }
         }
@@ -354,7 +358,10 @@ final class ChallengeWaitingModel: ObservableObject {
                     feedback = gatePrompt.message
                 }
             } else {
-                feedback = message.isEmpty ? "进入失败" : message
+                let banTip = (failure?.banUntil?.isEmpty == false)
+                    ? "（\(AppFormat.shortDateTime(failure?.banUntil)) 解禁）"
+                    : ""
+                feedback = "\(message.isEmpty ? "进入失败" : message)\(banTip)"
                 await load()
             }
         }

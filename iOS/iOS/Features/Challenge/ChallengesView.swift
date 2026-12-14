@@ -6,6 +6,7 @@ struct ChallengesView: View {
     @EnvironmentObject private var navigator: AppNavigator
     @EnvironmentObject private var toast: ToastCenter
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.timeZoneRevision) private var timeZoneRevision
 
     @StateObject private var model: ChallengesModel
 
@@ -38,6 +39,7 @@ struct ChallengesView: View {
     }
 
     var body: some View {
+        let _ = timeZoneRevision
         Group {
             if session.identity == nil {
                 StateMessageView(

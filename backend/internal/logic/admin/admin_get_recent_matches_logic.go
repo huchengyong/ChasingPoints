@@ -3,6 +3,7 @@ package admin
 import (
 	"context"
 
+	logicx "chasing_points/internal/logic"
 	"chasing_points/internal/model"
 	"chasing_points/internal/svc"
 	"chasing_points/internal/types"
@@ -54,7 +55,7 @@ func (l *AdminGetRecentMatchesLogic) AdminGetRecentMatches() (resp *types.AdminR
 			MyScore:       match.MyScore,
 			OpponentScore: match.OpponentScore,
 			Status:        match.Status,
-			CreatedAt:     match.CreatedAt.Format("2006-01-02 15:04"),
+			CreatedAt:     logicx.FormatInstant(match.CreatedAt),
 		})
 	}
 

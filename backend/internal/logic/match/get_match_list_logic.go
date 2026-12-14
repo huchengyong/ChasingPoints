@@ -79,7 +79,7 @@ func (l *GetMatchListLogic) GetMatchList(req *types.MatchListReq) (resp *types.M
 			MyScore:        match.MyScore,
 			OpponentScore:  match.OpponentScore,
 			Result:         match.Result,
-			MatchTime:      logicx.FormatUTC8RFC3339(match.MatchTime),
+			MatchTime:      logicx.FormatInstant(match.MatchTime),
 		})
 	}
 
@@ -121,7 +121,7 @@ func (l *GetMatchListLogic) getLegacyMatchList(userID int64, req *types.MatchLis
 			MyScore:        match.MyScore,
 			OpponentScore:  match.OpponentScore,
 			Result:         result,
-			MatchTime:      logicx.FormatUTC8RFC3339(match.MatchTime),
+			MatchTime:      logicx.FormatInstant(match.MatchTime),
 		})
 	}
 	return &types.MatchListResp{Success: true, Total: total, List: list}, nil

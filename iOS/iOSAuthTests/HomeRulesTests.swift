@@ -120,6 +120,12 @@ final class HomeRulesTests: XCTestCase {
 
     // MARK: - 约球
 
+    private func localIso(_ y: Int, _ m: Int, _ d: Int, _ h: Int, _ min: Int = 0) -> String {
+        let cal = AppFormat.calendar()
+        let date = cal.date(from: DateComponents(year: y, month: m, day: d, hour: h, minute: min, second: 0))!
+        return AppFormat.formatISO8601(date)
+    }
+
     func testChallengeQuickCardFlagsChallengesThatWaitOnMe() {
         let card = HomeRules.challengeQuickCard(
             HomeFixtures.challengeModel(HomeFixtures.challenge(
@@ -129,35 +135,36 @@ final class HomeRulesTests: XCTestCase {
                 toUserId: 18,
                 status: 1,
                 waitingUserId: 7,
-                scheduledDate: "2026-08-25"
+                scheduledStartAt: localIso(2026, 8, 25, 16),
+                scheduledEndAt: localIso(2026, 8, 25, 17)
             )),
             userId: 18,
-            serverTime: "2026-08-25 12:00:00"
+            serverTime: localIso(2026, 8, 25, 12)
         )
 
         XCTAssertEqual(card?.title, "对方已进入，等你开始")
         XCTAssertEqual(card?.needsAction, true)
-        XCTAssertEqual(card?.subText, "阿杰 · 中式八球 · 排位 · 今天16点—17点")
+        XCTAssertEqual(card?.subText, "阿杰 · 中式八球 · 排位 · 今天 16:00—17:00")
         XCTAssertEqual(card?.actionLabel, "进入")
         XCTAssertEqual(card?.matchId, 0)
         XCTAssertEqual(card?.challengeId, 5)
     }
 
     func testChallengeQuickCardCoversSentReceivedAndStarted() {
+        let serverTime = localIso(2026, 8, 25, 12)
         let sent = HomeRules.challengeQuickCard(
             HomeFixtures.challengeModel(HomeFixtures.challenge(
                 id: 6,
                 fromUserId: 18,
                 toNickname: "球友 B",
                 status: 0,
-                scheduledDate: nil,
-                startHour: nil,
-                endHour: nil,
+                scheduledStartAt: nil,
+                scheduledEndAt: nil,
                 matchMode: "practice",
                 gameType: 2
             )),
             userId: 18,
-            serverTime: "2026-08-25 12:00:00"
+            serverTime: serverTime
         )
         XCTAssertEqual(sent?.title, "等待对方回应")
         XCTAssertEqual(sent?.needsAction, false)
@@ -169,12 +176,11 @@ final class HomeRulesTests: XCTestCase {
                 fromUserId: 9,
                 fromNickname: "老王",
                 status: 0,
-                scheduledDate: nil,
-                startHour: nil,
-                endHour: nil
+                scheduledStartAt: nil,
+                scheduledEndAt: nil
             )),
             userId: 18,
-            serverTime: "2026-08-25 12:00:00"
+            serverTime: serverTime
         )
         XCTAssertEqual(received?.title, "收到约球邀请")
         XCTAssertEqual(received?.needsAction, true)
@@ -185,12 +191,11 @@ final class HomeRulesTests: XCTestCase {
                 fromUserId: 18,
                 status: 6,
                 matchId: 42,
-                scheduledDate: nil,
-                startHour: nil,
-                endHour: nil
+                scheduledStartAt: nil,
+                scheduledEndAt: nil
             )),
             userId: 18,
-            serverTime: "2026-08-25 12:00:00"
+            serverTime: serverTime
         )
         XCTAssertEqual(started?.matchId, 42)
         XCTAssertEqual(started?.challengeId, 8)
@@ -205,28 +210,26 @@ final class HomeRulesTests: XCTestCase {
     }
 
     func testChallengeDayLabelFollowsServerDateAcrossMidnightAndYears() {
-        XCTAssertEqual(HomeRules.challengeDayLabel("2026-08-25", serverTime: "2026-08-25 21:00:00"), "今天")
-        XCTAssertEqual(HomeRules.challengeDayLabel("2026-08-25", serverTime: "2026-08-26 00:30:00"), "昨天")
-        XCTAssertEqual(HomeRules.challengeDayLabel("2026-08-26", serverTime: "2026-08-25 12:00:00"), "明天")
-        XCTAssertEqual(HomeRules.challengeDayLabel("2026-08-27", serverTime: "2026-08-25 12:00:00"), "8月27日")
-        XCTAssertEqual(HomeRules.challengeDayLabel("2026-08-25", serverTime: "2026-08-27 12:00:00"), "8月25日")
-        XCTAssertEqual(HomeRules.challengeDayLabel("2025-12-31", serverTime: "2027-01-02 12:00:00"), "2025年12月31日")
+        XCTAssertEqual(HomeRules.challengeDayLabel(localIso(2026, 8, 25, 16), serverTime: localIso(2026, 8, 25, 21)), "今天")
+        XCTAssertEqual(HomeRules.challengeDayLabel(localIso(2026, 8, 25, 23), serverTime: localIso(2026, 8, 26, 0, 30)), "昨天")
+        XCTAssertEqual(HomeRules.challengeDayLabel(localIso(2026, 8, 26, 10), serverTime: localIso(2026, 8, 25, 12)), "明天")
+        XCTAssertEqual(HomeRules.challengeDayLabel(localIso(2026, 8, 27, 10), serverTime: localIso(2026, 8, 25, 12)), "8月27日")
+        XCTAssertEqual(HomeRules.challengeDayLabel(localIso(2026, 8, 25, 10), serverTime: localIso(2026, 8, 27, 12)), "8月25日")
+        XCTAssertEqual(HomeRules.challengeDayLabel(localIso(2025, 12, 31, 10), serverTime: localIso(2027, 1, 2, 12)), "2025年12月31日")
     }
 
     func testChallengeScheduleComposesDayAndHourRange() {
         let today = HomeFixtures.challengeModel(HomeFixtures.challenge(
-            scheduledDate: "2026-08-25",
-            startHour: 16,
-            endHour: 17
+            scheduledStartAt: localIso(2026, 8, 25, 16),
+            scheduledEndAt: localIso(2026, 8, 25, 17)
         ))
-        XCTAssertEqual(HomeRules.challengeSchedule(today, serverTime: "2026-08-25 12:00:00"), "今天16点—17点")
+        XCTAssertEqual(HomeRules.challengeSchedule(today, serverTime: localIso(2026, 8, 25, 12)), "今天 16:00—17:00")
 
         let yesterday = HomeFixtures.challengeModel(HomeFixtures.challenge(
-            scheduledDate: "2026-08-25",
-            startHour: 23,
-            endHour: 24
+            scheduledStartAt: localIso(2026, 8, 25, 23),
+            scheduledEndAt: localIso(2026, 8, 26, 1)
         ))
-        XCTAssertEqual(HomeRules.challengeSchedule(yesterday, serverTime: "2026-08-26 00:30:00"), "昨天23点—24点")
+        XCTAssertEqual(HomeRules.challengeSchedule(yesterday, serverTime: localIso(2026, 8, 26, 0, 30)), "昨天 23:00—次日 01:00")
     }
 
     // MARK: - 排行榜

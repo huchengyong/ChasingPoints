@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
+import { formatFullDateTime } from '../utils/format.js'
 import {
   createMemberPaymentRequest,
   formatMemberPrice,
@@ -30,20 +31,21 @@ test('resolveMemberEntryCard returns unopened copy when user has never subscribe
 })
 
 test('resolveMemberEntryCard returns active copy when membership is still valid', () => {
+  const expiresAt = '2026-04-30T02:00:00Z'
   const card = resolveMemberEntryCard({
     is_active: true,
-    member_expires_at: '2026-04-30 10:00:00'
+    member_expires_at: expiresAt
   }, new Date('2026-03-31T10:00:00+08:00'))
 
   assert.equal(card.statusText, 'VIP中')
-  assert.equal(card.title, 'VIP有效期至 2026-04-30 10:00:00')
+  assert.equal(card.title, `VIP有效期至 ${formatFullDateTime(expiresAt)}`)
   assert.equal(card.actionText, '立即续费')
 })
 
-test('resolveMemberCenterSummary treats member_expires_at as UTC+8 instead of local device time', () => {
+test('resolveMemberCenterSummary parses RFC3339 member_expires_at as absolute instant across timezones', () => {
   const summary = resolveMemberCenterSummary({
     is_active: true,
-    member_expires_at: '2026-03-31 00:30:00',
+    member_expires_at: '2026-03-30T16:30:00Z',
     growth_level: 2
   }, new Date('2026-03-30T16:20:00Z'))
 
@@ -53,15 +55,16 @@ test('resolveMemberCenterSummary treats member_expires_at as UTC+8 instead of lo
 })
 
 test('resolveMemberCenterSummary returns expired copy after member expires', () => {
+  const expiresAt = '2026-03-20T02:00:00Z'
   const summary = resolveMemberCenterSummary({
     is_active: false,
-    member_expires_at: '2026-03-20 10:00:00',
+    member_expires_at: expiresAt,
     growth_level: 3
   }, new Date('2026-03-31T10:00:00+08:00'))
 
   assert.equal(summary.statusText, '已到期')
   assert.equal(summary.title, 'VIP已到期')
-  assert.match(summary.description, /2026-03-20 10:00:00/)
+  assert.ok(summary.description.includes(formatFullDateTime(expiresAt)))
   assert.match(summary.description, /「进阶」外观/)
   assert.doesNotMatch(summary.description, /倍率|120%|高光/)
 })

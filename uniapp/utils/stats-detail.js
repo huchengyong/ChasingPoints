@@ -1,3 +1,5 @@
+import { parseDateTime } from './format.js'
+
 export const resolveStatsDetailLoadingMode = ({
   hasLoadedOnce = false,
   isFetching = false
@@ -57,10 +59,12 @@ const resolveMonth = (items = [], monthKey = '') => {
   if (parsedMonth) return parsedMonth
 
   const firstItemWithDate = items.find((item = {}) => {
-    const date = new Date(item.date || item.match_time || '')
+    const date = parseDateTime(item.match_time || item.date || '')
     return !Number.isNaN(date.getTime())
   })
-  const fallbackDate = firstItemWithDate ? new Date(firstItemWithDate.date || firstItemWithDate.match_time) : new Date()
+  const fallbackDate = firstItemWithDate
+    ? parseDateTime(firstItemWithDate.match_time || firstItemWithDate.date)
+    : new Date()
 
   return {
     year: fallbackDate.getFullYear(),
@@ -107,7 +111,7 @@ export const buildStatsTrendCalendarViewModel = (matches = [], { monthKey = '' }
   }
 
   matches.forEach((item = {}) => {
-    const date = new Date(item.date || item.match_time || '')
+    const date = parseDateTime(item.match_time || item.date || '')
     if (Number.isNaN(date.getTime()) || formatMonthKeyFromDate(date) !== currentMonthKey) return
 
     const dateKey = formatDateKey(date)
@@ -161,7 +165,8 @@ const normalizeRankChanges = (rankPoints = []) => {
     const prevScore = prev?.rank_score ?? item.rank_score ?? 0
     const score = item.rank_score || 0
     return {
-      date: item.date || '',
+      match_time: item.match_time || item.date || '',
+      date: item.date || item.match_time || '',
       score,
       delta: score - prevScore
     }
@@ -176,7 +181,7 @@ export const buildRankDeltaChartViewModel = (rankPoints = [], { monthKey = '' } 
   const byDate = new Map()
 
   changes.forEach((item = {}) => {
-    const date = new Date(item.date || '')
+    const date = parseDateTime(item.match_time || item.date || '')
     if (Number.isNaN(date.getTime()) || formatMonthKeyFromDate(date) !== currentMonthKey) return
 
     const dateKey = formatDateKey(date)

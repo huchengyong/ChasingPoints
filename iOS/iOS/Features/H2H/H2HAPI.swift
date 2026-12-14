@@ -62,8 +62,8 @@ struct H2HAPI {
             opponentName: opponentName,
             page: page,
             pageSize: Self.pageSize,
-            startDate: range?.startDate ?? "",
-            endDate: range?.endDate ?? ""
+            startAt: range?.startAt ?? "",
+            endAt: range?.endAt ?? ""
         )
     }
 }

@@ -1,6 +1,7 @@
 package admin
 
 import (
+	logicx "chasing_points/internal/logic"
 	"chasing_points/internal/model"
 	"chasing_points/internal/types"
 )
@@ -17,8 +18,8 @@ func buildAdminFeedbackTicketInfo(ticket model.FeedbackTicket) types.AdminFeedba
 		Status:        ticket.Status,
 		StatusText:    feedbackTicketStatusText(ticket.Status),
 		ProcessResult: ticket.ProcessResult,
-		CreatedAt:     ticket.CreatedAt.Format("2006-01-02 15:04:05"),
-		UpdatedAt:     ticket.UpdatedAt.Format("2006-01-02 15:04:05"),
+		CreatedAt:     logicx.FormatInstant(ticket.CreatedAt),
+		UpdatedAt:     logicx.FormatInstant(ticket.UpdatedAt),
 	}
 	if ticket.UserId != nil {
 		info.UserId = *ticket.UserId
@@ -27,7 +28,7 @@ func buildAdminFeedbackTicketInfo(ticket model.FeedbackTicket) types.AdminFeedba
 		info.HandlerId = *ticket.HandlerId
 	}
 	if ticket.ProcessedAt != nil {
-		info.ProcessedAt = ticket.ProcessedAt.Format("2006-01-02 15:04:05")
+		info.ProcessedAt = logicx.FormatInstantPtr(ticket.ProcessedAt)
 	}
 	return info
 }

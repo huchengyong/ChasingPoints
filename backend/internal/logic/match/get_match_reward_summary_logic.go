@@ -110,7 +110,7 @@ func (l *GetMatchRewardSummaryLogic) GetMatchRewardSummary(req *types.GetMatchRe
 			Icon:            achievement.Icon,
 		}
 		if unlock.UnlockedAt != nil {
-			item.UnlockedAt = logicx.FormatUTC8TimePtr(unlock.UnlockedAt)
+			item.UnlockedAt = logicx.FormatInstantPtr(unlock.UnlockedAt)
 		}
 		if title, ok := titleByAchievementId[achievement.Id]; ok {
 			item.RewardTitleId = title.Id

@@ -341,7 +341,8 @@ const rankTrendList = computed(() => {
 		const prev = list[index + 1]
 		const prevScore = prev?.rank_score ?? item.rank_score ?? 0
 		return {
-			date: item.date || '',
+			match_time: item.match_time || item.date || '',
+			date: item.date || item.match_time || '',
 			score: item.rank_score || 0,
 			delta: (item.rank_score || 0) - prevScore
 		}
@@ -407,7 +408,8 @@ const normalizeHighScoreStats = (payload) => {
 	const personalBest = list.length ? (list[0]?.score || 0) : 0
 	const currentMonth = formatMonthKey(new Date())
 	const monthBest = list.reduce((best, item) => {
-		if (!item?.date || !String(item.date).startsWith(currentMonth)) return best
+		const month = formatMonthKey(item?.match_time || item?.date)
+		if (!month || month !== currentMonth) return best
 		return Math.max(best, item.score || 0)
 	}, 0)
 	return {

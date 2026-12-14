@@ -94,10 +94,7 @@ func (l *GetPublicMatchesLogic) GetPublicMatches(req *types.PublicMatchListReq) 
 			result = *row.Result
 		}
 
-		endTime := ""
-		if row.EndTime != nil {
-			endTime = logicx.FormatUTC8RFC3339Ptr(row.EndTime)
-		}
+		endTime := logicx.FormatInstantPtr(row.EndTime)
 
 		list = append(list, types.PublicMatchListItem{
 			Id:              row.Id,
@@ -118,7 +115,7 @@ func (l *GetPublicMatchesLogic) GetPublicMatches(req *types.PublicMatchListReq) 
 			Player2Score:    row.OpponentScore,
 			CurrentRound:    resolvePublicMatchCurrentRound(row.Status, row.RoundCount),
 			Result:          result,
-			MatchTime:       logicx.FormatUTC8RFC3339(row.MatchTime),
+			MatchTime:       logicx.FormatInstant(row.MatchTime),
 			EndTime:         endTime,
 			DurationSeconds: resolvePublicMatchDurationSeconds(row.MatchTime, row.EndTime),
 		})

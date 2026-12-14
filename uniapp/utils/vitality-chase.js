@@ -129,7 +129,7 @@ export const resolveVitalityGatePrompt = (payload = {}) => {
   return {
     type: 'self_empty',
     title: '活力值不足',
-    message: payload.message || (hasCard ? '活力值已耗尽，可使用复活卡立即回满。' : '今日活力值已耗尽，次日 0 点自动回满。'),
+    message: payload.message || (hasCard ? '活力值已耗尽，可使用复活卡立即回满。' : '当前业务日活力值已耗尽，下一业务日自动回满。'),
     hasReviveCard: hasCard,
     availableReviveCards: Number(payload.available_revive_cards) || 0,
     isMember,
@@ -148,7 +148,7 @@ export const VITALITY_CHASE_RULE_SECTIONS = Object.freeze([
     title: '三个核心概念（互不混淆）',
     items: [
       '排位分（V2）：只衡量个人实力、段位与榜单名次，赢加输扣，不可消费或兑换。',
-      '活力值：参加排位赛的每日资格，全局各球种共用，输一场有效排位扣 1 点，次日 0 点回满；会员“成长值”仅用于VIP等级展示，与活力值完全独立。',
+      '活力值：参加排位赛的每日资格，全局各球种共用，输一场有效排位扣 1 点，每业务日自动回满；会员“成长值”仅用于VIP等级展示，与活力值完全独立。',
       '追分值（积分）：可兑换平台会员天数；仅当双方都完成定级后，你的排位分刷新本赛季最高时发放超出部分。'
     ]
   },

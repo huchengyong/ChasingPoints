@@ -59,7 +59,7 @@ import { computed, ref } from 'vue'
 import { onLoad, onShow, onReachBottom } from '@dcloudio/uni-app'
 import { getFriendBlacklist, unblacklistFriend } from '@/api/friend.js'
 import { useUserStore } from '@/store/user.js'
-import { formatRelativeTime } from '@/utils/format.js'
+import { formatRelativeTime, parseDateTime } from '@/utils/format.js'
 import { usePageTheme } from '@/utils/page-theme.js'
 import memberAvatar from '@/components/memberAvatar.vue'
 import {
@@ -112,7 +112,7 @@ const currentIdentityKey = () => `${userStore.userId}:${userStore.authGeneration
 
 const formatBlockedTime = (dateTime) => {
 	if (!dateTime) return ''
-	const parsed = new Date(dateTime)
+	const parsed = parseDateTime(dateTime)
 	if (Number.isNaN(parsed.getTime())) return String(dateTime)
 	return `${formatRelativeTime(parsed)}拉黑`
 }

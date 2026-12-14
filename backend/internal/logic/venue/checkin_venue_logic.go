@@ -2,7 +2,9 @@ package venue
 
 import (
 	"context"
+	"time"
 
+	logicx "chasing_points/internal/logic"
 	"chasing_points/internal/model"
 	"chasing_points/internal/svc"
 	"chasing_points/internal/types"
@@ -42,7 +44,10 @@ func (l *CheckinVenueLogic) CheckinVenue(req *types.VenueIdReq) (resp *types.Com
 		return &types.CommonResp{Success: false, Message: "球馆不存在"}, nil
 	}
 
-	hasCheckedIn, err := l.svcCtx.VenueCheckinModel.HasCheckedInToday(req.VenueId, userIdInt)
+	loc := logicx.BizLocation(l.svcCtx)
+	now := time.Now().In(loc)
+	dayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, loc)
+	hasCheckedIn, err := l.svcCtx.VenueCheckinModel.HasCheckedInBetween(req.VenueId, userIdInt, dayStart, dayStart.Add(24*time.Hour))
 	if err != nil {
 		l.Logger.Errorf("检查签到状态失败: venueId=%d userId=%d err=%v", req.VenueId, userIdInt, err)
 		return &types.CommonResp{Success: false, Message: "签到失败"}, nil

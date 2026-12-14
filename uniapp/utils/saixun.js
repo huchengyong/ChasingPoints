@@ -1,3 +1,4 @@
+import { parseDateTime as parseDateTimeUnified } from './format.js'
 import { getGameTypeLabel } from './game-types.js'
 import { resolveCdnAssetUrl } from './cdn-asset.js'
 import { formatEventNewsTime, getEventNewsStatusText } from './home-index.js'
@@ -240,12 +241,8 @@ const parseDateOnly = (value) => {
 
 const parseDateTime = (value) => {
   if (!value) return null
-
-  const normalized = typeof value === 'string' && value.includes('T')
-    ? value
-    : `${String(value).replace(' ', 'T')}+08:00`
-  const parsed = new Date(normalized)
-  return Number.isNaN(parsed.getTime()) ? null : parsed
+  const parsed = parseDateTimeUnified(value)
+  return parsed instanceof Date && !Number.isNaN(parsed.getTime()) ? parsed : null
 }
 
 const formatMonthDay = (date) => {
@@ -352,7 +349,7 @@ export const buildEventRegionText = (item = {}) => {
   return Array.from(new Set(parts)).join(' · ')
 }
 
-const toTimeValue = (now) => (typeof now === 'string' ? new Date(now).getTime() : Number(now))
+const toTimeValue = (now) => parseDateTimeUnified(now).getTime()
 
 const diffLocalDays = (date, now) => {
   const nowDate = new Date(toTimeValue(now))
@@ -361,8 +358,9 @@ const diffLocalDays = (date, now) => {
   return Math.round((target - today) / DAY_MS)
 }
 
-export const formatEventCountdownText = (startDate, now = Date.now()) => {
-  const start = parseDateOnly(startDate)
+export const formatEventCountdownText = (startDate, now = Date.now(), startTime = '') => {
+  const startInstant = parseDateTime(startTime)
+  const start = startInstant || parseDateOnly(startDate)
   if (!start) return '即将开始'
 
   const diffDays = diffLocalDays(start, now)
@@ -441,7 +439,7 @@ export const normalizeSaiXunCard = (item = {}, now = Date.now()) => {
     summary: item.summary || item.latest_result_text || '官方赛讯持续更新中',
     statusText: getEventNewsStatusText(item.status, '赛讯更新中'),
     statusTone: SAIXUN_STATUS_TONES[status] || 'ended',
-    statusLabel: status === 0 ? formatEventCountdownText(item.start_date, now) : getEventNewsStatusText(item.status, '赛讯更新中'),
+    statusLabel: status === 0 ? formatEventCountdownText(item.start_date, now, item.start_time) : getEventNewsStatusText(item.status, '赛讯更新中'),
     isFeatured: status === 0 || status === 1,
     gameTypeText: getGameTypeLabel(item.game_type, '台球'),
     dateText,
@@ -579,7 +577,7 @@ const resolveEffectiveMatchStatus = (match = {}, startAt, now = Date.now()) => {
   const status = Number(match.status || 0)
   if (status !== 0) return status
 
-  const nowTime = typeof now === 'string' ? new Date(now).getTime() : Number(now)
+  const nowTime = toTimeValue(now)
   const startTime = startAt?.getTime?.() ?? Number.POSITIVE_INFINITY
   const hasWinner = Number(match.winner_side || 0) > 0
   const hasScore = Number(match.home_score || 0) > 0 || Number(match.away_score || 0) > 0

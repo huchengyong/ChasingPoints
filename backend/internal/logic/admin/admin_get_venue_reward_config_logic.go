@@ -3,6 +3,7 @@ package admin
 import (
 	"context"
 
+	logicx "chasing_points/internal/logic"
 	"chasing_points/internal/model"
 	"chasing_points/internal/svc"
 	"chasing_points/internal/types"
@@ -63,10 +64,10 @@ func (l *AdminGetVenueRewardConfigLogic) AdminGetVenueRewardConfig() (resp *type
 		WelcomeRewardDays:    welcomeConfig.RewardDays,
 	}
 	if config.StartAt != nil {
-		resp.StartAt = config.StartAt.Format("2006-01-02 15:04:05")
+		resp.StartAt = logicx.FormatInstantPtr(config.StartAt)
 	}
 	if config.EndAt != nil {
-		resp.EndAt = config.EndAt.Format("2006-01-02 15:04:05")
+		resp.EndAt = logicx.FormatInstantPtr(config.EndAt)
 	}
 	return resp, nil
 }

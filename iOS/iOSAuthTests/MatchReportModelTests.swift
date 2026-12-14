@@ -34,8 +34,9 @@ final class MatchReportModelTests: XCTestCase {
 
         await model.load()
 
+        let expectedClock = try XCTUnwrap(MatchTimeFormatting.clock("2026-08-25T16:10:00+08:00"))
         guard case .loaded(let report) = model.phase else { return XCTFail("战报应加载成功：\(model.phase)") }
-        XCTAssertEqual(report.rankSettlement, .pending(effectiveClock: "16:10"))
+        XCTAssertEqual(report.rankSettlement, .pending(effectiveClock: expectedClock))
     }
 
     func testRefereeReportDoesNotRequestReward() async throws {

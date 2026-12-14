@@ -71,15 +71,12 @@ func (l *GetRefereeHistoryLogic) GetRefereeHistory(req *types.RefereeHistoryReq)
 
 		refereeDuration := calculateRefereeDurationSeconds(m.RefereeJoinedAt, m.EndTime)
 
-		refereeJoinedAt := ""
-		if m.RefereeJoinedAt != nil {
-			refereeJoinedAt = logicx.FormatUTC8RFC3339Ptr(m.RefereeJoinedAt)
-		}
+		refereeJoinedAt := logicx.FormatInstantPtr(m.RefereeJoinedAt)
 		endTime := ""
 		if m.EndTime != nil {
-			endTime = logicx.FormatUTC8RFC3339Ptr(m.EndTime)
+			endTime = logicx.FormatInstantPtr(m.EndTime)
 		} else if m.Status == 3 {
-			endTime = logicx.FormatUTC8RFC3339(m.UpdatedAt)
+			endTime = logicx.FormatInstant(m.UpdatedAt)
 		}
 
 		statusText := "已完成"

@@ -296,7 +296,7 @@ func TestChasingScoreBreakdownPayloadFormatsEvents(t *testing.T) {
 	if len(got.Events) != 2 {
 		t.Fatalf("events: %+v", got.Events)
 	}
-	if got.Events[0] != (types.ChasingScoreEvent{Seq: 1, Kind: "foul", Scorer: 1, Points: 1, Player1Score: 1, Player2Score: 0, CreatedAt: "2026-10-27 20:00:00"}) {
+	if got.Events[0] != (types.ChasingScoreEvent{Seq: 1, Kind: "foul", Scorer: 1, Points: 1, Player1Score: 1, Player2Score: 0, CreatedAt: "2026-10-27T12:00:00Z"}) {
 		t.Fatalf("event 0: %+v", got.Events[0])
 	}
 	if got.Events[1].CreatedAt != "" {

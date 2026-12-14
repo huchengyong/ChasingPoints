@@ -7,7 +7,7 @@
             <span>VIP排位权益配置</span>
             <div class="card-subtitle">独立维护VIP成长 MVP 与VIP排位权益 V2，旧VIP奖励配置页保持不变。</div>
           </div>
-          <div v-if="config.updated_at" class="update-meta">最近更新：{{ config.updated_at }}</div>
+          <div v-if="config.updated_at" class="update-meta">最近更新：{{ formatLocalDateTime(config.updated_at) }}</div>
         </div>
       </template>
 
@@ -169,6 +169,7 @@ import {
   updateMemberRightsConfig,
   type MemberRightsConfig
 } from '@/api/member-rights'
+import { formatLocalDateTime } from '@/utils/datetime'
 
 const configLoading = ref(false)
 const configSaving = ref(false)

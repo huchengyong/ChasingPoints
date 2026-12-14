@@ -26,7 +26,7 @@ enum MessageCenterRules {
     static func formatNotificationTime(_ createdAt: String, now: Date = Date()) -> String {
         guard !createdAt.isEmpty else { return "" }
         guard let date = AppFormat.parseDateTime(createdAt) else { return createdAt }
-        let cal = AppFormat.beijingCalendar
+        let cal = AppFormat.calendar()
         let parts = cal.dateComponents([.year, .month, .day, .hour, .minute], from: date)
         let hhmm = String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0)
 

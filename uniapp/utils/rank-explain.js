@@ -1,4 +1,5 @@
 import { resolveCdnAssetUrl } from './cdn-asset.js'
+import { parseDateTime } from './format.js'
 import { formatChaseGapHint } from './vitality-chase.js'
 
 export const MAX_RANK_LEVEL = 6
@@ -161,15 +162,14 @@ export const RATING_V2_RANK_RULES = Object.freeze({
 })
 
 const parseEffectiveAt = (value) => {
-  const time = Date.parse(String(value || ''))
+  const parsed = parseDateTime(value)
+  const time = parsed instanceof Date ? parsed.getTime() : Number.NaN
   return Number.isFinite(time) ? time : 0
 }
 
 const formatEffectiveDate = (time) => {
   const date = new Date(time)
-  // 生效时刻按北京时间零点下发，换算成北京时间日期展示。
-  const shanghai = new Date(date.getTime() + 8 * 60 * 60 * 1000)
-  return `${shanghai.getUTCFullYear()}年${shanghai.getUTCMonth() + 1}月${shanghai.getUTCDate()}日`
+  return `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日`
 }
 
 /**

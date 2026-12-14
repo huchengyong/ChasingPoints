@@ -784,3 +784,13 @@ test('players with a Chinese name show it first and keep the English name as a s
     scoreText: '10-8'
   })
 })
+
+test('formatEventCountdownText prioritizes RFC3339 start_time over start_date in local timezone', () => {
+  const startTime = '2026-10-18T02:00:00.000+08:00'
+  const startLocal = new Date(startTime)
+  const sameLocalMorning = new Date(startLocal.getFullYear(), startLocal.getMonth(), startLocal.getDate(), 0, 10).getTime()
+  const prevLocalEvening = new Date(startLocal.getFullYear(), startLocal.getMonth(), startLocal.getDate() - 1, 22, 0).getTime()
+
+  assert.equal(formatEventCountdownText('2026-10-18', sameLocalMorning, startTime), '今天开赛')
+  assert.equal(formatEventCountdownText('2026-10-18', prevLocalEvening, startTime), '明天开赛')
+})

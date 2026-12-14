@@ -57,9 +57,9 @@ func (l *GetChaseRedemptionsLogic) GetChaseRedemptions(req *types.GetChaseRedemp
 			TierName:            r.TierName,
 			PointsCost:          r.PointsCost,
 			MemberDays:          r.MemberDays,
-			MemberExpiresBefore: logicx.FormatUTC8RFC3339Ptr(r.MemberExpiresBefore),
-			MemberExpiresAfter:  logicx.FormatUTC8RFC3339(r.MemberExpiresAfter),
-			CreatedAt:           logicx.FormatUTC8RFC3339(r.CreatedAt),
+			MemberExpiresBefore: logicx.FormatInstantPtr(r.MemberExpiresBefore),
+			MemberExpiresAfter:  logicx.FormatInstant(r.MemberExpiresAfter),
+			CreatedAt:           logicx.FormatInstant(r.CreatedAt),
 		})
 	}
 	return &types.GetChaseRedemptionsResp{

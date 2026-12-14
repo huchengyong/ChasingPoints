@@ -9,11 +9,11 @@ import (
 	"strings"
 	"time"
 
+	logicx "chasing_points/internal/logic"
 	"chasing_points/internal/model"
 	"chasing_points/internal/types"
 )
 
-const eventNewsTimeLayout = "2006-01-02 15:04:05"
 const eventNewsDateLayout = "2006-01-02"
 const wstImageHost = "images.gc.wstservices.co.uk"
 
@@ -201,13 +201,13 @@ func mapEventNewsInfo(item model.EventNews, tournament *model.Tournament, matche
 		resp.EndTime = formatEventNewsDisplayTime(item.EndTime)
 	}
 	if item.SortTime != nil {
-		resp.SortTime = item.SortTime.Format(eventNewsTimeLayout)
+		resp.SortTime = logicx.FormatInstantPtr(item.SortTime)
 	}
 	if item.PublishedAt != nil {
-		resp.PublishedAt = item.PublishedAt.Format(eventNewsTimeLayout)
+		resp.PublishedAt = logicx.FormatInstantPtr(item.PublishedAt)
 	}
-	resp.CreatedAt = item.CreatedAt.Format(eventNewsTimeLayout)
-	resp.UpdatedAt = item.UpdatedAt.Format(eventNewsTimeLayout)
+	resp.CreatedAt = logicx.FormatInstant(item.CreatedAt)
+	resp.UpdatedAt = logicx.FormatInstant(item.UpdatedAt)
 
 	if tournament != nil {
 		resp.TournamentId = tournament.Id
@@ -297,8 +297,8 @@ func mapEventNewsMatchInfo(eventID int64, item model.TournamentMatch, players ma
 		AwayScore:             item.AwayScore,
 		WinnerSide:            normalizeWinnerSide(item),
 		IsPlaceholder:         item.IsPlaceholder,
-		CreatedAt:             item.CreatedAt.Format(eventNewsTimeLayout),
-		UpdatedAt:             item.UpdatedAt.Format(eventNewsTimeLayout),
+		CreatedAt:             logicx.FormatInstant(item.CreatedAt),
+		UpdatedAt:             logicx.FormatInstant(item.UpdatedAt),
 	}
 	if item.StartTime != nil {
 		resp.StartTime = formatEventNewsDisplayTime(item.StartTime)
@@ -408,7 +408,7 @@ func mapTournamentInfo(item *model.Tournament) *types.TournamentInfo {
 		Country:        item.Country,
 		City:           item.City,
 		VenueName:      item.VenueName,
-		CreatedAt:      item.CreatedAt.Format(eventNewsTimeLayout),
+		CreatedAt:      logicx.FormatInstant(item.CreatedAt),
 	}
 	if item.StartDate != nil {
 		info.StartDate = item.StartDate.Format(eventNewsDateLayout)
@@ -607,10 +607,7 @@ func splitPlayerName(name string) (string, string) {
 }
 
 func formatEventNewsDisplayTime(value *time.Time) string {
-	if value == nil || value.IsZero() {
-		return ""
-	}
-	return value.In(shanghaiLocation).Format(time.RFC3339)
+	return logicx.FormatInstantPtr(value)
 }
 
 func firstNonZeroInt64(values ...int64) int64 {

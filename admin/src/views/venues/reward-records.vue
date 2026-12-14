@@ -18,11 +18,19 @@
         </el-table-column>
         <el-table-column prop="member_expires_at_before" label="发放前到期" width="170">
           <template #default="{ row }">
-            {{ row.member_expires_at_before || '-' }}
+            {{ formatLocalDateTime(row.member_expires_at_before) }}
           </template>
         </el-table-column>
-        <el-table-column prop="member_expires_at_after" label="发放后到期" width="170" />
-        <el-table-column prop="granted_at" label="发放时间" width="170" />
+        <el-table-column prop="member_expires_at_after" label="发放后到期" width="170">
+          <template #default="{ row }">
+            {{ formatLocalDateTime(row.member_expires_at_after) }}
+          </template>
+        </el-table-column>
+        <el-table-column prop="granted_at" label="发放时间" width="170">
+          <template #default="{ row }">
+            {{ formatLocalDateTime(row.granted_at) }}
+          </template>
+        </el-table-column>
       </el-table>
 
       <div class="pagination">
@@ -44,6 +52,7 @@
 import { onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { getVenueRewardRecordList, type VenueRewardRecord } from '@/api/venue'
+import { formatLocalDateTime } from '@/utils/datetime'
 
 const recordLoading = ref(false)
 const rewardRecordList = ref<VenueRewardRecord[]>([])

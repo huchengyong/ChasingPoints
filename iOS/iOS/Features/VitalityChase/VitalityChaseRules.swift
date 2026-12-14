@@ -85,7 +85,7 @@ enum VitalityChaseRules {
             summary: "排位分、活力值、追分值各自独立计算与使用",
             items: [
                 "排位分（V2）：只衡量个人实力、段位与榜单名次，赢加输扣，不可消费或兑换。",
-                "活力值：参加排位赛的每日资格，全局各球种共用，输一场有效排位扣 1 点，次日 0 点回满；会员“成长值”仅用于VIP等级展示，与活力值完全独立。",
+                "活力值：参加排位赛的每日资格，全局各球种共用，输一场有效排位扣 1 点，每业务日自动回满；会员“成长值”仅用于VIP等级展示，与活力值完全独立。",
                 "追分值（积分）：可兑换平台会员天数；仅当双方都完成定级后，你的排位分刷新本赛季最高时发放超出部分。"
             ]
         ),
@@ -206,7 +206,7 @@ enum VitalityChaseRules {
         let member = isMember == true
         let defaultMsg = hasCard
             ? "活力值已耗尽，可使用复活卡立即回满。"
-            : "今日活力值已耗尽，次日 0 点自动回满。"
+            : "当前业务日活力值已耗尽，下一业务日自动回满。"
         let confirmTitle = hasCard ? "去用复活卡" : (member ? "前往活力中心" : "去签到领卡")
         return VitalityGatePrompt(
             kind: .selfEmpty,
@@ -229,7 +229,8 @@ enum VitalityChaseRules {
 
     static func shortTime(_ iso: String?) -> String {
         guard let iso, !iso.isEmpty else { return "--" }
-        return String(iso.replacingOccurrences(of: "T", with: " ").prefix(16))
+        let formatted = AppFormat.shortDateTime(iso)
+        return formatted.isEmpty ? "--" : formatted
     }
 
     private static func parseISO(_ value: String) -> Date? {

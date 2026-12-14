@@ -75,7 +75,7 @@ func (l *GetOngoingMatchesLogic) GetOngoingMatches(req *types.GetOngoingMatchesR
 			Player1Score:    m.MyScore,
 			Player2Score:    m.OpponentScore,
 			CurrentRound:    int(roundCount) + 1,
-			MatchTime:       logicx.FormatUTC8RFC3339(m.MatchTime),
+			MatchTime:       logicx.FormatInstant(m.MatchTime),
 			DurationSeconds: durationSeconds,
 		})
 	}

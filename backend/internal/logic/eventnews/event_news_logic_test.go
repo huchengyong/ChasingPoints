@@ -615,8 +615,8 @@ func TestGetEventNewsViewReturnsEventTournamentAndMatches(t *testing.T) {
 	if resp.EventNews.StartDate != "2026-03-30" || resp.EventNews.EndDate != "2026-04-05" {
 		t.Fatalf("expected event date range, got %#v", resp.EventNews)
 	}
-	if resp.Matches[0].StartTime != "2026-04-02T20:00:00+08:00" {
-		t.Fatalf("expected shanghai time output, got %#v", resp.Matches[0])
+	if resp.Matches[0].StartTime != "2026-04-02T12:00:00Z" {
+		t.Fatalf("expected RFC3339 UTC output, got %#v", resp.Matches[0])
 	}
 	if resp.Matches[0].HomePlayerAvatar != "https://example.com/neil.png" || resp.Matches[0].AwayPlayerAvatar != "https://example.com/barry.png" {
 		t.Fatalf("expected player avatars, got %#v", resp.Matches[0])
@@ -730,8 +730,8 @@ func TestGetEventNewsViewFormatsOfficialMatchStartTimeWithoutExtraTimezoneShift(
 	if len(resp.Matches) != 1 {
 		t.Fatalf("expected one match, got %#v", resp.Matches)
 	}
-	if resp.Matches[0].StartTime != "2026-04-08T17:00:00+08:00" {
-		t.Fatalf("expected official match shanghai wall clock output, got %#v", resp.Matches[0].StartTime)
+	if resp.Matches[0].StartTime != "2026-04-08T09:00:00Z" {
+		t.Fatalf("expected official match RFC3339 UTC output, got %#v", resp.Matches[0].StartTime)
 	}
 }
 
@@ -749,7 +749,7 @@ func TestFormatEventNewsDisplayTimePreservesInstantAcrossDriverLocations(t *test
 		{name: "PST", loc: pst},
 	}
 
-	const wantDisplay = "2026-11-28T21:00:00+08:00"
+	const wantDisplay = "2026-11-28T13:00:00Z"
 
 	for _, tc := range locations {
 		t.Run(tc.name, func(t *testing.T) {

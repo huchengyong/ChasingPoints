@@ -6,11 +6,11 @@ import (
 	"strings"
 	"time"
 
+	logicx "chasing_points/internal/logic"
 	"chasing_points/internal/model"
 	"chasing_points/internal/types"
 )
 
-const adminEventNewsTimeLayout = "2006-01-02 15:04:05"
 const adminEventNewsDateLayout = "2006-01-02"
 
 var adminShanghaiLocation = time.FixedZone("UTC+8", 8*60*60)
@@ -21,12 +21,11 @@ func parseAdminEventNewsTime(value string) (*time.Time, error) {
 		return nil, nil
 	}
 
-	parsed, err := time.ParseInLocation(adminEventNewsTimeLayout, trimmed, adminShanghaiLocation)
+	parsed, err := logicx.ParseInstant(trimmed)
 	if err != nil {
 		return nil, err
 	}
-	utcTime := parsed.UTC()
-	return &utcTime, nil
+	return &parsed, nil
 }
 
 func parseAdminEventNewsDate(value string) (*time.Time, error) {
@@ -78,10 +77,10 @@ func buildAdminEventNewsInfo(item model.EventNews, tournament *model.Tournament,
 		info.SortTime = formatAdminDisplayTime(item.SortTime)
 	}
 	if item.PublishedAt != nil {
-		info.PublishedAt = item.PublishedAt.Format(adminEventNewsTimeLayout)
+		info.PublishedAt = logicx.FormatInstantPtr(item.PublishedAt)
 	}
-	info.CreatedAt = item.CreatedAt.Format(adminEventNewsTimeLayout)
-	info.UpdatedAt = item.UpdatedAt.Format(adminEventNewsTimeLayout)
+	info.CreatedAt = logicx.FormatInstant(item.CreatedAt)
+	info.UpdatedAt = logicx.FormatInstant(item.UpdatedAt)
 
 	if tournament != nil {
 		info.TournamentId = tournament.Id
@@ -423,8 +422,8 @@ func buildAdminEventNewsMatchInfo(eventID int64, item model.TournamentMatch) typ
 		AwayScore:      item.AwayScore,
 		WinnerSide:     item.WinnerSide,
 		IsPlaceholder:  item.IsPlaceholder,
-		CreatedAt:      item.CreatedAt.Format(adminEventNewsTimeLayout),
-		UpdatedAt:      item.UpdatedAt.Format(adminEventNewsTimeLayout),
+		CreatedAt:      logicx.FormatInstant(item.CreatedAt),
+		UpdatedAt:      logicx.FormatInstant(item.UpdatedAt),
 	}
 	if item.StartTime != nil {
 		info.StartTime = formatAdminDisplayTime(item.StartTime)
@@ -477,10 +476,7 @@ func fallbackTournamentName(tournamentName, title string) string {
 }
 
 func formatAdminDisplayTime(value *time.Time) string {
-	if value == nil || value.IsZero() {
-		return ""
-	}
-	return value.In(adminShanghaiLocation).Format(adminEventNewsTimeLayout)
+	return logicx.FormatInstantPtr(value)
 }
 
 func firstNonNilTime(values ...*time.Time) *time.Time {

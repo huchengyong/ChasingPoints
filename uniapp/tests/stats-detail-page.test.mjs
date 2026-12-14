@@ -162,3 +162,23 @@ test('stats detail page exposes dark-mode styles for its main surfaces', () => {
   assert.match(statsDetailSource, /&\.dark-mode\s*\{[\s\S]*\.section\s*\{[\s\S]*background:\s*#1e180d;/)
   assert.match(statsDetailSource, /&\.dark-mode\s*\{[\s\S]*\.section-title,[\s\S]*color:\s*#fff7e1;/)
 })
+
+test('trend calendar and rank delta chart consume RFC3339 match_time in local timezone', () => {
+  const pad2 = (v) => String(v).padStart(2, '0')
+  const boundaryMatch = '2026-03-31T20:00:00Z'
+  const d = new Date(boundaryMatch)
+  const expectedMonth = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}`
+  const expectedDay = `${expectedMonth}-${pad2(d.getDate())}`
+
+  const cal = buildStatsTrendCalendarViewModel([
+    { match_time: boundaryMatch, result: 1, my_score: 7, opponent_score: 3 }
+  ], { monthKey: expectedMonth })
+  const cell = cal.cells.find((item) => item.dateKey === expectedDay)
+  assert.equal(cell?.winCount, 1)
+  assert.equal(cal.summary.matchCount, 1)
+
+  const rank = buildRankDeltaChartViewModel([
+    { match_time: boundaryMatch, rank_score: 1230 }
+  ], { monthKey: expectedMonth })
+  assert.equal(rank.monthKey, expectedMonth)
+})

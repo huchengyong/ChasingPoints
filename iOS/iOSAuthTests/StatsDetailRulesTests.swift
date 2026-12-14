@@ -101,15 +101,23 @@ final class StatsDetailRulesTests: XCTestCase {
         XCTAssertEqual(rows.last?.tierName, "段位2")
     }
 
-    func testHighScoreUsesFirstRecordAsPersonalBestAndFiltersMonthByDatePrefix() {
-        let summary = StatsDetailRules.normalizeHighScoreStats([
-            StatsHighScoreRecord(matchId: 1, score: 87, gameType: 3, gameTypeName: "中式八球", opponentName: "阿杰", date: "2026-04-08"),
-            StatsHighScoreRecord(matchId: 2, score: 72, gameType: 3, gameTypeName: "中式八球", opponentName: "阿杰", date: "2026-03-30"),
-            StatsHighScoreRecord(matchId: 3, score: 90, gameType: 3, gameTypeName: "中式八球", opponentName: "阿杰", date: "2026-04-20"),
-        ], now: april)
+    func testHighScoreUsesFirstRecordAsPersonalBestAndFiltersMonthByLocalTimeZone() throws {
+        let la = try XCTUnwrap(TimeZone(identifier: "America/Los_Angeles"))
+        let tokyo = try XCTUnwrap(TimeZone(identifier: "Asia/Tokyo"))
+        // 2026-04-01T01:00:00Z = 2026-03-31 18:00 PDT (03月 in LA) = 2026-04-01 10:00 JST (04月 in Tokyo)
+        let boundary = "2026-04-01T01:00:00Z"
+        let records = [
+            StatsHighScoreRecord(matchId: 1, score: 87, gameType: 3, gameTypeName: "中式八球", opponentName: "阿杰", matchTime: "2026-04-08T12:00:00Z"),
+            StatsHighScoreRecord(matchId: 2, score: 72, gameType: 3, gameTypeName: "中式八球", opponentName: "阿杰", matchTime: "2026-03-30T12:00:00Z"),
+            StatsHighScoreRecord(matchId: 3, score: 90, gameType: 3, gameTypeName: "中式八球", opponentName: "阿杰", matchTime: boundary),
+        ]
+        let laSummary = StatsDetailRules.normalizeHighScoreStats(records, now: april, timeZone: la)
+        XCTAssertEqual(laSummary.personalBest, 87)
+        XCTAssertEqual(laSummary.monthBest, 87)
 
-        XCTAssertEqual(summary.personalBest, 87)
-        XCTAssertEqual(summary.monthBest, 90)
+        let tokyoSummary = StatsDetailRules.normalizeHighScoreStats(records, now: april, timeZone: tokyo)
+        XCTAssertEqual(tokyoSummary.personalBest, 87)
+        XCTAssertEqual(tokyoSummary.monthBest, 90)
     }
 
     func testPercentFormattingDropsTrailingZeros() {
@@ -140,7 +148,7 @@ final class StatsDetailRulesTests: XCTestCase {
     // MARK: - 辅助
 
     private func point(id: Int64, date: String, winRate: Double = 50, rankScore: Int? = nil, result: Int = 1) -> StatsTrendPoint {
-        StatsTrendPoint(matchId: id, date: date, winRate: winRate, rankScore: rankScore, result: result)
+        StatsTrendPoint(matchId: id, matchTime: date, winRate: winRate, rankScore: rankScore, result: result)
     }
 
     private static func date(_ text: String) -> Date {

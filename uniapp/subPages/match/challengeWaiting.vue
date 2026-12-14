@@ -70,7 +70,8 @@ import { useUserStore } from '@/store/user.js'
 import { useActivityStore } from '@/store/activity.js'
 import { usePageTheme } from '@/utils/page-theme.js'
 import memberAvatar from '@/components/memberAvatar.vue'
-import { formatChallengeExpiry, formatChallengeSchedule } from '@/utils/challenge-view.js'
+import { formatChallengeExpiry, formatChallengeSchedule, isChallengeExpired } from '@/utils/challenge-view.js'
+import { formatShortDateTime, syncServerTime } from '@/utils/format.js'
 import { resolveVitalityGatePrompt } from '@/utils/vitality-chase.js'
 
 const { isDarkMode } = usePageTheme()
@@ -112,8 +113,7 @@ const expiredNow = computed(() => {
 	if (!challenge.value) return false
 	if (Number(challenge.value.status) === 3) return true
 	if (Number(challenge.value.status) !== 0 && Number(challenge.value.status) !== 1) return false
-	const expiry = String(challenge.value.expires_at || '')
-	return Boolean(expiry && serverTime.value && expiry <= serverTime.value)
+	return isChallengeExpired(challenge.value, serverTime.value)
 })
 const expiryHint = computed(() => (challenge.value ? formatChallengeExpiry(challenge.value, serverTime.value) : ''))
 
@@ -146,7 +146,10 @@ const loadDetail = async () => {
 			getChallengeSummary().catch(() => null)
 		])
 		if (!isCurrent()) return
-		if (summary?.success && summary.server_time) serverTime.value = summary.server_time
+		if (summary?.success && summary.server_time) {
+			serverTime.value = summary.server_time
+			syncServerTime(summary.server_time)
+		}
 		if (res?.success && res.challenge) {
 			applyDetail(res.challenge)
 		} else if (!challenge.value) {
@@ -207,7 +210,8 @@ const handleVitalityOrToast = (res, fallback, identity) => {
 			}
 		})
 	} else {
-		uni.showToast({ title: gatePrompt?.message || res?.message || fallback, icon: 'none' })
+		const banTip = res?.ban_until ? `（${formatShortDateTime(res.ban_until)} 解禁）` : ''
+		uni.showToast({ title: `${gatePrompt?.message || res?.message || fallback}${banTip}`, icon: 'none' })
 	}
 }
 

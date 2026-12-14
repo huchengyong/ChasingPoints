@@ -66,7 +66,9 @@
             <div v-if="row.suspicious_reasons" class="danger-sub">{{ formatSuspiciousReasons(row.suspicious_reasons) }}</div>
           </template>
         </el-table-column>
-        <el-table-column prop="created_at" label="提交时间" width="180" />
+        <el-table-column prop="created_at" label="提交时间" width="180">
+          <template #default="{ row }">{{ formatLocalDateTime(row.created_at) }}</template>
+        </el-table-column>
         <el-table-column label="操作" width="210" fixed="right">
           <template #default="{ row }">
             <el-button link type="primary" @click="openDetail(row)">详情</el-button>
@@ -94,8 +96,8 @@
           <el-descriptions-item label="提交用户">{{ currentItem.nickname }} ({{ currentItem.user_id }})</el-descriptions-item>
           <el-descriptions-item label="球馆名称">{{ currentItem.venue_name || '-' }}</el-descriptions-item>
           <el-descriptions-item label="订单号">{{ currentItem.order_no || '-' }}</el-descriptions-item>
-          <el-descriptions-item label="订单开始">{{ currentItem.order_start_at || '-' }}</el-descriptions-item>
-          <el-descriptions-item label="订单结束">{{ currentItem.order_end_at || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="订单开始">{{ formatLocalDateTime(currentItem.order_start_at) }}</el-descriptions-item>
+          <el-descriptions-item label="订单结束">{{ formatLocalDateTime(currentItem.order_end_at) }}</el-descriptions-item>
           <el-descriptions-item label="状态">{{ formatVoucherStatusLabel(currentItem.status) }}</el-descriptions-item>
           <el-descriptions-item label="可疑提示">{{ formatSuspiciousReasons(currentItem.suspicious_reasons || '') || '无' }}</el-descriptions-item>
           <el-descriptions-item v-if="currentItem.reject_reason" label="驳回原因" :span="2">{{ currentItem.reject_reason }}</el-descriptions-item>
@@ -144,6 +146,7 @@ import {
   type AdminChaseVoucherItem
 } from '@/api/vitality-chase'
 import { formatSuspiciousReasons, formatVoucherStatusLabel } from '@/utils/vitality-chase-config'
+import { formatLocalDateTime } from '@/utils/datetime'
 
 const loading = ref(false)
 const list = ref<AdminChaseVoucherItem[]>([])

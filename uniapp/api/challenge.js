@@ -14,7 +14,7 @@ const writeChallenge = (url, data) => post(url, data).catch((error) => {
 
 /**
  * 发起约球
- * @param {Object} data { to_user_id, game_type, match_mode, message?, scheduled_date, start_hour, end_hour }
+ * @param {Object} data { to_user_id, game_type, match_mode, message?, scheduled_start_at, scheduled_end_at }
  */
 export const sendChallenge = (data) => {
   return writeChallenge('/api/challenge/send', data)

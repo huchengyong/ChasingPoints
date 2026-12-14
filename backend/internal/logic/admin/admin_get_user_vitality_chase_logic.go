@@ -57,8 +57,8 @@ func (l *AdminGetUserVitalityChaseLogic) AdminGetUserVitalityChase(req *types.Ad
 					CardType:  c.CardType,
 					SourceKey: c.SourceKey,
 					Status:    c.Status,
-					ExpiresAt: logicx.FormatUTC8RFC3339(c.ExpiresAt),
-					UsedAt:    logicx.FormatUTC8RFC3339Ptr(c.UsedAt),
+					ExpiresAt: logicx.FormatInstant(c.ExpiresAt),
+					UsedAt:    logicx.FormatInstantPtr(c.UsedAt),
 				})
 			}
 		}
@@ -94,7 +94,7 @@ func (l *AdminGetUserVitalityChaseLogic) AdminGetUserVitalityChase(req *types.Ad
 					SeasonId:        r.SeasonId,
 					Remark:          r.Remark,
 					BizDate:         r.BizDate,
-					CreatedAt:       logicx.FormatUTC8RFC3339(r.CreatedAt),
+					CreatedAt:       logicx.FormatInstant(r.CreatedAt),
 				})
 			}
 		}
@@ -107,9 +107,9 @@ func (l *AdminGetUserVitalityChaseLogic) AdminGetUserVitalityChase(req *types.Ad
 					TierName:            r.TierName,
 					PointsCost:          r.PointsCost,
 					MemberDays:          r.MemberDays,
-					MemberExpiresBefore: logicx.FormatUTC8RFC3339Ptr(r.MemberExpiresBefore),
-					MemberExpiresAfter:  logicx.FormatUTC8RFC3339(r.MemberExpiresAfter),
-					CreatedAt:           logicx.FormatUTC8RFC3339(r.CreatedAt),
+					MemberExpiresBefore: logicx.FormatInstantPtr(r.MemberExpiresBefore),
+					MemberExpiresAfter:  logicx.FormatInstant(r.MemberExpiresAfter),
+					CreatedAt:           logicx.FormatInstant(r.CreatedAt),
 				})
 			}
 		}
@@ -122,7 +122,7 @@ func (l *AdminGetUserVitalityChaseLogic) AdminGetUserVitalityChase(req *types.Ad
 		UserId:          user.Id,
 		Nickname:        user.Nickname,
 		IsMember:        snap.IsMember,
-		MemberExpiresAt: logicx.FormatUTC8RFC3339Ptr(user.MemberExpiresAt),
+		MemberExpiresAt: logicx.FormatInstantPtr(user.MemberExpiresAt),
 		CurrentVitality: snap.CurrentVitality,
 		MaxVitality:     snap.MaxVitality,
 		AvailablePoints: avail,

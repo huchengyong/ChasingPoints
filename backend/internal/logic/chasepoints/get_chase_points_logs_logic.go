@@ -61,7 +61,7 @@ func (l *GetChasePointsLogsLogic) GetChasePointsLogs(req *types.GetChasePointsLo
 			SeasonId:        r.SeasonId,
 			Remark:          r.Remark,
 			BizDate:         r.BizDate,
-			CreatedAt:       logicx.FormatUTC8RFC3339(r.CreatedAt),
+			CreatedAt:       logicx.FormatInstant(r.CreatedAt),
 		})
 	}
 	return &types.GetChasePointsLogsResp{

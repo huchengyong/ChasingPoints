@@ -251,7 +251,7 @@ func (m *Match) FinishRequestCountdown(now time.Time) (string, int) {
 	if expiresAt == nil {
 		return "", 0
 	}
-	return expiresAt.Format(time.RFC3339), m.FinishRequestRemainingSeconds(now)
+	return expiresAt.UTC().Format(time.RFC3339), m.FinishRequestRemainingSeconds(now)
 }
 
 func (m *MatchModel) ListStaleFinishRequestIDs(limit int, now time.Time) ([]int64, error) {

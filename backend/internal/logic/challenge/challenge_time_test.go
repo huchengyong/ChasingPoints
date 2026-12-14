@@ -3,117 +3,113 @@ package challenge
 import (
 	"testing"
 	"time"
-
-	logicx "chasing_points/internal/logic"
 )
 
-func beijingTime(t *testing.T, value string) time.Time {
+func mustParseTestInstant(t *testing.T, value string) time.Time {
 	t.Helper()
-	parsed, err := time.ParseInLocation("2006-01-02 15:04", value, logicx.UTC8Location)
+	parsed, err := time.Parse(time.RFC3339, value)
 	if err != nil {
-		t.Fatalf("parse beijing time: %v", err)
+		t.Fatalf("parse RFC3339 %q: %v", value, err)
 	}
 	return parsed
 }
 
-func TestValidateChallengeScheduleAcceptsValidSlots(t *testing.T) {
-	now := beijingTime(t, "2026-08-25 15:20")
-	scheduled, expiresAt, err := ValidateChallengeSchedule(ChallengeScheduleInput{ScheduledDate: "2026-08-25", StartHour: 16, EndHour: 17}, now)
+func TestValidateChallengeScheduleAcceptsCrossTimezoneSlots(t *testing.T) {
+	now := mustParseTestInstant(t, "2026-08-25T15:20:00+08:00")
+
+	// 北京 16:00-17:00 (+08:00) == UTC 08:00-09:00，失效时刻为 +12h 即次日 04:00+08:00
+	startAt, endAt, expiresAt, err := ValidateChallengeSchedule(ChallengeScheduleInput{
+		ScheduledStartAt: "2026-08-25T16:00:00+08:00",
+		ScheduledEndAt:   "2026-08-25T17:00:00+08:00",
+	}, now)
 	if err != nil {
-		t.Fatalf("valid slot rejected: %v", err)
+		t.Fatalf("valid +08:00 slot rejected: %v", err)
 	}
-	if want := beijingTime(t, "2026-08-25 00:00"); !scheduled.Equal(want) {
-		t.Fatalf("unexpected scheduled date: %v", scheduled)
+	if want := mustParseTestInstant(t, "2026-08-25T08:00:00Z"); !startAt.Equal(want) {
+		t.Fatalf("unexpected startAt: %v want %v", startAt, want)
 	}
-	if want := beijingTime(t, "2026-08-26 07:00"); !expiresAt.Equal(want) {
-		t.Fatalf("unexpected expires: %v", expiresAt)
+	if want := mustParseTestInstant(t, "2026-08-25T09:00:00Z"); !endAt.Equal(want) {
+		t.Fatalf("unexpected endAt: %v want %v", endAt, want)
+	}
+	if want := mustParseTestInstant(t, "2026-08-25T21:00:00Z"); !expiresAt.Equal(want) {
+		t.Fatalf("unexpected expiresAt (+12h): %v want %v", expiresAt, want)
+	}
+
+	// 美西提交等价绝对时刻（-07:00），与北京对应同一服务端瞬时
+	laStart, laEnd, laExp, err := ValidateChallengeSchedule(ChallengeScheduleInput{
+		ScheduledStartAt: "2026-08-25T01:00:00-07:00",
+		ScheduledEndAt:   "2026-08-25T02:00:00-07:00",
+	}, now)
+	if err != nil || !laStart.Equal(startAt) || !laEnd.Equal(endAt) || !laExp.Equal(expiresAt) {
+		t.Fatalf("cross-timezone equivalent slot mismatch: err=%v start=%v end=%v exp=%v", err, laStart, laEnd, laExp)
+	}
+
+	// 印度半小时时区 (+05:30) 整点合法
+	if _, _, _, err := ValidateChallengeSchedule(ChallengeScheduleInput{
+		ScheduledStartAt: "2026-08-25T16:00:00+05:30",
+		ScheduledEndAt:   "2026-08-25T17:00:00+05:30",
+	}, now); err != nil {
+		t.Fatalf("+05:30 half-hour offset slot must be accepted: %v", err)
 	}
 }
 
-func TestValidateChallengeScheduleLateNight24NotExtended(t *testing.T) {
-	now := beijingTime(t, "2026-08-25 22:00")
-	scheduled, expiresAt, err := ValidateChallengeSchedule(ChallengeScheduleInput{ScheduledDate: "2026-08-25", StartHour: 23, EndHour: 24}, now)
-	if err != nil {
-		t.Fatalf("23-24 slot rejected: %v", err)
+func TestValidateChallengeScheduleAllows72HourWindowAnd24HourMaxSpan(t *testing.T) {
+	now := mustParseTestInstant(t, "2026-08-25T15:00:00Z")
+
+	// 恰好 72 小时后的开始时刻应放行
+	if _, _, expiresAt, err := ValidateChallengeSchedule(ChallengeScheduleInput{
+		ScheduledStartAt: "2026-08-28T15:00:00Z",
+		ScheduledEndAt:   "2026-08-28T16:00:00Z",
+	}, now); err != nil {
+		t.Fatalf("72h boundary must be accepted: %v", err)
+	} else if want := mustParseTestInstant(t, "2026-08-29T04:00:00Z"); !expiresAt.Equal(want) {
+		t.Fatalf("unexpected expiresAt: %v", expiresAt)
 	}
-	if want := beijingTime(t, "2026-08-26 07:00"); !expiresAt.Equal(want) {
-		t.Fatalf("23-24 must expire next 07:00 not day after: %v", expiresAt)
+
+	// 24 小时跨度应放行
+	if _, _, _, err := ValidateChallengeSchedule(ChallengeScheduleInput{
+		ScheduledStartAt: "2026-08-26T00:00:00Z",
+		ScheduledEndAt:   "2026-08-27T00:00:00Z",
+	}, now); err != nil {
+		t.Fatalf("24h span must be accepted: %v", err)
 	}
-	_ = scheduled
 }
 
 func TestValidateChallengeScheduleRejectsInvalidInputs(t *testing.T) {
-	now := beijingTime(t, "2026-08-25 15:20")
+	now := mustParseTestInstant(t, "2026-08-25T07:20:00Z")
 	cases := []ChallengeScheduleInput{
-		{ScheduledDate: "2026-08-28", StartHour: 16, EndHour: 17},
-		{ScheduledDate: "2026-08-25", StartHour: 17, EndHour: 17},
-		{ScheduledDate: "2026-08-25", StartHour: 17, EndHour: 16},
-		{ScheduledDate: "2026-08-25", StartHour: -1, EndHour: 2},
-		{ScheduledDate: "2026-08-25", StartHour: 16, EndHour: 25},
-		{ScheduledDate: "", StartHour: 16, EndHour: 17},
-		{ScheduledDate: "2026-08-24", StartHour: 16, EndHour: 17},
+		{ScheduledStartAt: "", ScheduledEndAt: "2026-08-25T09:00:00Z"},
+		{ScheduledStartAt: "2026-08-25 16:00:00", ScheduledEndAt: "2026-08-25 17:00:00"}, // 无偏移
+		{ScheduledStartAt: "2026-08-25T08:05:00Z", ScheduledEndAt: "2026-08-25T09:05:00Z"}, // 非整点/15分粒度
+		{ScheduledStartAt: "2026-08-25T09:00:00Z", ScheduledEndAt: "2026-08-25T09:00:00Z"}, // 相等
+		{ScheduledStartAt: "2026-08-25T10:00:00Z", ScheduledEndAt: "2026-08-25T09:00:00Z"}, // 倒挂
+		{ScheduledStartAt: "2026-08-25T08:00:00Z", ScheduledEndAt: "2026-08-26T09:00:00Z"}, // 超 24h
+		{ScheduledStartAt: "2026-08-28T08:00:00Z", ScheduledEndAt: "2026-08-28T09:00:00Z"}, // 超 72h
+		{ScheduledStartAt: "2026-08-25T06:00:00Z", ScheduledEndAt: "2026-08-25T07:00:00Z"}, // 已完全过去
 	}
 	for index, input := range cases {
-		if _, _, err := ValidateChallengeSchedule(input, now); err == nil {
+		if _, _, _, err := ValidateChallengeSchedule(input, now); err == nil {
 			t.Fatalf("case %d must be rejected: %+v", index, input)
 		}
 	}
 }
 
-func TestValidateChallengeScheduleRejectsFullyPastInterval(t *testing.T) {
-	now := beijingTime(t, "2026-08-25 17:30")
-	if _, _, err := ValidateChallengeSchedule(ChallengeScheduleInput{ScheduledDate: "2026-08-25", StartHour: 16, EndHour: 17}, now); err == nil {
-		t.Fatal("fully past interval must be rejected")
-	}
-	// 仍在进行中的区间（17点开始，18点结束）允许。
-	if _, _, err := ValidateChallengeSchedule(ChallengeScheduleInput{ScheduledDate: "2026-08-25", StartHour: 17, EndHour: 18}, now); err != nil {
+func TestValidateChallengeScheduleAllowsOngoingSlot(t *testing.T) {
+	now := mustParseTestInstant(t, "2026-08-25T09:30:00Z")
+	if _, _, _, err := ValidateChallengeSchedule(ChallengeScheduleInput{
+		ScheduledStartAt: "2026-08-25T09:00:00Z",
+		ScheduledEndAt:   "2026-08-25T10:00:00Z",
+	}, now); err != nil {
 		t.Fatalf("ongoing interval must be allowed: %v", err)
 	}
 }
 
-func TestValidateChallengeScheduleKeepsActualDateAcrossMidnight(t *testing.T) {
-	// 跨午夜后 App 仍提交旧的「今天」日期：已成昨天，拒绝，不静默滚到新的今天。
-	now := beijingTime(t, "2026-08-26 00:30")
-	if _, _, err := ValidateChallengeSchedule(ChallengeScheduleInput{ScheduledDate: "2026-08-25", StartHour: 16, EndHour: 17}, now); err == nil {
-		t.Fatal("stale date across midnight must be rejected")
-	}
-	// 跨午夜前选的「明天」按实际日期保存，不改成另一天。
-	scheduled, expiresAt, err := ValidateChallengeSchedule(ChallengeScheduleInput{ScheduledDate: "2026-08-26", StartHour: 16, EndHour: 17}, now)
-	if err != nil {
-		t.Fatalf("actual date still in range must be accepted: %v", err)
-	}
-	if want := beijingTime(t, "2026-08-26 00:00"); !scheduled.Equal(want) {
-		t.Fatalf("scheduled date must stay as submitted: %v", scheduled)
-	}
-	if want := beijingTime(t, "2026-08-27 07:00"); !expiresAt.Equal(want) {
-		t.Fatalf("unexpected expires: %v", expiresAt)
-	}
-}
-
-func TestValidateChallengeScheduleAllowsDayAfterTomorrowOnly(t *testing.T) {
-	now := beijingTime(t, "2026-08-25 15:20")
-	if _, _, err := ValidateChallengeSchedule(ChallengeScheduleInput{ScheduledDate: "2026-08-27", StartHour: 0, EndHour: 1}, now); err != nil {
-		t.Fatalf("day after tomorrow must be accepted: %v", err)
-	}
-	if _, _, err := ValidateChallengeSchedule(ChallengeScheduleInput{ScheduledDate: "2026-08-28", StartHour: 0, EndHour: 1}, now); err == nil {
-		t.Fatal("three days ahead must be rejected")
-	}
-}
-
-func TestChallengeScheduledStartTime(t *testing.T) {
-	scheduled := beijingTime(t, "2026-08-26 00:00")
-	start := ChallengeScheduledStartTime(scheduled, 16)
-	if want := beijingTime(t, "2026-08-26 16:00"); !start.Equal(want) {
-		t.Fatalf("unexpected start time: %v", start)
-	}
-}
-
 func TestChallengeScheduleExpiredBoundary(t *testing.T) {
-	expires := beijingTime(t, "2026-08-26 07:00")
-	if ChallengeScheduleExpired(expires, beijingTime(t, "2026-08-26 06:59")) {
-		t.Fatal("06:59 must not be expired")
+	expires := mustParseTestInstant(t, "2026-08-26T04:00:00Z")
+	if ChallengeScheduleExpired(expires, mustParseTestInstant(t, "2026-08-26T03:59:59Z")) {
+		t.Fatal("1s before expiry must not be expired")
 	}
-	if !ChallengeScheduleExpired(expires, beijingTime(t, "2026-08-26 07:00")) {
-		t.Fatal("07:00 must be expired")
+	if !ChallengeScheduleExpired(expires, mustParseTestInstant(t, "2026-08-26T04:00:00Z")) {
+		t.Fatal("at expiry must be expired")
 	}
 }

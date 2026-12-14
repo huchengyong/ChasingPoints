@@ -127,7 +127,7 @@ struct MatchReport: Decodable, Equatable {
     let completionSource: String?
     /// 约球排位结算状态（`none` / `pending` / `settled` / `voided`）；旧版服务端不返回。
     let rankSettlementStatus: String?
-    /// 排位结算生效时刻（北京时间 RFC3339），仅走过异议期的比赛有值。
+    /// 排位结算生效时刻（RFC3339 绝对时刻），仅走过异议期的比赛有值。
     let rankSettlementDueAt: String?
     let createdAt: String
     // 赛果页、装备卡与「再来一局」用到的字段；旧版服务端不返回，全部可选。
@@ -170,7 +170,7 @@ struct MatchReport: Decodable, Equatable {
 /// 战报的排位结算展示状态。已生效、无需延后与旧版服务端都按 `counted` 沿用普通排位展示。
 enum MatchRankSettlement: Equatable {
     case counted
-    /// 异议期内排位尚未生效；`effectiveClock` 为北京时间 `HH:mm`，无法解析时为 nil。
+    /// 异议期内排位尚未生效；`effectiveClock` 为设备本地时区 `HH:mm`，无法解析时为 nil。
     case pending(effectiveClock: String?)
     /// 对方已提出异议，本场不计排位积分。
     case voided
@@ -316,24 +316,17 @@ enum MatchTimeFormatting {
     static let unavailableText = "时间待同步"
 
     static func parse(_ text: String?) -> Date? {
-        guard let text, !text.isEmpty else { return nil }
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime]
-        return formatter.date(from: text)
+        AppFormat.parseDateTime(text)
     }
 
-    /// 北京时间 `HH:mm`；无法解析返回 nil，不显示错误时间。
-    static func clock(_ text: String?) -> String? {
+    /// 本地时区 `HH:mm`；无法解析返回 nil，不显示错误时间。
+    static func clock(_ text: String?, timeZone: TimeZone = AppFormat.currentTimeZone) -> String? {
         guard let date = parse(text) else { return nil }
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = TimeZone(identifier: "Asia/Shanghai")
-        formatter.dateFormat = "HH:mm"
-        return formatter.string(from: date)
+        return AppFormat.clock(date, timeZone: timeZone)
     }
 
-    /// 与 UniApp 列表的相对时间规则一致：一个月内用相对时间，之后显示日期。
-    static func relative(_ text: String?, now: Date = Date()) -> String {
+    /// 与 UniApp 列表的相对时间规则一致：一个月内用相对时间，之后显示本地日期时间。
+    static func relative(_ text: String?, now: Date = Date(), timeZone: TimeZone = AppFormat.currentTimeZone) -> String {
         guard let date = parse(text) else { return unavailableText }
         let seconds = Int(now.timeIntervalSince(date))
         if seconds < 60 { return "刚刚" }
@@ -343,15 +336,11 @@ enum MatchTimeFormatting {
         if hours < 24 { return "\(hours)小时前" }
         let days = hours / 24
         if days < 30 { return "\(days)天前" }
-        return absolute(text)
+        return absolute(text, timeZone: timeZone)
     }
 
-    static func absolute(_ text: String?) -> String {
-        guard let date = parse(text) else { return unavailableText }
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = TimeZone(identifier: "Asia/Shanghai")
-        formatter.dateFormat = "yyyy-MM-dd HH:mm"
-        return formatter.string(from: date)
+    static func absolute(_ text: String?, timeZone: TimeZone = AppFormat.currentTimeZone) -> String {
+        let formatted = AppFormat.shortDateTime(text, timeZone: timeZone)
+        return formatted.isEmpty ? unavailableText : formatted
     }
 }

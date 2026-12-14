@@ -1,6 +1,7 @@
 package auth
 
 import (
+	logicx "chasing_points/internal/logic"
 	"chasing_points/internal/model"
 	"chasing_points/internal/types"
 )
@@ -23,6 +24,6 @@ func buildAuthUserInfo(user *model.User) *types.UserInfo {
 		Nickname:  user.Nickname,
 		Avatar:    user.Avatar,
 		Status:    user.Status,
-		CreatedAt: user.CreatedAt.Format("2006-01-02 15:04:05"),
+		CreatedAt: logicx.FormatInstant(user.CreatedAt),
 	}
 }

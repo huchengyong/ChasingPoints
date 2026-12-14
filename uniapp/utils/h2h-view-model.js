@@ -1,3 +1,4 @@
+import { parseDateTime } from './format.js'
 import {
   buildH2HTitle,
   buildH2HSubtitle,
@@ -37,10 +38,10 @@ const resolveCalendarMonth = (history = [], monthKey = '') => {
   if (parsedMonth) return parsedMonth
 
   const latestMatch = history.find((item = {}) => {
-    const date = new Date(item.match_time || '')
+    const date = parseDateTime(item.match_time || '')
     return !Number.isNaN(date.getTime())
   })
-  const latestDate = latestMatch ? new Date(latestMatch.match_time) : new Date()
+  const latestDate = latestMatch ? parseDateTime(latestMatch.match_time) : new Date()
 
   return {
     year: latestDate.getFullYear(),
@@ -120,7 +121,7 @@ export const buildH2HCalendarViewModel = (history = [], { monthKey = '' } = {}) 
   const byDate = new Map()
 
   history.forEach((item = {}) => {
-    const date = new Date(item.match_time || '')
+    const date = parseDateTime(item.match_time || '')
     if (Number.isNaN(date.getTime()) || formatMonthKeyFromDate(date) !== currentMonthKey) return
 
     const dateKey = formatDateKey(date)

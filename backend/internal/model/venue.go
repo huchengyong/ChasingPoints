@@ -435,10 +435,13 @@ func (m *VenueCheckinModel) Create(checkin *VenueCheckin) error {
 }
 
 func (m *VenueCheckinModel) HasCheckedInToday(venueId, userId int64) (bool, error) {
-	now := time.Now()
-	startOfDay := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
-	endOfDay := startOfDay.Add(24 * time.Hour)
+	loc := time.FixedZone("Asia/Shanghai", 8*3600)
+	now := time.Now().In(loc)
+	startOfDay := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, loc)
+	return m.HasCheckedInBetween(venueId, userId, startOfDay, startOfDay.Add(24*time.Hour))
+}
 
+func (m *VenueCheckinModel) HasCheckedInBetween(venueId, userId int64, startOfDay, endOfDay time.Time) (bool, error) {
 	var count int64
 	err := m.db.Model(&VenueCheckin{}).
 		Where("venue_id = ? AND user_id = ? AND created_at >= ? AND created_at < ?", venueId, userId, startOfDay, endOfDay).

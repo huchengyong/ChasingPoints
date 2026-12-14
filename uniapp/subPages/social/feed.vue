@@ -187,7 +187,7 @@ import { onLoad, onShow } from '@dcloudio/uni-app'
 import { getPostList, getPublicPosts, likePost, unlikePost, commentPost, deletePost, deleteComment, getPostComments } from '@/api/social.js'
 import { usePageTheme } from '@/utils/page-theme.js'
 import { useUserStore } from '@/store/user.js'
-import { formatRelativeTime } from '@/utils/format.js'
+import { formatRelativeTime, parseDateTime } from '@/utils/format.js'
 import { canShowSocialPublishing } from '@/utils/compliance-mode.js'
 import {
 	canDeleteComment,
@@ -343,7 +343,11 @@ const loadPostsByTab = async (tab) => {
 		const verifiedResponses = responses.map((res) => ensurePostListResponse(res, '加载战报动态失败'))
 		const list = filterReportPosts(
 			verifiedResponses.flatMap((res) => (res.list || []).map(normalizePost))
-		).sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0))
+		).sort((a, b) => {
+			const tb = parseDateTime(b.created_at || 0).getTime()
+			const ta = parseDateTime(a.created_at || 0).getTime()
+			return (Number.isFinite(tb) ? tb : 0) - (Number.isFinite(ta) ? ta : 0)
+		})
 		return {
 			list,
 			total: list.length

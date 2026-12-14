@@ -16,10 +16,10 @@ func buildUserReputationResp(score int, banUntil *time.Time, now time.Time) *typ
 		StatusText: "良好",
 	}
 
-	if banUntil != nil && logicx.InUTC8(*banUntil).After(logicx.InUTC8(now)) {
+	if banUntil != nil && banUntil.After(now) {
 		resp.Status = "restricted"
 		resp.StatusText = "禁赛"
-		resp.BanUntil = logicx.FormatUTC8TimePtr(banUntil)
+		resp.BanUntil = logicx.FormatInstantPtr(banUntil)
 	}
 
 	return resp
@@ -113,7 +113,7 @@ func buildUserReputationLogItem(log *model.UserReputationLog) types.UserReputati
 		ChangeScore:    log.ChangeScore,
 		BeforeScore:    log.BeforeScore,
 		AfterScore:     log.AfterScore,
-		CreatedAt:      logicx.FormatUTC8Time(log.CreatedAt),
+		CreatedAt:      logicx.FormatInstant(log.CreatedAt),
 	}
 	if log.MatchID != nil {
 		item.MatchId = *log.MatchID

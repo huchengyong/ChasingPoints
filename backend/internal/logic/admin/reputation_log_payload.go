@@ -46,7 +46,7 @@ func buildAdminReputationLogItem(log *model.UserReputationLog, nickname string) 
 		AfterScore:      log.AfterScore,
 		OperatorAdminId: log.OperatorAdminID,
 		OperatorText:    reputationOperatorText(log.OperatorAdminID),
-		CreatedAt:       logicx.FormatUTC8Time(log.CreatedAt),
+		CreatedAt:       logicx.FormatInstant(log.CreatedAt),
 	}
 	if log.MatchID != nil {
 		item.MatchId = *log.MatchID

@@ -5,6 +5,7 @@ struct NewsDetailView: View {
     @EnvironmentObject private var session: SessionStore
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.timeZoneRevision) private var timeZoneRevision
     @StateObject private var model: SaiXunDetailModel
 
     init(session: SessionStore, eventId: Int64, model: SaiXunDetailModel? = nil) {
@@ -47,6 +48,9 @@ struct NewsDetailView: View {
             Task { await model.reloadForIdentityChange() }
         }
         .onReceive(NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange)) { _ in
+            model.refreshDisplay()
+        }
+        .onChange(of: timeZoneRevision) { _, _ in
             model.refreshDisplay()
         }
     }

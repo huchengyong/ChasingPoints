@@ -43,6 +43,7 @@ private struct ApplicationRootView: View {
     @StateObject private var dependencies = AppDependencies()
     @StateObject private var navigator = AppNavigator()
     @StateObject private var toast = ToastCenter()
+    @StateObject private var timeZoneObserver = TimeZoneObserver()
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -53,6 +54,7 @@ private struct ApplicationRootView: View {
             .environmentObject(dependencies.gear)
             .environmentObject(navigator)
             .environmentObject(toast)
+            .environment(\.timeZoneRevision, timeZoneObserver.revision)
             .task { await dependencies.session.restore() }
             .onAppear {
                 dependencies.realtime.startNetworkMonitoring()

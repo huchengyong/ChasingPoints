@@ -229,7 +229,7 @@ enum SaiXunRules {
             statusText: statusText,
             statusTone: statusTone(status),
             statusLabel: status == 0
-                ? formatEventCountdownText(item.startDate, now: now, calendar: calendar)
+                ? formatEventCountdownText(item.startDate, now: now, calendar: calendar, startTime: item.startTime)
                 : statusText,
             isFeatured: status == 0 || status == 1,
             gameTypeText: GameTypeCatalog.label(for: item.gameType, fallback: "台球"),
@@ -435,9 +435,11 @@ enum SaiXunRules {
     static func formatEventCountdownText(
         _ startDate: String?,
         now: Date,
-        calendar: Calendar = SaiXunCalendar.local
+        calendar: Calendar = SaiXunCalendar.local,
+        startTime: String? = nil
     ) -> String {
-        guard let start = parseDateOnly(startDate, calendar: calendar) else { return "即将开始" }
+        let resolvedStart = parseDateTime(startTime) ?? parseDateOnly(startDate, calendar: calendar)
+        guard let start = resolvedStart else { return "即将开始" }
 
         let diffDays = diffLocalDays(start, now: now, calendar: calendar)
         if diffDays < 0 { return "即将开始" }
@@ -622,35 +624,9 @@ enum SaiXunRules {
         return date
     }
 
-    /// 含 `T` 的文本按 ISO 8601（无时区时按本地）；否则把空格换成 `T` 并补 `+08:00`。
+    /// 统一委托 `AppFormat.parseDateTime` 解析 RFC3339（含小数秒、Z 或偏移）及无偏移时间。
     private static func parseDateTime(_ value: String?) -> Date? {
-        guard let raw = value, !raw.isEmpty else { return nil }
-
-        if raw.contains("T") {
-            if let date = isoFormatter().date(from: raw) { return date }
-            return localDateTimeFormatter().date(from: raw)
-        }
-
-        var normalized = raw
-        if let space = normalized.firstIndex(of: " ") {
-            normalized.replaceSubrange(space...space, with: "T")
-        }
-        normalized += "+08:00"
-        return isoFormatter().date(from: normalized)
-    }
-
-    private static func isoFormatter() -> ISO8601DateFormatter {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime]
-        return formatter
-    }
-
-    private static func localDateTimeFormatter() -> DateFormatter {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = TimeZone(identifier: "Asia/Shanghai")
-        formatter.dateFormat = "yyyy-MM-dd'T'HH:mm:ss"
-        return formatter
+        AppFormat.parseDateTime(value)
     }
 
     private static func normalizeMatch(

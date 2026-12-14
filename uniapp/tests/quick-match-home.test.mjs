@@ -26,21 +26,23 @@ test('约球区块读取失败时首页提供重试入口，不把未知状态�
   assert.match(readAppFile('store/activity.js'), /challengeAvailable/)
 })
 
-test('实际预约日是唯一日期状态，改选日期立即生效', () => {
+test('实际预约起止时刻是唯一时间状态，改选日期立即生效', () => {
   const compose = readAppFile('subPages/match/challengeCompose.vue')
   assert.match(compose, /from=challenge/)
   assert.match(compose, /`match_mode=\$\{matchMode\.value\}`/)
-  assert.match(compose, /`scheduled_date=\$\{scheduledDate\.value\}`/)
-  assert.match(compose, /const scheduledDate = ref\(''\)/)
-  assert.match(compose, /const activeDayOffset = computed\(\(\) => dayOffsetOfScheduledDate\(serverTime\.value, scheduledDate\.value\)\)/)
+  assert.match(compose, /scheduled_start_at=\$\{encodeURIComponent\(scheduledStartAt\.value\)\}/)
+  assert.match(compose, /scheduled_end_at=\$\{encodeURIComponent\(scheduledEndAt\.value\)\}/)
+  assert.match(compose, /const scheduledStartAt = ref\(''\)/)
+  assert.match(compose, /const activeDayOffset = computed\(\(\) => dayOffsetOfDateTime\(serverTime\.value, scheduledStartAt\.value\)\)/)
   assert.match(compose, /active: activeDayOffset === item\.value/)
-  assert.match(compose, /chooseDay = \(value\) => \{[\s\S]*?computeScheduledDate\(serverTime\.value, value\)[\s\S]*?scheduledDate\.value = date/)
-  assert.match(compose, /dayOffsetOfScheduledDate\(serverTime\.value, scheduledDate\.value\)/)
+  assert.match(compose, /chooseDay = \(value\) => \{[\s\S]*?computeScheduledDate\(serverTime\.value, value\)[\s\S]*?scheduledStartAt\.value = window\.scheduledStartAt/)
+  assert.match(compose, /dayOffsetOfDateTime\(serverTime\.value, scheduledStartAt\.value\)/)
   assert.doesNotMatch(compose, /preservedDate/)
   const selector = readAppFile('subPages/match/opponentSelector.vue')
   assert.match(selector, /formPrefill\.value/)
   assert.match(selector, /`match_mode=\$\{query\.match_mode \|\| 'ranked'\}`/)
-  assert.match(selector, /scheduled_date=\$\{query\.scheduled_date\}/)
+  assert.match(selector, /scheduled_start_at=/)
+  assert.match(selector, /scheduled_end_at=/)
 })
 
 test('「查看并取消」直达约球详情，「我的」与消息 Tab 的入口明确指定 Tab', () => {

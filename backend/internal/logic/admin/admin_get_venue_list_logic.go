@@ -3,6 +3,7 @@ package admin
 import (
 	"context"
 
+	logicx "chasing_points/internal/logic"
 	"chasing_points/internal/svc"
 	"chasing_points/internal/types"
 
@@ -55,7 +56,7 @@ func (l *AdminGetVenueListLogic) AdminGetVenueList(req *types.AdminVenueListReq)
 			GeoStatus:     venue.GeoStatus,
 			OwnerUserId:   venue.OwnerUserId,
 			RejectReason:  venue.RejectReason,
-			CreatedAt:     venue.CreatedAt.Format("2006-01-02 15:04:05"),
+			CreatedAt:     logicx.FormatInstant(venue.CreatedAt),
 		})
 	}
 

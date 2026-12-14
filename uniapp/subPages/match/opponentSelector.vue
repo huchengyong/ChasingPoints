@@ -81,13 +81,10 @@ const chooseOpponent = (item) => {
 onLoad((query = {}) => {
 	if (query.from) fromContext.value = String(query.from)
 	if (Number(query.game_type) > 0) gameTypePrefill.value = Number(query.game_type)
-	if (query.from === 'challenge' && query.start_hour !== undefined) {
-		formPrefill.value = [
-			`match_mode=${query.match_mode || 'ranked'}`,
-			`start_hour=${Number(query.start_hour) || 0}`,
-			`end_hour=${Number(query.end_hour) || 1}`
-		]
-		if (query.scheduled_date) formPrefill.value.push(`scheduled_date=${query.scheduled_date}`)
+	if (query.from === 'challenge') {
+		formPrefill.value = [`match_mode=${query.match_mode || 'ranked'}`]
+		if (query.scheduled_start_at) formPrefill.value.push(`scheduled_start_at=${encodeURIComponent(String(query.scheduled_start_at))}`)
+		if (query.scheduled_end_at) formPrefill.value.push(`scheduled_end_at=${encodeURIComponent(String(query.scheduled_end_at))}`)
 		if (query.message) formPrefill.value.push(`message=${encodeURIComponent(String(query.message))}`)
 	}
 })

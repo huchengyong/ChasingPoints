@@ -98,7 +98,7 @@ func buildCurrentMatchInfoWithKnownUser(svcCtx *svc.ServiceContext, userId int64
 	}
 
 	if match.RefereeJoinedAt != nil {
-		refereeJoinedAt = logicx.FormatUTC8RFC3339Ptr(match.RefereeJoinedAt)
+		refereeJoinedAt = logicx.FormatInstantPtr(match.RefereeJoinedAt)
 	}
 
 	if capabilities.ViewerRole != matchViewerRoleReferee && !isPlayer1 {
@@ -200,7 +200,7 @@ func buildCurrentMatchInfoWithKnownUser(svcCtx *svc.ServiceContext, userId int64
 		SnookerPendingConcessionScope: snookerState.PendingConcessionScope,
 		SnookerFrameEndReason:         snookerState.FrameEndReason,
 		ServerRevision:                match.SyncRevision,
-		MatchTime:                     logicx.FormatUTC8RFC3339(match.MatchTime),
+		MatchTime:                     logicx.FormatInstant(match.MatchTime),
 		DurationSeconds:               durationSeconds,
 	}
 }

@@ -485,6 +485,7 @@ import {
 	resolveTitleSelection,
 	sortTitleOptions
 } from '@/utils/achievement-page.js'
+import { formatDateOnlyLiteral } from '@/utils/format.js'
 import { GAME_TYPE_TABS } from '@/utils/game-types.js'
 import {
 	buildCareerSummaryItems,
@@ -652,7 +653,7 @@ const seasonDateText = computed(() => {
 	return `${formatDate(season.start_date)} - ${formatDate(season.end_date)}`
 })
 
-const formatDate = (value = '') => String(value || '').slice(0, 10).replace(/-/g, '.')
+const formatDate = (value = '') => formatDateOnlyLiteral(value, '.')
 const getCategoryEmoji = getAchievementCategoryEmoji
 const getFallbackEmoji = getAchievementFallbackEmoji
 const achievementIconKey = (item = {}) => String(item.id || item.key || '')

@@ -59,6 +59,7 @@
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { getVenueRewardConfig, updateVenueRewardConfig, type VenueRewardConfig } from '@/api/venue'
+import { fromRFC3339ToPickerValue, toRFC3339 } from '@/utils/datetime'
 
 const configLoading = ref(false)
 const configSaving = ref(false)
@@ -82,8 +83,8 @@ const fetchRewardConfig = async () => {
       rewardConfig.reward_days = res.reward_days || 30
       rewardConfig.welcome_reward_enabled = res.welcome_reward_enabled ?? false
       rewardConfig.welcome_reward_days = res.welcome_reward_days || 7
-      rewardConfig.start_at = res.start_at || ''
-      rewardConfig.end_at = res.end_at || ''
+      rewardConfig.start_at = fromRFC3339ToPickerValue(res.start_at || '')
+      rewardConfig.end_at = fromRFC3339ToPickerValue(res.end_at || '')
     }
   } catch (error: any) {
     ElMessage.error(error.message || '获取奖励配置失败')
@@ -95,7 +96,11 @@ const fetchRewardConfig = async () => {
 const handleSaveRewardConfig = async () => {
   configSaving.value = true
   try {
-    const res = await updateVenueRewardConfig({ ...rewardConfig })
+    const res = await updateVenueRewardConfig({
+      ...rewardConfig,
+      start_at: toRFC3339(rewardConfig.start_at),
+      end_at: toRFC3339(rewardConfig.end_at),
+    })
     if (res.success) {
       ElMessage.success(res.message || '奖励配置已保存')
       fetchRewardConfig()

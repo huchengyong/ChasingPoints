@@ -4,6 +4,7 @@ import SwiftUI
 struct NewsHomeView: View {
     @EnvironmentObject private var session: SessionStore
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.timeZoneRevision) private var timeZoneRevision
     @StateObject private var model: SaiXunListModel
 
     init(session: SessionStore, model: SaiXunListModel? = nil) {
@@ -13,6 +14,7 @@ struct NewsHomeView: View {
     private var palette: AppPalette { AppTheme.palette(for: colorScheme) }
 
     var body: some View {
+        let _ = timeZoneRevision
         VStack(spacing: 0) {
             header
             content
@@ -24,6 +26,7 @@ struct NewsHomeView: View {
         .onChange(of: session.identity) { _, _ in
             Task { await model.reloadForIdentityChange() }
         }
+        .onChange(of: timeZoneRevision) { _, _ in }
     }
 
     // MARK: - 顶部筛选

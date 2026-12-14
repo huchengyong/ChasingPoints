@@ -60,7 +60,7 @@ func (l *PreviewPublicMatchInviteLogic) PreviewPublicMatchInvite(req *types.Publ
 		Preview: &types.PublicMatchInvitePreviewInfo{
 			InviterName:   resolved.Inviter.Nickname,
 			InviterAvatar: resolved.Inviter.Avatar,
-			ExpiresAt:     resolved.ExpiresAt.Format(time.RFC3339),
+			ExpiresAt:     logic.FormatInstant(resolved.ExpiresAt),
 		},
 	}, nil
 }

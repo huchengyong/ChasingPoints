@@ -1,3 +1,5 @@
+import { parseDateTime, toLocalRFC3339 } from './format.js'
+
 const decodeRouteValue = (value = '') => {
   if (!value) return ''
 
@@ -16,8 +18,8 @@ export const buildH2HHistoryParams = ({
   page = 1,
   pageSize = 20,
   result = 0,
-  startDate = '',
-  endDate = ''
+  startAt = '',
+  endAt = ''
 } = {}) => {
   const resolvedOpponentId = Number(opponentId) || Number(fallbackOpponentId) || 0
   const params = {
@@ -38,11 +40,11 @@ export const buildH2HHistoryParams = ({
   if (result > 0) {
     params.result = result
   }
-  if (startDate) {
-    params.start_date = startDate
+  if (startAt) {
+    params.start_at = startAt
   }
-  if (endDate) {
-    params.end_date = endDate
+  if (endAt) {
+    params.end_at = endAt
   }
 
   return params
@@ -56,16 +58,17 @@ export const buildH2HMonthDateRange = (monthKey = '') => {
   const month = Number(matched[2])
   if (month < 1 || month > 12) return null
 
-  const lastDay = new Date(year, month, 0).getDate()
+  const start = new Date(year, month - 1, 1, 0, 0, 0, 0)
+  const end = new Date(year, month, 1, 0, 0, 0, 0)
   return {
-    startDate: `${year}-${String(month).padStart(2, '0')}-01`,
-    endDate: `${year}-${String(month).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`
+    startAt: toLocalRFC3339(start),
+    endAt: toLocalRFC3339(end)
   }
 }
 
 export const buildH2HCurrentMonthKey = (date = new Date()) => {
-  const resolved = date instanceof Date ? date : new Date(date)
-  if (Number.isNaN(resolved.getTime())) return buildH2HCurrentMonthKey(new Date())
+  const resolved = parseDateTime(date)
+  if (!(resolved instanceof Date) || Number.isNaN(resolved.getTime())) return buildH2HCurrentMonthKey(new Date())
 
   return `${resolved.getFullYear()}-${String(resolved.getMonth() + 1).padStart(2, '0')}`
 }

@@ -28,7 +28,7 @@ func NewGetChallengeSummaryLogic(ctx context.Context, svcCtx *svc.ServiceContext
 }
 
 func (l *GetChallengeSummaryLogic) GetChallengeSummary() (resp *types.GetChallengeSummaryResp, err error) {
-	resp = &types.GetChallengeSummaryResp{ServerTime: logicx.FormatUTC8Time(logicx.NowUTC8())}
+	resp = &types.GetChallengeSummaryResp{ServerTime: logicx.NowInstant()}
 	userId, err := utils.GetUserIDFromCtx(l.ctx)
 	if err != nil {
 		return resp, nil

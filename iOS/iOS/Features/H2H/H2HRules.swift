@@ -256,8 +256,8 @@ enum H2HRules {
         page: Int = 1,
         pageSize: Int = 20,
         result: Int = 0,
-        startDate: String = "",
-        endDate: String = ""
+        startAt: String = "",
+        endAt: String = ""
     ) -> [String: CustomStringConvertible?] {
         let resolvedOpponentId = opponentId > 0 ? opponentId : fallbackOpponentId
         var params: [String: CustomStringConvertible?] = [
@@ -276,50 +276,63 @@ enum H2HRules {
         if result > 0 {
             params["result"] = result
         }
-        if !startDate.isEmpty {
-            params["start_date"] = startDate
+        if !startAt.isEmpty {
+            params["start_at"] = startAt
         }
-        if !endDate.isEmpty {
-            params["end_date"] = endDate
+        if !endAt.isEmpty {
+            params["end_at"] = endAt
         }
         return params
     }
 
-    static func monthDateRange(_ monthKey: String) -> (startDate: String, endDate: String)? {
+    static func monthDateRange(
+        _ monthKey: String,
+        timeZone: TimeZone = AppFormat.currentTimeZone
+    ) -> (startAt: String, endAt: String)? {
         guard let parts = monthComponents(monthKey) else { return nil }
-        let calendar = AppFormat.beijingCalendar
-        guard let first = calendar.date(from: DateComponents(year: parts.year, month: parts.month, day: 1)),
-              let days = calendar.range(of: .day, in: .month, for: first) else { return nil }
-        let prefix = String(format: "%04d-%02d", parts.year, parts.month)
-        return ("\(prefix)-01", "\(prefix)-\(String(format: "%02d", days.count))")
+        let calendar = AppFormat.calendar(in: timeZone)
+        guard let start = calendar.date(from: DateComponents(year: parts.year, month: parts.month, day: 1)),
+              let end = calendar.date(byAdding: .month, value: 1, to: start) else { return nil }
+        return (
+            AppFormat.formatISO8601(start, timeZone: timeZone),
+            AppFormat.formatISO8601(end, timeZone: timeZone)
+        )
     }
 
-    static func currentMonthKey(_ date: Date = Date()) -> String {
-        AppFormat.monthKey(date)
+    static func currentMonthKey(_ date: Date = Date(), timeZone: TimeZone = AppFormat.currentTimeZone) -> String {
+        AppFormat.monthKey(date, timeZone: timeZone)
     }
 
-    static func shiftMonthKey(_ monthKey: String, offset: Int) -> String {
-        let calendar = AppFormat.beijingCalendar
+    static func shiftMonthKey(
+        _ monthKey: String,
+        offset: Int,
+        timeZone: TimeZone = AppFormat.currentTimeZone
+    ) -> String {
+        let calendar = AppFormat.calendar(in: timeZone)
         guard let parts = monthComponents(monthKey),
               let date = calendar.date(from: DateComponents(year: parts.year, month: parts.month, day: 1)),
               let shifted = calendar.date(byAdding: .month, value: offset, to: date) else {
-            return currentMonthKey()
+            return currentMonthKey(timeZone: timeZone)
         }
-        return AppFormat.monthKey(shifted)
+        return AppFormat.monthKey(shifted, timeZone: timeZone)
     }
 
     // MARK: - 月历与对局卡
 
-    static func calendar(history: [MatchListItem], monthKey: String) -> H2HCalendar {
-        let (year, month) = resolveCalendarMonth(history: history, monthKey: monthKey)
+    static func calendar(
+        history: [MatchListItem],
+        monthKey: String,
+        timeZone: TimeZone = AppFormat.currentTimeZone
+    ) -> H2HCalendar {
+        let (year, month) = resolveCalendarMonth(history: history, monthKey: monthKey, timeZone: timeZone)
         let currentKey = String(format: "%04d-%02d", year, month)
-        let calendar = AppFormat.beijingCalendar
+        let calendar = AppFormat.calendar(in: timeZone)
 
         var byDay: [String: (wins: Int, losses: Int, draws: Int, count: Int, ids: [Int64])] = [:]
         for item in history {
-            guard let date = AppFormat.parseDateTime(item.matchTime),
-                  AppFormat.monthKey(date) == currentKey else { continue }
-            let key = AppFormat.dayKey(date)
+            guard let date = AppFormat.parseDateTime(item.matchTime, timeZone: timeZone),
+                  AppFormat.monthKey(date, timeZone: timeZone) == currentKey else { continue }
+            let key = AppFormat.dayKey(date, timeZone: timeZone)
             var stats = byDay[key] ?? (0, 0, 0, 0, [])
             switch item.result {
             case 1: stats.wins += 1
@@ -341,13 +354,13 @@ enum H2HRules {
 
         let cells = (0..<42).map { index -> H2HCalendarCell in
             let date = calendar.date(byAdding: .day, value: index, to: startDate)!
-            let key = AppFormat.dayKey(date)
+            let key = AppFormat.dayKey(date, timeZone: timeZone)
             let stats = byDay[key] ?? (0, 0, 0, 0, [])
             let day = calendar.component(.day, from: date)
             return H2HCalendarCell(
                 dateKey: key,
                 day: day,
-                isCurrentMonth: AppFormat.monthKey(date) == currentKey,
+                isCurrentMonth: AppFormat.monthKey(date, timeZone: timeZone) == currentKey,
                 winCount: stats.wins,
                 lossCount: stats.losses,
                 drawCount: stats.draws,
@@ -428,13 +441,14 @@ enum H2HRules {
 
     private static func resolveCalendarMonth(
         history: [MatchListItem],
-        monthKey: String
+        monthKey: String,
+        timeZone: TimeZone = AppFormat.currentTimeZone
     ) -> (year: Int, month: Int) {
         if let parts = monthComponents(monthKey) { return parts }
 
-        let calendar = AppFormat.beijingCalendar
-        let latest = history.first { AppFormat.parseDateTime($0.matchTime) != nil }
-        let date = latest.flatMap { AppFormat.parseDateTime($0.matchTime) } ?? Date()
+        let calendar = AppFormat.calendar(in: timeZone)
+        let latest = history.first { AppFormat.parseDateTime($0.matchTime, timeZone: timeZone) != nil }
+        let date = latest.flatMap { AppFormat.parseDateTime($0.matchTime, timeZone: timeZone) } ?? Date()
         let parts = calendar.dateComponents([.year, .month], from: date)
         return (parts.year ?? 0, parts.month ?? 0)
     }

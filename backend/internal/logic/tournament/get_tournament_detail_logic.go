@@ -3,6 +3,7 @@ package tournament
 import (
 	"context"
 
+	logicx "chasing_points/internal/logic"
 	"chasing_points/internal/svc"
 	"chasing_points/internal/types"
 
@@ -50,13 +51,9 @@ func (l *GetTournamentDetailLogic) GetTournamentDetail(req *types.GetTournamentD
 		Status:         tournament.Status,
 		City:           tournament.City,
 		VenueName:      tournament.VenueName,
-		CreatedAt:      tournament.CreatedAt.Format("2006-01-02 15:04:05"),
-	}
-	if tournament.StartTime != nil {
-		info.StartTime = tournament.StartTime.Format("2006-01-02 15:04:05")
-	}
-	if tournament.EndTime != nil {
-		info.EndTime = tournament.EndTime.Format("2006-01-02 15:04:05")
+		CreatedAt:      logicx.FormatInstant(tournament.CreatedAt),
+		StartTime:      logicx.FormatInstantPtr(tournament.StartTime),
+		EndTime:        logicx.FormatInstantPtr(tournament.EndTime),
 	}
 	if creator, userErr := l.svcCtx.UserModel.FindById(tournament.CreatorId); userErr == nil && creator != nil {
 		info.CreatorName = creator.Nickname

@@ -70,8 +70,8 @@ func TestAdminVenueRewardConfigRoundTrip(t *testing.T) {
 		NewUserWindowDays:    10,
 		WelcomeRewardEnabled: true,
 		WelcomeRewardDays:    14,
-		StartAt:              "2026-03-26 12:00:00",
-		EndAt:                "2026-04-26 12:00:00",
+		StartAt:              "2026-03-26T04:00:00Z",
+		EndAt:                "2026-04-26T04:00:00Z",
 	})
 	if err != nil {
 		t.Fatalf("update reward config: %v", err)
@@ -145,23 +145,26 @@ func TestAdminGetVenueRewardConfigReturnsDefaultDisabledWhenMissing(t *testing.T
 	}
 }
 
-func TestParseAdminRewardOptionalTimeUsesShanghaiClock(t *testing.T) {
+func TestParseAdminRewardOptionalTimeParsesRFC3339AcrossZones(t *testing.T) {
 	originalLocal := time.Local
 	time.Local = time.UTC
 	t.Cleanup(func() {
 		time.Local = originalLocal
 	})
 
-	parsed, err := parseAdminRewardOptionalTime("2026-03-26 12:00:00")
+	parsed, err := parseAdminRewardOptionalTime("2026-03-26T12:00:00+08:00")
 	if err != nil {
 		t.Fatalf("parse reward time: %v", err)
 	}
 	if parsed == nil {
 		t.Fatal("expected parsed time, got nil")
 	}
-	_, offset := parsed.Zone()
-	if offset != 8*60*60 {
-		t.Fatalf("expected +08:00 reward time, got offset=%d parsed=%v", offset, parsed)
+	wantUTC := time.Date(2026, 3, 26, 4, 0, 0, 0, time.UTC)
+	if !parsed.Equal(wantUTC) {
+		t.Fatalf("expected instant %v, got %v", wantUTC, parsed)
+	}
+	if _, err := parseAdminRewardOptionalTime("2026-03-26 12:00:00"); err == nil {
+		t.Fatal("time without timezone offset must be rejected")
 	}
 }
 

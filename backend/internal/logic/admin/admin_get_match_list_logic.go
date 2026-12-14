@@ -3,6 +3,7 @@ package admin
 import (
 	"context"
 
+	logicx "chasing_points/internal/logic"
 	"chasing_points/internal/model"
 	"chasing_points/internal/svc"
 	"chasing_points/internal/types"
@@ -60,8 +61,8 @@ func (l *AdminGetMatchListLogic) AdminGetMatchList(req *types.AdminMatchListReq)
 			StatusText:    statusText,
 			Result:        match.Result,
 			WinnerName:    winnerName,
-			MatchTime:     match.MatchTime.Format("2006-01-02 15:04"),
-			CreatedAt:     match.CreatedAt.Format("2006-01-02 15:04"),
+			MatchTime:     logicx.FormatInstant(match.MatchTime),
+			CreatedAt:     logicx.FormatInstant(match.CreatedAt),
 		})
 	}
 

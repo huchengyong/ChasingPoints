@@ -75,16 +75,22 @@ final class MatchHistoryModelTests: XCTestCase {
     }
 
     func testRankSettlementPendingShowsEffectiveClockInShanghaiTime() throws {
+        let shanghai = try XCTUnwrap(TimeZone(identifier: "Asia/Shanghai"))
+        let la = try XCTUnwrap(TimeZone(identifier: "America/Los_Angeles"))
+        let expectedLocalClock = try XCTUnwrap(MatchTimeFormatting.clock("2026-08-25T16:10:00+08:00"))
+
         let report = try decode(MatchDetailEnvelope.self, from: MatchHistoryFixtures.playerDetail(
             rankSettlementStatus: "pending", rankSettlementDueAt: "2026-08-25T16:10:00+08:00"
         )).match
-        XCTAssertEqual(report.rankSettlement, .pending(effectiveClock: "16:10"))
+        XCTAssertEqual(report.rankSettlement, .pending(effectiveClock: expectedLocalClock))
 
-        // 服务端换用其他偏移时仍按北京时间显示。
+        // 服务端换用 UTC 偏移时仍代表同一绝对时刻，按本地时区显示一致。
         let utc = try decode(MatchDetailEnvelope.self, from: MatchHistoryFixtures.playerDetail(
             rankSettlementStatus: "pending", rankSettlementDueAt: "2026-08-25T08:10:00Z"
         )).match
-        XCTAssertEqual(utc.rankSettlement, .pending(effectiveClock: "16:10"))
+        XCTAssertEqual(utc.rankSettlement, .pending(effectiveClock: expectedLocalClock))
+        XCTAssertEqual(MatchTimeFormatting.clock("2026-08-25T08:10:00Z", timeZone: shanghai), "16:10")
+        XCTAssertEqual(MatchTimeFormatting.clock("2026-08-25T08:10:00Z", timeZone: la), "01:10")
     }
 
     func testRankSettlementPendingWithUnparsableTimeDoesNotInventAClock() throws {
@@ -178,10 +184,15 @@ final class MatchHistoryModelTests: XCTestCase {
         XCTAssertEqual(MatchFormatting.duration(seconds: 3900), "1小时5分")
     }
 
-    func testRelativeTimeBoundariesMatchListRules() {
+    func testRelativeTimeBoundariesMatchListRules() throws {
+        let shanghai = try XCTUnwrap(TimeZone(identifier: "Asia/Shanghai"))
         let base = MatchTimeFormatting.parse("2026-10-09T20:30:00+08:00")!
         func text(_ secondsAgo: TimeInterval) -> String {
-            MatchTimeFormatting.relative("2026-10-09T20:30:00+08:00", now: base.addingTimeInterval(secondsAgo))
+            MatchTimeFormatting.relative(
+                "2026-10-09T20:30:00+08:00",
+                now: base.addingTimeInterval(secondsAgo),
+                timeZone: shanghai
+            )
         }
 
         XCTAssertEqual(text(0), "刚刚")
@@ -194,10 +205,16 @@ final class MatchHistoryModelTests: XCTestCase {
         XCTAssertEqual(text(30 * 86_400), "2026-10-09 20:30")
     }
 
-    func testAbsoluteTimeUsesShanghaiWallClock() {
-        XCTAssertEqual(MatchTimeFormatting.absolute("2026-10-09T20:30:00+08:00"), "2026-10-09 20:30")
-        // 同一时刻的 UTC 表示也应显示北京时间。
-        XCTAssertEqual(MatchTimeFormatting.absolute("2026-10-09T12:30:00Z"), "2026-10-09 20:30")
+    func testAbsoluteTimeUsesShanghaiWallClock() throws {
+        let shanghai = try XCTUnwrap(TimeZone(identifier: "Asia/Shanghai"))
+        let la = try XCTUnwrap(TimeZone(identifier: "America/Los_Angeles"))
+        XCTAssertEqual(
+            MatchTimeFormatting.absolute("2026-10-09T20:30:00+08:00"),
+            MatchTimeFormatting.absolute("2026-10-09T12:30:00Z")
+        )
+        XCTAssertEqual(MatchTimeFormatting.absolute("2026-10-09T20:30:00+08:00", timeZone: shanghai), "2026-10-09 20:30")
+        XCTAssertEqual(MatchTimeFormatting.absolute("2026-10-09T12:30:00Z", timeZone: shanghai), "2026-10-09 20:30")
+        XCTAssertEqual(MatchTimeFormatting.absolute("2026-10-09T12:30:00Z", timeZone: la), "2026-10-09 05:30")
     }
 
     func testUnparsableOrEmptyTimeShowsPendingText() {

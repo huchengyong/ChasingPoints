@@ -41,16 +41,13 @@ func (l *GetVitalityStatusLogic) GetVitalityStatus() (resp *types.GetVitalitySta
 
 	cards := make([]types.ReviveCardItem, 0, len(snap.AvailableCards))
 	for _, card := range snap.AvailableCards {
-		usedAt := ""
-		if card.UsedAt != nil {
-			usedAt = logicx.FormatUTC8RFC3339(*card.UsedAt)
-		}
+		usedAt := logicx.FormatInstantPtr(card.UsedAt)
 		cards = append(cards, types.ReviveCardItem{
 			Id:        card.Id,
 			CardType:  card.CardType,
 			SourceKey: card.SourceKey,
 			Status:    card.Status,
-			ExpiresAt: logicx.FormatUTC8RFC3339(card.ExpiresAt),
+			ExpiresAt: logicx.FormatInstant(card.ExpiresAt),
 			UsedAt:    usedAt,
 		})
 	}
@@ -60,7 +57,7 @@ func (l *GetVitalityStatusLogic) GetVitalityStatus() (resp *types.GetVitalitySta
 		GateEnabled:            snap.GateEnabled,
 		CurrentVitality:        snap.CurrentVitality,
 		MaxVitality:            snap.MaxVitality,
-		NextRefillAt:           logicx.FormatUTC8RFC3339(snap.NextRefillAt),
+		NextRefillAt:           logicx.FormatInstant(snap.NextRefillAt),
 		IsMember:               snap.IsMember,
 		MemberDailyCardEnabled: snap.MemberDailyCardEnabled,
 		MemberDailyCardClaimed: snap.MemberDailyCardClaimed,

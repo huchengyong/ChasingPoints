@@ -908,4 +908,18 @@ final class SaiXunRulesTests: XCTestCase {
         ], calendar: utcMinus8)
         XCTAssertEqual(sections.map(\.title), ["9月"])
     }
+
+    func testCountdownPrioritizesFractionalRFC3339StartTimeAcrossTimeZones() throws {
+        var laCal = Calendar(identifier: .gregorian)
+        laCal.timeZone = try XCTUnwrap(TimeZone(identifier: "America/Los_Angeles"))
+        var tokyoCal = Calendar(identifier: .gregorian)
+        tokyoCal.timeZone = try XCTUnwrap(TimeZone(identifier: "Asia/Tokyo"))
+
+        // 2026-10-18T02:00:00.000+08:00 = LA 2026-10-17 11:00 = Tokyo 2026-10-18 03:00
+        let startTime = "2026-10-18T02:00:00.000+08:00"
+        let now = try XCTUnwrap(AppFormat.parseDateTime("2026-10-17T22:00:00+08:00"))
+        // At 22:00+08:00: LA is 2026-10-17 07:00 (今天), Tokyo is 2026-10-17 23:00 (明天)
+        XCTAssertEqual(SaiXunRules.formatEventCountdownText("2026-10-18", now: now, calendar: laCal, startTime: startTime), "今天开赛")
+        XCTAssertEqual(SaiXunRules.formatEventCountdownText("2026-10-18", now: now, calendar: tokyoCal, startTime: startTime), "明天开赛")
+    }
 }

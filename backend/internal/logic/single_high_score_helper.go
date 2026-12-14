@@ -24,29 +24,40 @@ func buildSingleHighScoreRecords(candidates []singleHighScoreCandidate, limit in
 		limit = 10
 	}
 
-	records := make([]types.SingleHighScoreRecord, 0, len(candidates))
+	type rankedRecord struct {
+		record    types.SingleHighScoreRecord
+		timestamp time.Time
+	}
+	ranked := make([]rankedRecord, 0, len(candidates))
 	for _, candidate := range candidates {
 		score := candidate.Score
 		if candidate.GameType == 1 {
 			score = calculateSnookerHighestBreak(candidate.Actions, candidate.ViewerActor)
 		}
-		records = append(records, types.SingleHighScoreRecord{
-			MatchId:      candidate.MatchId,
-			Score:        score,
-			GameType:     candidate.GameType,
-			GameTypeName: GetGameTypeName(candidate.GameType),
-			OpponentName: candidate.OpponentName,
-			Date:         candidate.Date.Format("2006-01-02"),
+		ranked = append(ranked, rankedRecord{
+			record: types.SingleHighScoreRecord{
+				MatchId:      candidate.MatchId,
+				Score:        score,
+				GameType:     candidate.GameType,
+				GameTypeName: GetGameTypeName(candidate.GameType),
+				OpponentName: candidate.OpponentName,
+				MatchTime:    FormatInstant(candidate.Date),
+			},
+			timestamp: candidate.Date,
 		})
 	}
 
-	sort.Slice(records, func(i, j int) bool {
-		if records[i].Score == records[j].Score {
-			return records[i].Date > records[j].Date
+	sort.Slice(ranked, func(i, j int) bool {
+		if ranked[i].record.Score == ranked[j].record.Score {
+			return ranked[i].timestamp.After(ranked[j].timestamp)
 		}
-		return records[i].Score > records[j].Score
+		return ranked[i].record.Score > ranked[j].record.Score
 	})
 
+	records := make([]types.SingleHighScoreRecord, 0, len(ranked))
+	for _, item := range ranked {
+		records = append(records, item.record)
+	}
 	if len(records) > limit {
 		return records[:limit]
 	}
@@ -79,7 +90,7 @@ func loadUserSingleHighScoreRecords(svcCtx *svc.ServiceContext, userId int64, ga
 			GameType:     record.GameType,
 			GameTypeName: GetGameTypeName(record.GameType),
 			OpponentName: record.OpponentName,
-			Date:         record.CompletedAt.Format("2006-01-02"),
+			MatchTime:    FormatInstant(record.CompletedAt),
 		})
 	}
 	return list, nil

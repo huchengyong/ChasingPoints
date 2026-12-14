@@ -3,6 +3,7 @@ package admin
 import (
 	"context"
 
+	logicx "chasing_points/internal/logic"
 	"chasing_points/internal/model"
 	"chasing_points/internal/svc"
 	"chasing_points/internal/types"
@@ -46,11 +47,11 @@ func (l *AdminGetVenueRewardRecordListLogic) AdminGetVenueRewardRecordList(req *
 			VenueId:              item.VenueId,
 			VenueName:            item.VenueName,
 			RewardDays:           item.RewardDays,
-			MemberExpiresAtAfter: item.MemberExpiresAtAfter.Format("2006-01-02 15:04:05"),
-			GrantedAt:            item.GrantedAt.Format("2006-01-02 15:04:05"),
+			MemberExpiresAtAfter: logicx.FormatInstant(item.MemberExpiresAtAfter),
+			GrantedAt:            logicx.FormatInstant(item.GrantedAt),
 		}
 		if item.MemberExpiresAtBefore != nil {
-			record.MemberExpiresAtBefore = item.MemberExpiresAtBefore.Format("2006-01-02 15:04:05")
+			record.MemberExpiresAtBefore = logicx.FormatInstantPtr(item.MemberExpiresAtBefore)
 		}
 		items = append(items, record)
 	}

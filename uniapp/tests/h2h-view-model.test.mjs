@@ -39,12 +39,16 @@ test('buildH2HHeroViewModel exposes title, subtitle and badges from stats/histor
   assert.equal(viewModel.badges.length, 3)
 })
 
+import { toLocalRFC3339 } from '../utils/format.js'
+
+const localIso = (y, m, d, h) => toLocalRFC3339(new Date(y, m - 1, d, h, 0, 0, 0))
+
 test('buildH2HCalendarViewModel aggregates same-day wins and losses', () => {
   const calendar = buildH2HCalendarViewModel([
-    { id: 1, result: 1, match_time: '2026-04-15T10:00:00+08:00' },
-    { id: 2, result: 1, match_time: '2026-04-15T12:00:00+08:00' },
-    { id: 3, result: 2, match_time: '2026-04-15T14:00:00+08:00' },
-    { id: 4, result: 2, match_time: '2026-04-17T18:00:00+08:00' }
+    { id: 1, result: 1, match_time: localIso(2026, 4, 15, 10) },
+    { id: 2, result: 1, match_time: localIso(2026, 4, 15, 12) },
+    { id: 3, result: 2, match_time: localIso(2026, 4, 15, 14) },
+    { id: 4, result: 2, match_time: localIso(2026, 4, 17, 18) }
   ], { monthKey: '2026-04' })
 
   assert.equal(calendar.title, '2026年4月')

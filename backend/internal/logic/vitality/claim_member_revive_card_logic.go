@@ -44,7 +44,7 @@ func (l *ClaimMemberReviveCardLogic) ClaimMemberReviveCard() (resp *types.ClaimM
 			CardType:  res.Card.CardType,
 			SourceKey: res.Card.SourceKey,
 			Status:    res.Card.Status,
-			ExpiresAt: logicx.FormatUTC8RFC3339(res.Card.ExpiresAt),
+			ExpiresAt: logicx.FormatInstant(res.Card.ExpiresAt),
 		}
 	}
 	return &types.ClaimMemberReviveCardResp{

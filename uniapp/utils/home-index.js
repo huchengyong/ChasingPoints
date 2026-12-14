@@ -1,3 +1,4 @@
+import { parseDateTime } from './format.js'
 import { isFavoriteVenueRewardClaimable } from './favorite-venue-reward.js'
 
 const REPORT_POST_TYPE = 1
@@ -15,7 +16,7 @@ const EVENT_NEWS_STATUS_MAP = Object.freeze({
 
 const formatTimestamp = (dateTime) => {
   if (!dateTime) return Number.POSITIVE_INFINITY
-  const parsed = new Date(dateTime).getTime()
+  const parsed = parseDateTime(dateTime).getTime()
   return Number.isNaN(parsed) ? Number.POSITIVE_INFINITY : parsed
 }
 
@@ -24,7 +25,7 @@ export const getEventNewsStatusText = (status, fallback = '赛事情报') => {
 }
 
 export const formatEventNewsTime = (dateTime, now = Date.now()) => {
-  const currentTime = typeof now === 'string' ? new Date(now).getTime() : now
+  const currentTime = parseDateTime(now).getTime()
   const eventTime = formatTimestamp(dateTime)
 
   if (!Number.isFinite(eventTime) || !Number.isFinite(currentTime)) {

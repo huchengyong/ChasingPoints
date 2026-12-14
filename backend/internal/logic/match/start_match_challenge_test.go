@@ -79,17 +79,19 @@ func TestStartMatchIgnoresChallengeContextAndClearsOwnWaiting(t *testing.T) {
 			t.Fatalf("create user: %v", err)
 		}
 	}
-	scheduled := time.Date(2026, 8, 25, 0, 0, 0, 0, time.UTC)
+	startAt := time.Date(2026, 8, 25, 8, 0, 0, 0, time.UTC)
+	endAt := startAt.Add(time.Hour)
 	if err := svcCtx.ChallengeModel.Create(&model.Challenge{
-		Id:            9101,
-		FromUserId:    1001,
-		ToUserId:      3003,
-		GameType:      3,
-		ScheduledDate: &scheduled,
-		MatchMode:     model.MatchModePractice,
-		Status:        model.ChallengeStatusAccepted,
-		WaitingUserId: challengeInt64Ptr(1001),
-		ExpiresAt:     time.Now().Add(12 * time.Hour),
+		Id:               9101,
+		FromUserId:       1001,
+		ToUserId:         3003,
+		GameType:         3,
+		ScheduledStartAt: &startAt,
+		ScheduledEndAt:   &endAt,
+		MatchMode:        model.MatchModePractice,
+		Status:           model.ChallengeStatusAccepted,
+		WaitingUserId:    challengeInt64Ptr(1001),
+		ExpiresAt:        time.Now().Add(12 * time.Hour),
 	}); err != nil {
 		t.Fatalf("seed challenge: %v", err)
 	}

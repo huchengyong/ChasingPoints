@@ -584,7 +584,7 @@ func buildMatchSyncDataForViewer(match *model.Match, userId int64, completedRoun
 	refereeJoinedAt := ""
 	refereeDurationSeconds := int64(0)
 	if match.RefereeJoinedAt != nil {
-		refereeJoinedAt = match.RefereeJoinedAt.In(time.FixedZone("UTC+8", 8*60*60)).Format("2006-01-02T15:04:05+08:00")
+		refereeJoinedAt = match.RefereeJoinedAt.UTC().Format(time.RFC3339)
 		end := time.Now()
 		if match.EndTime != nil {
 			end = *match.EndTime

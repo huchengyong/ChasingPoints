@@ -279,6 +279,7 @@ struct SeasonReportView: View {
 
     private func unlockTime(_ value: String?) -> String {
         guard let value, !value.isEmpty else { return "已解锁" }
-        return String(value.prefix(10))
+        let formatted = AppFormat.dateOnly(value)
+        return formatted.isEmpty ? String(value.prefix(10)) : formatted
     }
 }

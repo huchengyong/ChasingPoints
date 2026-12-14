@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	logicx "chasing_points/internal/logic"
 	"chasing_points/internal/logic/staticread"
 	"chasing_points/internal/ranking"
 	"chasing_points/internal/svc"
@@ -49,7 +50,7 @@ func (l *GetRankConfigsLogic) GetRankConfigs() (resp *types.GetRankConfigsResp, 
 	rules := ranking.RulesFor(l.svcCtx.Config)
 	out.RulesVersion = rules.VersionAt(time.Now())
 	if rules.V2Configured() {
-		out.RulesEffectiveAt = rules.V2StartAt().Format(time.RFC3339)
+		out.RulesEffectiveAt = logicx.FormatInstant(rules.V2StartAt())
 	}
 	return &out, nil
 }

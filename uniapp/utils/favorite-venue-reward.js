@@ -1,3 +1,5 @@
+import { formatFullDateTime, parseDateTime } from './format.js'
+
 export const formatRewardDuration = (rewardDays = 30) => {
   if (rewardDays % 30 === 0) {
     const months = rewardDays / 30
@@ -13,26 +15,8 @@ const parseRewardTime = (rawValue) => {
   if (typeof rawValue !== 'string') return null
   const normalized = rawValue.trim()
   if (!normalized) return null
-
-  const match = normalized.match(/^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})$/)
-  if (!match) {
-    return null
-  }
-
-  const [, year, month, day, hour, minute, second] = match
-  const parsed = new Date(
-    Number(year),
-    Number(month) - 1,
-    Number(day),
-    Number(hour),
-    Number(minute),
-    Number(second)
-  )
-  if (Number.isNaN(parsed.getTime())) {
-    return null
-  }
-
-  return parsed
+  const parsed = parseDateTime(normalized)
+  return parsed instanceof Date && !Number.isNaN(parsed.getTime()) ? parsed : null
 }
 
 const SNOOZE_DURATION_MS = 3 * 24 * 60 * 60 * 1000
@@ -150,6 +134,7 @@ export const resolveFavoriteVenueMemberCard = (rewardStatus = {}, now = new Date
   }
 
   const expiresAt = parseRewardTime(memberExpiresAt)
+  const displayExpiresAt = expiresAt ? formatFullDateTime(expiresAt) : memberExpiresAt
   const isExpired = expiresAt ? now.getTime() > expiresAt.getTime() : false
 
   if (isExpired) {
@@ -157,7 +142,7 @@ export const resolveFavoriteVenueMemberCard = (rewardStatus = {}, now = new Date
       visible: true,
       statusText: '已到期',
       title: '订阅VIP已到期',
-      description: `这次VIP已于 ${memberExpiresAt} 到期，奖励记录会继续保留。`,
+      description: `这次VIP已于 ${displayExpiresAt} 到期，奖励记录会继续保留。`,
       benefits: [
         {
           title: '到期时间仍可回看',
@@ -179,7 +164,7 @@ export const resolveFavoriteVenueMemberCard = (rewardStatus = {}, now = new Date
     visible: true,
     statusText: 'VIP中',
     title: 'VIP生效中',
-    description: `有效期至 ${memberExpiresAt}`,
+    description: `有效期至 ${displayExpiresAt}`,
     benefits: []
   }
 }

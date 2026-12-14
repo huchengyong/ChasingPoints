@@ -111,6 +111,7 @@ import { useActivityStore } from '@/store/activity.js'
 import { usePageTheme } from '@/utils/page-theme.js'
 import memberAvatar from '@/components/memberAvatar.vue'
 import { formatChallengeExpiry, formatChallengeSchedule } from '@/utils/challenge-view.js'
+import { formatShortDateTime, syncServerTime } from '@/utils/format.js'
 import { resolveVitalityGatePrompt } from '@/utils/vitality-chase.js'
 import {
 	ASYNC_PAGE_STATUS,
@@ -300,7 +301,10 @@ const fetchActiveList = async ({ force = false } = {}) => {
 		const active = await fetchActive()
 		if (!isCurrent()) return
 		activeItems.value = active.items
-		if (active.serverTime) serverTime.value = active.serverTime
+		if (active.serverTime) {
+			serverTime.value = active.serverTime
+			syncServerTime(active.serverTime)
+		}
 		challengesDirty.value = false
 		challengeState.value = resolveAsyncPageLoad(challengeState.value, pageRequest, { data: activeItems.value })
 	} catch (e) {
@@ -489,7 +493,8 @@ const handleAccept = (item) => {
 				}
 			})
 		} else {
-			uni.showToast({ title: gatePrompt?.message || res?.message || '接受失败', icon: 'none' })
+			const banTip = res?.ban_until ? `（${formatShortDateTime(res.ban_until)} 解禁）` : ''
+			uni.showToast({ title: `${gatePrompt?.message || res?.message || '接受失败'}${banTip}`, icon: 'none' })
 		}
 	}).catch(() => {
 		if (pageActive && isSameIdentity(identity)) uni.showToast({ title: '操作失败', icon: 'none' })

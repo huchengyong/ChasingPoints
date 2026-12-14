@@ -27,13 +27,13 @@ func TestSendChallengeRejectsBlacklistedPair(t *testing.T) {
 		t.Fatalf("seed blacklist relation: %v", err)
 	}
 
+	startAt, endAt := seedSendSchedule(t)
 	resp, err := NewSendChallengeLogic(challengeSendCtx(1001), svcCtx).SendChallenge(&types.SendChallengeReq{
-		ToUserId:      2002,
-		GameType:      3,
-		MatchMode:     model.MatchModePractice,
-		ScheduledDate: seedSendSchedule(t),
-		StartHour:     19,
-		EndHour:       20,
+		ToUserId:         2002,
+		GameType:         3,
+		MatchMode:        model.MatchModePractice,
+		ScheduledStartAt: startAt,
+		ScheduledEndAt:   endAt,
 	})
 	if err != nil {
 		t.Fatalf("send challenge: %v", err)
@@ -58,14 +58,14 @@ func TestSendChallengeRejectsOverlongMessage(t *testing.T) {
 	)
 	seedChallengeFriendship(t, svcCtx, 1001, 2002)
 
+	startAt, endAt := seedSendSchedule(t)
 	resp, err := NewSendChallengeLogic(challengeSendCtx(1001), svcCtx).SendChallenge(&types.SendChallengeReq{
-		ToUserId:      2002,
-		GameType:      3,
-		MatchMode:     model.MatchModePractice,
-		Message:       strings.Repeat("长", 201),
-		ScheduledDate: seedSendSchedule(t),
-		StartHour:     19,
-		EndHour:       20,
+		ToUserId:         2002,
+		GameType:         3,
+		MatchMode:        model.MatchModePractice,
+		Message:          strings.Repeat("长", 201),
+		ScheduledStartAt: startAt,
+		ScheduledEndAt:   endAt,
 	})
 	if err != nil {
 		t.Fatalf("send challenge: %v", err)
@@ -90,14 +90,14 @@ func TestSendChallengeStoresTrimmedMessage(t *testing.T) {
 	)
 	seedChallengeFriendship(t, svcCtx, 1001, 2002)
 
+	startAt, endAt := seedSendSchedule(t)
 	resp, err := NewSendChallengeLogic(challengeSendCtx(1001), svcCtx).SendChallenge(&types.SendChallengeReq{
-		ToUserId:      2002,
-		GameType:      3,
-		MatchMode:     model.MatchModePractice,
-		Message:       "  晚上来一局  ",
-		ScheduledDate: seedSendSchedule(t),
-		StartHour:     19,
-		EndHour:       20,
+		ToUserId:         2002,
+		GameType:         3,
+		MatchMode:        model.MatchModePractice,
+		Message:          "  晚上来一局  ",
+		ScheduledStartAt: startAt,
+		ScheduledEndAt:   endAt,
 	})
 	if err != nil || !resp.Success {
 		t.Fatalf("send challenge: resp=%#v err=%v", resp, err)

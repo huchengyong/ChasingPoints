@@ -184,8 +184,9 @@ enum UserHomepageRules {
 
         let expiresAt = ServerTime.flexible(expiresAtText)
         let isActive = memberStatus?.isActive == true && (expiresAt.map { $0 > now } ?? true)
+        let displayDate = AppFormat.dateOnly(expiresAtText)
         return isActive
-            ? MemberEntry(state: "active", text: "\(String(expiresAtText.prefix(10))) 到期")
+            ? MemberEntry(state: "active", text: "\(displayDate.isEmpty ? String(expiresAtText.prefix(10)) : displayDate) 到期")
             : MemberEntry(state: "expired", text: "已到期")
     }
 

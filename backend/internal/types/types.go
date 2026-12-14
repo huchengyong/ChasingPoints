@@ -13,6 +13,7 @@ type AcceptChallengeResp struct {
 	ChallengeId          int64  `json:"challenge_id"`      // 主记录 ID（含重复点击/已合并重放）
 	MatchId              int64  `json:"match_id,optional"` // 已开局时指向比赛
 	Message              string `json:"message,optional"`
+	BanUntil             string `json:"ban_until,optional"`              // 信誉封禁恢复时刻（RFC3339 UTC）
 	TypeConflict         bool   `json:"type_conflict,optional"`          // 互邀但球种/类型不同
 	NeedConfirmCloseOwn  bool   `json:"need_confirm_close_own,optional"` // 换人接受需要确认
 	PendingChallengeId   int64  `json:"pending_challenge_id,optional"`   // 需要关闭的自己待回应邀请
@@ -1027,27 +1028,26 @@ type ChallengeActionResp struct {
 }
 
 type ChallengeInfo struct {
-	Id            int64  `json:"id"`
-	MatchId       int64  `json:"match_id,optional"`
-	FromUserId    int64  `json:"from_user_id"`
-	FromNickname  string `json:"from_nickname"`
-	FromAvatar    string `json:"from_avatar"`
-	FromVipLevel  int    `json:"from_vip_level,optional"` // 有效会员的成长等级 1-5，0=非会员
-	ToUserId      int64  `json:"to_user_id"`
-	ToNickname    string `json:"to_nickname"`
-	ToAvatar      string `json:"to_avatar"`
-	ToVipLevel    int    `json:"to_vip_level,optional"`
-	GameType      int    `json:"game_type"`
-	MatchMode     string `json:"match_mode,optional"`
-	Message       string `json:"message"`
-	Status        int    `json:"status"`
-	CloseReason   string `json:"close_reason,optional"`
-	WaitingUserId int64  `json:"waiting_user_id,optional"`
-	ScheduledDate string `json:"scheduled_date,optional"`
-	StartHour     int    `json:"start_hour,optional"`
-	EndHour       int    `json:"end_hour,optional"`
-	ExpiresAt     string `json:"expires_at,optional"`
-	CreatedAt     string `json:"created_at"`
+	Id               int64  `json:"id"`
+	MatchId          int64  `json:"match_id,optional"`
+	FromUserId       int64  `json:"from_user_id"`
+	FromNickname     string `json:"from_nickname"`
+	FromAvatar       string `json:"from_avatar"`
+	FromVipLevel     int    `json:"from_vip_level,optional"` // 有效会员的成长等级 1-5，0=非会员
+	ToUserId         int64  `json:"to_user_id"`
+	ToNickname       string `json:"to_nickname"`
+	ToAvatar         string `json:"to_avatar"`
+	ToVipLevel       int    `json:"to_vip_level,optional"`
+	GameType         int    `json:"game_type"`
+	MatchMode        string `json:"match_mode,optional"`
+	Message          string `json:"message"`
+	Status           int    `json:"status"`
+	CloseReason      string `json:"close_reason,optional"`
+	WaitingUserId    int64  `json:"waiting_user_id,optional"`
+	ScheduledStartAt string `json:"scheduled_start_at,optional"` // 预约开始时刻（RFC3339 UTC）
+	ScheduledEndAt   string `json:"scheduled_end_at,optional"`   // 预约结束时刻（RFC3339 UTC）
+	ExpiresAt        string `json:"expires_at,optional"`         // 失效时刻（预约结束后12小时，RFC3339 UTC）
+	CreatedAt        string `json:"created_at"`                  // 创建时刻（RFC3339 UTC）
 }
 
 type ChasePointLogItem struct {
@@ -1378,6 +1378,7 @@ type EnterChallengeResp struct {
 	ChallengeId          int64             `json:"challenge_id,optional"`
 	MatchId              int64             `json:"match_id,optional"`
 	Message              string            `json:"message,optional"`
+	BanUntil             string            `json:"ban_until,optional"` // 信誉封禁恢复时刻（RFC3339 UTC）
 	OngoingMatch         *CurrentMatchInfo `json:"ongoing_match,optional"`
 	BlockReason          string            `json:"block_reason,optional"`
 	HasReviveCard        bool              `json:"has_revive_card,optional"`
@@ -1662,7 +1663,7 @@ type GetChallengeSummaryResp struct {
 	Success              bool           `json:"success"`
 	CurrentChallenge     *ChallengeInfo `json:"current_challenge"`
 	ReceivedPendingCount int            `json:"received_pending_count"`
-	ServerTime           string         `json:"server_time"`
+	ServerTime           string         `json:"server_time"` // 服务端当前绝对时刻（RFC3339 UTC）
 }
 
 type GetChasePointsAccountResp struct {
@@ -2539,8 +2540,8 @@ type H2HHistoryReq struct {
 	Page         int    `form:"page,default=1"`
 	PageSize     int    `form:"page_size,default=20"`
 	Result       int    `form:"result,optional"`
-	StartDate    string `form:"start_date,optional"`
-	EndDate      string `form:"end_date,optional"`
+	StartAt      string `form:"start_at,optional"` // 查询起始时刻（含，RFC3339）
+	EndAt        string `form:"end_at,optional"`   // 查询结束时刻（不含，RFC3339）
 }
 
 type H2HHistoryResp struct {
@@ -2563,8 +2564,8 @@ type H2HOverviewReq struct {
 	OpponentName string `form:"opponent_name,optional"`
 	GameType     int    `form:"game_type,optional"`
 	PageSize     int    `form:"page_size,default=20"`
-	StartDate    string `form:"start_date,optional"`
-	EndDate      string `form:"end_date,optional"`
+	StartAt      string `form:"start_at,optional"` // 查询起始时刻（含，RFC3339）
+	EndAt        string `form:"end_at,optional"`   // 查询结束时刻（不含，RFC3339）
 }
 
 type H2HOverviewResp struct {
@@ -3673,19 +3674,19 @@ type SeasonReportData struct {
 }
 
 type SendChallengeReq struct {
-	ToUserId      int64  `json:"to_user_id"`
-	GameType      int    `json:"game_type"`
-	MatchMode     string `json:"match_mode,optional"` // ranked/practice，缺省 ranked；赛制与公开范围由球种和类型决定
-	Message       string `json:"message,optional"`
-	ScheduledDate string `json:"scheduled_date"` // 北京时间实际预约日 YYYY-MM-DD，仅限今天到后天
-	StartHour     int    `json:"start_hour"`
-	EndHour       int    `json:"end_hour"`
+	ToUserId         int64  `json:"to_user_id"`
+	GameType         int    `json:"game_type"`
+	MatchMode        string `json:"match_mode,optional"` // ranked/practice，缺省 ranked；赛制与公开范围由球种和类型决定
+	Message          string `json:"message,optional"`
+	ScheduledStartAt string `json:"scheduled_start_at"` // 预约开始时刻（RFC3339）
+	ScheduledEndAt   string `json:"scheduled_end_at"`   // 预约结束时刻（RFC3339）
 }
 
 type SendChallengeResp struct {
 	Success              bool   `json:"success"`
 	ChallengeId          int64  `json:"challenge_id"`
 	Message              string `json:"message,optional"`
+	BanUntil             string `json:"ban_until,optional"`            // 信誉封禁恢复时刻（RFC3339 UTC）
 	PendingChallengeId   int64  `json:"pending_challenge_id,optional"` // 被拦截时指向自己仍待回应的邀请
 	BlockReason          string `json:"block_reason,optional"`
 	HasReviveCard        bool   `json:"has_revive_card,optional"`
@@ -3720,7 +3721,7 @@ type SingleHighScoreRecord struct {
 	GameType     int    `json:"game_type"`
 	GameTypeName string `json:"game_type_name"`
 	OpponentName string `json:"opponent_name"`
-	Date         string `json:"date"`
+	MatchTime    string `json:"match_time"` // 对局绝对时刻（RFC3339 UTC）
 }
 
 type SnookerActionResp struct {
@@ -3803,8 +3804,9 @@ type StartMatchReq struct {
 type StartMatchResp struct {
 	Success              bool              `json:"success"`
 	Action               string            `json:"action,optional"`       // created/resume_existing/blocked
-	BlockReason          string            `json:"block_reason,optional"` // self_ongoing/opponent_ongoing/self_vitality_empty/opponent_vitality_empty
+	BlockReason          string            `json:"block_reason,optional"` // self_ongoing/opponent_ongoing/self_vitality_empty/opponent_vitality_empty/low_reputation_ban
 	Message              string            `json:"message,optional"`
+	BanUntil             string            `json:"ban_until,optional"` // 信誉封禁恢复时刻（RFC3339 UTC）
 	MatchId              int64             `json:"match_id"`
 	Match                *CurrentMatchInfo `json:"match,optional"`
 	OngoingMatch         *CurrentMatchInfo `json:"ongoing_match,optional"`
@@ -3923,7 +3925,7 @@ type TournamentShareData struct {
 
 type TrendPoint struct {
 	MatchId   int64   `json:"match_id"`
-	Date      string  `json:"date"`
+	MatchTime string  `json:"match_time"` // 对局/生效绝对时刻（RFC3339 UTC）
 	WinRate   float64 `json:"win_rate"`
 	RankScore int     `json:"rank_score,omitempty"`
 	Result    int     `json:"result"`

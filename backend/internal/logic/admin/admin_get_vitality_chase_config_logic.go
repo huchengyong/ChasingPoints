@@ -41,7 +41,7 @@ func (l *AdminGetVitalityChaseConfigLogic) AdminGetVitalityChaseConfig() (resp *
 	var updatedBy int64
 	if cfgRow != nil {
 		if !cfgRow.UpdatedAt.IsZero() {
-			updatedAt = logicx.FormatUTC8RFC3339(cfgRow.UpdatedAt)
+			updatedAt = logicx.FormatInstant(cfgRow.UpdatedAt)
 		}
 		updatedBy = cfgRow.UpdatedBy
 	}

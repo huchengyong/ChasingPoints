@@ -6,6 +6,7 @@ struct ChallengeWaitingView: View {
     @EnvironmentObject private var navigator: AppNavigator
     @EnvironmentObject private var toast: ToastCenter
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.timeZoneRevision) private var timeZoneRevision
 
     @StateObject private var model: ChallengeWaitingModel
 
@@ -25,6 +26,7 @@ struct ChallengeWaitingView: View {
     private var palette: AppPalette { AppTheme.palette(for: colorScheme) }
 
     var body: some View {
+        let _ = timeZoneRevision
         Group {
             if session.identity == nil {
                 StateMessageView(

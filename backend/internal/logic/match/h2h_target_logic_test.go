@@ -93,7 +93,7 @@ func seedTargetH2HFixtures(t *testing.T, svcCtx *svc.ServiceContext) {
 		OpponentScore: 5,
 		Status:        2,
 		Result:        &win,
-		MatchTime:     time.Date(2026, 3, 30, 10, 0, 0, 0, time.UTC),
+		MatchTime:     time.Date(2026, 3, 30, 10, 0, 0, 0, time.UTC).Local(),
 	})
 
 	seedMatchLogicRecord(t, svcCtx, &model.Match{
@@ -106,7 +106,7 @@ func seedTargetH2HFixtures(t *testing.T, svcCtx *svc.ServiceContext) {
 		OpponentScore: 7,
 		Status:        2,
 		Result:        &win,
-		MatchTime:     time.Date(2026, 3, 30, 11, 0, 0, 0, time.UTC),
+		MatchTime:     time.Date(2026, 3, 30, 11, 0, 0, 0, time.UTC).Local(),
 	})
 	seedMatchLogicRecord(t, svcCtx, &model.Match{
 		Id:            12,
@@ -118,11 +118,11 @@ func seedTargetH2HFixtures(t *testing.T, svcCtx *svc.ServiceContext) {
 		OpponentScore: 8,
 		Status:        2,
 		Result:        &win,
-		MatchTime:     time.Date(2026, 3, 31, 11, 0, 0, 0, time.UTC),
+		MatchTime:     time.Date(2026, 3, 31, 11, 0, 0, 0, time.UTC).Local(),
 	})
-	match1At := time.Date(2026, 3, 30, 10, 0, 0, 0, time.UTC)
-	match11At := time.Date(2026, 3, 30, 11, 0, 0, 0, time.UTC)
-	match12At := time.Date(2026, 3, 31, 11, 0, 0, 0, time.UTC)
+	match1At := time.Date(2026, 3, 30, 10, 0, 0, 0, time.UTC).Local()
+	match11At := time.Date(2026, 3, 30, 11, 0, 0, 0, time.UTC).Local()
+	match12At := time.Date(2026, 3, 31, 11, 0, 0, 0, time.UTC).Local()
 	if err := svcCtx.DB.Create(&[]model.MatchParticipantResult{
 		{MatchId: 1, UserId: 101, OpponentUserId: 303, OpponentNameKey: "user:303", OpponentName: "我的对手", GameType: 3, MatchMode: model.MatchModeRanked, Result: 1, MyScore: 7, OpponentScore: 5, CompletedAt: match1At},
 		{MatchId: 11, UserId: 202, OpponentUserId: 404, OpponentNameKey: "user:404", OpponentName: "好友对手", GameType: 3, MatchMode: model.MatchModeRanked, Result: 1, MyScore: 9, OpponentScore: 7, CompletedAt: match11At},
@@ -286,5 +286,46 @@ func TestGetH2HHistoryRejectsMissingTargetUserWithGenericMessage(t *testing.T) {
 	}
 	if resp.Message != "仅可查看好友的对方战绩" {
 		t.Fatalf("unexpected response message: %#v", resp)
+	}
+}
+
+func TestGetH2HHistoryParsesRFC3339OffsetsEquivalently(t *testing.T) {
+	svcCtx := newMatchLogicTestSvc(t)
+	seedTargetH2HFixtures(t, svcCtx)
+
+	logic := NewGetH2HHistoryLogic(matchLogicCtx(101), svcCtx)
+
+	plus8Resp, err := logic.GetH2HHistory(&types.H2HHistoryReq{
+		TargetUserId: 202,
+		OpponentId:   404,
+		StartAt:      "2026-03-30T19:00:00+08:00",
+		EndAt:        "2026-03-31T19:00:00+08:00",
+		Page:         1,
+		PageSize:     20,
+	})
+	if err != nil || !plus8Resp.Success {
+		t.Fatalf("plus8 query failed: resp=%+v err=%v", plus8Resp, err)
+	}
+
+	minus8Resp, err := logic.GetH2HHistory(&types.H2HHistoryReq{
+		TargetUserId: 202,
+		OpponentId:   404,
+		StartAt:      "2026-03-30T03:00:00-08:00",
+		EndAt:        "2026-03-31T03:00:00-08:00",
+		Page:         1,
+		PageSize:     20,
+	})
+	if err != nil || !minus8Resp.Success {
+		t.Fatalf("minus8 query failed: resp=%+v err=%v", minus8Resp, err)
+	}
+
+	if plus8Resp.Total != 1 || len(plus8Resp.List) != 1 || plus8Resp.List[0].Id != 11 {
+		t.Fatalf("half-open [StartAt, EndAt) must include match 11 and exclude match 12: %+v", plus8Resp)
+	}
+	if plus8Resp.List[0].MatchTime != "2026-03-30T11:00:00Z" {
+		t.Fatalf("MatchTime must serialize as RFC3339 UTC: got %q", plus8Resp.List[0].MatchTime)
+	}
+	if minus8Resp.Total != plus8Resp.Total || len(minus8Resp.List) != 1 || minus8Resp.List[0].Id != 11 {
+		t.Fatalf("-08:00 query must match +08:00 instant window: %+v", minus8Resp)
 	}
 }

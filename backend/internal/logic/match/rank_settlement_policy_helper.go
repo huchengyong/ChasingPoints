@@ -39,7 +39,7 @@ func buildRankSettlementPolicy(
 		policy.OrdinaryUserAchievementEnabled = config.RankingRights.OrdinaryUserAchievementEnabled
 	}
 
-	dayStart, nextDayStart := rankSettlementDayRange(effectiveAt)
+	dayStart, nextDayStart := rankSettlementDayRange(svcCtx, effectiveAt)
 	todayPositiveGain, err := svcCtx.RankingModel.SumPositiveRankChangesByUserAndGameTypeBetween(
 		tx,
 		userId,
@@ -134,11 +134,12 @@ func rankSettlementOpponentID(match *model.Match, userId int64) *int64 {
 	return nil
 }
 
-func rankSettlementDayRange(at time.Time) (time.Time, time.Time) {
+func rankSettlementDayRange(svcCtx *svc.ServiceContext, at time.Time) (time.Time, time.Time) {
 	if at.IsZero() {
 		at = time.Now()
 	}
-	location := at.Location()
-	dayStart := time.Date(at.Year(), at.Month(), at.Day(), 0, 0, 0, 0, location)
+	location := logicx.BizLocation(svcCtx)
+	local := at.In(location)
+	dayStart := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, location)
 	return dayStart, dayStart.Add(24 * time.Hour)
 }
