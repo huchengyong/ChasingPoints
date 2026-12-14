@@ -31,7 +31,7 @@ final class AppRouteTests: XCTestCase {
             (.gearIndex, "我的装备"),
             (.scanConfirm, "确认对局"),
             (.opponentSelector, "选择球友"),
-            (.feedback, "帮助、投诉与举报"),
+            (.feedback(prefill: nil), "帮助、投诉与举报"),
             (.userAgreement, "用户协议"),
             (.privacyPolicy, "隐私政策"),
             (.liveMatch(matchId: 1), "对局"),
@@ -61,6 +61,7 @@ final class AppRouteTests: XCTestCase {
         XCTAssertNotEqual(AppRoute.friendHomepage(target: Self.target(1)), AppRoute.friendHomepage(target: Self.target(2)))
         XCTAssertNotEqual(AppRoute.tournamentDetail(id: 1), AppRoute.tournamentDetail(id: 2))
         XCTAssertNotEqual(AppRoute.venueDetail(id: 1), AppRoute.venueDetail(id: 2))
+        XCTAssertNotEqual(AppRoute.feedback(prefill: nil), AppRoute.feedback(prefill: "纠错"))
         XCTAssertNotEqual(AppRoute.matchReplay(matchId: 1), AppRoute.matchReplay(matchId: 2))
         XCTAssertNotEqual(AppRoute.rankExplain(gameType: 1), AppRoute.rankExplain(gameType: 2))
         XCTAssertNotEqual(AppRoute.statsDetail(gameType: 1), AppRoute.statsDetail(gameType: 2))

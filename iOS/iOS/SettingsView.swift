@@ -127,7 +127,7 @@ struct SettingsView: View {
                 "帮助、投诉与举报",
                 subtitle: "提交问题建议、投诉举报或获取帮助",
                 symbol: "bubble.left.and.bubble.right",
-                route: .feedback
+                route: .feedback(prefill: nil)
             )
 
             if isSignedIn {

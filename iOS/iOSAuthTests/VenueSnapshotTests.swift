@@ -80,24 +80,57 @@ final class VenueSnapshotTests: XCTestCase {
     func testVenueDetailSnapshot() async throws {
         let server = MockHTTPServer()
         let session = makeGuestVenueSession(server)
-        server.stub("GET", "/api/venue/detail", .json([
-            "success": true,
-            "venue": VenueFixtures.venueJSON(
+        server.stub("GET", "/api/venue/detail", .json(VenueFixtures.detailResponse(
+            VenueFixtures.venueJSON(
                 id: 7,
                 name: "星轨台球俱乐部",
                 address: "科苑路 8 号",
                 businessHours: "10:00-23:00",
                 tableCount: 18,
                 priceRange: "30-60 元/小时",
+                distance: 860,
                 checkinCount: 12
             ),
-        ]))
+            hasCheckedIn: true,
+            recentCheckins: [
+                VenueFixtures.recentCheckinJSON(userId: 101, nickname: "阿伟"),
+                VenueFixtures.recentCheckinJSON(userId: 102, nickname: "小林"),
+            ]
+        )))
         let model = VenueDetailModel(session: session, venueId: 7)
         await model.loadIfNeeded()
         try await render(
             "venue-detail",
             session: session,
             view: VenueDetailView(session: session, venueId: 7, model: model, showsMap: false)
+        )
+    }
+
+    func testVenueDetailLightweightSnapshot() async throws {
+        let server = MockHTTPServer()
+        let session = makeGuestVenueSession(server)
+        server.stub("GET", "/api/venue/detail", .json(VenueFixtures.detailResponse(
+            VenueFixtures.venueJSON(
+                id: 8,
+                name: "社区轻享球房",
+                address: "高新南一道 5 号",
+                latitude: 0,
+                longitude: 0,
+                phone: "",
+                images: [],
+                businessHours: "",
+                tableCount: 0,
+                priceRange: "",
+                description: "",
+                checkinCount: 0
+            )
+        )))
+        let model = VenueDetailModel(session: session, venueId: 8)
+        await model.loadIfNeeded()
+        try await render(
+            "venue-detail-light",
+            session: session,
+            view: VenueDetailView(session: session, venueId: 8, model: model, showsMap: false)
         )
     }
 

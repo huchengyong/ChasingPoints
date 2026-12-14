@@ -3511,12 +3511,24 @@ type GetVenueListResp {
 }
 
 type GetVenueDetailReq {
-	VenueId int64 `form:"venue_id"`
+	VenueId   int64   `form:"venue_id"`
+	Latitude  float64 `form:"latitude,optional"`
+	Longitude float64 `form:"longitude,optional"`
+}
+
+type VenueRecentCheckin {
+	UserId      int64  `json:"user_id"`
+	Nickname    string `json:"nickname"`
+	Avatar      string `json:"avatar"`
+	VipLevel    int    `json:"vip_level,omitempty"`
+	CheckedInAt string `json:"checked_in_at"`
 }
 
 type GetVenueDetailResp {
-	Success bool       `json:"success"`
-	Venue   *VenueInfo `json:"venue"`
+	Success        bool                 `json:"success"`
+	Venue          *VenueInfo           `json:"venue"`
+	HasCheckedIn   bool                 `json:"has_checked_in"`
+	RecentCheckins []VenueRecentCheckin `json:"recent_checkins"`
 }
 
 type GetNearbyVenuesReq {
@@ -4161,6 +4173,23 @@ type AdminVenueReviewResp {
 	Message string `json:"message"`
 }
 
+type AdminVenueUpdateReq {
+	VenueId       int64    `json:"venue_id"`
+	Name          string   `json:"name"`
+	City          string   `json:"city"`
+	District      string   `json:"district,optional"`
+	Address       string   `json:"address"`
+	Latitude      float64  `json:"latitude,optional"`
+	Longitude     float64  `json:"longitude,optional"`
+	Phone         string   `json:"phone,optional"`
+	Images        []string `json:"images,optional"`
+	BusinessHours string   `json:"business_hours,optional"`
+	TableCount    int      `json:"table_count,optional"`
+	PriceRange    string   `json:"price_range,optional"`
+	Description   string   `json:"description,optional"`
+	Status        int      `json:"status,optional,default=-1"` // -1:保持原状态 0:隐藏 1:已发布 2:待审核 3:已拒绝
+}
+
 type AdminVenueRewardConfigResp {
 	Code                 int    `json:"code"`
 	Success              bool   `json:"success"`
@@ -4466,6 +4495,10 @@ service chasing_points-api {
 	@doc "审核球馆"
 	@handler AdminReviewVenue
 	post /review (AdminVenueReviewReq) returns (AdminVenueReviewResp)
+
+	@doc "更新球馆资料（管理员）"
+	@handler AdminUpdateVenue
+	post /update (AdminVenueUpdateReq) returns (AdminWriteResp)
 }
 
 @server (

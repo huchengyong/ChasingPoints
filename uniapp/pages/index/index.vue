@@ -418,6 +418,7 @@ const myRanking = ref(null)
 const topEventNews = ref(null)
 const liveMatchList = ref([])
 const nearbyVenues = ref([])
+const nearbyVenueCoords = ref(null)
 const nearbyVenueLoading = ref(false)
 const nearbyVenueError = ref(null)
 const nearbyVenueAttemptAt = ref(0)
@@ -653,6 +654,7 @@ const loadNearbyVenues = async ({ force = false, passive = false } = {}) => {
       nearbyVenueLocationIssue.value = 'unavailable'
       return
     }
+    nearbyVenueCoords.value = { latitude: params.latitude, longitude: params.longitude }
 
     const res = await publicReadStore.loadNearbyVenues(params, { force })
     if (!res?.success) throw createRequestError({ message: res?.message || '加载附近球房失败', category: 'business' })
@@ -719,7 +721,9 @@ const goLogin = () => {
 
 const goToVenueDetail = (id) => {
   if (!id) return
-  goTo(`/subPages/venue/detail?id=${id}`)
+  const coords = nearbyVenueCoords.value
+  const query = coords?.latitude && coords?.longitude ? `&lat=${coords.latitude}&lng=${coords.longitude}` : ''
+  goTo(`/subPages/venue/detail?id=${id}${query}`)
 }
 
 const formatVenueDistance = (meters) => formatHomeVenueDistance(meters)

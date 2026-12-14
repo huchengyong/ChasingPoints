@@ -937,6 +937,23 @@ type AdminVenueRewardRecordListResp struct {
 	List    []AdminVenueRewardRecordInfo `json:"list"`
 }
 
+type AdminVenueUpdateReq struct {
+	VenueId       int64    `json:"venue_id"`
+	Name          string   `json:"name"`
+	City          string   `json:"city"`
+	District      string   `json:"district,optional"`
+	Address       string   `json:"address"`
+	Latitude      float64  `json:"latitude,optional"`
+	Longitude     float64  `json:"longitude,optional"`
+	Phone         string   `json:"phone,optional"`
+	Images        []string `json:"images,optional"`
+	BusinessHours string   `json:"business_hours,optional"`
+	TableCount    int      `json:"table_count,optional"`
+	PriceRange    string   `json:"price_range,optional"`
+	Description   string   `json:"description,optional"`
+	Status        int      `json:"status,optional,default=-1"` // -1:保持原状态 0:隐藏 1:已发布 2:待审核 3:已拒绝
+}
+
 type AdminVitalityChaseConfigPayload struct {
 	VitalityGateEnabled        bool                  `json:"vitality_gate_enabled"`
 	VitalityGateEffectiveAt    string                `json:"vitality_gate_effective_at"`
@@ -2472,12 +2489,16 @@ type GetVenueAreaOptionsResp struct {
 }
 
 type GetVenueDetailReq struct {
-	VenueId int64 `form:"venue_id"`
+	VenueId   int64   `form:"venue_id"`
+	Latitude  float64 `form:"latitude,optional"`
+	Longitude float64 `form:"longitude,optional"`
 }
 
 type GetVenueDetailResp struct {
-	Success bool       `json:"success"`
-	Venue   *VenueInfo `json:"venue"`
+	Success        bool                 `json:"success"`
+	Venue          *VenueInfo           `json:"venue"`
+	HasCheckedIn   bool                 `json:"has_checked_in"`
+	RecentCheckins []VenueRecentCheckin `json:"recent_checkins"`
 }
 
 type GetVenueListReq struct {
@@ -4119,6 +4140,14 @@ type VenueInfo struct {
 	Distance      float64  `json:"distance,omitempty"`
 	CheckinCount  int      `json:"checkin_count"`
 	Status        int      `json:"status"`
+}
+
+type VenueRecentCheckin struct {
+	UserId      int64  `json:"user_id"`
+	Nickname    string `json:"nickname"`
+	Avatar      string `json:"avatar"`
+	VipLevel    int    `json:"vip_level,omitempty"`
+	CheckedInAt string `json:"checked_in_at"`
 }
 
 type VitalityLogItem struct {

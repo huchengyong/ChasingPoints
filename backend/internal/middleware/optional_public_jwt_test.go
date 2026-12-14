@@ -17,6 +17,7 @@ func TestOptionalPublicJWTMiddlewarePreservesPublicRoutesAndAuthenticatedViewer(
 		"/api/public/rank/leaderboard-summary",
 		"/api/public/matches?scope=friends",
 		"/api/social/public",
+		"/api/venue/detail?venue_id=1",
 	}
 	mux := http.NewServeMux()
 	for _, path := range []string{
@@ -24,6 +25,7 @@ func TestOptionalPublicJWTMiddlewarePreservesPublicRoutesAndAuthenticatedViewer(
 		"/api/public/rank/leaderboard-summary",
 		"/api/public/matches",
 		"/api/social/public",
+		"/api/venue/detail",
 	} {
 		mux.HandleFunc(path, func(w http.ResponseWriter, r *http.Request) {
 			userID, err := utils.GetOptionalUserIDFromCtx(r.Context())

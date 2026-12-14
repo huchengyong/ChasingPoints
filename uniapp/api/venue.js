@@ -13,7 +13,7 @@ export const getVenueList = (params) => {
 
 /**
  * 获取球馆详情
- * @param {Object} params { venue_id }
+ * @param {Object} params { venue_id, latitude, longitude }
  */
 export const getVenueDetail = (params) => {
   return get('/api/venue/detail', params)

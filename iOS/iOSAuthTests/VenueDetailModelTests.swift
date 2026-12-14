@@ -102,4 +102,33 @@ final class VenueDetailModelTests: XCTestCase {
         XCTAssertEqual(model.loader.failure?.category, .notFound)
         XCTAssertNil(model.venue)
     }
+
+    func testServerHasCheckedInAndRecentCheckinsArePreservedAndClearedOnIdentityChange() async {
+        let server = MockHTTPServer()
+        let session = await makeSignedInVenueSession(server)
+        server.stub("GET", "/api/venue/detail", .json(VenueFixtures.detailResponse(
+            VenueFixtures.venueJSON(id: 7, checkinCount: 5),
+            hasCheckedIn: true,
+            recentCheckins: [
+                VenueFixtures.recentCheckinJSON(userId: 101, nickname: "阿伟"),
+            ]
+        )))
+
+        let model = VenueDetailModel(
+            session: session,
+            venueId: 7,
+            coordinate: Coordinate(latitude: 22.54, longitude: 113.91)
+        )
+        await model.loadIfNeeded()
+
+        XCTAssertTrue(model.hasCheckedIn)
+        XCTAssertEqual(model.recentCheckins.map(\.userId), [101])
+        XCTAssertEqual(server.requests("/api/venue/detail").first?.query["latitude"], "22.54")
+
+        session.logout()
+        model.syncIdentity()
+
+        XCTAssertFalse(model.hasCheckedIn)
+        XCTAssertTrue(model.recentCheckins.isEmpty)
+    }
 }

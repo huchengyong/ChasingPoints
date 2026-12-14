@@ -2,7 +2,7 @@ import CoreLocation
 import Foundation
 
 /// GCJ-02 坐标；后端与小程序统一使用该坐标系。
-struct Coordinate: Equatable {
+struct Coordinate: Equatable, Hashable {
     let latitude: Double
     let longitude: Double
 }

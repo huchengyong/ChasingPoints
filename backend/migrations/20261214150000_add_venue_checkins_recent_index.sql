@@ -1,0 +1,15 @@
+-- +goose Up
+
+SET @idx_exists = (SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'venue_checkins' AND INDEX_NAME = 'idx_venue_checkins_venue_created_id');
+SET @ddl = IF(@idx_exists = 0, 'ALTER TABLE `venue_checkins` ADD KEY `idx_venue_checkins_venue_created_id` (`venue_id`, `created_at`, `id`)', 'SELECT 1');
+PREPARE stmt FROM @ddl;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- +goose Down
+
+SET @idx_exists = (SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'venue_checkins' AND INDEX_NAME = 'idx_venue_checkins_venue_created_id');
+SET @ddl = IF(@idx_exists > 0, 'ALTER TABLE `venue_checkins` DROP INDEX `idx_venue_checkins_venue_created_id`', 'SELECT 1');
+PREPARE stmt FROM @ddl;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;

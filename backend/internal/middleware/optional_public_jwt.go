@@ -23,7 +23,9 @@ func NewOptionalPublicJWTMiddleware(accessSecret string) *OptionalPublicJWTMiddl
 // allowsOptionalViewer reports whether path is an anonymous read route that may
 // still carry a signed viewer identity.
 func allowsOptionalViewer(path string) bool {
-	return strings.HasPrefix(path, "/api/public/") || path == "/api/social/public"
+	return strings.HasPrefix(path, "/api/public/") ||
+		path == "/api/social/public" ||
+		path == "/api/venue/detail"
 }
 
 func (m *OptionalPublicJWTMiddleware) Handle(next http.HandlerFunc) http.HandlerFunc {

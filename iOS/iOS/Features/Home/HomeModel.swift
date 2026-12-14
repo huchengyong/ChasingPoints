@@ -26,6 +26,7 @@ final class HomeModel: ObservableObject {
     @Published private(set) var nearbyPhase: HomeSectionPhase = .idle
     @Published private(set) var nearbyVenues: [VenueInfo] = []
     @Published private(set) var nearbyLocationIssue: HomeLocationIssue?
+    @Published private(set) var nearbyCoordinate: Coordinate?
     @Published private(set) var isNearbyActivated = false
 
     @Published private(set) var isRefreshing = false
@@ -454,10 +455,12 @@ final class HomeModel: ObservableObject {
             }
             guard let params = HomeRules.nearbyVenueParams(coordinate) else {
                 nearbyCancelFlag = nil
+                nearbyCoordinate = nil
                 nearbyLocationIssue = .unavailable
                 nearbyPhase = .loaded
                 return
             }
+            nearbyCoordinate = coordinate
             let venues = try await withTaskCancellationHandler {
                 try await api.nearbyVenues(params)
             } onCancel: {

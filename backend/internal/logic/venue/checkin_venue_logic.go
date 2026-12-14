@@ -40,8 +40,8 @@ func (l *CheckinVenueLogic) CheckinVenue(req *types.VenueIdReq) (resp *types.Com
 		l.Logger.Errorf("查询球馆失败: venueId=%d err=%v", req.VenueId, err)
 		return &types.CommonResp{Success: false, Message: "签到失败"}, nil
 	}
-	if venue == nil {
-		return &types.CommonResp{Success: false, Message: "球馆不存在"}, nil
+	if venue == nil || venue.Status != model.VenueStatusPublished || venue.DuplicateOfVenueId != nil {
+		return &types.CommonResp{Success: false, Message: "球馆不存在或暂未开放"}, nil
 	}
 
 	loc := logicx.BizLocation(l.svcCtx)
@@ -60,6 +60,9 @@ func (l *CheckinVenueLogic) CheckinVenue(req *types.VenueIdReq) (resp *types.Com
 	if err = l.svcCtx.VenueCheckinModel.Create(checkin); err != nil {
 		l.Logger.Errorf("创建签到记录失败: venueId=%d userId=%d err=%v", req.VenueId, userIdInt, err)
 		return &types.CommonResp{Success: false, Message: "签到失败"}, nil
+	}
+	if cacheErr := BumpVenueCacheVersion(l.ctx, l.svcCtx); cacheErr != nil {
+		l.Logger.Errorf("失效球馆缓存失败: venueId=%d err=%v", req.VenueId, cacheErr)
 	}
 
 	return &types.CommonResp{Success: true, Message: "签到成功"}, nil

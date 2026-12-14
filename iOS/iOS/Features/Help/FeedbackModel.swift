@@ -28,9 +28,12 @@ final class FeedbackModel: ObservableObject {
     private let session: SessionStore
     private let api: FeedbackAPI
 
-    init(session: SessionStore, api: FeedbackAPI? = nil) {
+    init(session: SessionStore, api: FeedbackAPI? = nil, initialContent: String? = nil) {
         self.session = session
         self.api = api ?? FeedbackAPI(session: session)
+        if let initialContent, !initialContent.isEmpty {
+            self.content = String(initialContent.prefix(FeedbackRules.maxContentLength))
+        }
     }
 
     var canSubmit: Bool { !isSubmitting }

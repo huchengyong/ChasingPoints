@@ -229,6 +229,12 @@ func RegisterHandlers(server *rest.Server, serverCtx *svc.ServiceContext) {
 				Path:    "/reward-records",
 				Handler: admin.AdminGetVenueRewardRecordListHandler(serverCtx),
 			},
+			{
+				// 更新球馆资料（管理员）
+				Method:  http.MethodPost,
+				Path:    "/update",
+				Handler: admin.AdminUpdateVenueHandler(serverCtx),
+			},
 		},
 		rest.WithJwt(serverCtx.Config.Auth.AccessSecret),
 		rest.WithPrefix("/api/admin/venue"),

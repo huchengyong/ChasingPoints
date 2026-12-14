@@ -177,6 +177,7 @@ import { computed, ref, onMounted } from 'vue'
 import { getVenueList, getNearbyVenues } from '@/api/venue.js'
 import { usePageTheme } from '@/utils/page-theme.js'
 import { getCurrentLocation } from '@/utils/permission-helper.js'
+import { buildVenueDetailUrl } from '@/utils/venue-detail.js'
 import {
 	ASYNC_PAGE_STATUS,
 	beginAsyncPageLoad,
@@ -442,7 +443,12 @@ const handleVenueErrorAction = () => {
 }
 
 const goDetail = (id) => {
-	uni.navigateTo({ url: '/subPages/venue/detail?id=' + id })
+	uni.navigateTo({
+		url: buildVenueDetailUrl(id, {
+			latitude: latitude.value,
+			longitude: longitude.value
+		})
+	})
 }
 
 const goSubmit = () => {

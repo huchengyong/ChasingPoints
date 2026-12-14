@@ -38,7 +38,7 @@ final class AppNavigatorTests: XCTestCase {
         let navigator = AppNavigator()
         navigator.select(.home, isSignedIn: true)
         navigator.open(.settings)
-        navigator.open(.feedback)
+        navigator.open(.feedback(prefill: nil))
         XCTAssertEqual(navigator.path(for: .home).count, 2)
 
         navigator.open(.ranking, in: .me)

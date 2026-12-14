@@ -49,12 +49,15 @@
 
 <script setup>
 import { ref, computed } from 'vue'
+import { onLoad } from '@dcloudio/uni-app'
 import { usePageTheme } from '@/utils/page-theme.js'
 import { createUserFeedbackTicket } from '@/api/feedback.js'
 import {
 	FEEDBACK_CATEGORY_OPTIONS,
-	buildFeedbackTicketPayload
+	buildFeedbackTicketPayload,
+	normalizeFeedbackCategory
 } from '@/utils/feedback-ticket.js'
+import { buildVenueFeedbackPrefill } from '@/utils/venue-detail.js'
 
 // ========== 状态管理 ==========
 const { isDarkMode } = usePageTheme()
@@ -124,6 +127,31 @@ const handleSubmit = async () => {
 		isSubmitting.value = false
 	}
 }
+
+const decodeSafeParam = (raw) => {
+	const value = String(raw || '').trim()
+	if (!value) return ''
+	try {
+		return decodeURIComponent(value)
+	} catch {
+		return value
+	}
+}
+
+onLoad((options = {}) => {
+	if (options?.category) {
+		const target = normalizeFeedbackCategory(options.category)
+		const matchedIndex = FEEDBACK_CATEGORY_OPTIONS.findIndex((item) => item.value === target)
+		if (matchedIndex >= 0) categoryIndex.value = matchedIndex
+	}
+	const venueName = decodeSafeParam(options?.venue_name)
+	if (venueName && !feedbackContent.value) {
+		feedbackContent.value = buildVenueFeedbackPrefill({
+			venueName,
+			venueId: options?.venue_id
+		})
+	}
+})
 </script>
 
 <style lang="scss" scoped>
