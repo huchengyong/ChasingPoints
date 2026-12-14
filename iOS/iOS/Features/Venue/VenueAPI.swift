@@ -52,16 +52,27 @@ struct VenueAPI {
         return VenuePage(items: response.list, total: Int(response.total))
     }
 
-    func detail(id: Int64) async throws -> VenueInfo {
+    func detail(id: Int64, coordinate: Coordinate? = nil) async throws -> VenueDetailPayload {
         guard id > 0 else {
             throw APIError(message: "未找到球馆信息，请返回球馆列表后重试。", statusCode: 404)
         }
-        let path = APIQuery.path("/api/venue/detail", ["venue_id": id])
+        let validCoord = coordinate.flatMap { coord -> Coordinate? in
+            coord.latitude.isFinite && coord.longitude.isFinite && coord.latitude != 0 && coord.longitude != 0 ? coord : nil
+        }
+        let path = APIQuery.path("/api/venue/detail", [
+            "venue_id": id,
+            "latitude": validCoord?.latitude,
+            "longitude": validCoord?.longitude,
+        ])
         let response: VenueDetailResponse = try await session.optionalAuthRequest(path)
         guard let venue = response.venue else {
             throw APIError(message: "球馆不存在或已下线", statusCode: 404)
         }
-        return venue
+        return VenueDetailPayload(
+            venue: venue,
+            hasCheckedIn: response.hasCheckedIn ?? false,
+            recentCheckins: response.recentCheckins ?? []
+        )
     }
 
     func areas(parentId: Int64) async throws -> [VenueAreaOption] {
@@ -99,6 +110,8 @@ private struct VenueListResponse: Decodable {
 
 private struct VenueDetailResponse: Decodable {
     let venue: VenueInfo?
+    let hasCheckedIn: Bool?
+    let recentCheckins: [VenueRecentCheckin]?
 }
 
 private struct VenueAreaResponse: Decodable {

@@ -65,6 +65,23 @@ export interface VenueRewardRecord {
   granted_at: string
 }
 
+export interface VenueUpdateParams {
+  venue_id: number
+  name: string
+  city: string
+  district?: string
+  address: string
+  latitude?: number
+  longitude?: number
+  phone?: string
+  images?: string[]
+  business_hours?: string
+  table_count?: number
+  price_range?: string
+  description?: string
+  status?: number
+}
+
 // 获取球馆列表（管理员）
 export const getVenueList = (params: VenueListParams = {}): Promise<VenueListResult> => {
   return request.get('/api/admin/venue/list', { params })
@@ -73,6 +90,11 @@ export const getVenueList = (params: VenueListParams = {}): Promise<VenueListRes
 // 审核球馆
 export const reviewVenue = (data: ReviewParams): Promise<{ code: number; success: boolean; message: string }> => {
   return request.post('/api/admin/venue/review', data)
+}
+
+// 更新球馆资料（管理员）
+export const updateVenue = (data: VenueUpdateParams): Promise<{ code: number; success: boolean; message: string }> => {
+  return request.post('/api/admin/venue/update', data)
 }
 
 export const getVenueRewardConfig = (): Promise<{ code: number; success: boolean; message: string } & VenueRewardConfig> => {

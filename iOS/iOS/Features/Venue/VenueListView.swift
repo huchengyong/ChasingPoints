@@ -284,7 +284,7 @@ struct VenueListView: View {
                     refreshBanner(refreshError)
                 }
                 ForEach(model.items) { item in
-                    NavigationLink(value: AppRoute.venueDetail(id: item.id)) {
+                    NavigationLink(value: AppRoute.venueDetail(id: item.id, coordinate: model.currentCoordinate)) {
                         card(item)
                     }
                     .buttonStyle(.plain)
@@ -557,7 +557,7 @@ struct VenueListView: View {
 }
 
 /// 球馆无图卡片占位用的线性球桌图形（6 袋口 + 2 颗球）。
-private struct PoolTableGlyph: View {
+struct PoolTableGlyph: View {
     var body: some View {
         GeometryReader { proxy in
             let w = proxy.size.width

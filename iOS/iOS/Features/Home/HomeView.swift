@@ -724,7 +724,7 @@ struct HomeView: View {
                         if index > 0 {
                             divider
                         }
-                        NavigationLink(value: AppRoute.venueDetail(id: venue.id)) {
+                        NavigationLink(value: AppRoute.venueDetail(id: venue.id, coordinate: model.nearbyCoordinate)) {
                             venueRow(venue)
                         }
                         .buttonStyle(.plain)

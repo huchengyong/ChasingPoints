@@ -436,7 +436,8 @@
 				{
 					"path": "detail",
 					"style": {
-						"navigationBarTitleText": "球馆详情"
+						"navigationBarTitleText": "球馆详情",
+						"enablePullDownRefresh": true
 					}
 				},
 				{

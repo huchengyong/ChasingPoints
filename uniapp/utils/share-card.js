@@ -51,3 +51,23 @@ export const buildMatchShareCard = (detail = {}) => {
     path: buildSpectateRoute(matchId)
   }
 }
+
+export const buildVenueShareCard = (venue = {}) => {
+  const venueId = Number(venue?.id || 0)
+  const name = String(venue?.name || '').trim()
+  if (!venueId || !name) {
+    return buildHomeShareCard()
+  }
+  const city = String(venue?.city || '').trim()
+  const district = String(venue?.district || '').trim()
+  const region = city && district && city !== district ? `${city} · ${district}` : (city || district)
+  const card = {
+    title: region ? `${name} · ${region}` : `${name} · 追分球馆`,
+    path: `/subPages/venue/detail?id=${venueId}`
+  }
+  const firstImage = Array.isArray(venue?.images) ? String(venue.images[0] || '').trim() : ''
+  if (/^https?:\/\//.test(firstImage)) {
+    card.imageUrl = firstImage
+  }
+  return card
+}

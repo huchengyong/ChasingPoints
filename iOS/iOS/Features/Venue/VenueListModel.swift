@@ -53,6 +53,7 @@ final class VenueListModel: ObservableObject {
     private let location: LocationProviding
     private let api: VenueAPI
     private var coordinate: Coordinate?
+    var currentCoordinate: Coordinate? { coordinate }
     private var page = 1
     private var total = 0
     private var owner: SessionIdentity?

@@ -239,7 +239,7 @@ struct GearItemView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("找不到你用的皮头或巧克？")
                 Button("告诉我们，我们会尽快收录。") {
-                    navigator.open(.feedback)
+                    navigator.open(.feedback(prefill: nil))
                 }
                 .foregroundStyle(palette.brandStrong)
                 .buttonStyle(.plain)

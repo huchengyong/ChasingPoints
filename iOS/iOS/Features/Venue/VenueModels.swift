@@ -21,6 +21,22 @@ struct VenueInfo: Decodable, Equatable, Identifiable {
     let status: Int
 }
 
+struct VenueRecentCheckin: Decodable, Equatable, Identifiable {
+    let userId: Int64
+    let nickname: String
+    let avatar: String
+    let vipLevel: Int?
+    let checkedInAt: String
+
+    var id: Int64 { userId }
+}
+
+struct VenueDetailPayload: Equatable {
+    let venue: VenueInfo
+    let hasCheckedIn: Bool
+    let recentCheckins: [VenueRecentCheckin]
+}
+
 /// 省 / 市 / 区选项，`area_id` 为 0 的是占位项。
 struct VenueAreaOption: Decodable, Equatable, Identifiable {
     let areaId: Int64

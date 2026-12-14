@@ -622,7 +622,7 @@ struct MyGuestLinksCard: View {
                 symbol: "bubble.left.and.bubble.right",
                 title: "帮助、投诉与举报",
                 detail: "无需登录即可提交问题与反馈",
-                route: .feedback
+                route: .feedback(prefill: nil)
             ),
         ])
     }
