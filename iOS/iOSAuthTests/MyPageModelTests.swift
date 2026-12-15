@@ -172,6 +172,10 @@ final class MyPageModelTests: XCTestCase {
         await model.onAppear()
 
         XCTAssertEqual(model.careerState, .error)
+        XCTAssertEqual(model.vitalitySummaryText, "--")
+        XCTAssertEqual(model.vitalitySummarySub, "")
+        XCTAssertEqual(model.chaseSummaryText, "--")
+        XCTAssertEqual(model.chaseSummarySub, "")
     }
 
     // MARK: - 段位卡球种

@@ -520,6 +520,8 @@
 
 .vc-entry-sub {
 	font-size: 22rpx;
+	line-height: 30rpx;
+	min-height: 30rpx;
 	color: var(--me-text-muted);
 }
 
@@ -571,13 +573,6 @@
 	font-size: 28rpx;
 	font-weight: 600;
 	color: var(--me-text-primary);
-}
-
-.empty-desc {
-	margin-top: 10rpx;
-	font-size: 24rpx;
-	line-height: 1.55;
-	color: var(--me-text-secondary);
 }
 
 .career-error {
@@ -708,14 +703,6 @@
 	border-radius: 50%;
 	background: var(--me-surface-secondary);
 	box-sizing: border-box;
-}
-
-.guest-sub {
-	display: block;
-	margin-top: 8rpx;
-	font-size: 24rpx;
-	line-height: 1.5;
-	color: var(--me-text-secondary);
 }
 
 .guest-benefits {
@@ -939,7 +926,7 @@
 .qr-body {
 	position: relative;
 	min-height: 480rpx;
-	margin: 28rpx 0;
+	margin: 28rpx 0 0;
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -974,24 +961,20 @@
 	}
 }
 
-.qr-retry,
-.qr-done {
+.qr-retry {
 	margin: 0;
 	padding: 0 28rpx;
 	border-radius: 999rpx;
 	font-size: 26rpx;
 	font-weight: 600;
-
-	&::after {
-		display: none;
-	}
-}
-
-.qr-retry {
 	height: 68rpx;
 	line-height: 68rpx;
 	background: var(--me-accent-soft);
 	color: var(--me-accent-strong);
+
+	&::after {
+		display: none;
+	}
 }
 
 .qr-code-bar {
@@ -999,7 +982,7 @@
 	align-items: center;
 	justify-content: space-between;
 	gap: 16rpx;
-	margin-bottom: 20rpx;
+	margin-top: 24rpx;
 	padding: 18rpx 20rpx;
 	border: 1rpx solid var(--me-border);
 	border-radius: 18rpx;
@@ -1043,14 +1026,6 @@
 	&::after {
 		display: none;
 	}
-}
-
-.qr-done {
-	width: 100%;
-	height: 80rpx;
-	line-height: 80rpx;
-	background: var(--me-accent);
-	color: #FFFFFF;
 }
 
 // ========== 骨架屏 ==========

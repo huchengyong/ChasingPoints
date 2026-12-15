@@ -198,7 +198,7 @@ export const resolveRankCardView = (rankInfo = null) => {
   const score = toSafeNumber(rankInfo.rank_score)
   const nextScore = toSafeNumber(rankInfo.next_score)
   const progress = isMaxLevel ? 100 : Math.min(100, Math.max(0, toSafeNumber(rankInfo.progress)))
-  let hint = `晋级进度 ${progress}%`
+  let hint = ''
   if (isMaxLevel) {
     hint = '已达到最高段位'
   } else if (nextScore > 0) {
