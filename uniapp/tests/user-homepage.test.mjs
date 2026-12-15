@@ -111,6 +111,9 @@ test('rank card shows the score gap to the next rank, and only level six is the 
   assert.equal(king.hint, '已达到最高段位')
   assert.equal(king.progress, 100)
 
+  const noNextScore = resolveRankCardView({ level: 3, name: '黄金', rank_score: 1320, progress: 64 })
+  assert.equal(noNextScore.hint, '')
+
   const unranked = resolveRankCardView(null)
   assert.equal(unranked.name, '未定级')
   assert.equal(unranked.ranked, false)

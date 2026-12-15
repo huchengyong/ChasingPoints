@@ -97,7 +97,7 @@ enum UserHomepageRules {
         let score = rankInfo.rankScore
         let nextScore = rankInfo.nextScore
         let progress = isMaxLevel ? 100 : min(100, max(0, rankInfo.progress))
-        var hint = "晋级进度 \(progress)%"
+        var hint = ""
         if isMaxLevel {
             hint = "已达到最高段位"
         } else if nextScore > 0 {

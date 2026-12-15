@@ -107,8 +107,8 @@ final class MyPageModel: ObservableObject {
 
 **访客**（没有身份）：
 
-- 访客卡：灰色人像图标、「未登录」、「登录后同步你的段位、战绩和好友」；三条权益（「记录每一局真实比分」「四个球种分别积累排位分」「查看胜率、连胜和过往对手」），每条前面一个对勾；主按钮「登录 / 注册」→ 登录页。
-- 列表卡：「排行榜 / 各球种高手的段位与积分」→ `.ranking`；「规则百科 / 常见台球规则与术语」→ `.rulesIndex`；「帮助、投诉与举报 / 无需登录即可提交问题与反馈」→ `.feedback`。
+- 访客卡：灰色人像图标、「未登录」；三条权益（「记录每一局真实比分」「四个球种分别积累排位分」「查看胜率、连胜和过往对手」），每条前面一个对勾；主按钮「登录 / 注册」→ 登录页。
+- 列表卡：「排行榜」→ `.ranking`；「规则百科」→ `.rulesIndex`；「帮助、投诉与举报 / 无需登录即可提交问题与反馈」→ `.feedback`。
 - 另加一行「设置」→ `.settings`（原生端访客也要能改主题、看协议，这是既有规格的要求，小程序没有这一行）。
 
 **已登录**：
@@ -119,7 +119,7 @@ final class MyPageModel: ObservableObject {
    - `isRankSkeleton` → 骨架占位（一个圆 + 两条横条，半透明白）；否则是段位主体：段位图标（48pt，`RemoteImage`）、段位名（20pt heavy）、`ranked` 时「排位分 {score}」、右侧「段位说明 ›」；`ranked` 时显示进度条（6pt 高）；最下面 `hint`。点击主体 → `.rankExplain(gameType: currentRankGameType)`。
    - `showRankGamePicker` → 卡片底部显示「你主要打哪种？选好后发起 PK 也会默认选中」和四个球种选项，点了调 `pickPreferredGameType` 并 Toast「已设为常用球种」。
 3. 生涯数据：`SectionHeader(title: "生涯数据", caption: "全部球种", moreTitle: "竞技分析")` → `.statsDetail(gameType: currentRankGameType)`。
-   - `.empty` → 卡片内「还没有对局记录」+「打完第一场，场次、胜率和连胜都会记在这里」。
+   - `.empty` → 卡片内「还没有对局记录」。
    - 其他 → 四格指标卡（数值 22pt bold，胜率用 `brandStrong`，标签 12pt `textSecondary`），整卡点击同上。
    - `.error` 时在下面加一行可点击的「生涯数据读取失败，点击重试」→ `model.refresh()`。
 4. 快捷入口（一张卡四等分，图标在上文字在下）：对局记录 → `.matchHistory`；过往对手 → `.opponentRecord`；荣誉墙 → `.achievementWall(gameType: currentRankGameType)`；好友 → `.friendList`。图标用 SF Symbols（`list.bullet.rectangle`、`person.2`、`medal`、`person`），放在 `brandTint` 圆底上，颜色 `brandStrong`。

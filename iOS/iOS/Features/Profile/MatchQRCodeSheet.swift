@@ -173,7 +173,7 @@ struct MatchQRCodeContent: View {
                         UIPasteboard.general.string = copyableCode
                         copied = true
                     } label: {
-                        Text(copied ? "已复制" : "复制匹配码")
+                        Text(copied ? "已复制" : "复制")
                             .font(.system(size: 12, weight: .semibold))
                             .foregroundStyle(copied ? palette.success : palette.brandStrong)
                             .padding(.horizontal, 12)
@@ -192,18 +192,7 @@ struct MatchQRCodeContent: View {
                 .overlay {
                     RoundedRectangle(cornerRadius: 12).stroke(palette.border, lineWidth: 1)
                 }
-                .padding(.bottom, 12)
             }
-
-            Button(action: onClose) {
-                Text("关闭")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 40)
-                    .background(AppTheme.primary, in: Capsule())
-            }
-            .buttonStyle(.plain)
         }
         .padding(16)
         .background(palette.card)

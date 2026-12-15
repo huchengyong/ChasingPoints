@@ -192,13 +192,13 @@ final class MyPageModel: ObservableObject {
 
     var vitalitySummaryText: String {
         guard let v = overview.value?.vitality else {
-            return isOverviewLoading ? "同步中" : "3 / 3"
+            return isOverviewLoading ? "同步中" : "--"
         }
         return "\(String(v.currentVitality)) / \(String(v.maxVitality))"
     }
 
     var vitalitySummarySub: String {
-        guard let v = overview.value?.vitality else { return "复活卡 · 签到" }
+        guard let v = overview.value?.vitality else { return "" }
         if v.availableReviveCards > 0 {
             return "可用复活卡 \(String(v.availableReviveCards)) 张"
         }
@@ -207,16 +207,16 @@ final class MyPageModel: ObservableObject {
 
     var chaseSummaryText: String {
         guard let c = overview.value?.chasePoints else {
-            return isOverviewLoading ? "同步中" : "0"
+            return isOverviewLoading ? "同步中" : "--"
         }
         return String(c.availablePoints)
     }
 
     var chaseSummarySub: String {
-        guard let c = overview.value?.chasePoints else { return "兑会员天数" }
+        guard let c = overview.value?.chasePoints else { return "" }
         if c.frozen { return "账户已冻结" }
         if c.pendingPoints > 0 { return "待核验 +\(String(c.pendingPoints))" }
-        return "新高结算 · 兑会员"
+        return ""
     }
 
     // MARK: - 私有

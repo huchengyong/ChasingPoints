@@ -244,7 +244,7 @@ test('出示二维码时隐藏 TabBar 并本地渲染，关闭后迟到的二维
       [{ canvasId: 'user-match-invite-qrcode', content: 'my.invite' }]
     )
 
-    await page.wrapper.find('.qr-done').trigger('click')
+    await page.wrapper.find('.qr-close').trigger('click')
     assert.equal(page.wrapper.find('.qr-mask').exists(), false)
     assert.deepEqual(page.tabBarVisibility, [false, true], '关闭后恢复 TabBar')
 

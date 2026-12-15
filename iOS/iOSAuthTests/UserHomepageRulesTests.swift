@@ -74,6 +74,11 @@ final class UserHomepageRulesTests: XCTestCase {
         ))
         XCTAssertEqual(king.hint, "已达到最高段位")
         XCTAssertEqual(king.progress, 100)
+
+        let noNextScore = UserHomepageRules.rankCard(ProfileFixtures.rankInfoModel(
+            level: 3, name: "黄金", rankScore: 1320, progress: 64
+        ))
+        XCTAssertEqual(noNextScore.hint, "")
     }
 
     func testUnrankedCardUsesPlaceholderCopy() {
