@@ -34,8 +34,10 @@ final class SaiXunDetailModelTests: XCTestCase {
         XCTAssertEqual(detail?.regionText, "中国 · Shenzhen")
         XCTAssertEqual(detail?.showTime, false)
         XCTAssertEqual(detail?.timeText, "")
+        XCTAssertEqual(detail?.visibleMatchCount, 1)
         XCTAssertEqual(detail?.scheduleTabs.map(\.key), ["ended", "upcoming"])
         XCTAssertEqual(model.activeScheduleTab.key, "upcoming")
+        XCTAssertFalse(model.showScheduleTabs)
     }
 
     func testChampionComesFromFinishedFinal() async {
@@ -89,6 +91,8 @@ final class SaiXunDetailModelTests: XCTestCase {
         let model = makeModel(session, sleep: { _ in })
         await model.loadIfNeeded()
 
+        XCTAssertTrue(model.showScheduleTabs)
+        XCTAssertEqual(model.detail?.visibleMatchCount, 2)
         XCTAssertEqual(model.activeScheduleTab.key, "upcoming")
         model.showMoreScheduleMatches()
 
@@ -98,6 +102,26 @@ final class SaiXunDetailModelTests: XCTestCase {
         XCTAssertEqual(model.activeScheduleTab.key, "ended")
         XCTAssertEqual(model.activeScheduleTab.matches.map(\.id), [1])
         XCTAssertEqual(model.scheduleRenderLimit, SaiXunRules.schedulePageSize)
+    }
+
+    func testSingleTabEventHidesTabsAndDoesNotStayOnEmptyTab() async {
+        let server = MockHTTPServer()
+        let session = makeGuestSession(server)
+        server.stub("GET", viewPath, .json(EventNewsFixtures.viewResponse(
+            eventNews: EventNewsFixtures.eventNewsJSON(tournamentName: "已结束的赛事", status: 2),
+            matches: [
+                EventNewsFixtures.matchJSON(id: 1, roundName: "Final", roundOrder: 70, status: 2, startTime: "2026-03-31 14:00:00", homeScore: 10, awayScore: 6, winnerSide: 1),
+                EventNewsFixtures.matchJSON(id: 2, roundName: "Semi Finals", roundOrder: 60, isPlaceholder: true),
+            ]
+        )))
+        let model = makeModel(session, sleep: { _ in })
+        await model.loadIfNeeded()
+
+        XCTAssertFalse(model.showScheduleTabs)
+        XCTAssertEqual(model.detail?.visibleMatchCount, 1)
+        XCTAssertEqual(model.activeScheduleTab.key, "ended")
+        model.selectScheduleTab("upcoming")
+        XCTAssertEqual(model.activeScheduleTab.key, "ended")
     }
 
     func testScheduleRendersThirtyMatchesThenLoadsMore() async {

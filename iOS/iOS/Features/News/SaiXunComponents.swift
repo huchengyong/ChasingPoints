@@ -95,7 +95,7 @@ struct SaiXunPlayerAvatar: View {
                     .scaledToFill()
             }
         }
-        .frame(width: size, height: size)
+        .frame(width: size, height: size, alignment: .top)
         .background(palette.subtle)
         .clipShape(Circle())
         .accessibilityHidden(true)

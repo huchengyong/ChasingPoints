@@ -10,6 +10,7 @@ import {
   buildEventRegionText,
   buildSaiXunDetailRounds,
   buildSaiXunHeroStats,
+  buildSaiXunListCardMeta,
   buildSaiXunListSections,
   buildSaiXunScheduleDays,
   buildSaiXunScheduleTabs,
@@ -20,10 +21,13 @@ import {
   localizeMatchPlayerName,
   localizeTournamentTitle,
   normalizeSaiXunCard,
+  resolveEffectiveSaiXunScheduleTab,
   resolvePlayerFlag,
   resolveSaiXunChampion,
+  resolveSaiXunDisplaySections,
   resolveSaiXunScheduleTabKey,
   sanitizeFlagEmoji,
+  shouldShowSaiXunScheduleTabs,
   standardizeRoundText
 } from '../utils/saixun.js'
 
@@ -534,9 +538,9 @@ test('schedule splits all rounds into ended (latest first) and upcoming (soonest
   const tabs = buildSaiXunScheduleTabs(rounds)
   assert.deepEqual(tabs.map((tab) => [tab.key, tab.label, tab.matches.map((match) => match.id)]), [
     // 已取消的场次与已结束放在一起；没有开赛时间的排在最后
-    ['ended', '已结束', [5, 2, 1, 8]],
-    // 进行中的场次还没打完，排在「即将开始」最前
-    ['upcoming', '即将开始', [3, 4, 6, 7]]
+    ['ended', '赛果', [5, 2, 1, 8]],
+    // 进行中的场次还没打完，排在「赛程」最前
+    ['upcoming', '赛程', [3, 4, 6, 7]]
   ])
   // 每场自带中文阶段名，列表不再需要轮次切换
   assert.deepEqual(tabs[1].matches.map((match) => match.roundName), ['小组半决赛', '小组半决赛', '决赛', '半决赛'])
@@ -620,7 +624,7 @@ test('normalizeSaiXunCard derives champion highlight only from a finished final'
     type: 'champion',
     label: '冠军',
     primary: 'Wu Yize',
-    secondary: '决赛 10-5 胜 Yuan Sijun'
+    secondary: '10-5 Yuan Sijun'
   })
 
   const qualifier = normalizeSaiXunCard({
@@ -793,4 +797,104 @@ test('formatEventCountdownText prioritizes RFC3339 start_time over start_date in
 
   assert.equal(formatEventCountdownText('2026-10-18', sameLocalMorning, startTime), '今天开赛')
   assert.equal(formatEventCountdownText('2026-10-18', prevLocalEvening, startTime), '明天开赛')
+})
+
+test('hasCustomCover distinguishes real cover URLs from official default covers', () => {
+  const officialDefault = normalizeSaiXunCard({ id: 1, source_type: 'official', cover_image: '' })
+  assert.equal(officialDefault.hasCover, true)
+  assert.equal(officialDefault.hasCustomCover, false)
+
+  const customCover = normalizeSaiXunCard({ id: 2, source_type: 'official', cover_image: 'https://cdn.example.com/cover.png' })
+  assert.equal(customCover.hasCover, true)
+  assert.equal(customCover.hasCustomCover, true)
+})
+
+test('buildSaiXunListCardMeta adds game type only when unfiltered and not repeated in title', () => {
+  const chinaOpen = normalizeSaiXunCard({
+    id: 1,
+    tournament_name: '中国公开赛',
+    game_type: 1,
+    status: 0,
+    start_date: '2026-04-18',
+    end_date: '2026-04-25',
+    city: '深圳',
+    match_count: 11
+  })
+  assert.equal(
+    buildSaiXunListCardMeta(chinaOpen, { showGameType: true, includeMatchCount: true }),
+    '斯诺克 · 4月18日 - 4月25日 · 深圳 · 11 场'
+  )
+  assert.equal(
+    buildSaiXunListCardMeta(chinaOpen, { showGameType: false, includeMatchCount: false }),
+    '4月18日 - 4月25日 · 深圳'
+  )
+
+  const snookerNamed = normalizeSaiXunCard({
+    id: 2,
+    tournament_name: '世界斯诺克大师赛 2024',
+    game_type: 1,
+    status: 1,
+    start_date: '2026-04-01',
+    current_round_text: 'Semi Finals',
+    latest_result_text: 'Judd Trump 3 - 2 Mark Selby',
+    match_count: 7
+  })
+  assert.equal(
+    buildSaiXunListCardMeta(snookerNamed, { showGameType: true, includeMatchCount: true }),
+    '4月1日'
+  )
+})
+
+test('resolveSaiXunDisplaySections suppresses redundant status headers, repeated captions and canceled badges', () => {
+  const sections = buildSaiXunListSections([
+    { id: 1, status: 1, start_date: '2026-10-12' },
+    { id: 2, status: 0, start_date: '2026-10-18' },
+    { id: 3, status: 2, start_date: '2026-09-28' },
+    { id: 4, status: 2, start_date: '2026-08-31' },
+    { id: 5, status: 3, start_date: '2026-08-01' }
+  ])
+
+  const allDisplay = resolveSaiXunDisplaySections(sections, -1)
+  assert.deepEqual(
+    allDisplay.map((s) => [s.groupKey, s.showHeader, s.displayCaption, s.showCanceledCardBadge]),
+    [
+      ['live', true, '', true],
+      ['upcoming', true, '', true],
+      ['ended-2026-9', true, '已结束', true],
+      ['ended-2026-8', true, '', true],
+      ['canceled', true, '', false]
+    ]
+  )
+
+  const liveOnly = resolveSaiXunDisplaySections(buildSaiXunListSections([{ id: 1, status: 1 }]), 1)
+  assert.equal(liveOnly[0].showHeader, false)
+
+  const endedOnly = resolveSaiXunDisplaySections(
+    buildSaiXunListSections([
+      { id: 3, status: 2, start_date: '2026-09-28' },
+      { id: 4, status: 2, start_date: '2026-08-31' }
+    ]),
+    2
+  )
+  assert.deepEqual(endedOnly.map((s) => [s.showHeader, s.displayCaption]), [
+    [true, ''],
+    [true, '']
+  ])
+})
+
+test('shouldShowSaiXunScheduleTabs and resolveEffectiveSaiXunScheduleTab avoid single-tab bars and empty selection', () => {
+  const now = '2026-11-12T12:00:00+08:00'
+  const mixed = buildSaiXunScheduleTabs(buildSaiXunDetailRounds([
+    { id: 1, round_name: 'Final', status: 2, home_score: 10, away_score: 8, winner_side: 1, start_time: '2026-11-10T05:00:00+08:00' },
+    { id: 2, round_name: 'Final', status: 0, start_time: '2026-11-13T05:00:00+08:00' }
+  ], now))
+  assert.equal(shouldShowSaiXunScheduleTabs(mixed), true)
+  assert.equal(resolveEffectiveSaiXunScheduleTab(mixed, '').key, 'upcoming')
+  assert.equal(resolveEffectiveSaiXunScheduleTab(mixed, 'ended').key, 'ended')
+
+  const finishedOnly = buildSaiXunScheduleTabs(buildSaiXunDetailRounds([
+    { id: 1, round_name: 'Final', status: 2, home_score: 10, away_score: 8, winner_side: 1, start_time: '2026-11-10T05:00:00+08:00' }
+  ], now))
+  assert.equal(shouldShowSaiXunScheduleTabs(finishedOnly), false)
+  assert.equal(resolveEffectiveSaiXunScheduleTab(finishedOnly, 'upcoming').key, 'ended')
 })

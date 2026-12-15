@@ -9,6 +9,7 @@ struct SaiXunDetail: Equatable {
     let showTime: Bool
     let regionText: String
     let rounds: [SaiXunRound]
+    let visibleMatchCount: Int
     let scheduleTabs: [SaiXunScheduleTab]
     let champion: SaiXunChampion?
 }
@@ -61,6 +62,7 @@ enum SaiXunDetailRules {
 
         let card = SaiXunRules.normalizeSaiXunCard(merged, now: now, calendar: calendar)
         let rounds = SaiXunRules.buildSaiXunDetailRounds(view.matches, now: now, calendar: calendar)
+        let visibleMatchCount = rounds.reduce(0) { $0 + $1.matches.count }
         return SaiXunDetail(
             card: card,
             dateText: SaiXunRules.formatEventDateRange(merged.startDate, merged.endDate, calendar: calendar),
@@ -74,6 +76,7 @@ enum SaiXunDetailRules {
                 || !SaiXunText.trimmed(merged.endTime).isEmpty,
             regionText: SaiXunRules.buildEventRegionText(merged),
             rounds: rounds,
+            visibleMatchCount: visibleMatchCount,
             scheduleTabs: SaiXunRules.buildSaiXunScheduleTabs(rounds),
             champion: SaiXunRules.resolveSaiXunChampion(rounds)
         )
@@ -144,11 +147,13 @@ final class SaiXunDetailModel: ObservableObject {
         detail?.card.statusTone == .live
     }
 
-    /// 定时重渲染后保留用户手动选择的栏目；比赛状态随时间变化，场次会在两栏之间移动。
+    var showScheduleTabs: Bool {
+        SaiXunRules.shouldShowScheduleTabs(detail?.scheduleTabs ?? [])
+    }
+
+    /// 定时重渲染后保留用户手动选择的栏目；单栏赛事隐藏切换条并直接展示非空栏。
     var activeScheduleTab: SaiXunScheduleTab {
-        let tabs = detail?.scheduleTabs ?? []
-        let key = SaiXunRules.resolveSaiXunScheduleTabKey(tabs, selectedKey: selectedScheduleTabKey)
-        return tabs.first { $0.key == key } ?? SaiXunScheduleTab(key: key, label: "", matches: [])
+        SaiXunRules.resolveEffectiveScheduleTab(detail?.scheduleTabs ?? [], selectedKey: selectedScheduleTabKey)
     }
 
     var visibleDays: [SaiXunScheduleDay] {

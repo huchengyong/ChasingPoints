@@ -79,6 +79,7 @@ struct SaiXunCard: Equatable, Identifiable {
     let matchCount: Int
     let matchCountText: String
     let sourceText: String
+    let hasCustomCover: Bool
     let hasCover: Bool
     let coverImage: SaiXunImageSource
 
@@ -91,6 +92,17 @@ struct SaiXunListSection: Equatable {
     let title: String
     let caption: String
     let items: [EventNewsInfo]
+}
+
+struct SaiXunDisplaySection: Equatable {
+    let key: String
+    let groupKey: String
+    let title: String
+    let caption: String
+    let items: [EventNewsInfo]
+    let showHeader: Bool
+    let displayCaption: String
+    let showCanceledCardBadge: Bool
 }
 
 struct SaiXunHeroStats: Equatable {
@@ -208,7 +220,8 @@ enum SaiXunRules {
         let regionText = buildEventRegionText(item)
 
         let coverURL = resolveEventCover(item)
-        let hasCover = !SaiXunText.trimmed(item.coverImage).isEmpty || item.sourceType == "official"
+        let hasCustomCover = !SaiXunText.trimmed(item.coverImage).isEmpty
+        let hasCover = hasCustomCover || item.sourceType == "official"
         let coverImage = SaiXunImageSource.remote(coverURL ?? defaultEventCover)
 
         let statusText = eventNewsStatusText(status, fallback: defaultStatusFallback)
@@ -249,9 +262,29 @@ enum SaiXunRules {
             matchCount: matchCount,
             matchCountText: matchCount > 0 ? "\(matchCount) 场比赛" : "比赛待更新",
             sourceText: SaiXunText.trimmed(item.sourceName),
+            hasCustomCover: hasCustomCover,
             hasCover: hasCover,
             coverImage: coverImage
         )
+    }
+
+    static func listCardMetaText(
+        _ card: SaiXunCard,
+        showGameType: Bool = false,
+        includeMatchCount: Bool = false
+    ) -> String {
+        var parts: [String] = []
+        let gameTypeText = SaiXunText.trimmed(card.gameTypeText)
+        if showGameType, !gameTypeText.isEmpty, !card.title.contains(gameTypeText) {
+            parts.append(gameTypeText)
+        }
+        if !card.metaText.isEmpty {
+            parts.append(card.metaText)
+        }
+        if includeMatchCount, card.highlight == nil, card.matchCount > 0 {
+            parts.append("\(String(card.matchCount)) 场")
+        }
+        return parts.filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     /// 列表按后端顺序（进行中 → 即将开始 → 已结束按时间倒序）切分分组，只合并相邻同组项。
@@ -283,6 +316,39 @@ enum SaiXunRules {
             )
         }
         return sections
+    }
+
+    static func resolveDisplaySections(
+        _ sections: [SaiXunListSection],
+        statusFilter: Int
+    ) -> [SaiXunDisplaySection] {
+        var shownEndedMonthCaption = false
+        return sections.map { section in
+            let groupKey = section.groupKey
+            let hideHeader = (statusFilter == 1 && groupKey == "live")
+                || (statusFilter == 0 && groupKey == "upcoming")
+                || (statusFilter == 2 && groupKey == "ended")
+
+            var displayCaption = section.caption
+            if groupKey.hasPrefix("ended-") {
+                if statusFilter == -1 && !shownEndedMonthCaption {
+                    shownEndedMonthCaption = true
+                } else {
+                    displayCaption = ""
+                }
+            }
+
+            return SaiXunDisplaySection(
+                key: section.key,
+                groupKey: section.groupKey,
+                title: section.title,
+                caption: section.caption,
+                items: section.items,
+                showHeader: !hideHeader,
+                displayCaption: displayCaption,
+                showCanceledCardBadge: groupKey != "canceled"
+            )
+        }
     }
 
     static func buildSaiXunHeroStats(_ list: [EventNewsInfo]) -> SaiXunHeroStats {
@@ -325,25 +391,25 @@ enum SaiXunRules {
         return rounds.sorted { compareRounds($0, $1) }
     }
 
-    /// 赛程按状态分两栏，每场自带轮次名：进行中的场次还没打完，与未开始的一起放在「即将开始」并按时间正序；
-    /// 「已结束」按时间倒序，最近结束的在前。
+    /// 赛程按状态分两栏，每场自带轮次名：进行中的场次还没打完，与未开始的一起放在「赛程」并按时间正序；
+    /// 「赛果」按时间倒序，最近结束的在前。
     static func buildSaiXunScheduleTabs(_ rounds: [SaiXunRound]) -> [SaiXunScheduleTab] {
         let matches = rounds.flatMap(\.matches)
         return [
             SaiXunScheduleTab(
                 key: "ended",
-                label: "已结束",
+                label: "赛果",
                 matches: matches.filter { isEndedMatch($0) }.sorted { compareEndedMatches($0, $1) }
             ),
             SaiXunScheduleTab(
                 key: "upcoming",
-                label: "即将开始",
+                label: "赛程",
                 matches: matches.filter { !isEndedMatch($0) }.sorted { compareMatches($0, $1) }
             ),
         ]
     }
 
-    /// 尊重用户手动选择；没选过时有待进行的场次就看「即将开始」，否则看「已结束」。
+    /// 尊重用户手动选择；没选过时有待进行的场次就看「赛程」，否则看「赛果」。
     static func resolveSaiXunScheduleTabKey(
         _ tabs: [SaiXunScheduleTab],
         selectedKey: String = ""
@@ -351,6 +417,23 @@ enum SaiXunRules {
         if tabs.contains(where: { $0.key == selectedKey }) { return selectedKey }
         let upcomingTab = tabs.first { $0.key == "upcoming" }
         return upcomingTab?.matches.isEmpty == false ? "upcoming" : "ended"
+    }
+
+    static func shouldShowScheduleTabs(_ tabs: [SaiXunScheduleTab]) -> Bool {
+        tabs.filter { !$0.matches.isEmpty }.count >= 2
+    }
+
+    static func resolveEffectiveScheduleTab(
+        _ tabs: [SaiXunScheduleTab],
+        selectedKey: String = ""
+    ) -> SaiXunScheduleTab {
+        if shouldShowScheduleTabs(tabs) {
+            let key = resolveSaiXunScheduleTabKey(tabs, selectedKey: selectedKey)
+            return tabs.first { $0.key == key } ?? SaiXunScheduleTab(key: key, label: "", matches: [])
+        }
+        return tabs.first { !$0.matches.isEmpty }
+            ?? tabs.first
+            ?? SaiXunScheduleTab(key: "ended", label: "赛果", matches: [])
     }
 
     /// 大型赛事一栏可达数百场，按 limit 分批渲染，避免一次渲染过大。
@@ -566,7 +649,7 @@ enum SaiXunRules {
                 type: .champion,
                 label: "冠军",
                 primary: winner,
-                secondary: "决赛 \(max(homeScore, awayScore))-\(min(homeScore, awayScore)) 胜 \(loser)"
+                secondary: "\(max(homeScore, awayScore))-\(min(homeScore, awayScore)) \(loser)"
             )
         }
 
