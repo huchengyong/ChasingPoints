@@ -263,7 +263,7 @@ test('home page hides the common tools section after moving tools to user servic
 })
 
 test('home header only carries the title and greeting, messages live in their own tab', () => {
-  assert.match(homeIndexVueSource, /<text class="title">追分<\/text>\s*<text class="subtitle">\{\{ greetingText \}\}<\/text>/)
+  assert.match(homeIndexVueSource, /<text class="title">追分<\/text>\s*<text v-if="isLoggedIn" class="subtitle">\{\{ greetingText \}\}<\/text>/)
   assert.doesNotMatch(homeIndexVueSource, /header-right|header-badge|subtitle--link|goNotification|unreadText|notificationStore/)
   assert.doesNotMatch(homeIndexScssSource, /header-right|header-badge|subtitle--link/)
   assert.doesNotMatch(homeIndexVueSource, /navHeaderStyle/)
@@ -329,7 +329,7 @@ test('home page exposes nearby venues preview and configurable add venue CTA', (
   assert.match(homeIndexVueSource, /publicReadStore\.loadNearbyVenues/)
   assert.match(homeIndexVueSource, /userOverviewStore\.fetch/)
   assert.match(homeIndexVueSource, /nearby-venue-section/)
-  assert.match(homeIndexVueSource, /查看球房/)
+  assert.match(homeIndexVueSource, /全部球房/)
   assert.match(homeIndexVueSource, /\/subPages\/venue\/index/)
   assert.match(homeIndexVueSource, /homeVenueEmptyAction\.text/)
   assert.match(homeIndexVueSource, /homeVenueEmptyAction\.url/)
@@ -390,7 +390,7 @@ test('home shows a live-match preview after the play and challenge cards, with a
   // 入口在 section-header 里，不受空态或失败影响
   assert.match(homeIndexVueSource, /<text class="section-title">正在进行<\/text>[\s\S]*?goTo\('\/pages\/match\/index'\)[\s\S]*?<text>观赛大厅<\/text>[\s\S]*?v-if="liveMatchError"/)
   // 空态只占一行，不再是整张卡片
-  assert.match(homeIndexVueSource, /class="section-empty section-empty--inline">\s*<text class="empty-inline-text">暂无正在进行的对局/)
+  assert.match(homeIndexVueSource, /class="section-empty section-empty--inline">\s*<text class="empty-inline-text">暂无公开对局/)
   assert.match(homeIndexVueSource, /publicReadStore\.loadLiveMatchPreview\(\{ force \}\)/)
   assert.match(homeIndexVueSource, /buildHomeLiveMatches\(liveMatchList\.value, \{\s*userId: userId\.value,\s*currentMatchId: ongoingCard\.value\?\.id/)
 })
@@ -414,10 +414,16 @@ test('home nearby venues load passively without repeated permission toasts', () 
   assert.match(homeIndexVueSource, /shouldReloadHomeNearbyVenues\(\{ force, lastAttemptAt: nearbyVenueAttemptAt\.value \}\)/)
 })
 
-test('home empty states include muted icons for tournament, ranking and nearby venue', () => {
-  assert.match(homeIndexVueSource, /<uni-icons type="calendar"/)
-  assert.match(homeIndexVueSource, /<uni-icons type="medal"/)
+test('home empty states use compact inline copy for tournament and ranking, keeping muted icon for nearby venue', () => {
+  assert.match(homeIndexVueSource, /class="section-empty section-empty--inline">\s*<text class="empty-inline-text">暂时没有赛讯<\/text>/)
+  assert.match(homeIndexVueSource, /class="section-empty section-empty--inline">\s*<text class="empty-inline-text">暂无排名，打一场排位赛即可上榜<\/text>/)
   assert.match(homeIndexVueSource, /<uni-icons type="map-pin-ellipse"/)
+})
+
+test('home page avoids redundant layout copy, placeholder fallbacks, duplicate error banners and duplicate modal close', () => {
+  assert.doesNotMatch(homeIndexVueSource, /出现在这里|地址待补充|冲榜中|class="qr-done"|>来一局</)
+  assert.match(homeIndexVueSource, /暂无公开对局/)
+  assert.match(homeIndexVueSource, /!leaderboardError && !eventNewsError/)
 })
 
 test('home nearby venues defer locating until the section enters the viewport', () => {

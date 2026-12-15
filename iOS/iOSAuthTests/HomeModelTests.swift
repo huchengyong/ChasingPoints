@@ -100,7 +100,7 @@ final class HomeModelTests: XCTestCase {
 
         await home.model.onAppear()
 
-        // 排行榜与赛事都失败，但直播预览有内容：模型仍报 pageFailure，由页面改显示顶部错误条。
+        // 排行榜与赛事都失败，但直播预览有内容：模型仍报 pageFailure，由各区块显示错误。
         XCTAssertNotNil(home.model.pageFailure)
         XCTAssertTrue(home.model.hasPublicContent)
     }

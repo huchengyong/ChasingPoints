@@ -6,7 +6,7 @@
       <view class="header-content">
         <view class="header-copy">
           <text class="title">追分</text>
-          <text class="subtitle">{{ greetingText }}</text>
+          <text v-if="isLoggedIn" class="subtitle">{{ greetingText }}</text>
         </view>
       </view>
     </view>
@@ -66,7 +66,6 @@
           </view>
 
           <view v-else-if="isLoggedIn" class="play-card">
-            <text class="play-title">来一局</text>
             <view class="play-actions">
               <button class="play-btn" @tap="handleStartMatch">发起对局</button>
               <button class="play-btn play-btn--ghost" @tap="goTo('/subPages/match/challengeCompose')">约球</button>
@@ -95,11 +94,12 @@
           </view>
 
           <!-- 约球状态读不到时不能当作「没有约球」，给出重试入口 -->
-          <view v-if="isLoggedIn && !activityStore.challengeAvailable" class="challenge-unavailable" @tap="retryChallengeActivity">
-            <text class="challenge-unavailable__text">约球状态读取失败，点击重试</text>
+          <view v-if="isLoggedIn && !activityStore.challengeAvailable" class="challenge-unavailable">
+            <text class="challenge-unavailable__text">约球状态读取失败</text>
+            <text class="challenge-unavailable__action" @tap="retryChallengeActivity">重试</text>
           </view>
 
-          <view v-if="homeRefreshError || homePageError" class="home-refresh-error">
+          <view v-if="(homeRefreshError || homePageError) && !leaderboardError && !eventNewsError" class="home-refresh-error">
             <text>{{ (homeRefreshError || homePageError).description }}</text>
             <text class="home-refresh-error__action" @tap="retryHomeData">重试</text>
           </view>
@@ -138,7 +138,7 @@
             <view v-else-if="homeLoading" class="skeleton-card skeleton-card--live"></view>
             <!-- 空态压成一行，把首屏让给赛事与排行榜；观赛大厅入口在区块标题右侧 -->
             <view v-else class="section-empty section-empty--inline">
-              <text class="empty-inline-text">暂无正在进行的对局，公开对局开打后会出现在这里</text>
+              <text class="empty-inline-text">暂无公开对局</text>
             </view>
           </view>
 
@@ -177,14 +177,8 @@
               </view>
             </view>
             <view v-else-if="homeLoading" class="skeleton-card skeleton-card--event"></view>
-            <view v-else class="section-empty section-empty--icon">
-              <view class="empty-icon">
-                <uni-icons type="calendar" size="20" :color="mutedIconColor"></uni-icons>
-              </view>
-              <view class="empty-copy">
-                <text class="empty-title">暂时没有赛讯</text>
-                <text class="empty-desc">新的职业赛事公布后会出现在这里。</text>
-              </view>
+            <view v-else class="section-empty section-empty--inline">
+              <text class="empty-inline-text">暂时没有赛讯</text>
             </view>
           </view>
 
@@ -212,7 +206,7 @@
                 <memberAvatar class="ranking-avatar" :avatar="item.avatar" :user-id="item.user_id" :vip-level="item.vip_level" :rank-level="item.rank_level" :size="68" reserve-frame />
                 <view class="ranking-copy">
                   <text class="ranking-name">{{ item.nickname || '球手' }}</text>
-                  <text class="ranking-meta">{{ item.rank_name || '冲榜中' }}</text>
+                  <text v-if="item.rank_name" class="ranking-meta">{{ item.rank_name }}</text>
                 </view>
                 <text class="ranking-score">{{ item.rank_score || 0 }}<text class="ranking-score-unit">分</text></text>
               </view>
@@ -223,14 +217,8 @@
               </view>
             </view>
             <view v-else-if="homeLoading" class="skeleton-card skeleton-card--ranking"></view>
-            <view v-else class="section-empty section-empty--icon">
-              <view class="empty-icon">
-                <uni-icons type="medal" size="20" :color="mutedIconColor"></uni-icons>
-              </view>
-              <view class="empty-copy">
-                <text class="empty-title">排行榜还在准备中</text>
-                <text class="empty-desc">打一场排位赛，你的成绩也会出现在这里。</text>
-              </view>
+            <view v-else class="section-empty section-empty--inline">
+              <text class="empty-inline-text">暂无排名，打一场排位赛即可上榜</text>
             </view>
           </view>
 
@@ -239,7 +227,7 @@
             <view class="section-header">
               <text class="section-title">附近球房</text>
               <view class="section-more" @tap="goTo('/subPages/venue/index')">
-                <text>查看球房</text>
+                <text>全部球房</text>
                 <uni-icons type="right" size="14" :color="mutedIconColor"></uni-icons>
               </view>
             </view>
@@ -261,7 +249,7 @@
               >
                 <view class="venue-main">
                   <text class="venue-name">{{ item.name || '球房' }}</text>
-                  <text class="venue-address">{{ item.address || item.city || '地址待补充' }}</text>
+                  <text v-if="item.address || item.city" class="venue-address">{{ item.address || item.city }}</text>
                   <view class="venue-tags">
                     <text v-if="item.table_count" class="venue-tag">{{ item.table_count }}台</text>
                     <text v-if="item.price_range" class="venue-tag">{{ item.price_range }}</text>
@@ -325,9 +313,8 @@
             <text class="qr-code-label">{{ matchQrInviteCode ? '匹配码' : '二维码内容' }}</text>
             <text class="qr-code-value" selectable>{{ matchQrCopyText }}</text>
           </view>
-          <button class="qr-copy-btn" @tap="copyMyMatchCode">复制匹配码</button>
+          <button class="qr-copy-btn" @tap="copyMyMatchCode">复制</button>
         </view>
-        <button class="qr-done" @tap="closeMatchQrModal">关闭</button>
       </view>
     </view>
   </view>
@@ -464,7 +451,7 @@ const homeVenueEmptyAction = computed(() => resolveHomeVenueEmptyAction(favorite
 const mutedIconColor = computed(() => (isDarkMode.value ? '#9F926E' : '#9A8C67'))
 
 const greetingText = computed(() => (
-  isLoggedIn.value ? `${resolveHomeGreeting(greetingHour.value)}，${userName.value}` : '记录每一局真实比分'
+  isLoggedIn.value ? `${resolveHomeGreeting(greetingHour.value)}，${userName.value}` : ''
 ))
 
 // 活动状态首次返回前不确定是否有进行中的对局，先占位，避免「来一局」闪成「继续对局」
