@@ -14,7 +14,7 @@
       </view>
       <view class="filter-row">
         <view class="filter-trigger" @tap="openYearSheet">
-          <text class="filter-trigger-text">{{ filter.year }}年</text>
+          <text class="filter-trigger-text" :class="{ 'filter-trigger-text--active': isCustomYear }">{{ filter.year }}年</text>
           <uni-icons type="bottom" size="12" :color="mutedIconColor"></uni-icons>
         </view>
         <view class="filter-trigger" @tap="openGameTypeSheet">
@@ -47,10 +47,15 @@
           <text class="refresh-error-action" @tap="retryEventNews">重试</text>
         </view>
 
-        <view v-for="section in sections" :key="section.key" class="feed-section">
-          <view class="feed-section-head">
+        <view
+          v-for="section in sections"
+          :key="section.key"
+          class="feed-section"
+          :class="{ 'feed-section--no-head': !section.showHeader }"
+        >
+          <view v-if="section.showHeader" class="feed-section-head">
             <text class="feed-section-title">{{ section.title }}</text>
-            <text v-if="section.caption" class="feed-section-caption">{{ section.caption }}</text>
+            <text v-if="section.displayCaption" class="feed-section-caption">{{ section.displayCaption }}</text>
           </view>
 
           <view v-for="item in section.items" :key="item.id" class="feed-item">
@@ -64,12 +69,12 @@
                 </view>
                 <view class="feature-copy">
                   <text class="feature-title">{{ item.title }}</text>
-                  <text class="feature-meta">{{ item.metaText }}</text>
+                  <text class="feature-meta">{{ buildSaiXunListCardMeta(item, { showGameType: filter.gameType === 0, includeMatchCount: true }) }}</text>
                 </view>
               </view>
-              <view class="feature-strip">
-                <text v-if="item.highlight && item.highlight.label" class="feature-strip-label">{{ item.highlight.label }}</text>
-                <text class="feature-strip-text">{{ item.highlight ? item.highlight.primary : item.matchCountText }}</text>
+              <view v-if="item.highlight" class="feature-strip">
+                <text v-if="item.highlight.label" class="feature-strip-label">{{ item.highlight.label }}</text>
+                <text class="feature-strip-text">{{ item.highlight.primary }}</text>
                 <uni-icons type="right" size="14" :color="mutedIconColor"></uni-icons>
               </view>
             </view>
@@ -78,9 +83,9 @@
               <view class="event-main">
                 <view class="event-copy">
                   <text class="event-title">{{ item.title }}</text>
-                  <text class="event-meta">{{ item.metaText }}</text>
+                  <text class="event-meta">{{ buildSaiXunListCardMeta(item, { showGameType: filter.gameType === 0, includeMatchCount: false }) }}</text>
                 </view>
-                <view v-if="item.statusTone === 'canceled'" class="status-badge status-badge--canceled">
+                <view v-if="item.statusTone === 'canceled' && section.showCanceledCardBadge" class="status-badge status-badge--canceled">
                   <text>{{ item.statusLabel }}</text>
                 </view>
                 <uni-icons v-else type="right" size="14" :color="mutedIconColor"></uni-icons>
@@ -97,10 +102,10 @@
           </view>
         </view>
 
-        <view v-if="hasMore" class="load-more">
-          <text>{{ loadingMore ? '正在加载...' : '上拉加载更多' }}</text>
+        <view v-if="hasMore && loadingMore" class="load-more">
+          <text>正在加载...</text>
         </view>
-        <view v-else class="load-more">
+        <view v-else-if="!hasMore && list.length > pageSize" class="load-more">
           <view class="load-more-line"></view>
           <text>已展示全部赛事</text>
           <view class="load-more-line"></view>
@@ -113,7 +118,7 @@
         </view>
         <text class="state-title">{{ eventNewsPageError.title }}</text>
         <text class="state-text">{{ eventNewsPageError.description }}</text>
-        <button class="state-btn" @tap="handleEventNewsErrorAction">{{ eventNewsPageError.actionText }}</button>
+        <button v-if="eventNewsPageError.retryable" class="state-btn" @tap="retryEventNews">{{ eventNewsPageError.actionText }}</button>
       </view>
 
       <view v-else-if="eventNewsState.status === ASYNC_PAGE_STATUS.EMPTY" class="state-block">
@@ -135,7 +140,12 @@ import { onShow } from '@dcloudio/uni-app'
 import { usePublicReadStore } from '@/store/publicRead.js'
 import { usePageTheme } from '@/utils/page-theme.js'
 import { useMainTabBar } from '@/utils/use-main-tab-bar.js'
-import { buildSaiXunListSections, normalizeSaiXunCard } from '@/utils/saixun.js'
+import {
+  buildSaiXunListCardMeta,
+  buildSaiXunListSections,
+  normalizeSaiXunCard,
+  resolveSaiXunDisplaySections
+} from '@/utils/saixun.js'
 import {
   buildCurrentYearFilter,
   buildEventNewsListParams,
@@ -186,8 +196,10 @@ const total = ref(0)
 const hasMore = ref(false)
 const hasLoadedOnce = ref(false)
 const eventNewsState = ref(createAsyncPageState({ data: [] }))
+const defaultYearFilter = buildCurrentYearFilter(Date.now())
+const defaultYear = defaultYearFilter.year
 const filter = ref({
-  ...buildCurrentYearFilter(Date.now()),
+  ...defaultYearFilter,
   gameType: 0,
   status: -1
 })
@@ -197,8 +209,13 @@ const brandStrongColor = computed(() => (isDarkMode.value ? '#F0C542' : '#C69200
 const selectedGameType = computed(() => (
   GAME_TYPE_OPTIONS.find((item) => item.value === filter.value.gameType) || GAME_TYPE_OPTIONS[0]
 ))
-const sections = computed(() => buildSaiXunListSections(list.value))
-const hasNarrowFilter = computed(() => filter.value.status !== -1 || filter.value.gameType !== 0)
+const isCustomYear = computed(() => filter.value.year !== defaultYear)
+const sections = computed(() => (
+  resolveSaiXunDisplaySections(buildSaiXunListSections(list.value), filter.value.status)
+))
+const hasNarrowFilter = computed(() => (
+  filter.value.status !== -1 || filter.value.gameType !== 0 || isCustomYear.value
+))
 const emptyCopy = computed(() => EMPTY_COPY[filter.value.status] || EMPTY_COPY[-1])
 const eventNewsPageError = computed(() => (
   eventNewsState.value.status === ASYNC_PAGE_STATUS.ERROR
@@ -288,14 +305,6 @@ const resetEventNewsList = () => {
 
 const retryEventNews = () => refreshData({ force: true })
 
-const handleEventNewsErrorAction = () => {
-  if (eventNewsState.value.error?.category === 'permission' || eventNewsState.value.error?.category === 'not-found') {
-    uni.navigateBack({ delta: 1 })
-    return
-  }
-  retryEventNews()
-}
-
 const openDetail = (id) => {
   if (!id) return
   uni.navigateTo({ url: `/subPages/tournament/detail?id=${id}` })
@@ -307,7 +316,12 @@ const selectStatus = (status) => {
 }
 
 const resetNarrowFilter = () => {
-  applyFilter({ status: -1, gameType: 0 })
+  applyFilter({
+    year: defaultYear,
+    ...buildYearDateRange(defaultYear),
+    status: -1,
+    gameType: 0
+  })
 }
 
 const openYearSheet = () => {

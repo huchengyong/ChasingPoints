@@ -403,7 +403,7 @@ const buildSaiXunCardHighlight = (status, roundText, latestResultText) => {
       type: 'champion',
       label: '冠军',
       primary: homeWon ? summary.home : summary.away,
-      secondary: `决赛 ${Math.max(summary.homeScore, summary.awayScore)}-${Math.min(summary.homeScore, summary.awayScore)} 胜 ${homeWon ? summary.away : summary.home}`
+      secondary: `${Math.max(summary.homeScore, summary.awayScore)}-${Math.min(summary.homeScore, summary.awayScore)} ${homeWon ? summary.away : summary.home}`
     }
   }
 
@@ -430,6 +430,7 @@ export const normalizeSaiXunCard = (item = {}, now = Date.now()) => {
   const dateText = formatEventDateRange(item.start_date, item.end_date)
   const regionText = buildEventRegionText(item)
   const coverImage = resolveEventCoverImage(item)
+  const hasCustomCover = Boolean(typeof item.cover_image === 'string' && item.cover_image.trim())
 
   return {
     ...item,
@@ -454,9 +455,28 @@ export const normalizeSaiXunCard = (item = {}, now = Date.now()) => {
     matchCount,
     matchCountText: matchCount > 0 ? `${matchCount} 场比赛` : '比赛待更新',
     sourceText: typeof item.source_name === 'string' ? item.source_name.trim() : '',
+    hasCustomCover,
     hasCover: Boolean(coverImage),
     coverImage: coverImage || DEFAULT_EVENT_COVER
   }
+}
+
+export const buildSaiXunListCardMeta = (card = {}, { showGameType = false, includeMatchCount = false } = {}) => {
+  const parts = []
+  const gameTypeText = String(card.gameTypeText || '').trim()
+  const title = String(card.title || '')
+
+  if (showGameType && gameTypeText && !title.includes(gameTypeText)) {
+    parts.push(gameTypeText)
+  }
+  if (card.metaText) {
+    parts.push(card.metaText)
+  }
+  const matchCount = Number(card.matchCount || 0)
+  if (includeMatchCount && !card.highlight && matchCount > 0) {
+    parts.push(`${matchCount} 场`)
+  }
+  return parts.filter(Boolean).join(' · ')
 }
 
 const resolveEventCoverImage = (item = {}) => {
@@ -495,6 +515,32 @@ export const buildSaiXunListSections = (list = []) => {
     })
   })
   return sections
+}
+
+export const resolveSaiXunDisplaySections = (sections = [], statusFilter = -1) => {
+  let shownEndedMonthCaption = false
+  return sections.map((section) => {
+    const groupKey = String(section.groupKey || '')
+    const hideHeader = (
+      (statusFilter === 1 && groupKey === 'live')
+      || (statusFilter === 0 && groupKey === 'upcoming')
+      || (statusFilter === 2 && groupKey === 'ended')
+    )
+    let displayCaption = section.caption || ''
+    if (groupKey.startsWith('ended-')) {
+      if (statusFilter === -1 && !shownEndedMonthCaption) {
+        shownEndedMonthCaption = true
+      } else {
+        displayCaption = ''
+      }
+    }
+    return {
+      ...section,
+      showHeader: !hideHeader,
+      displayCaption,
+      showCanceledCardBadge: groupKey !== 'canceled'
+    }
+  })
 }
 
 export const buildSaiXunHeroStats = (list = []) => ({
@@ -725,21 +771,35 @@ export const SAIXUN_SCHEDULE_PAGE_SIZE = 30
 // 已取消的场次不会再打，与已结束放在一起
 const isEndedSaiXunMatch = (match) => match.status === 2 || match.status === 3
 
-// 赛程按状态分两栏，每场自带轮次名：进行中的场次还没打完，与未开始的一起放在「即将开始」并按时间正序；
-// 「已结束」按时间倒序，最近结束的在前
+// 赛程按状态分两栏，每场自带轮次名：进行中的场次还没打完，与未开始的一起放在「赛程」并按时间正序；
+// 「赛果」按时间倒序，最近结束的在前
 export const buildSaiXunScheduleTabs = (rounds = []) => {
   const matches = rounds.flatMap((round) => round.matches)
   return [
-    { key: 'ended', label: '已结束', matches: matches.filter(isEndedSaiXunMatch).sort(compareEndedSaiXunMatches) },
-    { key: 'upcoming', label: '即将开始', matches: matches.filter((match) => !isEndedSaiXunMatch(match)).sort(compareSaiXunMatches) }
+    { key: 'ended', label: '赛果', matches: matches.filter(isEndedSaiXunMatch).sort(compareEndedSaiXunMatches) },
+    { key: 'upcoming', label: '赛程', matches: matches.filter((match) => !isEndedSaiXunMatch(match)).sort(compareSaiXunMatches) }
   ]
 }
 
-// 尊重用户手动选择；没选过时有待进行的场次就看「即将开始」，否则看「已结束」
+// 尊重用户手动选择；没选过时有待进行的场次就看「赛程」，否则看「赛果」
 export const resolveSaiXunScheduleTabKey = (tabs = [], selectedKey = '') => {
   if (tabs.some((tab) => tab.key === selectedKey)) return selectedKey
   const upcomingTab = tabs.find((tab) => tab.key === 'upcoming')
   return upcomingTab?.matches.length ? 'upcoming' : 'ended'
+}
+
+export const shouldShowSaiXunScheduleTabs = (tabs = []) => (
+  tabs.filter((tab) => Array.isArray(tab.matches) && tab.matches.length > 0).length >= 2
+)
+
+export const resolveEffectiveSaiXunScheduleTab = (tabs = [], selectedKey = '') => {
+  if (shouldShowSaiXunScheduleTabs(tabs)) {
+    const key = resolveSaiXunScheduleTabKey(tabs, selectedKey)
+    return tabs.find((tab) => tab.key === key) || { key, label: '', matches: [] }
+  }
+  return tabs.find((tab) => Array.isArray(tab.matches) && tab.matches.length > 0)
+    || tabs[0]
+    || { key: 'ended', label: '赛果', matches: [] }
 }
 
 // 大型赛事一栏可达数百场，按 limit 分批渲染，避免小程序一次 setData 过大

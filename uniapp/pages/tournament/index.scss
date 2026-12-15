@@ -5,8 +5,8 @@
   display: flex;
   flex-direction: column;
   height: 100vh;
-  background: var(--sx-page);
-  color: var(--sx-text);
+  background: #F7F4EC;
+  color: var(--ui-text-primary);
   box-sizing: border-box;
   // 小程序的自定义 TabBar 覆盖在页面底部，滚动区域止于它上方
   padding-bottom: var(--ui-tab-bar-space, 0px);
@@ -14,6 +14,7 @@
 
   &.dark-mode {
     @include saixun-dark-theme-vars;
+    background: #141109;
   }
 }
 
@@ -35,21 +36,21 @@
   align-items: center;
   justify-content: center;
   border-radius: 999rpx;
-  background: var(--sx-card);
-  border: 1rpx solid var(--sx-border);
+  background: var(--ui-surface-card);
+  border: 1rpx solid var(--ui-border-default);
   box-sizing: border-box;
 }
 
 .status-tab-text {
   font-size: 26rpx;
   font-weight: 500;
-  color: var(--sx-text-secondary);
+  color: var(--ui-text-secondary);
   white-space: nowrap;
 }
 
 .status-tab--active {
-  background: var(--sx-brand);
-  border-color: var(--sx-brand);
+  background: var(--ui-brand-primary);
+  border-color: var(--ui-brand-primary);
 
   .status-tab-text {
     font-weight: 600;
@@ -60,32 +61,37 @@
 .filter-row {
   display: flex;
   align-items: center;
-  gap: 32rpx;
-  margin-top: 20rpx;
-  min-height: 44rpx;
+  gap: 20rpx;
+  margin-top: 12rpx;
+  min-height: 64rpx;
 }
 
 .filter-trigger {
   display: flex;
   align-items: center;
   gap: 6rpx;
+  padding: 12rpx 8rpx;
+
+  &:first-child {
+    margin-left: -8rpx;
+  }
 }
 
 .filter-trigger-text {
   font-size: 24rpx;
   font-weight: 500;
-  color: var(--sx-text-secondary);
+  color: var(--ui-text-secondary);
 }
 
 .filter-trigger-text--active {
   font-weight: 600;
-  color: var(--sx-brand-strong);
+  color: var(--ui-brand-strong);
 }
 
 .filter-count {
   margin-left: auto;
   font-size: 22rpx;
-  color: var(--sx-text-muted);
+  color: var(--ui-text-muted);
 }
 
 .feed-scroll {
@@ -98,6 +104,10 @@
   box-sizing: border-box;
 }
 
+.feed-section--no-head {
+  padding-top: 20rpx;
+}
+
 .feed-section-head {
   display: flex;
   align-items: baseline;
@@ -108,12 +118,12 @@
 .feed-section-title {
   font-size: 30rpx;
   font-weight: 700;
-  color: var(--sx-text);
+  color: var(--ui-text-primary);
 }
 
 .feed-section-caption {
   font-size: 22rpx;
-  color: var(--sx-text-muted);
+  color: var(--ui-text-muted);
 }
 
 .feed-item + .feed-item {
@@ -122,9 +132,9 @@
 
 .feature-card {
   border-radius: 24rpx;
-  background: var(--sx-card);
-  border: 1rpx solid var(--sx-border);
-  box-shadow: var(--sx-shadow);
+  background: var(--ui-surface-card);
+  border: 1rpx solid var(--ui-border-default);
+  box-shadow: var(--ui-shadow-soft);
   overflow: hidden;
 }
 
@@ -208,8 +218,8 @@
   flex-shrink: 0;
   padding: 4rpx 12rpx;
   border-radius: 12rpx;
-  background: var(--sx-brand-tint);
-  color: var(--sx-brand-strong);
+  background: var(--ui-brand-tint);
+  color: var(--ui-brand-strong);
   font-size: 20rpx;
   font-weight: 600;
 }
@@ -219,7 +229,7 @@
   min-width: 0;
   font-size: 26rpx;
   font-weight: 500;
-  color: var(--sx-text);
+  color: var(--ui-text-primary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -228,8 +238,8 @@
 .event-card {
   padding: 24rpx;
   border-radius: 24rpx;
-  background: var(--sx-card);
-  border: 1rpx solid var(--sx-border);
+  background: var(--ui-surface-card);
+  border: 1rpx solid var(--ui-border-default);
   box-sizing: border-box;
 }
 
@@ -255,12 +265,12 @@
   font-size: 30rpx;
   font-weight: 600;
   line-height: 1.35;
-  color: var(--sx-text);
+  color: var(--ui-text-primary);
 }
 
 .event-meta {
   font-size: 22rpx;
-  color: var(--sx-text-muted);
+  color: var(--ui-text-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -273,7 +283,7 @@
   margin-top: 18rpx;
   padding: 14rpx 16rpx;
   border-radius: 18rpx;
-  background: var(--sx-subtle);
+  background: var(--ui-surface-subtle);
 }
 
 .champion-tag {
@@ -286,7 +296,7 @@
 .champion-tag-text {
   font-size: 22rpx;
   font-weight: 600;
-  color: var(--sx-brand-strong);
+  color: var(--ui-brand-strong);
 }
 
 .champion-name {
@@ -294,7 +304,7 @@
   max-width: 300rpx;
   font-size: 26rpx;
   font-weight: 700;
-  color: var(--sx-text);
+  color: var(--ui-text-primary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -304,7 +314,8 @@
   flex: 1;
   min-width: 0;
   font-size: 22rpx;
-  color: var(--sx-text-secondary);
+  font-variant-numeric: tabular-nums;
+  color: var(--ui-text-secondary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -317,8 +328,8 @@
 .skeleton-card {
   padding: 28rpx 24rpx;
   border-radius: 24rpx;
-  background: var(--sx-card);
-  border: 1rpx solid var(--sx-border);
+  background: var(--ui-surface-card);
+  border: 1rpx solid var(--ui-border-default);
 
   & + .skeleton-card {
     margin-top: 16rpx;
@@ -329,7 +340,7 @@
   width: 72%;
   height: 22rpx;
   border-radius: 12rpx;
-  background: var(--sx-border);
+  background: var(--ui-border-default);
 
   & + .skeleton-line {
     margin-top: 16rpx;
@@ -353,15 +364,15 @@
   margin-top: 16rpx;
   padding: 18rpx 22rpx;
   border-radius: 18rpx;
-  background: var(--sx-card);
-  border: 1rpx solid var(--sx-border);
-  color: var(--sx-text-secondary);
+  background: var(--ui-surface-card);
+  border: 1rpx solid var(--ui-border-default);
+  color: var(--ui-text-secondary);
   font-size: 24rpx;
 }
 
 .refresh-error-action {
   flex-shrink: 0;
-  color: var(--sx-brand-strong);
+  color: var(--ui-brand-strong);
   font-weight: 600;
 }
 
@@ -374,14 +385,14 @@
 
   text {
     font-size: 22rpx;
-    color: var(--sx-text-muted);
+    color: var(--ui-text-muted);
   }
 }
 
 .load-more-line {
   width: 48rpx;
   height: 2rpx;
-  background: var(--sx-border);
+  background: var(--ui-border-default);
 }
 
 .state-block {
@@ -399,21 +410,21 @@
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  background: var(--sx-brand-tint);
+  background: var(--ui-brand-tint);
 }
 
 .state-title {
   margin-top: 24rpx;
   font-size: 30rpx;
   font-weight: 600;
-  color: var(--sx-text);
+  color: var(--ui-text-primary);
 }
 
 .state-text {
   margin-top: 10rpx;
   font-size: 24rpx;
   line-height: 1.6;
-  color: var(--sx-text-secondary);
+  color: var(--ui-text-secondary);
 }
 
 .state-btn {
@@ -423,10 +434,14 @@
   margin: 32rpx 0 0;
   padding: 0 40rpx;
   border-radius: 999rpx;
-  background: var(--sx-brand);
+  background: var(--ui-brand-primary);
   color: #ffffff;
   font-size: 28rpx;
   font-weight: 600;
+
+  &[disabled] {
+    opacity: 0.5;
+  }
 }
 
 .state-btn::after {

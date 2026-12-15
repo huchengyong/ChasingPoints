@@ -233,6 +233,27 @@ final class SaiXunListModelTests: XCTestCase {
         XCTAssertEqual(model.phase, .idle)
     }
 
+    func testCustomYearMarksNarrowFilterAndResetRestoresDefaultYear() async {
+        let server = MockHTTPServer()
+        server.stub("GET", listPath, .json(EventNewsFixtures.listResponse(total: 0, list: [])))
+        let model = makeModel(server)
+
+        await model.loadIfNeeded()
+        XCTAssertFalse(model.isCustomYear)
+        XCTAssertFalse(model.hasNarrowFilter)
+
+        await model.selectYear(2025)
+        XCTAssertTrue(model.isCustomYear)
+        XCTAssertTrue(model.hasNarrowFilter)
+
+        await model.resetNarrowFilter()
+        XCTAssertFalse(model.isCustomYear)
+        XCTAssertFalse(model.hasNarrowFilter)
+        XCTAssertEqual(model.filter.year, 2026)
+        XCTAssertEqual(model.filter.status, -1)
+        XCTAssertEqual(model.filter.gameType, 0)
+    }
+
     private func makeModel(_ server: MockHTTPServer) -> SaiXunListModel {
         SaiXunListModel(
             session: makeGuestSession(server),

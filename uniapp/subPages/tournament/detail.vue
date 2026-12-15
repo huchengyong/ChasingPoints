@@ -13,8 +13,9 @@
 				<text class="refresh-error-action" @tap="retryEventDetail">重试</text>
 			</view>
 
-			<view class="event-header">
-				<image class="event-cover" :src="eventView.coverImage" mode="aspectFill"></image>
+			<view class="event-header" :class="{ 'event-header--compact': !eventView.hasCustomCover }">
+				<image v-if="eventView.hasCustomCover" class="event-cover" :src="eventView.coverImage" mode="aspectFill"></image>
+				<view v-else class="event-header-accent"></view>
 				<view class="event-header-body">
 					<view class="event-tags">
 						<view class="status-badge" :class="'status-badge--' + eventView.statusTone">
@@ -22,7 +23,6 @@
 							<text>{{ eventView.statusLabel }}</text>
 						</view>
 						<text class="event-tag">{{ eventView.gameTypeText }}</text>
-						<text v-if="eventView.sourceText" class="event-tag">{{ eventView.sourceText }}</text>
 					</view>
 					<text class="event-title">{{ eventView.title }}</text>
 					<text v-if="eventView.originalTitle" class="event-original-title">{{ eventView.originalTitle }}</text>
@@ -60,26 +60,28 @@
 
 			<view class="schedule">
 				<view class="schedule-head">
-					<text class="schedule-title">赛程赛果</text>
-					<text class="schedule-tip">{{ eventView.matchCountText }}</text>
+					<text class="schedule-title">{{ scheduleHeading }}</text>
+					<text v-if="eventView.rounds.length && !showScheduleTabs" class="schedule-tip">{{ eventView.visibleMatchCount }} 场</text>
 				</view>
 
 				<template v-if="eventView.rounds.length">
-					<view id="schedule-tabs-anchor"></view>
-					<view class="schedule-tabs-bar">
-						<view class="schedule-tabs">
-							<view
-								v-for="tab in eventView.scheduleTabs"
-								:key="tab.key"
-								class="schedule-tab"
-								:class="{ 'schedule-tab--active': tab.key === activeScheduleTab.key }"
-								@tap="selectScheduleTab(tab.key)"
-							>
-								<text class="schedule-tab-text">{{ tab.label }}</text>
-								<text class="schedule-tab-count">{{ tab.matches.length }}</text>
+					<template v-if="showScheduleTabs">
+						<view id="schedule-tabs-anchor"></view>
+						<view class="schedule-tabs-bar">
+							<view class="schedule-tabs">
+								<view
+									v-for="tab in eventView.scheduleTabs"
+									:key="tab.key"
+									class="schedule-tab"
+									:class="{ 'schedule-tab--active': tab.key === activeScheduleTab.key }"
+									@tap="selectScheduleTab(tab.key)"
+								>
+									<text class="schedule-tab-text">{{ tab.label }}</text>
+									<text class="schedule-tab-count">{{ tab.matches.length }}</text>
+								</view>
 							</view>
 						</view>
-					</view>
+					</template>
 
 					<view v-for="day in visibleDays" :key="day.key" class="day-group">
 						<text class="day-label">{{ day.label }}</text>
@@ -91,8 +93,12 @@
 						>
 							<view class="match-head">
 								<text class="match-time">{{ match.clockText }}</text>
+								<text class="match-sep">·</text>
 								<text class="match-round">{{ match.roundName }}</text>
-								<text v-if="match.metaText" class="match-format">{{ match.metaText }}</text>
+								<template v-if="match.metaText">
+									<text class="match-sep">·</text>
+									<text class="match-format">{{ match.metaText }}</text>
+								</template>
 								<view v-if="match.isLive" class="status-badge status-badge--live">
 									<view class="status-dot"></view>
 									<text>进行中</text>
@@ -137,14 +143,10 @@
 					<view v-if="!activeScheduleTab.matches.length" class="schedule-empty">
 						<text class="schedule-empty-text">{{ activeScheduleTab.key === 'ended' ? '还没有已结束的比赛' : '本赛事的比赛已全部结束' }}</text>
 					</view>
-					<view v-else-if="hasMoreScheduleMatches" class="schedule-more">
-						<text>上拉加载更多</text>
-					</view>
 				</template>
 
 				<view v-else class="schedule-empty">
-					<text class="schedule-empty-title">赛程待更新</text>
-					<text class="schedule-empty-text">当前赛事还没有录入逐场赛程与赛果。</text>
+					<text class="schedule-empty-text">赛程公布后将在此更新</text>
 				</view>
 			</view>
 
@@ -157,10 +159,7 @@
 			</view>
 			<text class="empty-title">{{ eventDetailPageError.title }}</text>
 			<text class="empty-text">{{ eventDetailPageError.description }}</text>
-			<view class="empty-actions">
-				<button class="empty-btn primary" @tap="handleEventDetailErrorAction">{{ eventDetailPageError.actionText }}</button>
-				<button class="empty-btn secondary" @tap="goBack">返回上一页</button>
-			</view>
+			<button class="empty-btn primary" @tap="handleEventDetailErrorAction">{{ eventDetailPageError.actionText }}</button>
 		</view>
 	</view>
 </template>
@@ -182,8 +181,9 @@ import {
 	formatEventTimeRange,
 	localizeCountryName,
 	normalizeSaiXunCard,
+	resolveEffectiveSaiXunScheduleTab,
 	resolveSaiXunChampion,
-	resolveSaiXunScheduleTabKey
+	shouldShowSaiXunScheduleTabs
 } from '@/utils/saixun.js'
 import {
 	ASYNC_PAGE_STATUS,
@@ -217,12 +217,16 @@ const eventDetailRefreshError = computed(() => (
 		: null
 ))
 const mutedIconColor = computed(() => (isDarkMode.value ? '#9F926E' : '#9A8C67'))
-// 定时重渲染或刷新后保留用户手动选择的栏目；比赛状态随时间变化，场次会在两栏之间移动
-const activeScheduleTab = computed(() => {
-	const tabs = eventView.value?.scheduleTabs || []
-	const key = resolveSaiXunScheduleTabKey(tabs, selectedScheduleTabKey.value)
-	return tabs.find((tab) => tab.key === key) || { key, matches: [] }
-})
+const showScheduleTabs = computed(() => shouldShowSaiXunScheduleTabs(eventView.value?.scheduleTabs || []))
+// 定时重渲染或刷新后保留用户手动选择的栏目；单栏赛事隐藏切换条并直接展示非空栏
+const activeScheduleTab = computed(() => (
+	resolveEffectiveSaiXunScheduleTab(eventView.value?.scheduleTabs || [], selectedScheduleTabKey.value)
+))
+const scheduleHeading = computed(() => (
+	eventView.value?.rounds?.length && !showScheduleTabs.value && activeScheduleTab.value.label
+		? activeScheduleTab.value.label
+		: '赛程赛果'
+))
 const visibleDays = computed(() => buildSaiXunScheduleDays(activeScheduleTab.value.matches, scheduleRenderLimit.value))
 const hasMoreScheduleMatches = computed(() => activeScheduleTab.value.matches.length > scheduleRenderLimit.value)
 
@@ -249,6 +253,7 @@ const normalizeEventView = ({ eventNews, tournament, matches }, now = Date.now()
 	}
 	const eventCard = normalizeSaiXunCard(mergedEvent, now)
 	const rounds = buildSaiXunDetailRounds(Array.isArray(matches) ? matches : [], now)
+	const visibleMatchCount = rounds.reduce((sum, round) => sum + round.matches.length, 0)
 
 	return {
 		...eventCard,
@@ -258,6 +263,7 @@ const normalizeEventView = ({ eventNews, tournament, matches }, now = Date.now()
 		locationText: buildEventLocationText(mergedEvent),
 		regionText: buildEventRegionText(mergedEvent),
 		rounds,
+		visibleMatchCount,
 		scheduleTabs: buildSaiXunScheduleTabs(rounds),
 		champion: resolveSaiXunChampion(rounds)
 	}
