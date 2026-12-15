@@ -21,7 +21,7 @@ test('首页回源必须经过活动 Store 的 dirty 与 TTL 判断，观赛大�
 
 test('约球区块读取失败时首页提供重试入口，不把未知状态当作「没有约球」', () => {
   const home = readAppFile('pages/index/index.vue')
-  assert.match(home, /v-if="isLoggedIn && !activityStore\.challengeAvailable" class="challenge-unavailable" @tap="retryChallengeActivity"/)
+  assert.match(home, /v-if="isLoggedIn && !activityStore\.challengeAvailable" class="challenge-unavailable"[\s\S]*?@tap="retryChallengeActivity"/)
   assert.match(home, /const retryChallengeActivity = \(\) => \{\s*activityStore\.fetch\(getActivityIdentity\(\), \{ force: true, silent: true \}\)/)
   assert.match(readAppFile('store/activity.js'), /challengeAvailable/)
 })

@@ -45,8 +45,8 @@ struct HomeView: View {
         model.hasPublicContent || ongoingCard != nil || challengeCard != nil
     }
 
-    private var greetingText: String {
-        guard isLoggedIn else { return "记录每一局真实比分" }
+    private var greetingText: String? {
+        guard isLoggedIn else { return nil }
         let name = (session.user?.nickname ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         return "\(HomeRules.greeting(hour: greetingHour))，\(name.isEmpty ? "球友" : name)"
     }
@@ -63,12 +63,14 @@ struct HomeView: View {
         let _ = timeZoneRevision
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                Text(greetingText)
-                    .font(.system(size: 13))
-                    .foregroundStyle(palette.textSecondary)
-                    .padding(.horizontal, 4)
-                    .padding(.top, 2)
-                    .padding(.bottom, 12)
+                if let greetingText {
+                    Text(greetingText)
+                        .font(.system(size: 13))
+                        .foregroundStyle(palette.textSecondary)
+                        .padding(.horizontal, 4)
+                        .padding(.top, 2)
+                        .padding(.bottom, 12)
+                }
 
                 if let failure = model.pageFailure, !hasContent {
                     pageFailure(failure)
@@ -79,9 +81,6 @@ struct HomeView: View {
                     }
                     if isLoggedIn && !activity.challengeAvailable {
                         challengeRetryRow
-                    }
-                    if let failure = model.pageFailure {
-                        refreshBanner(failure)
                     }
                     liveSection
                     eventSection
@@ -230,26 +229,19 @@ struct HomeView: View {
     }
 
     private var startCard: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("来一局")
-                .font(.system(size: 18, weight: .bold))
-                .foregroundStyle(palette.textPrimary)
-
-            HStack(spacing: 8) {
-                Button {
-                    navigator.requestScan(isSignedIn: true)
-                } label: {
-                    playButtonLabel("发起对局", ghost: false)
-                }
-                .buttonStyle(.plain)
-
-                NavigationLink(value: AppRoute.challengeCompose(target: nil)) {
-                    playButtonLabel("约球", ghost: true)
-                        .frame(width: 88)
-                }
-                .buttonStyle(.plain)
+        HStack(spacing: 8) {
+            Button {
+                navigator.requestScan(isSignedIn: true)
+            } label: {
+                playButtonLabel("发起对局", ghost: false)
             }
-            .padding(.top, 6)
+            .buttonStyle(.plain)
+
+            NavigationLink(value: AppRoute.challengeCompose(target: nil)) {
+                playButtonLabel("约球", ghost: true)
+                    .frame(width: 88)
+            }
+            .buttonStyle(.plain)
         }
         .appCard(padding: 16)
     }
@@ -338,22 +330,9 @@ struct HomeView: View {
     }
 
     private var challengeRetryRow: some View {
-        Button {
+        retryBanner(text: "约球状态读取失败") {
             Task { await activity.refresh() }
-        } label: {
-            Text("约球状态读取失败，点击重试")
-                .font(.system(size: 12))
-                .foregroundStyle(palette.textSecondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 10)
-                .background(palette.card, in: RoundedRectangle(cornerRadius: 10))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 10).stroke(palette.border)
-                }
         }
-        .buttonStyle(.plain)
-        .padding(.top, 10)
     }
 
     // MARK: - 正在进行
@@ -385,16 +364,7 @@ struct HomeView: View {
             } else if model.livePhase.isInitialLoading {
                 skeleton(height: 112)
             } else {
-                // 空态压成一行，把首屏让给赛事与排行榜；观赛大厅入口在区块标题右侧
-                Text("暂无正在进行的对局，公开对局开打后会出现在这里")
-                    .font(.system(size: 12))
-                    .foregroundStyle(palette.textMuted)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 10)
-                    .background(palette.subtle, in: RoundedRectangle(cornerRadius: 12))
+                inlineEmpty("暂无公开对局")
             }
         }
         .padding(.top, 20)
@@ -489,7 +459,7 @@ struct HomeView: View {
             } else if model.eventPhase.isInitialLoading {
                 skeleton(height: 190)
             } else {
-                emptyCard(icon: "calendar", title: "暂时没有赛讯", desc: "新的职业赛事公布后会出现在这里。")
+                inlineEmpty("暂时没有赛讯")
             }
         }
         .padding(.top, 20)
@@ -602,7 +572,7 @@ struct HomeView: View {
             } else if model.leaderboardPhase.isInitialLoading {
                 skeleton(height: 170)
             } else {
-                emptyCard(icon: "medal", title: "排行榜还在准备中", desc: "打一场排位赛，你的成绩也会出现在这里。")
+                inlineEmpty("暂无排名，打一场排位赛即可上榜")
             }
         }
         .padding(.top, 20)
@@ -635,10 +605,12 @@ struct HomeView: View {
                             .font(.system(size: 14, weight: .semibold))
                             .foregroundStyle(palette.textPrimary)
                             .lineLimit(1)
-                        Text(item.rankName.isEmpty ? "冲榜中" : item.rankName)
-                            .font(.system(size: 11))
-                            .foregroundStyle(palette.textMuted)
-                            .lineLimit(1)
+                        if !item.rankName.isEmpty {
+                            Text(item.rankName)
+                                .font(.system(size: 11))
+                                .foregroundStyle(palette.textMuted)
+                                .lineLimit(1)
+                        }
                     }
 
                     Spacer(minLength: 6)
@@ -713,7 +685,7 @@ struct HomeView: View {
 
     private var nearbySection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            SectionHeader(title: "附近球房", moreTitle: "查看球房") {
+            SectionHeader(title: "附近球房", moreTitle: "全部球房") {
                 navigator.open(.venueList)
             }
 
@@ -765,10 +737,12 @@ struct HomeView: View {
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(palette.textPrimary)
                     .lineLimit(1)
-                Text(venueAddress(venue))
-                    .font(.system(size: 11))
-                    .foregroundStyle(palette.textSecondary)
-                    .lineLimit(1)
+                if let address = venueAddress(venue) {
+                    Text(address)
+                        .font(.system(size: 11))
+                        .foregroundStyle(palette.textSecondary)
+                        .lineLimit(1)
+                }
 
                 let tags = venueTags(venue)
                 if !tags.isEmpty {
@@ -792,9 +766,9 @@ struct HomeView: View {
         .contentShape(Rectangle())
     }
 
-    private func venueAddress(_ venue: VenueInfo) -> String {
+    private func venueAddress(_ venue: VenueInfo) -> String? {
         if !venue.address.isEmpty { return venue.address }
-        return venue.city.isEmpty ? "地址待补充" : venue.city
+        return venue.city.isEmpty ? nil : venue.city
     }
 
     private func venueTags(_ venue: VenueInfo) -> [String] {
@@ -902,19 +876,17 @@ struct HomeView: View {
         }
     }
 
-    private func refreshBanner(_ feedback: LoadFailure.Feedback) -> some View {
+    private func retryBanner(text: String, retry: @escaping () -> Void) -> some View {
         HStack(spacing: 10) {
-            Text(feedback.description)
+            Text(text)
                 .font(.system(size: 12))
                 .foregroundStyle(palette.textSecondary)
                 .lineLimit(2)
             Spacer(minLength: 8)
-            Button("重试") {
-                Task { await model.refresh() }
-            }
-            .font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(palette.brandStrong)
-            .buttonStyle(.plain)
+            Button("重试", action: retry)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(palette.brandStrong)
+                .buttonStyle(.plain)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
@@ -925,31 +897,16 @@ struct HomeView: View {
         .padding(.top, 10)
     }
 
-    private func emptyCard(icon: String, title: String, desc: String) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: icon)
-                .font(.system(size: 16))
-                .foregroundStyle(palette.textMuted)
-                .frame(width: 36, height: 36)
-                .background(palette.subtle, in: Circle())
-                .accessibilityHidden(true)
-
-            VStack(alignment: .leading, spacing: 4) {
-                Text(title)
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(palette.textPrimary)
-                Text(desc)
-                    .font(.system(size: 12))
-                    .foregroundStyle(palette.textSecondary)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 14)
-        .padding(.vertical, 14)
-        .background(palette.card, in: RoundedRectangle(cornerRadius: 12))
-        .overlay {
-            RoundedRectangle(cornerRadius: 12).stroke(palette.border)
-        }
+    private func inlineEmpty(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 12))
+            .foregroundStyle(palette.textMuted)
+            .lineLimit(1)
+            .truncationMode(.tail)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .background(palette.subtle, in: RoundedRectangle(cornerRadius: 12))
     }
 
     private func skeleton(height: CGFloat) -> some View {

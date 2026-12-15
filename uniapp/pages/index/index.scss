@@ -345,6 +345,10 @@
 }
 
 .challenge-unavailable {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20rpx;
   margin-top: 16rpx;
   padding: 16rpx 22rpx;
   border-radius: 18rpx;
@@ -356,6 +360,13 @@
 .challenge-unavailable__text {
   font-size: 24rpx;
   color: var(--home-text-secondary);
+}
+
+.challenge-unavailable__action {
+  flex-shrink: 0;
+  color: var(--home-accent-strong);
+  font-size: 24rpx;
+  font-weight: 600;
 }
 
 // ========== 错误提示 ==========
@@ -495,12 +506,6 @@
   text-overflow: ellipsis;
 }
 
-.section-empty--icon {
-  display: flex;
-  align-items: center;
-  gap: 20rpx;
-}
-
 .empty-icon {
   flex-shrink: 0;
   display: flex;
@@ -510,11 +515,6 @@
   height: 72rpx;
   border-radius: 50%;
   background: var(--home-surface-secondary);
-}
-
-.empty-copy {
-  flex: 1;
-  min-width: 0;
 }
 
 .empty-title {
@@ -1132,8 +1132,7 @@
   }
 }
 
-.qr-retry,
-.qr-done {
+.qr-retry {
   margin: 0;
   padding: 0 28rpx;
   border-radius: 999rpx;
@@ -1201,12 +1200,4 @@
   &::after {
     display: none;
   }
-}
-
-.qr-done {
-  width: 100%;
-  height: 80rpx;
-  line-height: 80rpx;
-  background: var(--home-accent);
-  color: #FFFFFF;
 }
