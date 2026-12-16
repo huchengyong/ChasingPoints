@@ -17,6 +17,9 @@ const makeInputs = (overrides = {}) => ({
   activeItems: ref([]),
   historyItems: ref([]),
   nextBeforeId: ref(0),
+  loadingMoreHistory: ref(false),
+  historyLoadMoreError: ref(null),
+  historyLoadMoreSeq: ref(0),
   challengeState: ref(asyncState.createAsyncPageState({ authGeneration: 1, data: [] })),
   historyState: ref(asyncState.createAsyncPageState({ authGeneration: 1, data: [] })),
   challengesDirty: ref(true),
@@ -80,4 +83,38 @@ test('历史已有数据时刷新失败保留列表与游标', async () => {
   assert.ok(inputs.historyState.value.refreshError)
   assert.deepEqual(inputs.historyItems.value.map(item => item.id), [7])
   assert.equal(inputs.nextBeforeId.value, 6)
+})
+
+test('历史加载更多失败时显示错误状态并在点击重试后请求同一游标', async () => {
+  let failLoadMore = true
+  const seenCursors = []
+  const inputs = makeInputs({
+    tab: ref('history'),
+    historyItems: ref([{ id: 10 }]),
+    nextBeforeId: ref(10),
+    getChallengeHistory: ({ before_id }) => {
+      seenCursors.push(before_id)
+      if (failLoadMore) {
+        const err = new Error('网络异常')
+        err.category = 'network'
+        return Promise.reject(err)
+      }
+      return Promise.resolve({ success: true, list: [{ id: 9 }], next_before_id: 0 })
+    }
+  })
+  const loadMoreHistory = loadFn(inputs, 'loadMoreHistory')
+
+  await loadMoreHistory()
+  assert.equal(inputs.loadingMoreHistory.value, false)
+  assert.equal(inputs.historyLoadMoreError.value?.title, '网络连接失败')
+  assert.deepEqual(inputs.historyItems.value.map(item => item.id), [10])
+  assert.equal(inputs.nextBeforeId.value, 10)
+
+  failLoadMore = false
+  await loadMoreHistory()
+  assert.deepEqual(seenCursors, [10, 10])
+  assert.equal(inputs.historyLoadMoreError.value, null)
+  assert.deepEqual(inputs.historyItems.value.map(item => item.id), [10, 9])
+  assert.equal(inputs.nextBeforeId.value, 0)
+  assert.match(source, /class="load-more load-more-error" @tap="loadMoreHistory"/)
 })

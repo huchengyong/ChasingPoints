@@ -53,7 +53,7 @@
 			<view class="settings-item">
 				<view class="item-left">
 					<view class="icon-wrapper purple">
-						<uni-icons type="notification-filled" size="24" color="#E0AE12"></uni-icons>
+						<uni-icons type="calendar" size="24" color="#E0AE12"></uni-icons>
 					</view>
 					<text class="item-text">约球提醒</text>
 				</view>
@@ -69,7 +69,7 @@
 			<view class="settings-item">
 				<view class="item-left">
 					<view class="icon-wrapper orange">
-						<uni-icons type="notification-filled" size="24" color="#E0AE12"></uni-icons>
+						<uni-icons type="medal-filled" size="24" color="#E0AE12"></uni-icons>
 					</view>
 					<text class="item-text">赛事报名提醒</text>
 				</view>
@@ -85,7 +85,7 @@
 			<view v-if="showFollowPreference" class="settings-item">
 				<view class="item-left">
 					<view class="icon-wrapper gold">
-						<uni-icons type="notification-filled" size="24" color="#E0AE12"></uni-icons>
+						<uni-icons type="star-filled" size="24" color="#E0AE12"></uni-icons>
 					</view>
 					<text class="item-text">新关注提醒</text>
 				</view>
@@ -100,7 +100,7 @@
 			</view>
 
 			<text class="description-text">
-				管理消息中心和推送共同使用的通知类型。关闭后，仅影响后续新消息，不清理历史消息。
+				同时作用于消息中心与推送；关闭后仅影响新消息，历史消息保留
 			</text>
 		</view>
 	</view>
@@ -163,12 +163,30 @@ onShow(() => {
 	}
 })
 
-const applyPreferences = (payload = {}) => {
-	preferences.match_result_enabled = payload.match_result_enabled ?? true
-	preferences.friend_request_enabled = payload.friend_request_enabled ?? true
-	preferences.challenge_enabled = payload.challenge_enabled ?? true
-	preferences.tournament_enabled = payload.tournament_enabled ?? true
-	preferences.follow_enabled = payload.follow_enabled ?? true
+const PREFERENCE_KEYS = [
+	'match_result_enabled',
+	'friend_request_enabled',
+	'challenge_enabled',
+	'tournament_enabled',
+	'follow_enabled'
+]
+
+const hasValidPreferences = (payload) => Boolean(
+	payload &&
+	typeof payload === 'object' &&
+	PREFERENCE_KEYS.every((key) => typeof payload[key] === 'boolean')
+)
+
+const resetPreferences = () => {
+	for (const key of PREFERENCE_KEYS) {
+		preferences[key] = false
+	}
+}
+
+const applyPreferences = (payload) => {
+	for (const key of PREFERENCE_KEYS) {
+		preferences[key] = payload[key]
+	}
 }
 
 const buildPreferencesPayload = () => {
@@ -184,7 +202,7 @@ const buildPreferencesPayload = () => {
 const loadNotificationSettings = async () => {
 	const requestIdentityKey = currentIdentityKey()
 	if (notificationSettingsState.value.authGeneration !== userStore.authGeneration) {
-		applyPreferences()
+		resetPreferences()
 		notificationSettingsState.value = createAsyncPageState({ authGeneration: userStore.authGeneration, data: null })
 	}
 	const nextState = beginAsyncPageLoad(notificationSettingsState.value, {
@@ -197,6 +215,7 @@ const loadNotificationSettings = async () => {
 		const res = await getNotificationPreferences()
 		if (currentIdentityKey() !== requestIdentityKey || notificationSettingsState.value.requestId !== pageRequest.requestId || notificationSettingsState.value.authGeneration !== pageRequest.authGeneration) return
 		if (!res || res.success === false) throw createRequestError({ message: res?.message || '加载通知设置失败', category: 'business' })
+		if (!hasValidPreferences(res)) throw createRequestError({ message: '通知偏好数据格式异常', category: 'business' })
 		applyPreferences(res)
 		notificationSettingsState.value = resolveAsyncPageLoad(notificationSettingsState.value, pageRequest, {
 			data: res,
@@ -228,6 +247,7 @@ const togglePreference = async (key, event) => {
 	try {
 		const res = await saveNotificationPreferences(buildPreferencesPayload())
 		if (!res || res.success === false) throw createRequestError({ message: res?.message || '保存失败，请重试', category: 'business' })
+		if (!hasValidPreferences(res)) throw createRequestError({ message: '通知偏好数据格式异常', category: 'business' })
 		applyPreferences(res)
 	} catch (error) {
 		preferences[key] = previousValue

@@ -328,7 +328,7 @@ export const resolveMemberGrowthCard = (memberStatus = {}, now = new Date()) => 
   const hasGrowthProfile = frozen || growthPoints > 0 || todayGrowthCount > 0
 
   let statusText = '待开启'
-  let description = '开通VIP后，完成真实对局可累计成长。'
+  let description = ''
   let nextLevelText = '开通VIP后，完成真实对局可累计成长'
 
   if (isActive) {

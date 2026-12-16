@@ -73,7 +73,8 @@ final class StatsDetailRulesTests: XCTestCase {
 
         XCTAssertEqual(trend.currentScore, 1040)
         XCTAssertEqual(trend.peakScore, 1055)
-        XCTAssertEqual(StatsDetailRules.rankTrend(points: []).peakScore, 0)
+        XCTAssertNil(StatsDetailRules.rankTrend(points: []).currentScore)
+        XCTAssertNil(StatsDetailRules.rankTrend(points: []).peakScore)
     }
 
     func testDurationStatsNormalizeBackendFields() {
@@ -118,6 +119,16 @@ final class StatsDetailRulesTests: XCTestCase {
         let tokyoSummary = StatsDetailRules.normalizeHighScoreStats(records, now: april, timeZone: tokyo)
         XCTAssertEqual(tokyoSummary.personalBest, 87)
         XCTAssertEqual(tokyoSummary.monthBest, 90)
+
+        let emptySummary = StatsDetailRules.normalizeHighScoreStats([], now: april, timeZone: tokyo)
+        XCTAssertNil(emptySummary.personalBest)
+        XCTAssertNil(emptySummary.monthBest)
+
+        let previousMonthOnly = StatsDetailRules.normalizeHighScoreStats([
+            StatsHighScoreRecord(matchId: 4, score: 66, gameType: 3, gameTypeName: "中式八球", opponentName: "阿杰", matchTime: "2026-03-10T12:00:00Z"),
+        ], now: april, timeZone: tokyo)
+        XCTAssertEqual(previousMonthOnly.personalBest, 66)
+        XCTAssertNil(previousMonthOnly.monthBest)
     }
 
     func testPercentFormattingDropsTrailingZeros() {
@@ -130,7 +141,8 @@ final class StatsDetailRulesTests: XCTestCase {
     }
 
     func testDurationFormattingMatchesMiniProgram() {
-        XCTAssertEqual(StatsDetailRules.formatDuration(seconds: 0), "0分")
+        XCTAssertEqual(StatsDetailRules.formatDuration(seconds: 0), "—")
+        XCTAssertEqual(StatsDetailRules.formatDuration(seconds: -5), "—")
         XCTAssertEqual(StatsDetailRules.formatDuration(seconds: 40), "40秒")
         XCTAssertEqual(StatsDetailRules.formatDuration(seconds: 125), "2分")
         XCTAssertEqual(StatsDetailRules.formatDuration(seconds: 3600), "1小时")

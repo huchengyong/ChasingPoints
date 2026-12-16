@@ -53,10 +53,6 @@ struct FriendHomepageView: View {
         let summary = model.summary
 
         return VStack(alignment: .leading, spacing: 14) {
-            Text("好友名片")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(palette.textMuted)
-
             HStack(spacing: 12) {
                 profileAvatar
                 VStack(alignment: .leading, spacing: 5) {
@@ -81,41 +77,33 @@ struct FriendHomepageView: View {
                 Spacer(minLength: 0)
             }
 
-            HStack(alignment: .top, spacing: 10) {
-                Text("已是好友")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(palette.brandStrong)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(palette.brandTint, in: Capsule())
-                Text("这里直接看 TA 的公开战绩，想看你们之间的对比就去 PK 报表。")
-                    .font(.system(size: 12))
-                    .foregroundStyle(palette.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-            VStack(alignment: .leading, spacing: 4) {
-                Text("好友近况")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(palette.brandStrong)
-                Text(summary.heroTitle)
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(palette.textPrimary)
-                Text(summary.heroDesc)
-                    .font(.system(size: 12))
-                    .foregroundStyle(palette.textSecondary)
-            }
-
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 6) {
-                    factChip(summary.totalMatchesText)
-                    factChip(summary.recordText)
-                    factChip(summary.recentMatchText)
+            if !model.hidden {
+                if !summary.heroTitle.isEmpty || !summary.heroDesc.isEmpty {
+                    VStack(alignment: .leading, spacing: 4) {
+                        if !summary.heroTitle.isEmpty {
+                            Text(summary.heroTitle)
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundStyle(palette.textPrimary)
+                        }
+                        if !summary.heroDesc.isEmpty {
+                            Text(summary.heroDesc)
+                                .font(.system(size: 12))
+                                .foregroundStyle(palette.textSecondary)
+                        }
+                    }
                 }
-                VStack(alignment: .leading, spacing: 6) {
-                    factChip(summary.totalMatchesText)
-                    factChip(summary.recordText)
-                    factChip(summary.recentMatchText)
+
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 6) {
+                        factChip(summary.totalMatchesText)
+                        factChip(summary.recordText)
+                        factChip(summary.recentMatchText)
+                    }
+                    VStack(alignment: .leading, spacing: 6) {
+                        factChip(summary.totalMatchesText)
+                        factChip(summary.recordText)
+                        factChip(summary.recentMatchText)
+                    }
                 }
             }
 

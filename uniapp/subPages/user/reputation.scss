@@ -136,13 +136,6 @@ $border-color-dark: #3A2E16;
 	color: $text-primary-light;
 }
 
-.section-subtitle {
-	display: block;
-	margin-top: 10rpx;
-	font-size: 24rpx;
-	color: $text-muted-light;
-}
-
 .section-total {
 	flex-shrink: 0;
 	font-size: 24rpx;
@@ -325,7 +318,6 @@ $border-color-dark: #3A2E16;
 		color: $text-primary-dark;
 	}
 
-	.section-subtitle,
 	.log-meta-divider,
 	.load-more-text {
 		color: $text-muted-dark;

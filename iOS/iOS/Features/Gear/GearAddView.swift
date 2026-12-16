@@ -121,9 +121,6 @@ struct GearAddView: View {
 
     private var pickBanner: some View {
         HStack {
-            Text("选择\(model.categoryLabel)")
-                .font(.system(size: 16, weight: .bold))
-                .foregroundStyle(palette.textPrimary)
             Spacer(minLength: 8)
             Button("不使用") { finishPick(nil) }
                 .font(.system(size: 13))
@@ -510,11 +507,10 @@ struct GearAddView: View {
         case .failed(let message):
             toast.show(message)
         case .created(let itemId):
-            // 原生没有 redirectTo：先 push 详情页，返回时会回到本页。
             if let itemId {
-                navigator.open(.gearItem(id: itemId))
+                navigator.replaceTop(with: .gearItem(id: itemId))
             } else {
-                navigator.open(.gearIndex)
+                navigator.replaceTop(with: .gearIndex)
             }
         }
     }

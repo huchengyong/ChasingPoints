@@ -26,8 +26,8 @@ struct StatsOpponentStrengthRow: Equatable, Identifiable {
 }
 
 struct StatsHighScoreSummary: Equatable {
-    let personalBest: Int
-    let monthBest: Int
+    let personalBest: Int?
+    let monthBest: Int?
 }
 
 struct StatsTrendCell: Equatable, Identifiable {
@@ -90,8 +90,8 @@ struct StatsRankDeltaChart: Equatable {
 }
 
 struct StatsRankTrend: Equatable {
-    let currentScore: Int
-    let peakScore: Int
+    let currentScore: Int?
+    let peakScore: Int?
 }
 
 enum StatsDetailRules {
@@ -143,11 +143,11 @@ enum StatsDetailRules {
     ) -> StatsHighScoreSummary {
         let records = list ?? []
         let monthKey = AppFormat.monthKey(now, timeZone: timeZone)
-        let monthBest = records.reduce(0) { best, item in
-            guard !item.matchTime.isEmpty, AppFormat.monthKey(item.matchTime, timeZone: timeZone) == monthKey else { return best }
-            return max(best, item.score)
+        let monthBest = records.reduce(into: Int?.none) { best, item in
+            guard !item.matchTime.isEmpty, AppFormat.monthKey(item.matchTime, timeZone: timeZone) == monthKey else { return }
+            best = max(best ?? item.score, item.score)
         }
-        return StatsHighScoreSummary(personalBest: records.first?.score ?? 0, monthBest: monthBest)
+        return StatsHighScoreSummary(personalBest: records.first?.score, monthBest: monthBest)
     }
 
     static func shiftMonthKey(
@@ -296,12 +296,12 @@ enum StatsDetailRules {
     }
 
     static func rankTrend(points: [StatsTrendPoint]) -> StatsRankTrend {
-        let scores = points.map { $0.rankScore ?? 0 }
-        return StatsRankTrend(currentScore: scores.first ?? 0, peakScore: scores.max() ?? 0)
+        let scores = points.compactMap(\.rankScore)
+        return StatsRankTrend(currentScore: scores.first, peakScore: scores.max())
     }
 
     static func formatDuration(seconds: Int) -> String {
-        guard seconds > 0 else { return "0分" }
+        guard seconds > 0 else { return "—" }
         let totalMinutes = seconds / 60
         if totalMinutes < 1 { return "\(String(seconds))秒" }
         if totalMinutes < 60 { return "\(String(totalMinutes))分" }

@@ -251,4 +251,13 @@ final class PrivacySettingsModelTests: XCTestCase {
         XCTAssertFalse(model.hideMatchRecord)
         XCTAssertFalse(model.friendsOnlyChallenges)
     }
+
+    func testPrivacyAccessibilityValueMatchesPhaseAndSwitchState() {
+        XCTAssertEqual(SettingsView.privacyAccessibilityValue(phase: .idle, isOn: false), "读取中")
+        XCTAssertEqual(SettingsView.privacyAccessibilityValue(phase: .loading, isOn: true), "读取中")
+        XCTAssertEqual(SettingsView.privacyAccessibilityValue(phase: .failed, isOn: false), "读取失败")
+        XCTAssertEqual(SettingsView.privacyAccessibilityValue(phase: .failed, isOn: true), "读取失败")
+        XCTAssertEqual(SettingsView.privacyAccessibilityValue(phase: .ready, isOn: true), "已开启")
+        XCTAssertEqual(SettingsView.privacyAccessibilityValue(phase: .ready, isOn: false), "已关闭")
+    }
 }

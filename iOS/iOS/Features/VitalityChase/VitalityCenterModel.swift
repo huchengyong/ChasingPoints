@@ -8,6 +8,7 @@ final class VitalityCenterModel: ObservableObject {
     @Published private(set) var logsTotal: Int64 = 0
     @Published private(set) var hasMoreLogs = false
     @Published private(set) var isLoading = false
+    @Published private(set) var isLoadingLogs = false
     @Published private(set) var isLoadingMore = false
     @Published private(set) var isActing = false
     @Published private(set) var errorMessage: String?
@@ -50,6 +51,7 @@ final class VitalityCenterModel: ObservableObject {
         requestToken += 1
         let token = requestToken
         isLoading = status == nil
+        isLoadingLogs = true
         errorMessage = nil
 
         do {
@@ -69,6 +71,7 @@ final class VitalityCenterModel: ObservableObject {
         }
         if token == requestToken {
             isLoading = false
+            isLoadingLogs = false
         }
     }
 
@@ -153,6 +156,7 @@ final class VitalityCenterModel: ObservableObject {
         hasMoreLogs = false
         currentPage = 1
         isLoading = false
+        isLoadingLogs = false
         isLoadingMore = false
         isActing = false
         errorMessage = nil

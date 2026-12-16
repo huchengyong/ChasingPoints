@@ -22,9 +22,9 @@
 			</view>
 
 			<!-- 赛季总结卡片 -->
-			<view class="report-card summary-card">
+			<view class="report-card summary-card" v-if="report.record">
 				<text class="card-title">赛季总结</text>
-				<view class="summary-stats" v-if="report.record">
+				<view class="summary-stats">
 					<view class="stat-item">
 						<text class="stat-value">{{ report.record.matches_played }}</text>
 						<text class="stat-label">总场次</text>
@@ -66,10 +66,7 @@
 					<text>本季未达标，未参与赛季排名</text>
 				</view>
 				<view class="peak-score" v-if="report.rank_trend && report.rank_trend.length > 0">
-					<text>趋势记录：{{ report.rank_trend.join(' / ') }}</text>
-				</view>
-				<view class="peak-score" v-else>
-					<text>本赛季暂无可展示的段位趋势</text>
+					<text>段位趋势 {{ report.rank_trend.join(' → ') }}</text>
 				</view>
 			</view>
 
@@ -80,7 +77,7 @@
 					<view v-for="(wins, type) in report.win_rate_by_type" :key="type" class="type-item">
 						<text class="type-name">{{ getGameTypeLabel(type, '球种' + type) }}</text>
 						<view class="type-bar">
-							<view class="type-fill" :style="{ width: Math.min(wins * 10, 100) + '%' }"></view>
+							<view class="type-fill" :style="{ width: getTypeWinBarWidth(wins) }"></view>
 						</view>
 						<text class="type-wins">{{ wins }}胜</text>
 					</view>
@@ -101,16 +98,11 @@
 						</view>
 						<view class="achievement-meta">
 							<text class="achievement-name">{{ achievement.name }}</text>
-							<text class="achievement-desc">{{ achievement.description || '本赛季达成的关键里程碑' }}</text>
+							<text v-if="achievement.description" class="achievement-desc">{{ achievement.description }}</text>
 						</view>
 						<text class="achievement-time">{{ formatUnlockTime(achievement.unlocked_at) }}</text>
 					</view>
 				</view>
-			</view>
-
-			<!-- 返回按钮 -->
-			<view class="back-btn" @tap="goBack">
-				<text>返回</text>
 			</view>
 		</view>
 
@@ -168,6 +160,22 @@ const winRate = computed(() => {
 	if (!report.value || !report.value.record || report.value.record.matches_played === 0) return 0
 	return Math.round((report.value.record.wins / report.value.record.matches_played) * 100)
 })
+
+const maxTypeWins = computed(() => {
+	const map = report.value?.win_rate_by_type
+	if (!map || typeof map !== 'object') return 0
+	return Object.values(map).reduce((max, value) => {
+		const num = Math.max(0, Number(value) || 0)
+		return num > max ? num : max
+	}, 0)
+})
+
+const getTypeWinBarWidth = (wins) => {
+	if (maxTypeWins.value <= 0) return '0%'
+	const safeWins = Math.max(0, Number(wins) || 0)
+	const percent = Math.min(100, Math.round((safeWins / maxTypeWins.value) * 10000) / 100)
+	return `${percent}%`
+}
 
 const formatUnlockTime = (value) => {
 	if (!value) return '已解锁'
@@ -345,12 +353,6 @@ onLoad((options) => {
 			}
 		}
 
-		.back-btn {
-			background: rgba(255,255,255,0.1);
-			border-color: transparent;
-			color: #fff;
-		}
-
 		.empty-state .empty-text {
 			color: #9F926E;
 		}
@@ -519,16 +521,6 @@ onLoad((options) => {
 		color: #9A8C67;
 		flex-shrink: 0;
 	}
-}
-.back-btn {
-	text-align: center;
-	padding: 24rpx;
-	background: #ffffff;
-	border: 1rpx solid #E9E2CF;
-	border-radius: 18rpx;
-	color: #231C0B;
-	font-size: 28rpx;
-	margin-top: 16rpx;
 }
 .empty-state {
 	display: flex;

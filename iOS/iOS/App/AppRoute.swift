@@ -115,7 +115,7 @@ enum AppRoute: Hashable {
         case .tournamentDetail: "赛事详情"
         case .venueList: "球馆"
         case .venueDetail: "球馆详情"
-        case .venueSubmit: "上传球馆"
+        case .venueSubmit: "添加球馆"
         case .rulesIndex: "规则百科"
         case .ruleDetail: "规则详情"
         case .glossary: "术语词典"

@@ -29,6 +29,23 @@ final class RulesModelTests: XCTestCase {
         XCTAssertEqual(RuleCategory.contentCategory(for: "snooker"), "snooker")
     }
 
+    func testSharedContentNoticeOnlyShowsForAmericanNine() {
+        let server = MockHTTPServer()
+        let session = makeGuestSession(server)
+        let expectedNotice = "美式九球暂无单独规则，以下内容与九球追分相同"
+
+        XCTAssertEqual(RuleCategory.sharedContentNotice(for: "american_nine"), expectedNotice)
+        XCTAssertNil(RuleCategory.sharedContentNotice(for: "nine_ball"))
+        XCTAssertNil(RuleCategory.sharedContentNotice(for: "chinese_eight"))
+        XCTAssertNil(RuleCategory.sharedContentNotice(for: "snooker"))
+        XCTAssertNil(RuleCategory.sharedContentNotice(for: ""))
+
+        XCTAssertEqual(RuleDetailModel(session: session, category: "american_nine").categoryNotice, expectedNotice)
+        XCTAssertNil(RuleDetailModel(session: session, category: "nine_ball").categoryNotice)
+        XCTAssertNil(RuleDetailModel(session: session, category: "chinese_eight").categoryNotice)
+        XCTAssertNil(RuleDetailModel(session: session, category: "snooker").categoryNotice)
+    }
+
     func testGlossaryFilterTrimsAndIgnoresCase() {
         let items = [
             GlossaryItem(id: 1, title: "开球", content: "Break Shot", category: "snooker"),

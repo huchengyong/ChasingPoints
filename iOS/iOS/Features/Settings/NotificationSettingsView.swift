@@ -52,7 +52,7 @@ struct NotificationSettingsView: View {
                         }
                         .appCard(padding: 0)
 
-                        Text("管理消息中心和推送共同使用的通知类型。关闭后，仅影响后续新消息，不清理历史消息。")
+                        Text("同时作用于消息中心与推送；关闭后仅影响新消息，历史消息保留")
                             .font(.system(size: 12))
                             .foregroundStyle(palette.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -103,7 +103,7 @@ struct NotificationSettingsView: View {
         switch preference {
         case .matchResult: "trophy"
         case .friendRequest: "person.2"
-        case .challenge: "bell"
+        case .challenge: "calendar.badge.clock"
         case .tournament: "calendar"
         case .follow: "star"
         }

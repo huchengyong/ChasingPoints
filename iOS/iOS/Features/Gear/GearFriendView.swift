@@ -35,7 +35,7 @@ struct GearFriendView: View {
             }
         }
         .background(palette.page.ignoresSafeArea())
-        .navigationTitle("TA 的装备")
+        .navigationTitle(model.ownerTitle)
         .navigationBarTitleDisplayMode(.inline)
         .task { await model.load() }
     }
@@ -84,16 +84,11 @@ struct GearFriendView: View {
     }
 
     private var ownerLine: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(model.ownerTitle)
-                .font(.system(size: 17, weight: .bold))
-                .foregroundStyle(palette.textPrimary)
-            Spacer(minLength: 8)
-            Text("只展示在用的装备")
-                .font(.system(size: 11))
-                .foregroundStyle(palette.textMuted)
-        }
-        .padding(.horizontal, 2)
+        Text("只展示在用的装备")
+            .font(.system(size: 11))
+            .foregroundStyle(palette.textMuted)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 2)
     }
 
     private var mainCard: some View {
@@ -104,28 +99,43 @@ struct GearFriendView: View {
                     Rectangle()
                         .fill(palette.border)
                         .frame(height: 1)
-                        .padding(.top, 9)
+                        .padding(.top, 10)
                 }
                 HStack(alignment: .top, spacing: 10) {
                     Text(row.label)
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(palette.textPrimary)
                         .frame(width: 74, alignment: .leading)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("球杆：\(row.cue.map { GearDisplayRules.itemTitle($0) } ?? "未设置")")
+                        .padding(.top, 7)
+                    VStack(spacing: 6) {
+                        slotRow(label: "球杆", item: row.cue)
                         if row.supportsBreak {
-                            Text("冲杆：\(row.breakCue.map { GearDisplayRules.itemTitle($0) } ?? "未设置")")
+                            slotRow(label: "冲杆", item: row.breakCue)
                         }
                     }
-                    .font(.system(size: 13))
-                    .foregroundStyle(palette.textSecondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .padding(.vertical, 9)
+                .padding(.top, 10)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .appCard(padding: 14)
+    }
+
+    private func slotRow(label: String, item: GearItemInfo?) -> some View {
+        HStack(spacing: 8) {
+            Text(label)
+                .font(.system(size: 11))
+                .foregroundStyle(palette.textMuted)
+            Spacer(minLength: 4)
+            Text(item.map { GearDisplayRules.itemTitle($0) } ?? "未设置")
+                .font(.system(size: 13))
+                .foregroundStyle(item == nil ? palette.textMuted : palette.textPrimary)
+                .lineLimit(1)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .background(palette.subtle, in: RoundedRectangle(cornerRadius: 8))
+        .overlay { RoundedRectangle(cornerRadius: 8).stroke(palette.border) }
     }
 
     private var emptyCard: some View {

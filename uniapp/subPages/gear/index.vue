@@ -40,7 +40,7 @@
 
 			<view class="section-head">
 				<view class="section-copy">
-					<text class="section-title">我的装备</text>
+					<text class="section-title">全部装备</text>
 					<text class="section-count">{{ itemCountText }}</text>
 				</view>
 				<button class="ghost-btn" :disabled="atLimit" @tap="goAdd('cue')">添加装备</button>
@@ -48,7 +48,6 @@
 
 			<view v-if="isEmpty" class="card empty-card">
 				<text class="empty-title">还没有装备</text>
-				<text class="empty-desc">登记你的球杆后，每场对局完成时会自动记下这场用的杆、皮头和巧克。</text>
 				<button class="primary-btn" @tap="goAdd('cue')">添加球杆</button>
 			</view>
 

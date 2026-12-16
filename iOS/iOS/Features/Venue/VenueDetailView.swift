@@ -377,14 +377,9 @@ struct VenueDetailView: View {
                     .frame(width: 28, height: 28)
                     .background(palette.brandTint, in: RoundedRectangle(cornerRadius: 8))
 
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("详细地址")
-                        .font(.system(size: 10.5))
-                        .foregroundStyle(palette.textMuted)
-                    Text(fullAddress.isEmpty ? "暂无详细地址" : fullAddress)
-                        .font(.system(size: 13.5))
-                        .foregroundStyle(palette.textPrimary)
-                }
+                Text(fullAddress.isEmpty ? "暂无详细地址" : fullAddress)
+                    .font(.system(size: 13.5))
+                    .foregroundStyle(palette.textPrimary)
                 Spacer(minLength: 6)
                 if !fullAddress.isEmpty {
                     Button("复制") {
@@ -402,84 +397,74 @@ struct VenueDetailView: View {
 
             if hasCoord {
                 if showsMap {
-                    Button {
-                        openNavigation(venue)
-                    } label: {
-                        Map(
-                            initialPosition: .region(MKCoordinateRegion(
-                                center: CLLocationCoordinate2D(latitude: venue.latitude, longitude: venue.longitude),
-                                span: MKCoordinateSpan(latitudeDelta: 0.01, longitudeDelta: 0.01)
-                            )),
-                            interactionModes: []
-                        ) {
-                            Marker(venue.name, coordinate: CLLocationCoordinate2D(latitude: venue.latitude, longitude: venue.longitude))
-                        }
-                        .frame(height: 128)
-                        .clipShape(RoundedRectangle(cornerRadius: 10))
-                        .overlay {
-                            RoundedRectangle(cornerRadius: 10).stroke(cardBorderColor, lineWidth: 1)
-                        }
-                        .allowsHitTesting(false)
-                        .accessibilityLabel("球馆位置，点击导航")
+                    Map(
+                        initialPosition: .region(MKCoordinateRegion(
+                            center: CLLocationCoordinate2D(latitude: venue.latitude, longitude: venue.longitude),
+                            span: MKCoordinateSpan(latitudeDelta: 0.01, longitudeDelta: 0.01)
+                        )),
+                        interactionModes: []
+                    ) {
+                        Marker(venue.name, coordinate: CLLocationCoordinate2D(latitude: venue.latitude, longitude: venue.longitude))
                     }
-                    .buttonStyle(.plain)
-                } else {
-                    HStack(spacing: 8) {
-                        Image(systemName: "location.north.fill")
-                            .font(.system(size: 12))
-                            .foregroundStyle(palette.brandStrong)
-                        Text("已录入精确位置，支持一键地图导航")
-                            .font(.system(size: 12.5))
-                            .foregroundStyle(palette.textSecondary)
-                        Spacer(minLength: 4)
-                        Text("去导航 ›")
-                            .font(.system(size: 12.5, weight: .semibold))
-                            .foregroundStyle(palette.brandStrong)
-                    }
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 10)
-                    .background(palette.subtle, in: RoundedRectangle(cornerRadius: 10))
+                    .frame(height: 128)
+                    .clipShape(RoundedRectangle(cornerRadius: 10))
                     .overlay {
                         RoundedRectangle(cornerRadius: 10).stroke(cardBorderColor, lineWidth: 1)
                     }
+                    .allowsHitTesting(false)
+                    .accessibilityLabel("球馆位置")
+                } else {
+                    RoundedRectangle(cornerRadius: 10)
+                        .fill(palette.subtle)
+                        .frame(height: 128)
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 10).stroke(cardBorderColor, lineWidth: 1)
+                        }
+                        .overlay {
+                            VStack(spacing: 6) {
+                                Image(systemName: "map")
+                                    .font(.system(size: 22))
+                                    .foregroundStyle(palette.textMuted)
+                                Text(venue.name)
+                                    .font(.system(size: 12))
+                                    .foregroundStyle(palette.textMuted)
+                                    .lineLimit(1)
+                            }
+                            .padding(.horizontal, 12)
+                        }
+                        .accessibilityLabel("球馆位置")
                 }
             }
 
             if !venue.phone.isEmpty {
                 Rectangle().fill(cardBorderColor).frame(height: 1)
-                Button {
-                    call(venue.phone)
-                } label: {
-                    HStack(spacing: 10) {
-                        Image(systemName: "phone.fill")
-                            .font(.system(size: 13))
-                            .foregroundStyle(palette.textSecondary)
-                            .frame(width: 28, height: 28)
-                            .background(palette.subtle, in: RoundedRectangle(cornerRadius: 8))
-                            .overlay {
-                                RoundedRectangle(cornerRadius: 8).stroke(cardBorderColor, lineWidth: 1)
-                            }
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("联系电话")
-                                .font(.system(size: 10.5))
-                                .foregroundStyle(palette.textMuted)
-                            Text(venue.phone)
-                                .font(.system(size: 13.5))
-                                .foregroundStyle(palette.textPrimary)
+                HStack(alignment: .center, spacing: 10) {
+                    Image(systemName: "phone.fill")
+                        .font(.system(size: 13))
+                        .foregroundStyle(palette.textSecondary)
+                        .frame(width: 28, height: 28)
+                        .background(palette.subtle, in: RoundedRectangle(cornerRadius: 8))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 8).stroke(cardBorderColor, lineWidth: 1)
                         }
-                        Spacer(minLength: 6)
-                        Text("拨打")
-                            .font(.system(size: 11.5, weight: .semibold))
-                            .foregroundStyle(palette.textSecondary)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 5)
-                            .background(palette.subtle, in: Capsule())
-                            .overlay {
-                                Capsule().stroke(cardBorderColor, lineWidth: 1)
-                            }
+                    Text(venue.phone)
+                        .font(.system(size: 13.5))
+                        .foregroundStyle(palette.textPrimary)
+                    Spacer(minLength: 6)
+                    Button("复制") {
+                        UIPasteboard.general.string = venue.phone
+                        toast.show("电话已复制")
                     }
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .foregroundStyle(palette.textSecondary)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(palette.subtle, in: Capsule())
+                    .overlay {
+                        Capsule().stroke(cardBorderColor, lineWidth: 1)
+                    }
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -497,10 +482,12 @@ struct VenueDetailView: View {
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(palette.textPrimary)
                 Spacer(minLength: 8)
-                Text(venue.checkinCount > 0 ? "\(String(venue.checkinCount)) 人次到访" : "暂无打卡")
-                    .font(.system(size: 12))
-                    .monospacedDigit()
-                    .foregroundStyle(palette.textMuted)
+                if venue.checkinCount > 0 {
+                    Text("\(String(venue.checkinCount)) 人次签到")
+                        .font(.system(size: 12))
+                        .monospacedDigit()
+                        .foregroundStyle(palette.textMuted)
+                }
             }
 
             if !recentCheckins.isEmpty {
@@ -527,7 +514,7 @@ struct VenueDetailView: View {
                         .foregroundStyle(palette.textSecondary)
                 }
             } else if venue.checkinCount > 0 {
-                Text("已有 \(String(venue.checkinCount)) 次打卡记录，欢迎来球房签到留痕。")
+                Text("欢迎来球房签到留痕。")
                     .font(.system(size: 12.5))
                     .foregroundStyle(palette.textSecondary)
             } else {

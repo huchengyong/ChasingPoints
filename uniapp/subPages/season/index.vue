@@ -22,9 +22,6 @@
 			<view class="season-card" v-if="hasActiveSeason">
 				<view class="season-header">
 					<text class="season-name">{{ season.name }}</text>
-					<view class="season-status" :class="'status-' + season.status">
-						<text>{{ statusMap[season.status] || '未知' }}</text>
-					</view>
 				</view>
 				<view class="season-dates">
 					<text>{{ season.start_date }} ~ {{ season.end_date }}</text>
@@ -46,7 +43,6 @@
 			<view class="history-entry" @tap="goHistory">
 				<text class="history-entry-title">历届赛季</text>
 				<view class="history-entry-action">
-					<text>回顾往届排名与报告</text>
 					<uni-icons type="right" size="14" :color="isDarkMode ? '#9f926e' : '#9A8C67'"></uni-icons>
 				</view>
 			</view>
@@ -211,7 +207,6 @@ const { isDarkMode } = usePageTheme()
 const userDataInvalidationStore = useUserDataInvalidationStore()
 const userStore = useUserStore()
 
-const statusMap = { 0: '未开始', 1: '进行中', 2: '已结束' }
 const gameTypeTabs = GAME_TYPE_TABS
 
 const season = ref(null)
@@ -500,15 +495,6 @@ onShow(() => {
 		align-items: center;
 		margin-bottom: 12rpx;
 		.season-name { font-size: 36rpx; font-weight: 700; color: #fff; }
-		.season-status {
-			padding: 6rpx 16rpx;
-			border-radius: 8rpx;
-			font-size: 22rpx;
-			background: rgba(255,255,255,0.2);
-			color: #fff;
-			&.status-1 { background: rgba(34,197,94,0.3); }
-			&.status-2 { background: rgba(148,163,184,0.3); }
-		}
 	}
 	.season-dates { font-size: 24rpx; color: rgba(255,255,255,0.7); margin-bottom: 16rpx; }
 	.season-progress {

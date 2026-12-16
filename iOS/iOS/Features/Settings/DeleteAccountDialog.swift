@@ -38,8 +38,8 @@ struct DeleteAccountDialog: View {
                     .padding(.top, 10)
 
                 if model.hasBoundPhone {
-                    VStack(spacing: 10) {
-                        inputField {
+                    VStack(spacing: 12) {
+                        labeledInputField("手机号") {
                             TextField("已绑定的完整手机号", text: $model.phone)
                                 .keyboardType(.numberPad)
                                 .textContentType(.telephoneNumber)
@@ -49,7 +49,7 @@ struct DeleteAccountDialog: View {
                                 }
                         }
 
-                        inputField {
+                        labeledInputField("验证码") {
                             HStack(spacing: 8) {
                                 TextField("注销验证码", text: $model.smsCode)
                                     .keyboardType(.numberPad)
@@ -109,6 +109,19 @@ struct DeleteAccountDialog: View {
         .background(palette.card, in: RoundedRectangle(cornerRadius: 20))
         .padding(20)
         .background(palette.page.ignoresSafeArea())
+    }
+
+    private func labeledInputField<Content: View>(
+        _ title: String,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(palette.textSecondary)
+
+            inputField(content: content)
+        }
     }
 
     private func inputField<Content: View>(@ViewBuilder content: () -> Content) -> some View {

@@ -309,13 +309,6 @@ struct GearItemView: View {
             } message: {
                 Text("删除后不再出现在你的装备列表里；已经记录的历史对局仍会显示它。")
             }
-
-            Text("退役后装备会收进「已退役」，历史对局的记录不受影响；删除后不再出现在装备列表里。")
-                .font(.system(size: 11))
-                .foregroundStyle(palette.textMuted)
-                .multilineTextAlignment(.center)
-                .lineSpacing(2)
-                .padding(.top, 2)
         }
     }
 

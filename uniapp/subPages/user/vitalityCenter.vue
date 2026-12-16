@@ -8,136 +8,150 @@
 			@refresherrefresh="handleRefresh"
 			@scrolltolower="handleLoadMore"
 		>
-			<!-- 活力概览英雄卡 -->
-			<view class="hero-card">
-				<view class="hero-head">
-					<view>
-						<text class="hero-kicker">今日排位活力</text>
-						<view class="hero-num-row">
-							<text class="hero-num">{{ status.current_vitality }}</text>
-							<text class="hero-max">/ {{ status.max_vitality }}</text>
+			<template v-if="status">
+				<!-- 活力概览英雄卡 -->
+				<view class="hero-card">
+					<view class="hero-head">
+						<view>
+							<text class="hero-kicker">今日排位活力</text>
+							<view class="hero-num-row">
+								<text class="hero-num">{{ status.current_vitality }}</text>
+								<text class="hero-max">/ {{ status.max_vitality }}</text>
+							</view>
+						</view>
+						<view class="hero-right">
+							<text class="rule-pill" @tap="openRules">规则说明</text>
 						</view>
 					</view>
-					<view class="hero-right">
-						<text class="rule-pill" @tap="openRules">规则说明</text>
+
+					<view class="vitality-bar">
+						<view
+							v-for="idx in maxDots"
+							:key="idx"
+							class="vitality-seg"
+							:class="{ 'is-active': idx <= status.current_vitality }"
+						></view>
 					</view>
-				</view>
 
-				<view class="vitality-bar">
-					<view
-						v-for="idx in maxDots"
-						:key="idx"
-						class="vitality-seg"
-						:class="{ 'is-active': idx <= status.current_vitality }"
-					></view>
-				</view>
-
-				<view class="hero-meta">
-					<text class="hero-tip">
-						{{ status.gate_enabled ? '排位输球扣 1 活力；定级赛前 10 场不扣，练习赛不限。' : '当前未开启活力门禁限制。' }}
-					</text>
-					<text v-if="status.next_refill_at" class="hero-refill">
-						下次自动补满：{{ formatShortTime(status.next_refill_at) }}
-					</text>
-				</view>
-			</view>
-
-			<!-- 复活卡获取入口 -->
-			<view class="section-card">
-				<view class="section-head">
-					<text class="section-title">恢复活力途径</text>
-					<text class="section-sub">{{ cardSummarySub }}</text>
-				</view>
-
-				<view class="benefit-row">
-					<view class="benefit-copy">
-						<text class="benefit-title">会员每日领复活卡</text>
-						<text class="benefit-desc">
-							{{ status.is_member ? '当日业务日有效（详见卡券到期时间），使用立即回满活力' : '开通 VIP 每日可领 1 张限时复活卡' }}
+					<view class="hero-meta">
+						<text class="hero-tip">
+							{{ status.gate_enabled ? '排位输球扣 1 活力；定级赛前 10 场不扣，练习赛不限。' : '当前未开启活力门禁限制。' }}
+						</text>
+						<text v-if="status.next_refill_at" class="hero-refill">
+							下次自动补满：{{ formatShortTime(status.next_refill_at) }}
 						</text>
 					</view>
-					<button
-						v-if="status.is_member"
-						class="action-btn"
-						:class="{ 'is-disabled': !status.member_daily_card_enabled || status.member_daily_card_claimed || acting }"
-						@tap="handleClaimMemberCard"
-					>
-						{{ status.member_daily_card_claimed ? '今日已领' : (status.member_daily_card_enabled ? '立即领取' : '暂未开启') }}
-					</button>
-					<button v-else class="action-btn is-outline" @tap="openMemberCenter">去开通</button>
 				</view>
 
-				<view class="benefit-row">
-					<view class="benefit-copy">
-						<text class="benefit-title">
-							连续签到 {{ status.checkin_streak_days }}/{{ status.checkin_target_days }} 天
-						</text>
-						<text class="benefit-desc">
-							连续签到满 {{ status.checkin_target_days }} 天赠 1 张复活卡（有效期 {{ status.checkin_card_valid_days }} 天）
+				<!-- 复活卡获取入口 -->
+				<view class="section-card">
+					<view class="section-head">
+						<text class="section-title">恢复活力途径</text>
+						<text v-if="cardSummarySub" class="section-sub">{{ cardSummarySub }}</text>
+					</view>
+
+					<view class="benefit-row">
+						<view class="benefit-copy">
+							<text class="benefit-title">会员每日领复活卡</text>
+							<text class="benefit-desc">
+								{{ status.is_member ? '当日业务日有效（详见卡券到期时间），使用立即回满活力' : '开通 VIP 每日可领 1 张限时复活卡' }}
+							</text>
+						</view>
+						<button
+							v-if="status.is_member"
+							class="action-btn"
+							:class="{ 'is-disabled': !status.member_daily_card_enabled || status.member_daily_card_claimed || acting }"
+							@tap="handleClaimMemberCard"
+						>
+							{{ status.member_daily_card_claimed ? '今日已领' : (status.member_daily_card_enabled ? '立即领取' : '未开启') }}
+						</button>
+						<button v-else class="action-btn is-outline" @tap="openMemberCenter">去开通</button>
+					</view>
+
+					<view class="benefit-row">
+						<view class="benefit-copy">
+							<text class="benefit-title">
+								连续签到 {{ status.checkin_streak_days }}/{{ status.checkin_target_days }} 天
+							</text>
+							<text class="benefit-desc">
+								连续签到满 {{ status.checkin_target_days }} 天赠 1 张复活卡（有效期 {{ status.checkin_card_valid_days }} 天）
+							</text>
+						</view>
+						<button
+							class="action-btn"
+							:class="{ 'is-disabled': status.checkin_today_done || acting }"
+							@tap="handleDailyCheckin"
+						>
+							{{ status.checkin_today_done ? '今日已签' : '立即签到' }}
+						</button>
+					</view>
+				</view>
+
+				<!-- 我的复活卡 -->
+				<view class="section-card">
+					<view class="section-head">
+						<text class="section-title">我的复活卡</text>
+						<text class="section-sub">{{ availableCards.length }} 张可用</text>
+					</view>
+
+					<view v-if="availableCards.length === 0" class="empty-box">
+						<text class="empty-text">暂无可用复活卡</text>
+					</view>
+
+					<view v-for="card in availableCards" :key="card.id" class="card-row">
+						<view class="card-copy">
+							<text class="card-name">{{ getReviveCardTypeLabel(card.card_type) }}</text>
+							<text class="card-exp">过期时间：{{ formatShortTime(card.expires_at) }}</text>
+						</view>
+						<button
+							class="action-btn"
+							:class="{ 'is-disabled': status.current_vitality > 0 || acting }"
+							@tap="handleUseCard(card)"
+						>
+							{{ status.current_vitality >= status.max_vitality ? '已满' : (status.current_vitality > 0 ? '未耗尽' : '立即使用') }}
+						</button>
+					</view>
+				</view>
+
+				<!-- 活力明细 -->
+				<view class="section-card">
+					<view class="section-head">
+						<text class="section-title">活力明细</text>
+						<text class="section-sub" v-if="logsTotal > 0">共 {{ logsTotal }} 条</text>
+					</view>
+
+					<view v-if="logsLoading && logs.length === 0" class="empty-box">
+						<text class="empty-text">正在加载明细...</text>
+					</view>
+					<view v-else-if="logs.length === 0" class="empty-box">
+						<text class="empty-text">暂无活力变化记录</text>
+					</view>
+					<view v-for="item in logs" :key="item.id" class="log-row">
+						<view class="log-copy">
+							<text class="log-title">{{ getVitalityBizTypeLabel(item.biz_type) }}</text>
+							<text v-if="item.remark" class="log-remark">{{ item.remark }}</text>
+							<text class="log-time">{{ formatShortTime(item.created_at) }} · 结余 {{ item.balance_after }}</text>
+						</view>
+						<text class="log-delta" :class="item.change_amount >= 0 ? 'is-pos' : 'is-neg'">
+							{{ item.change_amount > 0 ? `+${item.change_amount}` : item.change_amount }}
 						</text>
 					</view>
-					<button
-						class="action-btn"
-						:class="{ 'is-disabled': status.checkin_today_done || acting }"
-						@tap="handleDailyCheckin"
-					>
-						{{ status.checkin_today_done ? '今日已签' : '立即签到' }}
-					</button>
+					<view v-if="logs.length > 0" class="load-more">
+						<text>{{ hasMoreLogs ? '上拉加载更多' : '没有更多记录了' }}</text>
+					</view>
 				</view>
+			</template>
+
+			<view v-else-if="statusLoadFailed" class="state-card">
+				<uni-icons type="info" size="42" :color="isDarkMode ? '#d7c89b' : '#9A8C67'"></uni-icons>
+				<text class="state-title">活力信息加载失败</text>
+				<text class="state-desc">{{ statusErrorMessage || '请稍后重试' }}</text>
+				<button class="retry-btn" @tap="handleRetryStatus">重新加载</button>
 			</view>
 
-			<!-- 我的复活卡 -->
-			<view class="section-card">
-				<view class="section-head">
-					<text class="section-title">我的复活卡</text>
-					<text class="section-sub">{{ availableCards.length }} 张可用</text>
-				</view>
-
-				<view v-if="availableCards.length === 0" class="empty-box">
-					<text class="empty-text">暂无可用复活卡，可通过上方会员领取或连续签到获取</text>
-				</view>
-
-				<view v-for="card in availableCards" :key="card.id" class="card-row">
-					<view class="card-copy">
-						<text class="card-name">{{ getReviveCardTypeLabel(card.card_type) }}</text>
-						<text class="card-exp">过期时间：{{ formatShortTime(card.expires_at) }}</text>
-					</view>
-					<button
-						class="action-btn"
-						:class="{ 'is-disabled': status.current_vitality > 0 || acting }"
-						@tap="handleUseCard(card)"
-					>
-						{{ status.current_vitality >= status.max_vitality ? '已满' : (status.current_vitality > 0 ? '未耗尽' : '立即使用') }}
-					</button>
-				</view>
-			</view>
-
-			<!-- 活力明细 -->
-			<view class="section-card">
-				<view class="section-head">
-					<text class="section-title">活力明细</text>
-					<text class="section-sub" v-if="logsTotal > 0">共 {{ logsTotal }} 条</text>
-				</view>
-
-				<view v-if="logsLoading && logs.length === 0" class="empty-box">
-					<text class="empty-text">正在加载明细...</text>
-				</view>
-				<view v-else-if="logs.length === 0" class="empty-box">
-					<text class="empty-text">暂无活力变化记录</text>
-				</view>
-				<view v-for="item in logs" :key="item.id" class="log-row">
-					<view class="log-copy">
-						<text class="log-title">{{ getVitalityBizTypeLabel(item.biz_type) }}</text>
-						<text v-if="item.remark" class="log-remark">{{ item.remark }}</text>
-						<text class="log-time">{{ formatShortTime(item.created_at) }} · 结余 {{ item.balance_after }}</text>
-					</view>
-					<text class="log-delta" :class="item.change_amount >= 0 ? 'is-pos' : 'is-neg'">
-						{{ item.change_amount > 0 ? `+${item.change_amount}` : item.change_amount }}
-					</text>
-				</view>
-				<view v-if="logs.length > 0" class="load-more">
-					<text>{{ hasMoreLogs ? '上拉加载更多' : '没有更多记录了' }}</text>
-				</view>
+			<view v-else class="state-card">
+				<uni-icons type="spinner-cycle" size="38" color="#E0AE12"></uni-icons>
+				<text class="state-desc">加载中…</text>
 			</view>
 		</scroll-view>
 	</view>
@@ -169,6 +183,9 @@ const vcStore = useVitalityChaseStore()
 
 const refreshing = ref(false)
 const acting = ref(false)
+const statusLoading = ref(false)
+const statusLoadFailed = ref(false)
+const statusErrorMessage = ref('')
 const logs = ref([])
 const logsTotal = ref(0)
 const logsPage = ref(1)
@@ -180,40 +197,26 @@ const getIdentity = () => ({
 	authGeneration: userStore.authGeneration
 })
 
-const status = computed(() => vcStore.vitalityStatus || {
-	gate_enabled: true,
-	current_vitality: 3,
-	max_vitality: 3,
-	next_refill_at: '',
-	is_member: false,
-	member_daily_card_enabled: true,
-	member_daily_card_claimed: false,
-	has_available_revive_card: false,
-	available_revive_cards: 0,
-	cards: [],
-	checkin_today_done: false,
-	checkin_streak_days: 0,
-	checkin_target_days: 3,
-	checkin_card_valid_days: 7
-})
+const status = computed(() => vcStore.vitalityStatus)
 
 const maxDots = computed(() => {
+	if (!status.value) return []
 	const m = Number(status.value.max_vitality) || 3
 	return Array.from({ length: Math.max(1, m) }, (_, i) => i + 1)
 })
 
 const availableCards = computed(() => (
-	Array.isArray(status.value.cards)
+	Array.isArray(status.value?.cards)
 		? status.value.cards.filter((item) => item.status === 'available')
 		: []
 ))
 
 const cardSummarySub = computed(() => {
-	const bagCount = availableCards.value.length
+	if (!status.value) return ''
 	if (status.value.is_member && status.value.member_daily_card_enabled && !status.value.member_daily_card_claimed) {
-		return `包内 ${bagCount} 张 · 今日可领 1 张`
+		return '今日可领 1 张'
 	}
-	return `包内 ${bagCount} 张`
+	return ''
 })
 
 const formatShortTime = (value) => {
@@ -222,7 +225,22 @@ const formatShortTime = (value) => {
 }
 
 const loadStatus = async () => {
-	await vcStore.fetchVitality(getIdentity(), { silent: true })
+	const identity = getIdentity()
+	if (!identity.userId) return
+	statusLoading.value = true
+	statusLoadFailed.value = false
+	statusErrorMessage.value = ''
+	try {
+		await vcStore.fetchVitality(identity, { silent: true })
+	} catch (error) {
+		if (identity.userId !== userStore.userId || identity.authGeneration !== userStore.authGeneration) return
+		statusErrorMessage.value = error?.message || ''
+	} finally {
+		if (identity.userId === userStore.userId && identity.authGeneration === userStore.authGeneration) {
+			statusLoading.value = false
+			statusLoadFailed.value = !vcStore.vitalityStatus
+		}
+	}
 }
 
 const loadLogs = async ({ append = false } = {}) => {
@@ -250,10 +268,18 @@ onShow(async () => {
 	if (!userStore.isLoggedIn) {
 		vcStore.clear()
 		logs.value = []
+		statusLoading.value = false
+		statusLoadFailed.value = false
+		statusErrorMessage.value = ''
 		return
 	}
 	await Promise.allSettled([loadStatus(), loadLogs({ append: false })])
 })
+
+const handleRetryStatus = async () => {
+	if (statusLoading.value) return
+	await Promise.allSettled([loadStatus(), loadLogs({ append: false })])
+}
 
 const handleRefresh = async () => {
 	refreshing.value = true
@@ -267,7 +293,7 @@ const handleLoadMore = () => {
 }
 
 const handleClaimMemberCard = async () => {
-	if (acting.value || !status.value.member_daily_card_enabled || status.value.member_daily_card_claimed) return
+	if (acting.value || !status.value || !status.value.member_daily_card_enabled || status.value.member_daily_card_claimed) return
 	acting.value = true
 	try {
 		const res = await claimMemberReviveCard()
@@ -282,7 +308,7 @@ const handleClaimMemberCard = async () => {
 }
 
 const handleDailyCheckin = async () => {
-	if (acting.value || status.value.checkin_today_done) return
+	if (acting.value || !status.value || status.value.checkin_today_done) return
 	acting.value = true
 	try {
 		const res = await dailyCheckin()
@@ -297,7 +323,7 @@ const handleDailyCheckin = async () => {
 }
 
 const handleUseCard = async (card) => {
-	if (acting.value || status.value.current_vitality > 0) return
+	if (acting.value || !status.value || status.value.current_vitality > 0) return
 	acting.value = true
 	try {
 		const res = await useReviveCard({ card_id: Number(card?.id) || 0 })
@@ -571,6 +597,49 @@ const openRules = () => {
 
 	&.is-neg {
 		color: #D97706;
+	}
+}
+
+.state-card {
+	margin-top: 80rpx;
+	padding: 48rpx 32rpx;
+	border-radius: 24rpx;
+	background: var(--p-surface);
+	border: 1rpx solid var(--p-border);
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 16rpx;
+	text-align: center;
+}
+
+.state-title {
+	font-size: 30rpx;
+	font-weight: 700;
+	color: var(--p-text);
+}
+
+.state-desc {
+	font-size: 24rpx;
+	color: var(--p-sub);
+	line-height: 1.5;
+}
+
+.retry-btn {
+	min-width: 200rpx;
+	height: 72rpx;
+	line-height: 72rpx;
+	margin: 8rpx 0 0;
+	padding: 0 32rpx;
+	border-radius: 999rpx;
+	background: #E0AE12;
+	color: #FFFFFF;
+	font-size: 26rpx;
+	font-weight: 700;
+	border: none;
+
+	&::after {
+		display: none;
 	}
 }
 

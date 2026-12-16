@@ -174,8 +174,9 @@ final class VenueSubmitModelTests: XCTestCase {
         await model.loadIfNeeded()
 
         XCTAssertEqual(model.intro.title, "免费领取 1 个月VIP")
+        XCTAssertTrue(model.intro.desc.contains("VIP"))
         fill(model)
-        XCTAssertEqual(model.barCopy.tip, "首次有效补充并审核通过，送 1 个月VIP。")
+        XCTAssertEqual(model.barCopy.tip, "")
     }
 
     func testAccountChangeClearsDraft() async {
@@ -401,6 +402,45 @@ final class VenueSubmitModelTests: XCTestCase {
         let confirmed = await model2.confirmAreaSelection()
         XCTAssertTrue(confirmed)
         XCTAssertEqual(model2.form.address, "科苑路 8 号")
+    }
+
+    func testLocationAndRegionFieldHintsAlignWithUniApp() async {
+        let server = MockHTTPServer()
+        let session = await makeSignedInVenueSession(server)
+        stubAreas(server)
+        let model = makeModel(session)
+
+        XCTAssertEqual(model.locationFieldHint, "推荐先在地图上选点，将自动填充名称、地区和详细地址。")
+        XCTAssertEqual(model.regionFieldHint, "")
+
+        await model.applyPickedLocation(PickedLocation(
+            latitude: 22.54,
+            longitude: 113.91,
+            name: "星轨台球",
+            address: "广东省深圳市南山区科苑路 8 号"
+        ))
+        XCTAssertEqual(model.locationFieldHint, "已按地图选点自动填充下方信息，可继续修改。")
+        XCTAssertEqual(model.regionFieldHint, "已按地图选点自动填写，可点击修改。")
+
+        model.clearLocation()
+        XCTAssertEqual(model.locationFieldHint, "推荐先在地图上选点，将自动填充名称、地区和详细地址。")
+        XCTAssertEqual(model.regionFieldHint, "")
+
+        server.stub("GET", "/api/venue/reverse-region", .raw("down", status: 503))
+        model.form.regionText = ""
+        await model.applyPickedLocation(PickedLocation(
+            latitude: 22.54,
+            longitude: 113.91,
+            name: "星轨台球",
+            address: "未知路 1 号"
+        ))
+        XCTAssertEqual(model.locationFieldHint, "已记录地图位置，未能自动匹配地区，请手动选择地区。")
+        XCTAssertEqual(model.regionFieldHint, "")
+
+        await model.loadIfNeeded()
+        _ = await model.confirmAreaSelection()
+        XCTAssertEqual(model.locationFieldHint, "已按地图选点自动填充下方信息，可继续修改。")
+        XCTAssertEqual(model.regionFieldHint, "")
     }
 
     private func makeModel(_ session: SessionStore) -> VenueSubmitModel {

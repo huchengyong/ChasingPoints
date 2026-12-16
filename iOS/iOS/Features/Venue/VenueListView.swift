@@ -5,7 +5,6 @@ import UIKit
 struct VenueListView: View {
     @EnvironmentObject private var session: SessionStore
     @EnvironmentObject private var navigator: AppNavigator
-    @EnvironmentObject private var toast: ToastCenter
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
@@ -60,11 +59,6 @@ struct VenueListView: View {
             if phase == .active {
                 Task { await model.handleForegroundReturn() }
             }
-        }
-        .onChange(of: model.notice) { _, notice in
-            guard let notice else { return }
-            toast.show(notice)
-            model.clearNotice()
         }
     }
 
@@ -408,7 +402,7 @@ struct VenueListView: View {
                         Image(systemName: "person.2")
                             .font(.system(size: 10))
                             .foregroundStyle(palette.textMuted)
-                        Text("\(String(item.checkinCount)) 人签到")
+                        Text("\(String(item.checkinCount)) 人次签到")
                             .font(.system(size: 11.5))
                             .monospacedDigit()
                             .foregroundStyle(palette.textMuted)
@@ -446,12 +440,14 @@ struct VenueListView: View {
                     .foregroundStyle(palette.textPrimary)
                     .padding(.top, 16)
 
-                Text(model.emptyDetail)
-                    .font(.system(size: 12.5))
-                    .foregroundStyle(palette.textMuted)
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: 240)
-                    .padding(.top, 6)
+                if !model.emptyDetail.isEmpty {
+                    Text(model.emptyDetail)
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(palette.textMuted)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: 240)
+                        .padding(.top, 6)
+                }
 
                 if model.mode == .nearby {
                     VStack(spacing: 12) {

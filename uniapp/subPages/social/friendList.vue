@@ -12,7 +12,11 @@
 				<text class="search-placeholder">搜索/添加好友</text>
 			</view>
 			<view class="header-actions">
-				<view class="action-btn" @tap="goToRequests">
+				<view
+					class="action-btn"
+					:aria-label="pendingCount > 0 ? `好友申请，${pendingCount} 条待处理` : '好友申请'"
+					@tap="goToRequests"
+				>
 					<uni-icons type="person-filled" size="22" color="#E0AE12"></uni-icons>
 					<view v-if="pendingCount > 0" class="action-badge">
 						<text class="badge-num">{{ pendingCount > 99 ? '99+' : pendingCount }}</text>

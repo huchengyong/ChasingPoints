@@ -65,7 +65,7 @@ test('历史状态按账号隔离，活动失败不遮蔽历史', () => {
   const source = readAppFile('subPages/social/challenges.vue')
   assert.match(source, /tab\.value === 'history' \? historyPageError\.value : challengePageError\.value/)
   assert.match(source, /historyState\.value\.authGeneration !== userStore\.authGeneration/)
-  assert.match(source, /activeFailureBanner/)
+  assert.doesNotMatch(source, /activeFailureBanner/)
   assert.match(source, /tab\.value === 'history'\s*\n\s*\? historyState\.value\.status === ASYNC_PAGE_STATUS\.LOADING/)
 })
 

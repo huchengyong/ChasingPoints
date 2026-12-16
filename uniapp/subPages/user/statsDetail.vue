@@ -39,25 +39,26 @@
 						></uni-icons>
 					</view>
 				</view>
-				<view v-if="currentGameStats" class="stats-grid">
+				<view class="stats-grid">
 					<view class="stat-item">
-						<text class="stat-value highlight">{{ formatPercent(currentGameStats.win_rate) }}%</text>
+						<text v-if="hasCurrentGameStats" class="stat-value highlight">{{ formatPercent(currentGameStats.win_rate) }}%</text>
+						<text v-else class="stat-value highlight">—</text>
 						<text class="stat-label">胜率</text>
 					</view>
 					<view class="stat-item">
-						<text class="stat-value">{{ currentGameStats.total_matches || 0 }}</text>
+						<text class="stat-value">{{ hasCurrentGameStats ? currentGameStats.total_matches : '—' }}</text>
 						<text class="stat-label">总场次</text>
 					</view>
 					<view class="stat-item">
-						<text class="stat-value green">{{ currentGameStats.wins || 0 }}</text>
+						<text class="stat-value green">{{ hasCurrentGameStats ? (currentGameStats.wins || 0) : '—' }}</text>
 						<text class="stat-label">胜场</text>
 					</view>
 					<view class="stat-item">
-						<text class="stat-value red">{{ currentGameStats.losses || 0 }}</text>
+						<text class="stat-value red">{{ hasCurrentGameStats ? (currentGameStats.losses || 0) : '—' }}</text>
 						<text class="stat-label">负场</text>
 					</view>
 				</view>
-				<view class="win-rate-bar">
+				<view v-if="hasCurrentGameStats" class="win-rate-bar">
 					<view class="bar-fill" :style="{ width: formatPercent(currentGameStats?.win_rate) + '%' }"></view>
 				</view>
 			</view>
@@ -71,18 +72,20 @@
 				<uni-icons type="right" size="16" :color="isDarkMode ? '#9F926E' : '#9A8C67'"></uni-icons>
 			</view>
 
+			<!-- 月份切换 -->
+			<view class="section month-switch-bar">
+				<view class="month-switch">
+					<view class="month-btn" aria-label="上个月" @tap="handleStatsMonthChange(-1)">‹</view>
+					<text class="month-label">{{ trendCalendar.title }}</text>
+					<view class="month-btn" aria-label="下个月" @tap="handleStatsMonthChange(1)">›</view>
+				</view>
+			</view>
+
 			<!-- 近期趋势 -->
 			<view class="section">
-				<view class="section-header">
-					<text class="section-title">近期趋势</text>
-					<view class="month-switch">
-						<view class="month-btn" @tap="handleStatsMonthChange(-1)">‹</view>
-						<text class="month-label">{{ trendCalendar.title }}</text>
-						<view class="month-btn" @tap="handleStatsMonthChange(1)">›</view>
-					</view>
-				</view>
+				<text class="section-title">近期趋势</text>
 				<view class="trend-summary">
-					<text class="trend-rate">本月{{ trendCalendar.summary.matchCount }}场，胜率{{ trendCalendar.summary.winRate }}%</text>
+					<text class="trend-rate">{{ trendCalendar.summary.matchCount }}场，胜率{{ trendCalendar.summary.winRate }}%</text>
 				</view>
 				<view class="stats-calendar">
 					<view class="calendar-weekdays">
@@ -117,14 +120,7 @@
 
 			<!-- 段位分变化 -->
 			<view class="section">
-				<view class="section-header">
-					<text class="section-title">段位分变化</text>
-					<view class="month-switch">
-						<view class="month-btn" @tap="handleStatsMonthChange(-1)">‹</view>
-						<text class="month-label">{{ rankDeltaChart.title }}</text>
-						<view class="month-btn" @tap="handleStatsMonthChange(1)">›</view>
-					</view>
-				</view>
+				<text class="section-title">段位分变化</text>
 				<view class="rank-summary">
 					<view class="rank-current">
 						<text class="rank-value">{{ currentRankScore }}</text>
@@ -139,7 +135,7 @@
 							<text class="meta-value" :class="{ up: rankDeltaChart.summary.netDelta > 0, down: rankDeltaChart.summary.netDelta < 0 }">
 								{{ rankDeltaChart.summary.netDelta > 0 ? '+' : '' }}{{ rankDeltaChart.summary.netDelta }}
 							</text>
-							<text class="meta-label">本月净变</text>
+							<text class="meta-label">净变</text>
 						</view>
 					</view>
 				</view>
@@ -185,11 +181,12 @@
 				<text class="section-title">单杆最高分</text>
 				<view class="high-score-card">
 					<view class="score-main">
-						<text class="score-number">{{ highScore.personal_best || 0 }}</text>
+						<text class="score-number">{{ highScore.personal_best !== null && highScore.personal_best !== undefined ? highScore.personal_best : '—' }}</text>
 						<text class="score-label">个人最佳</text>
 					</view>
-					<view class="score-sub">
-						<text class="score-month">本月最佳：{{ highScore.month_best || 0 }}</text>
+					<view class="score-main">
+						<text class="score-number">{{ highScore.month_best !== null && highScore.month_best !== undefined ? highScore.month_best : '—' }}</text>
+						<text class="score-label">当月最佳</text>
 					</view>
 				</view>
 			</view>
@@ -324,7 +321,11 @@ const currentIdentityKey = () => {
 }
 
 const currentGameStats = computed(() => {
-	return gameTypeStats.value[currentGame.value] || {}
+	return gameTypeStats.value[currentGame.value] || null
+})
+
+const hasCurrentGameStats = computed(() => {
+	return Boolean(currentGameStats.value && Number(currentGameStats.value.total_matches || 0) > 0)
 })
 
 const trendCalendar = computed(() => buildStatsTrendCalendarViewModel(trendData.value, {
@@ -340,20 +341,28 @@ const rankTrendList = computed(() => {
 	return list.map((item, index) => {
 		const prev = list[index + 1]
 		const prevScore = prev?.rank_score ?? item.rank_score ?? 0
+		const hasScore = item?.rank_score !== undefined && item?.rank_score !== null
+		const numericScore = hasScore ? Number(item.rank_score) : null
 		return {
 			match_time: item.match_time || item.date || '',
 			date: item.date || item.match_time || '',
-			score: item.rank_score || 0,
+			score: Number.isFinite(numericScore) ? numericScore : null,
 			delta: (item.rank_score || 0) - prevScore
 		}
 	})
 })
 
-const currentRankScore = computed(() => rankTrendList.value[0]?.score || 0)
-const peakRankScore = computed(() => rankTrendList.value.length ? Math.max(...rankTrendList.value.map(item => item.score || 0)) : 0)
+const currentRankScore = computed(() => {
+	const firstValid = rankTrendList.value.find(item => item.score !== null)
+	return firstValid ? firstValid.score : '—'
+})
+const peakRankScore = computed(() => {
+	const scores = rankTrendList.value.map(item => item.score).filter(score => score !== null)
+	return scores.length ? Math.max(...scores) : '—'
+})
 
 const formatDuration = (durationSeconds) => {
-	if (!durationSeconds || durationSeconds < 0) return '0分'
+	if (!durationSeconds || durationSeconds <= 0) return '—'
 
 	const totalMinutes = Math.floor(durationSeconds / 60)
 
@@ -405,13 +414,13 @@ const normalizeGameTypeStats = (payload) => {
 
 const normalizeHighScoreStats = (payload) => {
 	const list = Array.isArray(payload?.list) ? payload.list : []
-	const personalBest = list.length ? (list[0]?.score || 0) : 0
+	const personalBest = list.length && list[0]?.score !== undefined && list[0]?.score !== null ? list[0].score : null
 	const currentMonth = formatMonthKey(new Date())
 	const monthBest = list.reduce((best, item) => {
 		const month = formatMonthKey(item?.match_time || item?.date)
-		if (!month || month !== currentMonth) return best
-		return Math.max(best, item.score || 0)
-	}, 0)
+		if (!month || month !== currentMonth || item?.score === undefined || item?.score === null) return best
+		return best === null ? item.score : Math.max(best, item.score)
+	}, null)
 	return {
 		personal_best: personalBest,
 		month_best: monthBest
@@ -567,7 +576,6 @@ const goLogin = () => {
 		.rank-label,
 		.meta-label,
 		.score-label,
-		.score-month,
 		.duration-label,
 		.tier-name,
 		.empty-hint {
@@ -591,6 +599,11 @@ const goLogin = () => {
 		.stats-calendar .calendar-cell,
 		.opponent-list .opponent-item .tier-bar {
 			background: #3a2e16;
+		}
+
+		.month-btn {
+			background: #241d10;
+			color: #d7c89b;
 		}
 
 		.stats-calendar .calendar-weekdays,
@@ -710,16 +723,11 @@ const goLogin = () => {
 	}
 }
 
-.section-header {
+.month-switch-bar {
 	display: flex;
 	align-items: center;
-	justify-content: space-between;
-	gap: 16rpx;
-	margin-bottom: 20rpx;
-
-	.section-title {
-		margin-bottom: 0;
-	}
+	justify-content: center;
+	padding: 18rpx 28rpx;
 }
 
 .month-switch {
@@ -1055,6 +1063,7 @@ const goLogin = () => {
 	gap: 32rpx;
 
 	.score-main {
+		flex: 1;
 		display: flex;
 		flex-direction: column;
 		align-items: center;
@@ -1067,12 +1076,6 @@ const goLogin = () => {
 		.score-label {
 			font-size: 24rpx;
 			color: #9A8C67;
-		}
-	}
-	.score-sub {
-		.score-month {
-			font-size: 26rpx;
-			color: #6E6242;
 		}
 	}
 }

@@ -209,7 +209,6 @@
 .hero-score-unit,
 .progress-title,
 .progress-value,
-.progress-hint,
 .next-pill {
     color: #ffffff;
 }
@@ -298,11 +297,7 @@
 
 .progress-footer {
     margin-top: 16rpx;
-}
-
-.progress-hint {
-    color: rgba(255, 255, 255, 0.72);
-    font-size: 20rpx;
+    justify-content: flex-end;
 }
 
 .placement-pill {
@@ -363,27 +358,6 @@
     margin-top: 6rpx;
     color: #9A8C67;
     font-size: 20rpx;
-}
-
-.current-legend {
-    display: flex;
-    align-items: center;
-    gap: 10rpx;
-    flex-shrink: 0;
-}
-
-.current-legend-dot {
-    width: 14rpx;
-    height: 14rpx;
-    border-radius: 50%;
-    background: #e0ae12;
-    box-shadow: 0 0 0 6rpx rgba(224, 174, 18, 0.14);
-}
-
-.current-legend-text {
-    color: #9a7414;
-    font-size: 20rpx;
-    font-weight: 600;
 }
 
 .rank-path {
@@ -688,7 +662,6 @@
         background: rgba(30, 24, 13, 0.72);
     }
 
-    .current-legend-text,
     .rank-step.is-current .step-state,
     .rule-stat-value,
     .rule-toggle-text {

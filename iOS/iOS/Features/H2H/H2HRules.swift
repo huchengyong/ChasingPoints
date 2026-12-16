@@ -119,19 +119,14 @@ enum H2HRules {
         }
     }
 
-    static func subtitle(myWins: Int, opponentWins: Int, recentHistory: [MatchListItem]) -> String {
+    static func subtitle(myWins: Int = 0, opponentWins: Int = 0, recentHistory: [MatchListItem]) -> String {
+        guard !recentHistory.isEmpty else { return "" }
         let recent = resultCounts(recentHistory.prefix(5))
-        var parts = ["总交锋 \(String(myWins)) 胜 \(String(opponentWins)) 负"]
-
-        if !recentHistory.isEmpty {
-            var recentPart = "近 \(String(min(recentHistory.count, 5))) 场 \(String(recent.wins)) 胜 \(String(recent.losses)) 负"
-            if recent.draws > 0 {
-                recentPart += " \(String(recent.draws)) 平"
-            }
-            parts.append(recentPart)
+        var recentPart = "近 \(String(min(recentHistory.count, 5))) 场 \(String(recent.wins)) 胜 \(String(recent.losses)) 负"
+        if recent.draws > 0 {
+            recentPart += " \(String(recent.draws)) 平"
         }
-
-        return parts.joined(separator: "，")
+        return recentPart
     }
 
     static func primaryActionText(_ level: AdvantageLevel) -> String {
@@ -210,8 +205,6 @@ enum H2HRules {
             rightAvatar: opponent?.avatar ?? "",
             badges: [
                 momentumBadge(history),
-                streakBadge(maxWinStreak: stats?.maxWinStreak ?? 0),
-                diffBadge(avgScoreDiff: stats?.avgScoreDiff ?? 0),
             ],
             advantageLevel: level,
             primaryActionText: primaryActionText(level)
@@ -236,14 +229,6 @@ enum H2HRules {
         if net >= 2 { return "近期强势" }
         if net <= -2 { return "近期回落" }
         return "五五开"
-    }
-
-    static func streakBadge(maxWinStreak: Int) -> String {
-        maxWinStreak > 0 ? "当前 \(String(maxWinStreak)) 连胜" : "等待连胜"
-    }
-
-    static func diffBadge(avgScoreDiff: Double) -> String {
-        "平均分差 \(avgScoreDiff > 0 ? "+" : "")\(fixed1(avgScoreDiff))"
     }
 
     // MARK: - 请求参数
@@ -379,13 +364,11 @@ enum H2HRules {
     static func matchCards(_ history: [MatchListItem]) -> [H2HMatchCard] {
         history.map { item in
             let diff = item.myScore - item.opponentScore
-            let tag: String
-            if item.result == 1 {
-                tag = diff >= 4 ? "大胜" : "险胜"
-            } else if item.result == 2 {
-                tag = diff <= -4 ? "被压制" : "惜败"
-            } else {
-                tag = "平局"
+            var tags: [String] = []
+            if item.result == 1 && diff >= 4 {
+                tags.append("大胜")
+            } else if item.result == 2 && diff <= -4 {
+                tags.append("被压制")
             }
 
             return H2HMatchCard(
@@ -396,7 +379,7 @@ enum H2HRules {
                 scoreText: "\(String(item.myScore)) : \(String(item.opponentScore))",
                 resultText: resultLabel(item.result),
                 diffText: "\(diff > 0 ? "+" : "")\(String(diff))",
-                tags: [tag]
+                tags: tags
             )
         }
     }

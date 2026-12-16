@@ -38,6 +38,28 @@ test('venue detail page wires share, memberAvatar, res.message, and DESIGN.md pa
   assert.doesNotMatch(source, /res\.msg/)
   assert.doesNotMatch(scssSource, /\*(?:\s*\{|::before|::after)/)
   assert.doesNotMatch(scssSource, /#F8FAFC|248,\s*250,\s*252|15,\s*23,\s*42|148,\s*163,\s*184/i)
+  assert.match(source, /\$\{count\} 人次签到/)
+  assert.doesNotMatch(source, /人次到访|暂无打卡|次打卡记录|contact-label/)
+})
+
+test('venue detail page keeps card info-only and moves navigation and calling to action bar', () => {
+  assert.doesNotMatch(source, /nav-guide-strip|已录入精确位置|去导航/)
+  assert.doesNotMatch(scssSource, /nav-guide-/)
+
+  const contactCardMatch = source.match(/<!-- 位置与联系卡 -->[\s\S]*?<!-- 最近到访卡 -->/)
+  assert.ok(contactCardMatch, '应包含位置与联系卡区块')
+  const contactCard = contactCardMatch[0]
+  assert.doesNotMatch(contactCard, /callPhone|openNavigation|拨打/)
+  assert.match(contactCard, /@tap="copyAddress"/)
+  assert.match(contactCard, /@tap="copyPhone"/)
+  assert.match(source, /const copyPhone\s*=/)
+
+  const actionBarMatch = source.match(/<!-- 底部固定操作栏 -->[\s\S]*?<!-- 错误状态 -->/)
+  assert.ok(actionBarMatch, '应包含底部固定操作栏区块')
+  const actionBar = actionBarMatch[0]
+  assert.match(actionBar, /@tap="openNavigation"/)
+  assert.match(actionBar, /@tap="callPhone"/)
+  assert.match(source, /暂未录入精确坐标，可复制地址导航/)
 })
 
 test('parseVenueDetailOptions and buildVenueDetailUrl handle coordinates safely', () => {

@@ -74,10 +74,6 @@ struct HonorWallView: View {
             Text("正在整理荣誉墙")
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(palette.textPrimary)
-            Text("生涯成就、赛季挑战与历届荣誉即将呈现")
-                .font(.system(size: 13))
-                .foregroundStyle(palette.textSecondary)
-                .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(24)
@@ -154,10 +150,12 @@ struct HonorWallView: View {
                         .font(.system(size: 18, weight: .bold))
                         .foregroundStyle(palette.textPrimary)
                         .lineLimit(1)
-                    Text(model.profileNote)
-                        .font(.system(size: 12))
-                        .foregroundStyle(palette.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                    if !model.profileNote.isEmpty {
+                        Text(model.profileNote)
+                            .font(.system(size: 12))
+                            .foregroundStyle(palette.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
                 Spacer(minLength: 0)
             }
@@ -181,10 +179,12 @@ struct HonorWallView: View {
                             .font(.system(size: 14, weight: .semibold))
                             .foregroundStyle(palette.textPrimary)
                             .lineLimit(1)
-                        Text(model.equippedTitleSource)
-                            .font(.system(size: 11))
-                            .foregroundStyle(palette.textSecondary)
-                            .lineLimit(1)
+                        if !model.equippedTitleSource.isEmpty {
+                            Text(model.equippedTitleSource)
+                                .font(.system(size: 11))
+                                .foregroundStyle(palette.textSecondary)
+                                .lineLimit(1)
+                        }
                     }
                     Spacer(minLength: 4)
                     if model.isSelf {
@@ -225,15 +225,9 @@ struct HonorWallView: View {
 
     private var recentSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("最近荣誉")
-                    .font(.system(size: 14, weight: .bold))
-                    .foregroundStyle(palette.textPrimary)
-                Spacer(minLength: 8)
-                Text("自动取最近 3 项")
-                    .font(.system(size: 11))
-                    .foregroundStyle(palette.textMuted)
-            }
+            Text("最近荣誉")
+                .font(.system(size: 14, weight: .bold))
+                .foregroundStyle(palette.textPrimary)
             if model.recentHonors.isEmpty {
                 Text("完成第一项成就后，最近荣誉会出现在这里")
                     .font(.system(size: 12))
@@ -510,17 +504,19 @@ struct HonorWallView: View {
                     if showUnlockedTag && item.unlocked {
                         Text("已解锁")
                             .font(.system(size: 10, weight: .semibold))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(palette.brandStrong)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 1)
-                            .background(palette.success, in: Capsule())
+                            .background(palette.brandTint, in: Capsule())
                     }
                     Spacer(minLength: 4)
                 }
-                Text(item.description.isEmpty ? "完成目标即可永久点亮" : item.description)
-                    .font(.system(size: 11))
-                    .foregroundStyle(palette.textSecondary)
-                    .lineLimit(2)
+                if !item.description.isEmpty {
+                    Text(item.description)
+                        .font(.system(size: 11))
+                        .foregroundStyle(palette.textSecondary)
+                        .lineLimit(2)
+                }
                 progressTrack(
                     percent: AchievementPageRules.detailProgressPercent(
                         progress: item.progress,
@@ -528,9 +524,12 @@ struct HonorWallView: View {
                         unlocked: item.unlocked
                     )
                 )
-                Text(careerProgressText(item))
-                    .font(.system(size: 10))
-                    .foregroundStyle(palette.textMuted)
+                let progressText = careerProgressText(item)
+                if !progressText.isEmpty {
+                    Text(progressText)
+                        .font(.system(size: 10))
+                        .foregroundStyle(palette.textMuted)
+                }
             }
             if showsChevron {
                 Image(systemName: "chevron.right")
@@ -543,8 +542,7 @@ struct HonorWallView: View {
 
     private func careerProgressText(_ item: AchievementDef) -> String {
         if item.unlocked {
-            guard let unlockedAt = item.unlockedAt, !unlockedAt.isEmpty else { return "已解锁" }
-            return "已解锁 · \(unlockedAt)"
+            return item.unlockedAt ?? ""
         }
         return "\(String(max(0, item.progress)))/\(String(max(0, item.threshold)))"
     }
@@ -584,26 +582,17 @@ struct HonorWallView: View {
     }
 
     private var seasonBanner: some View {
-        HStack(alignment: .center, spacing: 10) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text("进行中的赛季")
-                    .font(.system(size: 11, weight: .semibold))
-                    .tracking(1)
-                    .foregroundStyle(palette.brandStrong)
-                Text("\(model.currentSeasonName) · \(model.currentGameTypeLabel)")
-                    .font(.system(size: 16, weight: .bold))
-                    .foregroundStyle(palette.textPrimary)
-                Text(model.seasonDateText)
-                    .font(.system(size: 11))
-                    .foregroundStyle(palette.textSecondary)
-            }
-            Spacer(minLength: 8)
-            Text("独立累计")
-                .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(.white)
-                .padding(.horizontal, 9)
-                .padding(.vertical, 3)
-                .background(AppTheme.primary, in: Capsule())
+        VStack(alignment: .leading, spacing: 3) {
+            Text("进行中的赛季")
+                .font(.system(size: 11, weight: .semibold))
+                .tracking(1)
+                .foregroundStyle(palette.brandStrong)
+            Text("\(model.currentSeasonName) · \(model.currentGameTypeLabel)")
+                .font(.system(size: 16, weight: .bold))
+                .foregroundStyle(palette.textPrimary)
+            Text(model.seasonDateText)
+                .font(.system(size: 11))
+                .foregroundStyle(palette.textSecondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .appCard(padding: 14)
@@ -611,7 +600,7 @@ struct HonorWallView: View {
 
     private var challengeCard: some View {
         VStack(alignment: .leading, spacing: 10) {
-            compactHeading("本赛季挑战", hint: "固定 3 项")
+            compactHeading("本赛季挑战")
             VStack(spacing: 10) {
                 ForEach(model.currentChallenges) { challenge in
                     challengeRow(challenge)
@@ -815,15 +804,17 @@ struct HonorWallView: View {
         .padding(.top, 2)
     }
 
-    private func compactHeading(_ title: String, hint: String) -> some View {
+    private func compactHeading(_ title: String, hint: String? = nil) -> some View {
         HStack(alignment: .firstTextBaseline) {
             Text(title)
                 .font(.system(size: 14, weight: .bold))
                 .foregroundStyle(palette.textPrimary)
-            Spacer(minLength: 8)
-            Text(hint)
-                .font(.system(size: 11))
-                .foregroundStyle(palette.textMuted)
+            if let hint, !hint.isEmpty {
+                Spacer(minLength: 8)
+                Text(hint)
+                    .font(.system(size: 11))
+                    .foregroundStyle(palette.textMuted)
+            }
         }
     }
 

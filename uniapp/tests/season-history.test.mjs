@@ -252,6 +252,72 @@ test('season history page keeps loaded items when load more fails and retries th
   assert.equal(wrapper.findAll('.history-item').length, 15)
 })
 
+test('season history retries refresh on page 1 when a refresh fails instead of calling loadMore', async () => {
+  const source = await readFile(historyPagePath, 'utf8')
+  assert.match(source, /class="load-error-action" @tap="retryHistoryRefresh"/)
+
+  const script = source.match(/<script setup>([\s\S]*?)<\/script>/)?.[1]
+  assert.ok(script)
+  const setup = script.replace(/^import[\s\S]*?from\s+['"][^'"]+['"]\s*$/gm, '')
+  const vue = await import('vue')
+  const asyncState = await import('../utils/async-page-state.js')
+  const seasonHistory = await import('../utils/season-history.js')
+  const reqErrors = await import('../utils/request-errors.js')
+
+  const calls = []
+  let failRefresh = false
+  const component = new Function(
+    'ref', 'computed', 'onLoad', 'onShow', 'getSeasonHistory', 'useUserStore', 'GAME_TYPE_TABS',
+    'usePageTheme', 'SEASON_HISTORY_PAGE_SIZE', 'buildSeasonHistoryItem', 'hasMoreSeasonHistory',
+    'ASYNC_PAGE_STATUS', 'beginAsyncPageLoad', 'createAsyncPageState', 'getAsyncPageRequest',
+    'rejectAsyncPageLoad', 'resolveAsyncPageErrorFeedback', 'resolveAsyncPageLoad', 'createRequestError',
+    `${setup}\nreturn { loadSeasonHistory, retryHistoryRefresh, historyItems, historyRefreshError }`
+  )(
+    vue.ref,
+    vue.computed,
+    () => {},
+    () => {},
+    async (params) => {
+      calls.push(params)
+      if (failRefresh) {
+        throw reqErrors.createRequestError({ message: '服务暂不可用', category: 'server' })
+      }
+      return {
+        success: true,
+        total: 15,
+        list: [settledSeason(12, { matches_played: 4, wins: 3, final_rank: 2 })]
+      }
+    },
+    () => ({ userId: 1, authGeneration: 1 }),
+    [{ value: 3, label: '中式八球' }],
+    () => ({ isDarkMode: vue.ref(false) }),
+    seasonHistory.SEASON_HISTORY_PAGE_SIZE,
+    seasonHistory.buildSeasonHistoryItem,
+    seasonHistory.hasMoreSeasonHistory,
+    asyncState.ASYNC_PAGE_STATUS,
+    asyncState.beginAsyncPageLoad,
+    asyncState.createAsyncPageState,
+    asyncState.getAsyncPageRequest,
+    asyncState.rejectAsyncPageLoad,
+    asyncState.resolveAsyncPageErrorFeedback,
+    asyncState.resolveAsyncPageLoad,
+    reqErrors.createRequestError
+  )
+
+  await component.loadSeasonHistory()
+  assert.equal(component.historyItems.value.length, 1)
+
+  failRefresh = true
+  await component.loadSeasonHistory({ append: false })
+  assert.ok(component.historyRefreshError.value)
+  assert.equal(component.historyItems.value.length, 1)
+
+  failRefresh = false
+  await component.retryHistoryRefresh()
+  assert.equal(calls.at(-1).page, 1, 'refresh failure retry must request page 1 rather than loadMore')
+  assert.equal(component.historyRefreshError.value, null)
+})
+
 test('season history page drops late responses after game type or identity changes', async (t) => {
   const { wrapper, harness, settle } = await mountHistoryPage(t)
   harness.loaded[0]({ game_type: '3' })

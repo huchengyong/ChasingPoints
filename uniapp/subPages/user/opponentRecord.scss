@@ -40,26 +40,7 @@
   box-sizing: border-box;
 }
 
-.stats-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 8rpx;
-}
-
-.stats-title {
-  font-size: 32rpx;
-  font-weight: 700;
-  color: #ffffff;
-}
-
-.stats-subtitle {
-  font-size: 24rpx;
-  line-height: 1.6;
-  color: rgba(255, 255, 255, 0.82);
-}
-
 .stats-content {
-  margin-top: 24rpx;
   display: flex;
   align-items: center;
   gap: 40rpx;
@@ -281,12 +262,6 @@
   }
 }
 
-.opponent-summary {
-  font-size: 24rpx;
-  line-height: 1.6;
-  color: #6E6242;
-}
-
 .meta-row {
   display: flex;
   flex-wrap: wrap;
@@ -301,9 +276,9 @@
 
 .opponent-right {
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 8rpx;
+  flex-direction: row;
+  align-items: center;
+  gap: 12rpx;
   flex-shrink: 0;
 }
 
@@ -327,17 +302,6 @@
   &.waiting {
     color: #6E6242;
   }
-}
-
-.win-loss {
-  font-size: 22rpx;
-  color: #9F926E;
-}
-
-.detail-link {
-  font-size: 22rpx;
-  font-weight: 600;
-  color: #C69200;
 }
 
 .load-more {
@@ -412,12 +376,7 @@
     color: #FFF7E1;
   }
 
-  .opponent-summary {
-    color: #D7C89B;
-  }
-
   .last-match,
-  .win-loss,
   .loading-text,
   .empty-text,
   .error-text,

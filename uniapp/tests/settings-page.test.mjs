@@ -66,3 +66,34 @@ test('settings page guards repeated deletion attempts and remains a valid SFC', 
   assert.deepEqual(errors, [])
   assert.doesNotThrow(() => compileScript(descriptor, { id: 'settings-page-test' }))
 })
+
+test('settings page splits menu items into four grouped cards without group titles', () => {
+  const { descriptor } = parse(settingsSource, { filename: 'settings.vue' })
+  const template = descriptor.template?.content || ''
+  const groupMatches = [...template.matchAll(/<view class="menu-group">([\s\S]*?)(?=<view class="menu-group">|<view class="page-actions">)/g)]
+  assert.equal(groupMatches.length, 4)
+
+  const extractTitles = (html) => [...html.matchAll(/<text class="menu-text[^"]*">([^<]+)<\/text>/g)].map((m) => m[1])
+  assert.deepEqual(extractTitles(groupMatches[0][1]), ['主题模式', '常用球种', '通知管理'])
+  assert.deepEqual(extractTitles(groupMatches[1][1]), ['隐藏战绩', '仅允许好友约球', '黑名单'])
+  assert.deepEqual(extractTitles(groupMatches[2][1]), ['隐私政策', '用户协议', '帮助、投诉与举报'])
+  assert.deepEqual(extractTitles(groupMatches[3][1]), ['注销账号'])
+  assert.doesNotMatch(template, /section-label/)
+})
+
+test('settings page deletion dialog labels phone and code fields while keeping placeholders', () => {
+  assert.match(settingsSource, /<text class="deletion-field-label">手机号<\/text>/)
+  assert.match(settingsSource, /placeholder="已绑定的完整手机号"/)
+  assert.match(settingsSource, /<text class="deletion-field-label">验证码<\/text>/)
+  assert.match(settingsSource, /placeholder="注销验证码"/)
+})
+
+test('settings page uses non-duplicate uni-icons across all menu items', () => {
+  const { descriptor } = parse(settingsSource, { filename: 'settings.vue' })
+  const template = descriptor.template?.content || ''
+  const iconMatches = [...template.matchAll(/<view class="icon-wrapper[^"]*">\s*<uni-icons type="([^"]+)"/g)].map((m) => m[1])
+  assert.equal(iconMatches.length, 10)
+  assert.equal(new Set(iconMatches).size, 10)
+  assert.match(template, /<uni-icons type="medal-filled"[^>]*>[\s\S]*?<text class="menu-text">常用球种<\/text>/)
+  assert.match(template, /<uni-icons type="auth-filled"[^>]*>[\s\S]*?<text class="menu-text">隐私政策<\/text>/)
+})

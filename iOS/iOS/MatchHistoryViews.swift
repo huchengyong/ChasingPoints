@@ -292,15 +292,10 @@ private struct RefereeHistoryRow: View {
                     name: item.player1Name,
                     avatarUrl: item.player1Avatar
                 )
-                VStack(spacing: 2) {
-                    Text("\(String(item.player1Score)) - \(String(item.player2Score))")
-                        .font(.system(size: 18, weight: .bold).monospacedDigit())
-                        .foregroundStyle(palette.textPrimary)
-                    Text("VS")
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(palette.textMuted)
-                }
-                .frame(minWidth: 72)
+                Text("\(String(item.player1Score)) - \(String(item.player2Score))")
+                    .font(.system(size: 18, weight: .bold).monospacedDigit())
+                    .foregroundStyle(palette.textPrimary)
+                    .frame(minWidth: 72)
                 RefereePlayer(
                     userId: item.player2Id,
                     name: item.player2Name,

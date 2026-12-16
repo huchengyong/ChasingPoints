@@ -58,6 +58,7 @@ struct StatsDetailView: View {
                     }
                     gameTypeSection
                     performanceEntry
+                    monthSwitchBar
                     trendSection
                     rankSection
                     highScoreSection
@@ -112,13 +113,22 @@ struct StatsDetailView: View {
             gameTypeTabs
 
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 0) {
-                statItem("\(StatsDetailRules.formatPercent(stats?.winRate ?? 0))%", "胜率", color: palette.brandStrong)
-                statItem(String(stats?.totalMatches ?? 0), "总场次", color: palette.textPrimary)
-                statItem(String(stats?.wins ?? 0), "胜场", color: palette.success)
-                statItem(String(stats?.losses ?? 0), "负场", color: AppTheme.danger)
+                if let stats, stats.totalMatches > 0 {
+                    statItem("\(StatsDetailRules.formatPercent(stats.winRate))%", "胜率", color: palette.brandStrong)
+                    statItem(String(stats.totalMatches), "总场次", color: palette.textPrimary)
+                    statItem(String(stats.wins), "胜场", color: palette.success)
+                    statItem(String(stats.losses), "负场", color: AppTheme.danger)
+                } else {
+                    statItem("—", "胜率", color: palette.brandStrong)
+                    statItem("—", "总场次", color: palette.textPrimary)
+                    statItem("—", "胜场", color: palette.success)
+                    statItem("—", "负场", color: AppTheme.danger)
+                }
             }
 
-            winRateBar
+            if let stats, stats.totalMatches > 0 {
+                winRateBar
+            }
         }
         .appCard(padding: 14)
     }
@@ -216,8 +226,8 @@ struct StatsDetailView: View {
         let calendar = model.trendCalendar
 
         return VStack(alignment: .leading, spacing: 12) {
-            headerWithMonthSwitch(title: "近期趋势", monthTitle: calendar.title)
-            Text("本月\(String(calendar.summary.matchCount))场，胜率\(String(calendar.summary.winRate))%")
+            sectionTitle("近期趋势")
+            Text("\(String(calendar.summary.matchCount))场，胜率\(String(calendar.summary.winRate))%")
                 .font(.system(size: 13))
                 .foregroundStyle(palette.textSecondary)
 
@@ -292,11 +302,11 @@ struct StatsDetailView: View {
         let trend = model.rankTrend
 
         return VStack(alignment: .leading, spacing: 12) {
-            headerWithMonthSwitch(title: "段位分变化", monthTitle: chart.title)
+            sectionTitle("段位分变化")
 
             HStack(alignment: .center, spacing: 16) {
                 VStack(spacing: 2) {
-                    Text(String(trend.currentScore))
+                    Text(trend.currentScore.map(String.init) ?? "—")
                         .font(.system(size: 28, weight: .heavy).monospacedDigit())
                         .foregroundStyle(palette.brandStrong)
                     Text("当前分")
@@ -304,8 +314,8 @@ struct StatsDetailView: View {
                         .foregroundStyle(palette.textMuted)
                 }
                 Spacer(minLength: 8)
-                rankMeta(String(trend.peakScore), "最高分", color: palette.textPrimary)
-                rankMeta(netDeltaText(chart.summary.netDelta), "本月净变", color: netDeltaColor(chart.summary.netDelta))
+                rankMeta(trend.peakScore.map(String.init) ?? "—", "最高分", color: palette.textPrimary)
+                rankMeta(netDeltaText(chart.summary.netDelta), "净变", color: netDeltaColor(chart.summary.netDelta))
             }
 
             if chart.summary.upDays + chart.summary.downDays > 0 {
@@ -386,19 +396,25 @@ struct StatsDetailView: View {
 
         return VStack(alignment: .leading, spacing: 12) {
             sectionTitle("单杆最高分")
-            HStack(alignment: .center, spacing: 24) {
+            HStack(spacing: 0) {
                 VStack(spacing: 2) {
-                    Text(String(highScore.personalBest))
+                    Text(highScore.personalBest.map(String.init) ?? "—")
                         .font(.system(size: 32, weight: .heavy).monospacedDigit())
                         .foregroundStyle(AppTheme.primary)
                     Text("个人最佳")
                         .font(.system(size: 12))
                         .foregroundStyle(palette.textMuted)
                 }
-                Text("本月最佳：\(String(highScore.monthBest))")
-                    .font(.system(size: 13))
-                    .foregroundStyle(palette.textSecondary)
-                Spacer(minLength: 0)
+                .frame(maxWidth: .infinity)
+                VStack(spacing: 2) {
+                    Text(highScore.monthBest.map(String.init) ?? "—")
+                        .font(.system(size: 32, weight: .heavy).monospacedDigit())
+                        .foregroundStyle(AppTheme.primary)
+                    Text("当月最佳")
+                        .font(.system(size: 12))
+                        .foregroundStyle(palette.textMuted)
+                }
+                .frame(maxWidth: .infinity)
             }
         }
         .appCard(padding: 14)
@@ -490,12 +506,13 @@ struct StatsDetailView: View {
             .foregroundStyle(palette.textPrimary)
     }
 
-    private func headerWithMonthSwitch(title: String, monthTitle: String) -> some View {
-        HStack(spacing: 8) {
-            sectionTitle(title)
-            Spacer(minLength: 8)
-            monthSwitch(title: monthTitle)
+    private var monthSwitchBar: some View {
+        HStack {
+            Spacer()
+            monthSwitch(title: model.trendCalendar.title)
+            Spacer()
         }
+        .appCard(padding: 10)
     }
 
     private func monthSwitch(title: String) -> some View {

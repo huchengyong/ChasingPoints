@@ -27,7 +27,7 @@ struct ResolvedLocationRegion: Equatable {
     let matchedPrefixes: [String]
 }
 
-/// 上传球馆表单，对应 submit.vue 的 `form`。
+/// 添加球馆表单，对应 submit.vue 的 `form`。
 struct VenueSubmitForm: Equatable {
     var name = ""
     var regionText = ""
@@ -51,7 +51,6 @@ struct VenueSubmitPayload: Encodable, Equatable {
 struct VenueSubmitIntro: Equatable {
     let title: String
     let desc: String
-    let sectionTip: String
 }
 
 struct VenueSubmitBarCopy: Equatable {
@@ -381,14 +380,12 @@ enum VenueSubmitRules {
         if FavoriteVenueReward.isClaimable(rewardStatus) {
             return VenueSubmitIntro(
                 title: "免费领取 \(duration)",
-                desc: "填写球馆真实的位置信息，审核通过后会自动发放VIP。虚假信息将不予通过。",
-                sectionTip: "请填写球馆名称、地区和详细地址，审核通过后会自动发放VIP。"
+                desc: "填写球馆真实的位置信息，审核通过后会自动发放VIP。虚假信息将不予通过。"
             )
         }
         return VenueSubmitIntro(
             title: "提交常去球馆",
-            desc: "填写球馆真实的位置信息，审核通过后会展示给附近球友。虚假信息将不予通过。",
-            sectionTip: "请填写球馆名称、地区和详细地址，审核通过后会展示给附近球友。"
+            desc: "填写球馆真实的位置信息，审核通过后会展示给附近球友。虚假信息将不予通过。"
         )
     }
 
@@ -402,10 +399,7 @@ enum VenueSubmitRules {
                 tip: "请先填写：\(missingRequiredLabels.joined(separator: "、"))"
             )
         }
-        let tip = FavoriteVenueReward.isClaimable(rewardStatus)
-            ? "首次有效补充并审核通过，送 \(FavoriteVenueReward.formatDuration(rewardDays: FavoriteVenueReward.rewardDays(rewardStatus)))。"
-            : "审核通过后会展示给附近球友。"
-        return VenueSubmitBarCopy(title: "确认常玩球馆后提交", tip: tip)
+        return VenueSubmitBarCopy(title: "确认常玩球馆后提交", tip: "")
     }
 
     private static let regionSuffixes = [

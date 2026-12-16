@@ -142,6 +142,7 @@ struct FriendRequestsView: View {
                             .frame(width: 32, height: 32)
                             .contentShape(Rectangle())
                     }
+                    .accessibilityLabel("更多操作")
 
                     Spacer(minLength: 0)
 
@@ -258,12 +259,6 @@ struct FriendRequestsView: View {
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(palette.textPrimary)
                 .padding(.top, 16)
-
-            Text("新收到的球友申请会第一时间显示在这里")
-                .font(.system(size: 12))
-                .foregroundStyle(palette.textMuted)
-                .multilineTextAlignment(.center)
-                .padding(.top, 6)
 
             Button {
                 navigator.open(.addFriend)

@@ -1,7 +1,7 @@
 <template>
 	<view class="settings-container" :class="{ 'dark-mode': isDarkMode }">
 		<view class="main-content">
-			<!-- 菜单列表 -->
+			<!-- 偏好 -->
 			<view class="menu-group">
 				<view class="menu-item theme-menu-item">
 					<view class="menu-left">
@@ -22,6 +22,28 @@
 						</view>
 					</view>
 				</view>
+				<view class="menu-item preference-menu-item">
+					<view class="menu-left">
+						<view class="icon-wrapper gold">
+							<uni-icons type="medal-filled" size="24" color="#E0AE12"></uni-icons>
+						</view>
+						<view class="menu-copy">
+							<text class="menu-text">常用球种</text>
+							<text class="menu-description">「我的」段位卡优先展示，发起 PK 时自动预选</text>
+						</view>
+					</view>
+					<view class="preference-options">
+						<button
+							v-for="option in defaultGameTypeOptions"
+							:key="option.value"
+							class="preference-option"
+							:class="{ active: defaultGameType === option.value }"
+							@click="setDefaultGameType(option.value)"
+						>
+							{{ option.label }}
+						</button>
+					</view>
+				</view>
 				<view class="menu-item" @click="handleNotifications">
 					<view class="menu-left">
 						<view class="icon-wrapper green">
@@ -33,6 +55,10 @@
 						<uni-icons type="right" size="20" :color="isDarkMode ? '#c6b78c' : '#9A8C67'"></uni-icons>
 					</view>
 				</view>
+			</view>
+
+			<!-- 隐私 -->
+			<view class="menu-group">
 				<view class="menu-item" @click="toggleHideMatch">
 					<view class="menu-left">
 						<view class="icon-wrapper amber">
@@ -40,27 +66,13 @@
 						</view>
 						<view class="menu-copy">
 							<text class="menu-text">隐藏战绩</text>
-							<text class="menu-description">控制是否在公开场景展示你的战绩</text>
+							<text class="menu-description">开启后，他人在公开场景看不到你的战绩</text>
 						</view>
 					</view>
 					<view v-if="privacyReady" class="privacy-switch" :class="{ active: isHideMatch }">
 						<view class="privacy-switch-thumb" :class="{ active: isHideMatch }"></view>
 					</view>
 					<text v-else class="menu-description">{{ privacyLoading ? '读取中…' : '读取失败，点击重试' }}</text>
-				</view>
-				<view class="menu-item" @click="handleBlacklist">
-					<view class="menu-left">
-						<view class="icon-wrapper rose">
-							<uni-icons type="clear" size="24" color="#c69200"></uni-icons>
-						</view>
-						<view class="menu-copy">
-							<text class="menu-text">黑名单</text>
-							<text class="menu-description">查看并移出已拉黑的用户</text>
-						</view>
-					</view>
-					<view class="menu-right">
-						<uni-icons type="right" size="20" :color="isDarkMode ? '#c6b78c' : '#9A8C67'"></uni-icons>
-					</view>
 				</view>
 				<view class="menu-item" @click="toggleFriendsOnlyChallenges">
 					<view class="menu-left">
@@ -77,10 +89,25 @@
 					</view>
 					<text v-else class="menu-description">{{ privacyLoading ? '读取中…' : '读取失败，点击重试' }}</text>
 				</view>
+				<view class="menu-item" @click="handleBlacklist">
+					<view class="menu-left">
+						<view class="icon-wrapper rose">
+							<uni-icons type="clear" size="24" color="#c69200"></uni-icons>
+						</view>
+						<text class="menu-text">黑名单</text>
+					</view>
+					<view class="menu-right">
+						<uni-icons type="right" size="20" :color="isDarkMode ? '#c6b78c' : '#9A8C67'"></uni-icons>
+					</view>
+				</view>
+			</view>
+
+			<!-- 关于 -->
+			<view class="menu-group">
 				<view class="menu-item" @click="handlePrivacy">
 					<view class="menu-left">
 						<view class="icon-wrapper rose">
-							<uni-icons type="locked-filled" size="24" color="#d97706"></uni-icons>
+							<uni-icons type="auth-filled" size="24" color="#d97706"></uni-icons>
 						</view>
 						<text class="menu-text">隐私政策</text>
 					</view>
@@ -100,55 +127,34 @@
 					</view>
 				</view>
 				<view class="menu-item" @click="handleHelp">
-				<view class="menu-left">
-					<view class="icon-wrapper blue">
-						<uni-icons type="chat" size="24" color="#E0AE12"></uni-icons>
-					</view>
-					<view class="menu-copy">
+					<view class="menu-left">
+						<view class="icon-wrapper blue">
+							<uni-icons type="chat" size="24" color="#E0AE12"></uni-icons>
+						</view>
 						<text class="menu-text">帮助、投诉与举报</text>
-						<text class="menu-description">提交问题建议、投诉举报或获取帮助</text>
 					</view>
-				</view>
-				<view class="menu-right">
-					<uni-icons type="right" size="20" :color="isDarkMode ? '#c6b78c' : '#9A8C67'"></uni-icons>
+					<view class="menu-right">
+						<uni-icons type="right" size="20" :color="isDarkMode ? '#c6b78c' : '#9A8C67'"></uni-icons>
+					</view>
 				</view>
 			</view>
-			<view class="menu-item preference-menu-item">
-				<view class="menu-left">
-					<view class="icon-wrapper gold">
-						<uni-icons type="flag-filled" size="24" color="#E0AE12"></uni-icons>
+
+			<!-- 账号 -->
+			<view class="menu-group">
+				<view class="menu-item danger-menu-item" @click="openDeleteAccountDialog">
+					<view class="menu-left">
+						<view class="icon-wrapper rose">
+							<uni-icons type="trash" size="24" color="#dc2626"></uni-icons>
+						</view>
+						<view class="menu-copy">
+							<text class="menu-text danger-text">注销账号</text>
+							<text class="menu-description">删除个人资料与关系，此操作不可恢复</text>
+						</view>
 					</view>
-					<view class="menu-copy">
-						<text class="menu-text">常用球种</text>
-						<text class="menu-description">「我的」段位卡优先展示，发起 PK 时自动预选</text>
-					</view>
-				</view>
-				<view class="preference-options">
-					<button
-						v-for="option in defaultGameTypeOptions"
-						:key="option.value"
-						class="preference-option"
-						:class="{ active: defaultGameType === option.value }"
-						@click="setDefaultGameType(option.value)"
-					>
-						{{ option.label }}
-					</button>
-				</view>
-			</view>
-			<view class="menu-item danger-menu-item" @click="openDeleteAccountDialog">
-				<view class="menu-left">
-					<view class="icon-wrapper rose">
-						<uni-icons type="trash" size="24" color="#dc2626"></uni-icons>
-					</view>
-					<view class="menu-copy">
-						<text class="menu-text danger-text">注销账号</text>
-						<text class="menu-description">删除个人资料与关系，此操作不可恢复</text>
+					<view class="menu-right">
+						<uni-icons type="right" size="20" :color="isDarkMode ? '#fca5a5' : '#dc2626'"></uni-icons>
 					</view>
 				</view>
-				<view class="menu-right">
-					<uni-icons type="right" size="20" :color="isDarkMode ? '#fca5a5' : '#dc2626'"></uni-icons>
-				</view>
-			</view>
 			</view>
 			<view class="page-actions">
 				<button class="logout-btn" @click="handleLogout">
@@ -170,10 +176,16 @@
 				<template v-else>
 					<text class="deletion-copy">{{ hasBoundPhone ? '请输入已绑定的完整手机号并完成注销验证码验证。' : '将重新发起第三方授权，仅用于确认你的注销请求。' }}</text>
 					<view v-if="hasBoundPhone" class="deletion-sms-fields">
-						<input v-model.trim="deletePhone" class="deletion-input" type="number" maxlength="11" placeholder-style="color: #9A8C67" placeholder="已绑定的完整手机号" />
-						<view class="deletion-code-row">
-							<input v-model.trim="deleteSmsCode" class="deletion-input deletion-code-input" type="number" maxlength="6" placeholder-style="color: #9A8C67" placeholder="注销验证码" />
-							<button class="deletion-send-code-btn" :disabled="deleteSmsSending" @click="sendDeleteAccountSms">{{ deleteSmsSending ? '发送中…' : '获取验证码' }}</button>
+						<view class="deletion-field">
+							<text class="deletion-field-label">手机号</text>
+							<input v-model.trim="deletePhone" class="deletion-input" type="number" maxlength="11" placeholder-style="color: #9A8C67" placeholder="已绑定的完整手机号" />
+						</view>
+						<view class="deletion-field">
+							<text class="deletion-field-label">验证码</text>
+							<view class="deletion-code-row">
+								<input v-model.trim="deleteSmsCode" class="deletion-input deletion-code-input" type="number" maxlength="6" placeholder-style="color: #9A8C67" placeholder="注销验证码" />
+								<button class="deletion-send-code-btn" :disabled="deleteSmsSending" @click="sendDeleteAccountSms">{{ deleteSmsSending ? '发送中…' : '获取验证码' }}</button>
+							</view>
 						</view>
 					</view>
 					<view class="deletion-actions">
@@ -485,8 +497,8 @@ const submitDeleteAccount = async () => {
 
 const handleLogout = () => {
 	uni.showModal({
-		title: '提示',
-		content: '确定要退出登录吗？',
+		title: '确认退出登录？',
+		content: '退出后需重新登录，主题偏好会保留',
 		success: ({ confirm }) => {
 			if (!confirm) return
 			userStore.logout()

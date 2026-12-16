@@ -89,12 +89,6 @@
 	color: rgba(255, 255, 255, 0.8);
 }
 
-.intro-eyebrow {
-	font-size: 22rpx;
-	letter-spacing: 4rpx;
-	color: rgba(255, 255, 255, 0.72);
-}
-
 .intro-title {
 	font-size: 40rpx;
 	line-height: 1.35;
@@ -155,14 +149,6 @@
 	font-size: 32rpx;
 	font-weight: 700;
 	color: #231C0B;
-}
-
-.section-tip {
-	display: block;
-	margin-top: 10rpx;
-	font-size: 22rpx;
-	line-height: 1.5;
-	color: #6E6242;
 }
 
 .form-group {
@@ -282,6 +268,7 @@
 
 .field-count {
 	flex-shrink: 0;
+	margin-left: auto;
 	font-size: 22rpx;
 	color: #9A8C67;
 }
@@ -450,7 +437,6 @@
 		color: #fff7e1;
 	}
 
-	.section-tip,
 	.field-hint,
 	.field-count,
 	.location-subtitle,

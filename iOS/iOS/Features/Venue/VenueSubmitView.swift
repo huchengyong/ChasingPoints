@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 上传球馆：表单、省市区选择、地图选点与提交后的返回。
+/// 添加球馆：表单、省市区选择、地图选点与提交后的返回。
 struct VenueSubmitView: View {
     @EnvironmentObject private var session: SessionStore
     @EnvironmentObject private var navigator: AppNavigator
@@ -20,7 +20,7 @@ struct VenueSubmitView: View {
     var body: some View {
         Group {
             if session.identity == nil {
-                StateMessageView(icon: "lock.fill", title: "登录后上传球馆", actionTitle: "去登录") {
+                StateMessageView(icon: "lock.fill", title: "登录后添加球馆", actionTitle: "去登录") {
                     navigator.openLogin()
                 }
             } else {
@@ -28,7 +28,7 @@ struct VenueSubmitView: View {
             }
         }
         .background(palette.page.ignoresSafeArea())
-        .navigationTitle("上传球馆")
+        .navigationTitle("添加球馆")
         .navigationBarTitleDisplayMode(.inline)
         .task { await model.loadIfNeeded() }
         .onChange(of: session.identity) { _, _ in
@@ -76,9 +76,6 @@ struct VenueSubmitView: View {
 
     private var intro: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("绑定常玩球馆")
-                .font(.system(size: 12))
-                .foregroundStyle(.white.opacity(0.72))
             Text(model.intro.title)
                 .font(.system(size: 22, weight: .bold))
                 .foregroundStyle(.white)
@@ -97,18 +94,13 @@ struct VenueSubmitView: View {
 
     private var formSection: some View {
         VStack(alignment: .leading, spacing: 16) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("常玩球馆资料")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(palette.textPrimary)
-                Text(model.intro.sectionTip)
-                    .font(.system(size: 12))
-                    .foregroundStyle(palette.textMuted)
-            }
+            Text("常玩球馆资料")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(palette.textPrimary)
 
+            locationField
             nameField
             regionField
-            locationField
             addressField
         }
         .appCard()
@@ -163,23 +155,23 @@ struct VenueSubmitView: View {
             .buttonStyle(.plain)
             .disabled(model.isSubmitting || (model.isLoadingAreas && !model.isAreaReady))
 
-            Text(model.isResolvingLocationRegion
-                ? "正在根据选点识别地区..."
-                : "选择省、市、区后，审核和定位都会更准确。")
-                .font(.system(size: 11))
-                .foregroundStyle(model.isResolvingLocationRegion ? palette.brandStrong : palette.textMuted)
+            if !model.regionFieldHint.isEmpty {
+                Text(model.regionFieldHint)
+                    .font(.system(size: 11))
+                    .foregroundStyle(palette.textMuted)
+            }
         }
     }
 
     private var locationField: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
-                Text("地图位置")
+                Text("地图选点")
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(palette.textPrimary)
-                Text("可选")
-                    .font(.system(size: 11))
-                    .foregroundStyle(palette.textMuted)
+                Text(model.form.location == nil ? "推荐" : "已选点")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(model.form.location == nil ? palette.textSecondary : palette.brandStrong)
                 Spacer(minLength: 0)
             }
 
@@ -214,7 +206,7 @@ struct VenueSubmitView: View {
                     isLocationPickerPresented = true
                 } label: {
                     HStack(spacing: 8) {
-                        Text("在地图上选点")
+                        Text("在地图上选点，自动填充球馆信息")
                             .font(.system(size: 14))
                             .foregroundStyle(palette.textMuted)
                         Spacer(minLength: 0)
@@ -230,9 +222,9 @@ struct VenueSubmitView: View {
                 .disabled(model.isSubmitting)
             }
 
-            Text("选点后位置更准确，附近球友能更快找到。")
+            Text(model.locationFieldHint)
                 .font(.system(size: 11))
-                .foregroundStyle(palette.textMuted)
+                .foregroundStyle(model.isResolvingLocationRegion ? palette.brandStrong : palette.textMuted)
         }
     }
 
@@ -254,7 +246,7 @@ struct VenueSubmitView: View {
                         model.form.address = String(value.prefix(100))
                     }
                 }
-            fieldMeta(hint: "建议包含楼层或门牌，首次到店更容易找到。", count: "\(model.form.address.count)/100")
+            fieldMeta(count: "\(model.form.address.count)/100")
         }
     }
 
@@ -264,15 +256,17 @@ struct VenueSubmitView: View {
                 Text(model.barCopy.title)
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(palette.textPrimary)
-                Text(model.barCopy.tip)
-                    .font(.system(size: 11))
-                    .foregroundStyle(palette.textMuted)
+                if !model.barCopy.tip.isEmpty {
+                    Text(model.barCopy.tip)
+                        .font(.system(size: 11))
+                        .foregroundStyle(palette.textMuted)
+                }
             }
             Spacer(minLength: 8)
             Button {
                 Task { await model.submit() }
             } label: {
-                Text(model.isSubmitting ? "提交中..." : "提交常玩球馆")
+                Text(model.isSubmitting ? "提交中..." : "添加球馆")
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(.white)
                     .padding(.horizontal, 16)
@@ -298,18 +292,22 @@ struct VenueSubmitView: View {
             Text(title)
                 .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(palette.textPrimary)
-            Text(isComplete ? "已完成" : "必填")
-                .font(.system(size: 11))
-                .foregroundStyle(isComplete ? palette.success : palette.brandStrong)
+            if !isComplete {
+                Text("必填")
+                    .font(.system(size: 11))
+                    .foregroundStyle(palette.brandStrong)
+            }
             Spacer(minLength: 0)
         }
     }
 
-    private func fieldMeta(hint: String, count: String) -> some View {
+    private func fieldMeta(hint: String = "", count: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(hint)
-                .font(.system(size: 11))
-                .foregroundStyle(palette.textMuted)
+            if !hint.isEmpty {
+                Text(hint)
+                    .font(.system(size: 11))
+                    .foregroundStyle(palette.textMuted)
+            }
             Spacer(minLength: 0)
             Text(count)
                 .font(.system(size: 11))

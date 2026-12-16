@@ -138,7 +138,13 @@
 
 			<!-- 执裁记录列表 -->
 			<view class="match-items" v-if="refereeList.length > 0">
-				<view class="referee-item" v-for="item in refereeList" :key="'r-'+item.id" @click="handleRefereeDetail(item)">
+				<view
+					class="referee-item"
+					:class="{ cancelled: item.status === 3 }"
+					v-for="item in refereeList"
+					:key="'r-'+item.id"
+					@click="handleRefereeDetail(item)"
+				>
 					<view class="referee-players">
 						<view class="referee-player">
 							<image class="referee-avatar" :src="resolveAvatarUrl(item.player1_avatar, item.player1_id)" mode="aspectFill"/>
@@ -146,7 +152,6 @@
 						</view>
 						<view class="referee-vs">
 							<text class="vs-score">{{ item.player1_score }} - {{ item.player2_score }}</text>
-							<text class="vs-label">VS</text>
 						</view>
 						<view class="referee-player">
 							<image class="referee-avatar" :src="resolveAvatarUrl(item.player2_avatar, item.player2_id)" mode="aspectFill"/>
@@ -162,9 +167,17 @@
 								<text>{{ item.status_text }}</text>
 							</view>
 						</view>
-						<text class="referee-duration" v-if="item.referee_duration_seconds > 0">
-							执裁 {{ formatDuration(item.referee_duration_seconds) }}
-						</text>
+						<view class="referee-meta-right">
+							<text class="referee-duration" v-if="item.referee_duration_seconds > 0">
+								执裁 {{ formatDuration(item.referee_duration_seconds) }}
+							</text>
+							<uni-icons
+								v-if="item.status !== 3"
+								type="right"
+								size="16"
+								:color="isDarkMode ? '#9F926E' : '#9A8C67'"
+							></uni-icons>
+						</view>
 					</view>
 				</view>
 			</view>
@@ -481,7 +494,7 @@ const getResultText = (result) => {
 		case 1: return '胜利'
 		case 2: return '失败'
 		case 3: return '平局'
-		default: return '未知'
+		default: return '结果未知'
 	}
 }
 
@@ -503,10 +516,21 @@ const handleMatchDetail = (match) => {
 }
 
 const handleRefereeDetail = (item) => {
+	if (!item || item.status === 3) return
 	uni.navigateTo({ url: `/subPages/match/matchResult?match_id=${item.id}&from=history&role=referee` })
 }
 </script>
 
 <style lang="scss" scoped>
 @import './matchHistory.scss';
+
+.referee-item.cancelled {
+	opacity: 0.6;
+}
+
+.referee-meta-right {
+	display: flex;
+	align-items: center;
+	gap: 8rpx;
+}
 </style>

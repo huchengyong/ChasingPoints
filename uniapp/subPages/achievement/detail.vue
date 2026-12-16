@@ -29,9 +29,9 @@
 
 			<!-- 详情卡片 -->
 			<view class="info-card">
-				<view class="info-row condition-row">
+				<view v-if="achievement.description" class="info-row condition-row">
 					<text class="info-label">解锁条件</text>
-					<text class="info-value">{{ achievement.description || '完成指定目标解锁此成就' }}</text>
+					<text class="info-value">{{ achievement.description }}</text>
 				</view>
 				<view class="info-row">
 					<text class="info-label">分类</text>

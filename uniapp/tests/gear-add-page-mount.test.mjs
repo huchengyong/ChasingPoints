@@ -149,7 +149,8 @@ test('pick mode for tips never offers unlisted registration and hands the chosen
     assert.equal(page.calls.products.some((params) => params.house), false, 'tips have no house entry')
     assert.deepEqual(page.calls.products[0].category, 'tip')
     assert.doesNotMatch(text(page.wrapper), /找不到我的型号/)
-    assert.match(text(page.wrapper), /选择皮头/)
+    assert.doesNotMatch(text(page.wrapper), /选择皮头/)
+    assert.equal(page.recorder.lastOf('setNavigationBarTitle').options.title, '选择皮头')
 
     await page.wrapper.findAll('.product-row')[0].trigger('tap')
     assert.equal(page.modals.length, 0, 'picking never asks for creation confirmation')

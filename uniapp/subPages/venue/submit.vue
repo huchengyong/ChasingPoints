@@ -4,7 +4,6 @@
 			<view class="submit-content">
 				<view class="page-intro">
 					<view class="intro-copy">
-						<text class="intro-eyebrow">绑定常玩球馆</text>
 						<text class="intro-title">{{ introCopy.title }}</text>
 						<text class="intro-desc">{{ introCopy.desc }}</text>
 					</view>
@@ -13,7 +12,6 @@
 		<view class="form-section">
 			<view class="section-head">
 				<text class="section-title">常玩球馆资料</text>
-				<text class="section-tip">{{ introCopy.sectionTip }}</text>
 			</view>
 
 			<!-- #ifdef MP-WEIXIN -->
@@ -43,7 +41,7 @@
 			<view class="form-group" :class="getFieldClass('name')">
 				<view class="label-row">
 					<text class="form-label">球馆名称</text>
-					<text :class="requiredFieldStatus.name ? 'label-complete' : 'label-required'">{{ requiredFieldStatus.name ? '已完成' : '必填' }}</text>
+					<text v-if="!requiredFieldStatus.name" class="label-required">必填</text>
 				</view>
 				<input class="form-input" :class="{ 'input-missing': showValidation && !requiredFieldStatus.name }" v-model="form.name" placeholder-style="color: #9A8C67" placeholder="例如：星轨台球俱乐部" maxlength="50" />
 				<view class="field-meta">
@@ -55,7 +53,7 @@
 			<view class="form-group" :class="getFieldClass('region')">
 				<view class="label-row">
 					<text class="form-label">地区</text>
-					<text :class="requiredFieldStatus.region ? 'label-complete' : 'label-required'">{{ requiredFieldStatus.region ? '已完成' : '必填' }}</text>
+					<text v-if="!requiredFieldStatus.region" class="label-required">必填</text>
 				</view>
 				<picker
 					mode="multiSelector"
@@ -71,17 +69,16 @@
 						<text class="picker-arrow">›</text>
 					</view>
 				</picker>
-				<text class="field-hint">{{ regionFieldHint }}</text>
+				<text v-if="regionFieldHint" class="field-hint">{{ regionFieldHint }}</text>
 			</view>
 
 			<view class="form-group" :class="getFieldClass('address')">
 				<view class="label-row">
 					<text class="form-label">详细地址</text>
-					<text :class="requiredFieldStatus.address ? 'label-complete' : 'label-required'">{{ requiredFieldStatus.address ? '已完成' : '必填' }}</text>
+					<text v-if="!requiredFieldStatus.address" class="label-required">必填</text>
 				</view>
 				<input class="form-input" :class="{ 'input-missing': showValidation && !requiredFieldStatus.address }" v-model="form.address" placeholder-style="color: #9A8C67" placeholder="请输入门牌号、楼层等详细地址" maxlength="100" />
 				<view class="field-meta">
-					<text class="field-hint">建议包含楼层或门牌，首次到店更容易找到。</text>
 					<text class="field-count">{{ form.address.length }}/100</text>
 				</view>
 			</view>
@@ -92,10 +89,10 @@
 		<view class="submit-bar">
 			<view class="submit-copy">
 				<text class="submit-title">{{ submitBarCopy.title }}</text>
-				<text class="submit-tip">{{ submitBarCopy.tip }}</text>
+				<text v-if="submitBarCopy.tip" class="submit-tip">{{ submitBarCopy.tip }}</text>
 			</view>
 			<view class="submit-btn" :class="{ disabled: submitting, pending: missingRequiredKeys.length > 0 }" @tap="handleSubmit">
-				<text>{{ submitting ? '提交中...' : '提交常玩球馆' }}</text>
+				<text>{{ submitting ? '提交中...' : '添加球馆' }}</text>
 			</view>
 		</view>
 	</view>
@@ -196,7 +193,7 @@ const locationFieldHint = computed(() => {
 const regionFieldHint = computed(() => {
 	if (regionAutoFillSource.value === 'picked-location') return '已按地图选点自动填写，可点击修改。'
 	if (regionAutoFillSource.value === 'current-location') return '已按当前位置自动填写，可点击修改。'
-	return '选择省、市、区后，审核和定位都会更准确。'
+	return ''
 })
 
 const getFieldClass = (key) => ({

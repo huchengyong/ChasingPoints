@@ -31,6 +31,7 @@ struct VitalityCenterView: View {
                             heroCard(status)
                             channelsCard(status)
                             cardsSection(status)
+                            logsSection
                         } else if let error = model.errorMessage {
                             StateMessageView(
                                 icon: "exclamationmark.circle",
@@ -45,8 +46,6 @@ struct VitalityCenterView: View {
                                 .frame(maxWidth: .infinity)
                                 .padding(.top, 80)
                         }
-
-                        logsSection
                     }
                     .padding(.horizontal, 16)
                     .padding(.vertical, 14)
@@ -107,7 +106,7 @@ struct VitalityCenterView: View {
             }
 
             VStack(alignment: .leading, spacing: 4) {
-                Text(status.gateEnabled ? "排位输球扣 1 活力；定级赛前 10 场免扣，练习赛不限。" : "当前未开启活力门禁限制。")
+                Text(status.gateEnabled ? "排位输球扣 1 活力；定级赛前 10 场不扣，练习赛不限。" : "当前未开启活力门禁限制。")
                     .font(.system(size: 12))
                     .foregroundStyle(Color.white.opacity(0.82))
                 if !status.nextRefillAt.isEmpty {
@@ -135,9 +134,11 @@ struct VitalityCenterView: View {
                     .font(.system(size: 16, weight: .bold))
                     .foregroundStyle(palette.textPrimary)
                 Spacer()
-                Text(channelSummaryText(status))
-                    .font(.system(size: 12))
-                    .foregroundStyle(palette.textMuted)
+                if let summary = channelSummaryText(status) {
+                    Text(summary)
+                        .font(.system(size: 12))
+                        .foregroundStyle(palette.textMuted)
+                }
             }
 
             HStack(spacing: 12) {
@@ -145,7 +146,7 @@ struct VitalityCenterView: View {
                     Text("会员每日领复活卡")
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(palette.textPrimary)
-                    Text(status.isMember ? "当日业务日有效（详见卡券到期时间），使用立即回满" : "开通 VIP 每日可领 1 张限时复活卡")
+                    Text(status.isMember ? "当日业务日有效（详见卡券到期时间），使用立即回满活力" : "开通 VIP 每日可领 1 张限时复活卡")
                         .font(.system(size: 12))
                         .foregroundStyle(palette.textSecondary)
                 }
@@ -198,12 +199,11 @@ struct VitalityCenterView: View {
         .appCard()
     }
 
-    private func channelSummaryText(_ status: VitalityStatusResponse) -> String {
-        let bagCount = model.availableCards.count
+    private func channelSummaryText(_ status: VitalityStatusResponse) -> String? {
         if status.isMember && status.memberDailyCardEnabled && !status.memberDailyCardClaimed {
-            return "包内 \(bagCount) 张 · 今日可领 1 张"
+            return "今日可领 1 张"
         }
-        return "包内 \(bagCount) 张"
+        return nil
     }
 
     private func pillButtonStyle<V: View>(_ button: V, disabled: Bool) -> some View {
@@ -232,7 +232,7 @@ struct VitalityCenterView: View {
             }
 
             if model.availableCards.isEmpty {
-                Text("暂无可用复活卡，可通过会员领取或连续签到获取")
+                Text("暂无可用复活卡")
                     .font(.system(size: 13))
                     .foregroundStyle(palette.textMuted)
                     .frame(maxWidth: .infinity, alignment: .center)
@@ -284,7 +284,13 @@ struct VitalityCenterView: View {
                 }
             }
 
-            if model.logs.isEmpty {
+            if (model.isLoading || model.isLoadingLogs) && model.logs.isEmpty {
+                Text("正在加载明细...")
+                    .font(.system(size: 13))
+                    .foregroundStyle(palette.textMuted)
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .padding(.vertical, 16)
+            } else if model.logs.isEmpty {
                 Text("暂无活力变化记录")
                     .font(.system(size: 13))
                     .foregroundStyle(palette.textMuted)

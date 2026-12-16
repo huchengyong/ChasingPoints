@@ -15,7 +15,7 @@
 						<text class="location-title" :class="{ muted: isLocationFailure }">{{ locationTitle }}</text>
 						<text class="location-detail">{{ locationDetail }}</text>
 					</view>
-					<view class="refresh-hit" @tap="refreshLocation">
+					<view class="refresh-hit" aria-label="重新定位" @tap="refreshLocation">
 						<view class="refresh-circle">
 							<uni-icons type="refreshempty" size="15" :color="brandStrongColor"></uni-icons>
 						</view>
@@ -124,7 +124,7 @@
 
 						<view v-if="item.checkin_count" class="venue-bottom">
 							<uni-icons type="person" size="12" :color="mutedIconColor"></uni-icons>
-							<text class="venue-checkins">{{ item.checkin_count }} 人签到</text>
+							<text class="venue-checkins">{{ item.checkin_count }} 人次签到</text>
 						</view>
 					</view>
 				</view>
@@ -157,7 +157,7 @@
 				</view>
 
 				<text class="empty-title">{{ emptyTitle }}</text>
-				<text class="empty-detail">{{ emptyDetail }}</text>
+				<text v-if="emptyDetail" class="empty-detail">{{ emptyDetail }}</text>
 
 				<view v-if="mode === 'nearby'" class="ugc-card">
 					<text class="ugc-headline">成为第一个添加附近球馆的人</text>
@@ -217,10 +217,8 @@ const locationTitle = computed(() => {
 			return '定位未开启'
 		case 'unavailable':
 			return '定位失败'
-		case 'located': {
-			const district = list.value[0]?.district
-			return district ? `${district}附近` : '当前位置'
-		}
+		case 'located':
+			return '当前位置'
 		default:
 			return '当前位置'
 	}
@@ -229,7 +227,7 @@ const locationTitle = computed(() => {
 const locationDetail = computed(() => {
 	if (locationStatus.value === 'idle') return '正在获取位置'
 	if (locationStatus.value === 'denied' || locationStatus.value === 'unavailable') {
-		return '已展示全部球馆'
+		return '全部球馆'
 	}
 	if (mode.value === 'nearby') {
 		if (venueState.value.status === ASYNC_PAGE_STATUS.READY && list.value.length > 0) {
@@ -257,7 +255,7 @@ const emptyTitle = computed(() => (
 
 const emptyDetail = computed(() => (
 	mode.value === 'nearby'
-		? '看看全部球馆，或把你常去的球馆加进来'
+		? ''
 		: '你可以提交常去球馆，审核通过后会展示给附近球友。'
 ))
 
@@ -280,20 +278,7 @@ const formatDistance = (meters) => {
 const getLocation = async () => {
 	const result = await getCurrentLocation({
 		uniApi: uni,
-		action: '查看附近球房',
-		onPermissionDenied: (permission) => {
-			if (permission.reason === 'denied') {
-				uni.showToast({
-					title: '定位权限未开启，将仅展示全部球馆',
-					icon: 'none'
-				})
-			} else {
-				uni.showToast({
-					title: '定位失败，将仅展示全部球馆',
-					icon: 'none'
-				})
-			}
-		}
+		action: '查看附近球房'
 	})
 
 	if (!result.success) {

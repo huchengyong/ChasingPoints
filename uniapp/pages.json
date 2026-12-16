@@ -443,7 +443,7 @@
 				{
 					"path": "submit",
 					"style": {
-						"navigationBarTitleText": "上传球馆"
+						"navigationBarTitleText": "添加球馆"
 					}
 				}
 			]
