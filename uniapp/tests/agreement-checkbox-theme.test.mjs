@@ -14,6 +14,6 @@ const darkCheckboxSources = [
 for (const [name, source, darkMarker] of darkCheckboxSources) {
   test(`${name} agreement checkbox keeps the checked fill in dark mode`, () => {
     const darkSource = source.slice(source.indexOf(darkMarker))
-    assert.match(darkSource, /\.checkbox \{[^}]*&\.checked \{\s*background: #f7d86a;\s*border-color: #f7d86a;/)
+    assert.match(darkSource, /\.checkbox \{[^}]*&\.checked \{\s*background: #E0AE12;\s*border-color: #E0AE12;/)
   })
 }

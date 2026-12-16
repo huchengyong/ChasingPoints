@@ -350,23 +350,32 @@ const openRules = () => {
 .vc-page {
 	--p-bg: #F7F4EC;
 	--p-surface: #FFFFFF;
-	--p-soft: #FAF7EE;
-	--p-border: #ECE4CC;
+	--p-soft: #FAF8F2;
+	--p-border: #E9E2CF;
 	--p-text: #231C0B;
 	--p-sub: #6E6242;
 	--p-accent: #C69200;
 	--p-good: #18B05B;
+	--p-warn: #F97316;
 	min-height: 100vh;
 	background: var(--p-bg);
 
 	&.dark-mode {
 		--p-bg: #141109;
 		--p-surface: #1E180D;
-		--p-soft: #261E10;
+		--p-soft: #241D10;
 		--p-border: #3A2E16;
 		--p-text: #FFF7E1;
 		--p-sub: #D7C89B;
 		--p-accent: #F0C542;
+		--p-good: #22C55E;
+		--p-warn: #F97316;
+
+		.action-btn.is-disabled {
+			background: #3A2E16;
+			color: #D7C89B;
+			opacity: 0.72;
+		}
 	}
 }
 
@@ -526,8 +535,8 @@ const openRules = () => {
 	margin: 0;
 	padding: 0 22rpx;
 	border-radius: 999rpx;
-	background: linear-gradient(135deg, #F0C542 0%, #C69200 100%);
-	color: #231C0B;
+	background: #E0AE12;
+	color: #FFFFFF;
 	font-size: 24rpx;
 	font-weight: 700;
 	border: none;
@@ -543,7 +552,16 @@ const openRules = () => {
 	}
 
 	&.is-disabled {
-		opacity: 0.45;
+		background: #E9E2CF;
+		color: #6E6242;
+		opacity: 1;
+	}
+
+	&.is-outline.is-disabled {
+		background: transparent;
+		border-color: var(--p-border);
+		color: var(--p-sub);
+		opacity: 0.65;
 	}
 }
 
@@ -596,7 +614,7 @@ const openRules = () => {
 	}
 
 	&.is-neg {
-		color: #D97706;
+		color: var(--p-warn);
 	}
 }
 

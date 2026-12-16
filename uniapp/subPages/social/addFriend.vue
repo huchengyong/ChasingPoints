@@ -250,8 +250,8 @@ const handleAdd = async (item) => {
 
 	.search-btn {
 		padding: 14rpx 28rpx;
-		background: linear-gradient(135deg, #E0AE12 0%, #F59E0B 100%);
-		border-radius: 36rpx;
+		background: #E0AE12;
+		border-radius: 999rpx;
 		text {
 			font-size: 28rpx;
 			color: #ffffff;
@@ -320,13 +320,17 @@ const handleAdd = async (item) => {
 			padding: 0 28rpx;
 			height: 60rpx;
 			line-height: 60rpx;
-			border-radius: 30rpx;
+			border-radius: 999rpx;
 			font-size: 24rpx;
 			border: none;
 			margin: 0;
 
+			&::after {
+				display: none;
+			}
+
 			&.add {
-				background: linear-gradient(135deg, #E0AE12 0%, #F59E0B 100%);
+				background: #E0AE12;
 				color: #ffffff;
 
 				&[disabled] {

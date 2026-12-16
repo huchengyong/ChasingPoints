@@ -119,10 +119,10 @@ struct ChasePointsView: View {
                     navigator.open(.vitalityChaseRules)
                 }
                 .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(AppTheme.primary)
+                .foregroundStyle(.white)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 5)
-                .background(AppTheme.primary.opacity(0.16), in: Capsule())
+                .background(Color.black.opacity(0.18), in: Capsule())
                 .buttonStyle(.plain)
             }
 
@@ -205,7 +205,7 @@ struct ChasePointsView: View {
                                 .foregroundStyle(palette.textPrimary)
                             Text(wm.gap > 0 ? "还差 \(String(wm.gap)) 分突破" : "已位于新高线")
                                 .font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(wm.gap > 0 ? AppTheme.warning : Color(hex: 0x18B05B))
+                                .foregroundStyle(wm.gap > 0 ? AppTheme.warning : palette.success)
                         }
                     }
                     .padding(12)
@@ -252,14 +252,11 @@ struct ChasePointsView: View {
                                 }
                             }
                             .font(.system(size: 12, weight: .bold))
-                            .foregroundStyle(buttonDisabled ? palette.textMuted : Color(hex: 0x231C0B))
+                            .foregroundStyle(buttonDisabled ? palette.textSecondary : .white)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 7)
-                            .background(buttonDisabled ? palette.card : AppTheme.primary, in: Capsule())
-                            .overlay(
-                                Capsule()
-                                    .stroke(buttonDisabled ? palette.border : Color.clear, lineWidth: 1)
-                            )
+                            .background(buttonDisabled ? palette.border : AppTheme.primary, in: Capsule())
+                            .buttonStyle(.plain)
                             .disabled(model.isRedeeming)
                         }
                         .padding(12)
@@ -314,7 +311,7 @@ struct ChasePointsView: View {
                                 if item.availableChange != 0 {
                                     Text(item.availableChange > 0 ? "+\(String(item.availableChange)) 可用" : "\(String(item.availableChange)) 可用")
                                         .font(.system(size: 13, weight: .bold))
-                                        .foregroundStyle(item.availableChange > 0 ? Color(hex: 0x18B05B) : AppTheme.warning)
+                                        .foregroundStyle(item.availableChange > 0 ? palette.success : AppTheme.warning)
                                 }
                                 if item.pendingChange != 0 {
                                     Text(item.pendingChange > 0 ? "+\(String(item.pendingChange)) 待核验" : "\(String(item.pendingChange)) 待核验")

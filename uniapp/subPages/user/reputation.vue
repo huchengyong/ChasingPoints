@@ -33,7 +33,7 @@
 				</view>
 
 				<view v-if="logsPageError" class="state-card">
-					<uni-icons type="info" size="28" :color="isDarkMode ? '#fbbf24' : '#d97706'"></uni-icons>
+					<uni-icons type="info" size="28" color="#EF4444"></uni-icons>
 					<text class="state-title">{{ logsPageError.title }}</text>
 					<text class="state-description">{{ logsPageError.description }}</text>
 					<button class="state-btn" @click="handleLogsErrorAction">

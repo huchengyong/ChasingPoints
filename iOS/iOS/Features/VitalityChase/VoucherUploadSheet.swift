@@ -113,6 +113,7 @@ struct VoucherUploadSheet: View {
                                             Image(systemName: "xmark.circle.fill")
                                                 .foregroundStyle(.white, .black.opacity(0.6))
                                         }
+                                        .accessibilityLabel("删除图片")
                                         .offset(x: 4, y: -4)
                                     }
                                 }
@@ -120,9 +121,23 @@ struct VoucherUploadSheet: View {
                         }
 
                         TextField("球房名称（选填）", text: $venueName)
-                            .textFieldStyle(.roundedBorder)
+                            .font(.system(size: 14))
+                            .foregroundStyle(palette.textPrimary)
+                            .padding(.horizontal, 12)
+                            .frame(height: 44)
+                            .background(palette.subtle, in: RoundedRectangle(cornerRadius: 12))
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 12).stroke(palette.border, lineWidth: 1)
+                            }
                         TextField("订单号（选填，便于加快审核）", text: $orderNo)
-                            .textFieldStyle(.roundedBorder)
+                            .font(.system(size: 14))
+                            .foregroundStyle(palette.textPrimary)
+                            .padding(.horizontal, 12)
+                            .frame(height: 44)
+                            .background(palette.subtle, in: RoundedRectangle(cornerRadius: 12))
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 12).stroke(palette.border, lineWidth: 1)
+                            }
                     }
                     .appCard()
 

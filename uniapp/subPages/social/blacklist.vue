@@ -273,7 +273,7 @@ onReachBottom(() => {
 		padding: 24rpx;
 		margin-bottom: 18rpx;
 		border: 1rpx solid rgba(224, 174, 18, 0.14);
-		box-shadow: 0 12rpx 32rpx rgba(15, 23, 42, 0.06);
+		box-shadow: 0 12rpx 32rpx rgba(31, 26, 16, 0.06);
 		box-sizing: border-box;
 	}
 
@@ -312,7 +312,7 @@ onReachBottom(() => {
 		padding: 0 28rpx;
 		border-radius: 999rpx;
 		background: #FAF8F2;
-		border: 1rpx solid rgba(148, 163, 184, 0.24);
+		border: 1rpx solid #E9E2CF;
 		box-sizing: border-box;
 
 		&::after {
@@ -371,7 +371,7 @@ onReachBottom(() => {
 	line-height: 76rpx;
 	margin: 16rpx 0 0;
 	padding: 0 32rpx;
-	border-radius: 38rpx;
+	border-radius: 999rpx;
 	background: #E0AE12;
 	color: #ffffff;
 	font-size: 28rpx;
@@ -390,14 +390,14 @@ onReachBottom(() => {
 	margin-bottom: 20rpx;
 	padding: 18rpx 22rpx;
 	border-radius: 14rpx;
-	background: rgba(224, 174, 18, 0.12);
-	color: #8a5b00;
+	background: rgba(239, 68, 68, 0.1);
+	color: #EF4444;
 	font-size: 24rpx;
 }
 
 .refresh-error-action {
 	flex-shrink: 0;
-	color: #a86f00;
+	color: #EF4444;
 	font-weight: 600;
 }
 

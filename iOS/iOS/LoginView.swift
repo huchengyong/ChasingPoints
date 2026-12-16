@@ -212,7 +212,7 @@ struct LoginView: View {
                     .frame(height: 32)
                     .background(palette.brandTint, in: RoundedRectangle(cornerRadius: 9))
                     .disabled(!canSend)
-                    .opacity(canSend ? 1 : 0.48)
+                    .opacity(canSend ? 1 : 0.5)
                 }
             }
             .font(.system(size: 14))
@@ -252,7 +252,7 @@ struct LoginView: View {
             .tint(palette.brandStrong)
             .padding(.vertical, 12)
             .disabled(feedback.isAuthenticating)
-            .opacity(feedback.isAuthenticating ? 0.45 : 1)
+            .opacity(feedback.isAuthenticating ? 0.5 : 1)
         }
         .frame(maxWidth: .infinity)
     }
@@ -273,13 +273,13 @@ struct LoginView: View {
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
                     ),
-                    in: RoundedRectangle(cornerRadius: 9)
+                    in: RoundedRectangle(cornerRadius: 12)
                 )
                 .shadow(color: palette.brandStrong.opacity(0.18), radius: 14, y: 7)
         }
         .buttonStyle(.plain)
         .disabled(!canSubmit)
-        .opacity(canSubmit ? 1 : 0.45)
+        .opacity(canSubmit ? 1 : 0.5)
     }
 
     private func authenticationFeedback(_ palette: AppPalette) -> some View {

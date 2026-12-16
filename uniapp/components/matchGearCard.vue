@@ -556,7 +556,7 @@ onUnmounted(() => {
 		height: 88rpx;
 		line-height: 88rpx;
 		margin: 20rpx 0 0;
-		border-radius: var(--ui-radius-pill, 999rpx);
+		border-radius: var(--ui-radius-md, 18rpx);
 		background: var(--ui-brand-primary, #E0AE12);
 		color: #FFFFFF;
 		font-size: 30rpx;
@@ -567,7 +567,7 @@ onUnmounted(() => {
 		}
 
 		&[disabled] {
-			opacity: 0.5;
+			opacity: 0.58;
 		}
 	}
 }

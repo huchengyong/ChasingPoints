@@ -273,23 +273,30 @@ onUnload(stopTimer)
 	width: 100%;
 	height: 96rpx;
 	line-height: 96rpx;
+	margin: 0;
 	border-radius: 18rpx;
-	background: #e0ae12;
+	background: #E0AE12;
 	color: #ffffff;
 	font-size: 32rpx;
 	font-weight: 600;
 	border: none;
+
+	&::after {
+		display: none;
+	}
 }
 
 .text-btn {
-	margin-top: 24rpx;
+	height: 72rpx;
+	line-height: 72rpx;
+	margin: 24rpx 0 0;
 	background: transparent;
-	color: #6e6242;
+	color: #6E6242;
 	font-size: 28rpx;
 	border: none;
 
 	&::after {
-		border: none;
+		display: none;
 	}
 
 	.dark-mode & {

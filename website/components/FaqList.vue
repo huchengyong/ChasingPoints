@@ -54,9 +54,9 @@ defineProps<{
 
 .faq-list__item {
   padding: 20px 22px;
-  border: 1px solid rgba(31, 26, 16, 0.08);
-  border-radius: 20px;
-  background: rgba(255, 255, 255, 0.74);
+  border: 1px solid var(--ui-border-default);
+  border-radius: var(--ui-radius-lg);
+  background: var(--ui-surface-card);
 }
 
 .faq-list__item summary {
@@ -71,7 +71,7 @@ defineProps<{
 
 .faq-list__item p {
   margin: 14px 0 0;
-  color: rgba(31, 26, 16, 0.72);
+  color: var(--ui-text-secondary);
   line-height: 1.8;
 }
 </style>

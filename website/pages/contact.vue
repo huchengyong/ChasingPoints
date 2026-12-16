@@ -129,6 +129,7 @@ async function submitFeedbackTicket() {
             <span>内容</span>
             <textarea
               v-model="ticketForm.content"
+              :class="{ 'is-error': submitState === 'error' && !ticketForm.content.trim() }"
               maxlength="2000"
               rows="6"
               placeholder="请写清投诉举报或反馈事项"
@@ -162,7 +163,7 @@ async function submitFeedbackTicket() {
 
 <style scoped>
 .page-shell {
-  width: min(960px, calc(100vw - 32px));
+  width: min(1120px, calc(100vw - 32px));
   margin: 0 auto;
   padding-bottom: 72px;
 }
@@ -171,9 +172,9 @@ async function submitFeedbackTicket() {
   display: grid;
   gap: 18px;
   padding: 28px;
-  border-radius: 24px;
-  background: rgba(255, 255, 255, 0.72);
-  border: 1px solid rgba(31, 26, 16, 0.08);
+  border-radius: var(--ui-radius-lg);
+  background: var(--ui-surface-card);
+  border: 1px solid var(--ui-border-default);
 }
 
 .contact-card__label {
@@ -182,9 +183,13 @@ async function submitFeedbackTicket() {
   font-weight: 600;
 }
 
+.contact-card a {
+  overflow-wrap: anywhere;
+}
+
 .contact-card a,
 .contact-card p:last-child {
-  color: rgba(31, 26, 16, 0.78);
+  color: var(--ui-text-secondary);
   line-height: 1.8;
 }
 
@@ -193,9 +198,9 @@ async function submitFeedbackTicket() {
   gap: 24px;
   margin-top: 24px;
   padding: 28px;
-  border-radius: 24px;
+  border-radius: var(--ui-radius-lg);
   background: var(--ui-surface-card);
-  border: 1px solid rgba(31, 26, 16, 0.08);
+  border: 1px solid var(--ui-border-default);
 }
 
 .feedback-panel__intro {
@@ -210,11 +215,11 @@ async function submitFeedbackTicket() {
 
 .feedback-panel__intro h2 {
   color: var(--ui-text-primary);
-  font-size: 24px;
+  font-size: clamp(1.5rem, 2.5vw, 2rem);
 }
 
 .feedback-panel__intro p {
-  color: rgba(31, 26, 16, 0.72);
+  color: var(--ui-text-secondary);
   line-height: 1.8;
 }
 
@@ -240,10 +245,21 @@ async function submitFeedbackTicket() {
 .feedback-form input {
   width: 100%;
   border: 1px solid var(--ui-border-default);
-  border-radius: 12px;
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-surface-subtle);
   box-sizing: border-box;
   color: var(--ui-text-primary);
   font: inherit;
+}
+
+.feedback-form select:focus,
+.feedback-form textarea:focus,
+.feedback-form input:focus {
+  border-color: var(--ui-brand-primary);
+}
+
+.feedback-form textarea.is-error {
+  border-color: var(--ui-danger);
 }
 
 .feedback-form select,
@@ -262,16 +278,11 @@ async function submitFeedbackTicket() {
   width: 132px;
   height: 44px;
   border: 0;
-  border-radius: 12px;
-  background: var(--ui-surface-accent);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-brand-primary);
   color: #ffffff;
   cursor: pointer;
   font-weight: 700;
-}
-
-.feedback-form button:disabled {
-  cursor: not-allowed;
-  opacity: 0.6;
 }
 
 .submit-message {
@@ -280,10 +291,10 @@ async function submitFeedbackTicket() {
 }
 
 .submit-message.success {
-  color: #16794c;
+  color: var(--ui-success);
 }
 
 .submit-message.error {
-  color: #b42318;
+  color: var(--ui-danger);
 }
 </style>

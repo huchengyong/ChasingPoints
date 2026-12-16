@@ -678,9 +678,10 @@ onPullDownRefresh(() => {
 	}
 
 	.add-btn {
-		background: linear-gradient(135deg, #E0AE12 0%, #F59E0B 100%);
+		margin: 0;
+		background: #E0AE12;
 		color: #ffffff;
-		border-radius: 40rpx;
+		border-radius: 999rpx;
 		padding: 0 60rpx;
 		height: 80rpx;
 		line-height: 80rpx;
@@ -688,7 +689,7 @@ onPullDownRefresh(() => {
 		border: none;
 
 		&::after {
-			border: none;
+			display: none;
 		}
 	}
 }
@@ -701,14 +702,14 @@ onPullDownRefresh(() => {
 	margin-bottom: 20rpx;
 	padding: 18rpx 22rpx;
 	border-radius: 14rpx;
-	background: rgba(224, 174, 18, 0.12);
-	color: #8a5b00;
+	background: rgba(239, 68, 68, 0.1);
+	color: #EF4444;
 	font-size: 24rpx;
 }
 
 .refresh-error-action {
 	flex-shrink: 0;
-	color: #a86f00;
+	color: #EF4444;
 	font-weight: 600;
 }
 

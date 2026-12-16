@@ -14,8 +14,8 @@ $border-color-light: #E9E2CF;
 $bg-dark: #141109;
 $card-bg-dark: #1e180d;
 $text-primary-dark: #fff7e1;
-$text-secondary-dark: #c6b78c;
-$border-color-dark: rgba(247, 231, 168, 0.12);
+$text-secondary-dark: #D7C89B;
+$border-color-dark: #3A2E16;
 
 // 页面容器
 .settings-container {
@@ -203,7 +203,7 @@ $border-color-dark: rgba(247, 231, 168, 0.12);
 	height: 36rpx;
 	border-radius: 50%;
 	background: #ffffff;
-	box-shadow: 0 4rpx 10rpx rgba(15, 23, 42, 0.18);
+	box-shadow: 0 4rpx 10rpx rgba(31, 26, 16, 0.18);
 	transition: transform 0.2s ease;
 
 	&.active {

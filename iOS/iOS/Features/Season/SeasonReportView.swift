@@ -106,17 +106,13 @@ struct SeasonReportView: View {
                 } label: {
                     Text(option.label)
                         .font(.system(size: 12, weight: isActive ? .semibold : .regular))
-                        .foregroundStyle(isActive ? palette.textPrimary : palette.textSecondary)
+                        .foregroundStyle(isActive ? .white : palette.textSecondary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                         .frame(maxWidth: .infinity)
                         .frame(height: 34)
                         .background(
-                            isActive ? AnyShapeStyle(LinearGradient(
-                                colors: [palette.gradientStart, palette.gradientEnd],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )) : AnyShapeStyle(palette.card),
+                            isActive ? AppTheme.primary : palette.card,
                             in: Capsule()
                         )
                         .overlay {

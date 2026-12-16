@@ -77,7 +77,7 @@
 						<template v-if="podiumSlots[0].user">
 							<view class="avatar-wrapper">
 								<view class="avatar">
-									<memberAvatar :avatar="podiumSlots[0].user.avatar" :user-id="podiumSlots[0].user.user_id" :vip-level="podiumSlots[0].user.vip_level" :rank-level="podiumSlots[0].user.rank_level" :size="160" fit-frame ring-color="#9A8C67" badge-corner />
+									<memberAvatar :avatar="podiumSlots[0].user.avatar" :user-id="podiumSlots[0].user.user_id" :vip-level="podiumSlots[0].user.vip_level" :rank-level="podiumSlots[0].user.rank_level" :size="160" fit-frame ring-color="#A9B2BD" badge-corner />
 								</view>
 								<view class="rank-badge silver">2</view>
 							</view>
@@ -90,11 +90,11 @@
 					<view class="podium-user first" :class="{ 'is-empty': !podiumSlots[1].user }" @click="podiumSlots[1].user && handleUserClick(podiumSlots[1].user)">
 						<template v-if="podiumSlots[1].user">
 							<view class="crown-icon">
-								<uni-icons type="medal-filled" size="48" color="#fbbf24"></uni-icons>
+								<uni-icons type="medal-filled" size="48" color="#E0AE12"></uni-icons>
 							</view>
 							<view class="avatar-wrapper">
 								<view class="avatar">
-									<memberAvatar :avatar="podiumSlots[1].user.avatar" :user-id="podiumSlots[1].user.user_id" :vip-level="podiumSlots[1].user.vip_level" :rank-level="podiumSlots[1].user.rank_level" :size="224" fit-frame ring-color="#fbbf24" badge-corner />
+									<memberAvatar :avatar="podiumSlots[1].user.avatar" :user-id="podiumSlots[1].user.user_id" :vip-level="podiumSlots[1].user.vip_level" :rank-level="podiumSlots[1].user.rank_level" :size="224" fit-frame ring-color="#E0AE12" badge-corner />
 								</view>
 								<view class="rank-badge gold">1</view>
 							</view>
@@ -108,7 +108,7 @@
 						<template v-if="podiumSlots[2].user">
 							<view class="avatar-wrapper">
 								<view class="avatar">
-									<memberAvatar :avatar="podiumSlots[2].user.avatar" :user-id="podiumSlots[2].user.user_id" :vip-level="podiumSlots[2].user.vip_level" :rank-level="podiumSlots[2].user.rank_level" :size="160" fit-frame ring-color="#a16207" badge-corner />
+									<memberAvatar :avatar="podiumSlots[2].user.avatar" :user-id="podiumSlots[2].user.user_id" :vip-level="podiumSlots[2].user.vip_level" :rank-level="podiumSlots[2].user.rank_level" :size="160" fit-frame ring-color="#C2834B" badge-corner />
 								</view>
 								<view class="rank-badge bronze">3</view>
 							</view>

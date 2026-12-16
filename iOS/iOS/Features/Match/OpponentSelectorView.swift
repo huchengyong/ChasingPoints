@@ -38,15 +38,14 @@ struct OpponentSelectorView: View {
         VStack(alignment: .leading, spacing: 6) {
             Text("选择一位球友")
                 .font(.system(size: 19, weight: .heavy))
-                .foregroundStyle(.white)
+                .foregroundStyle(palette.textPrimary)
             Text("好友优先展示，最近对手按最近对局排序。点头像直接进入约球发起页。")
                 .font(.system(size: 12, weight: .regular))
-                .foregroundStyle(.white.opacity(0.82))
+                .foregroundStyle(palette.textSecondary)
                 .lineSpacing(3)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(15)
-        .background(Color(hex: 0x1E180D), in: RoundedRectangle(cornerRadius: 13))
+        .appCard(padding: 15)
     }
 
     @ViewBuilder

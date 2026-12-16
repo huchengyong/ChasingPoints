@@ -23,7 +23,7 @@ defineProps<{
   width: fit-content;
   margin: 0 0 12px;
   padding: 8px 14px;
-  border-radius: 999px;
+  border-radius: var(--ui-radius-pill);
   background: var(--ui-brand-tint);
   color: var(--ui-brand-strong);
   font-weight: 600;
@@ -37,7 +37,7 @@ defineProps<{
 .page-hero__description {
   max-width: 42rem;
   margin: 18px 0 0;
-  color: rgba(31, 26, 16, 0.72);
+  color: var(--ui-text-secondary);
   line-height: 1.8;
 }
 </style>

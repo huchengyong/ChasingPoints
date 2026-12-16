@@ -39,7 +39,7 @@ defineProps<{
   z-index: 20;
   backdrop-filter: blur(18px);
   background: rgba(247, 244, 236, 0.78);
-  border-bottom: 1px solid rgba(31, 26, 16, 0.08);
+  border-bottom: 1px solid var(--ui-border-default);
 }
 
 .site-header__inner {
@@ -70,12 +70,17 @@ defineProps<{
   display: flex;
   align-items: center;
   gap: 20px;
-  color: rgba(31, 26, 16, 0.76);
+  color: var(--ui-text-secondary);
 }
 
 .site-header__link:hover,
 .site-header__link:focus-visible {
   color: var(--ui-text-primary);
+}
+
+.site-header__link.router-link-active {
+  color: var(--ui-brand-strong);
+  font-weight: 600;
 }
 
 .site-header__cta {
@@ -85,7 +90,7 @@ defineProps<{
   min-width: 112px;
   height: 44px;
   padding: 0 18px;
-  border-radius: 999px;
+  border-radius: var(--ui-radius-pill);
   background: linear-gradient(135deg, var(--ui-brand-gradient-start), var(--ui-brand-gradient-end));
   color: #fff;
   font-weight: 600;

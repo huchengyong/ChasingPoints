@@ -25,7 +25,7 @@
 			<!-- 首次加载失败 -->
 			<view class="error-state" v-else-if="isInitialError">
 				<view class="error-icon">
-					<uni-icons type="info-filled" size="28" color="#b77908"></uni-icons>
+					<uni-icons type="info-filled" size="28" color="#EF4444"></uni-icons>
 				</view>
 				<text class="error-title">段位数据加载失败</text>
 				<text class="error-desc">请检查网络连接后重新加载</text>

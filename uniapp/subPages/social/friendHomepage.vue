@@ -6,7 +6,7 @@
 		</view>
 
 		<view v-else-if="friendHomePageError" class="error-state">
-			<uni-icons type="info-filled" size="38" color="#E0AE12"></uni-icons>
+			<uni-icons type="info-filled" size="38" color="#EF4444"></uni-icons>
 			<text class="error-title">{{ friendHomePageError.title }}</text>
 			<text class="error-text">{{ friendHomePageError.description }}</text>
 			<button class="retry-btn" @tap="handleFriendHomeErrorAction">

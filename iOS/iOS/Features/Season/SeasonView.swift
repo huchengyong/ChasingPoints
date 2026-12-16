@@ -402,9 +402,9 @@ struct SeasonView: View {
         HStack(spacing: 8) {
             Text(row.rank.text)
                 .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(rankTextColor(row.rank.rank))
+                .foregroundStyle(AppTheme.rankMedalForeground(row.rank.rank, palette: palette))
                 .frame(width: 26, height: 26)
-                .background(rankBackground(row.rank.rank), in: Circle())
+                .background(AppTheme.rankMedalBackground(row.rank.rank, palette: palette), in: Circle())
             AvatarView(avatar: row.item.avatar, userId: row.item.userId, size: 34)
             VStack(alignment: .leading, spacing: 2) {
                 Text(row.item.nickname.isEmpty ? "球友" : row.item.nickname)
@@ -429,24 +429,6 @@ struct SeasonView: View {
         }
         .padding(.vertical, 7)
         .accessibilityElement(children: .combine)
-    }
-
-    private func rankTextColor(_ rank: Int) -> Color {
-        switch rank {
-        case 1: Color(hex: 0xD97706)
-        case 2: palette.textSecondary
-        case 3: Color(hex: 0xC2410C)
-        default: palette.textMuted
-        }
-    }
-
-    private func rankBackground(_ rank: Int) -> Color {
-        switch rank {
-        case 1: Color(hex: 0xFEF3C7)
-        case 2: palette.subtle
-        case 3: Color(hex: 0xFED7AA)
-        default: palette.subtle
-        }
     }
 
     private func cardTitle(_ title: String) -> some View {

@@ -88,3 +88,147 @@ test('legacy cool blue-black surfaces do not reappear as foundational background
 
   assert.deepEqual(offenders, [], 'prohibited cool surfaces found:\n' + offenders.join('\n'))
 })
+
+const extractStyleBlocks = (filePath, source) => {
+  if (!filePath.endsWith('.vue')) return [source]
+  const blocks = []
+  const re = /<style[^>]*>([\s\S]*?)<\/style>/g
+  let m
+  while ((m = re.exec(source)) !== null) blocks.push(m[1])
+  return blocks
+}
+
+const stripCssComments = (css) =>
+  css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '')
+
+const parseFlatRules = (css) => {
+  const clean = stripCssComments(css)
+  const rules = []
+  const stack = []
+  let buf = ''
+  for (let i = 0; i < clean.length; i += 1) {
+    const ch = clean[i]
+    if (ch === '{') {
+      const sel = buf.trim().replace(/\s+/g, ' ')
+      buf = ''
+      stack.push({ sel, decls: [] })
+    } else if (ch === '}') {
+      if (buf.trim() && stack.length) stack[stack.length - 1].decls.push(buf.trim())
+      buf = ''
+      if (stack.length) {
+        const popped = stack.pop()
+        const fullSel = [...stack.map((s) => s.sel), popped.sel].join(' > ')
+        const declStr = popped.decls.join(' ')
+        if (declStr) rules.push({ sel: fullSel, decl: declStr })
+      }
+    } else if (ch === ';') {
+      buf += ch
+      if (stack.length) {
+        stack[stack.length - 1].decls.push(buf.trim())
+        buf = ''
+      }
+    } else {
+      buf += ch
+    }
+  }
+  return rules
+}
+
+test('brand gold buttons and active tabs keep white text instead of dark text', () => {
+  const goldSolidBgRe =
+    /background(?:-color)?\s*:[^;]*(?:#(?:E0AE12|F0C542|D9A617|BB8400|C69200|E5B928|F7D86A|F59E0B|F4C430)|--ui-brand-primary|--ui-brand-gradient|\$primary-color|\$brand\b)/i
+  const darkHeroRe = /#(?:3C2B08|2B2210|1E180D|241C0B|191308|141109|1B170F)/i
+  const whiteTextRe = /#fff(?:fff)?\b|white\b|#fff7e1\b/i
+  const offenders = []
+
+  for (const file of listFiles(appRoot)) {
+    const relative = file.replace(appRoot, '').replaceAll('\\', '/')
+    const source = readFileSync(file, 'utf8')
+    for (const css of extractStyleBlocks(file, source)) {
+      for (const { sel, decl } of parseFlatRules(css)) {
+        const bgs = decl.match(/background(?:-color)?\s*:[^;]+/gi) || []
+        const hasSolidGold = bgs.some(
+          (bg) => goldSolidBgRe.test(bg) && !/background(?:-color)?\s*:\s*rgba\(/i.test(bg)
+        )
+        const isDarkHero = bgs.some((bg) => darkHeroRe.test(bg))
+        if (!hasSolidGold || isDarkHero) continue
+        const colorMatch = decl.match(/(?:^|[;\s])color\s*:\s*([^;]+)/i)
+        if (colorMatch && !whiteTextRe.test(colorMatch[1].trim())) {
+          offenders.push(`${relative} [${sel}] -> color: ${colorMatch[1].trim()}`)
+        }
+      }
+    }
+  }
+
+  assert.deepEqual(offenders, [], 'dark text on brand gold background found:\n' + offenders.join('\n'))
+})
+
+test('off-token blue CTAs, cool slate glass bars, and off-token gold button gradients do not reappear', () => {
+  const forbiddenPatterns = [
+    { label: 'blue primary button/accent #2563eb/#1d4ed8', re: /#(?:2563eb|1d4ed8)\b/i },
+    { label: 'cool blue sky card #e0f2fe/#bae6fd', re: /#(?:e0f2fe|bae6fd)\b/i },
+    { label: 'cool slate surface rgba(248, 250, 252 / 244, 247, 251)', re: /rgba\(\s*(?:248,\s*250,\s*252|244,\s*247,\s*251)/i },
+    { label: 'off-token bright yellow button gradient #F0C542 -> #C69200', re: /linear-gradient\([^)]*#F0C542[^)]*#C69200/i },
+    { label: 'off-token amber button gradient #E0AE12 -> #F59E0B', re: /linear-gradient\([^)]*#E0AE12[^)]*#F59E0B/i },
+    { label: 'off-token yellow CTA gradient #e5b928 -> #c99700', re: /linear-gradient\([^)]*#e5b928[^)]*#c99700/i }
+  ]
+  const offenders = []
+
+  for (const file of listFiles(appRoot)) {
+    const relative = file.replace(appRoot, '').replaceAll('\\', '/')
+    if (ALLOWED_SURFACE_FILES.has(relative)) continue
+    const source = readFileSync(file, 'utf8')
+    for (const css of extractStyleBlocks(file, source)) {
+      const clean = stripCssComments(css)
+      for (const { label, re } of forbiddenPatterns) {
+        if (re.test(clean)) {
+          offenders.push(`${relative} -> ${label}`)
+        }
+      }
+    }
+  }
+
+  assert.deepEqual(offenders, [], 'off-token CTA or cool surface patterns found:\n' + offenders.join('\n'))
+})
+
+test('refresh error banners use danger semantics instead of brand gold, and bronze badges avoid warning orange', () => {
+  const offenders = []
+
+  for (const file of listFiles(appRoot)) {
+    const relative = file.replace(appRoot, '').replaceAll('\\', '/')
+    const source = readFileSync(file, 'utf8')
+    for (const css of extractStyleBlocks(file, source)) {
+      for (const { sel, decl } of parseFlatRules(css)) {
+        if (/\.refresh-error-banner\b/.test(sel) && /(?:224,\s*174,\s*18|#8a5b00|#C69200|#F0C542)/i.test(decl)) {
+          offenders.push(`${relative} [${sel}] uses brand gold for error banner`)
+        }
+        if (/(?:\.top-3|\.rank-badge\.bronze)\b/.test(sel) && /(?:249,\s*115,\s*22|#fed7aa|#c2410c|#fdba74|#a16207)/i.test(decl)) {
+          offenders.push(`${relative} [${sel}] uses warning orange or off-token bronze`)
+        }
+      }
+    }
+  }
+
+  assert.deepEqual(offenders, [], 'semantic color violations found:\n' + offenders.join('\n'))
+})
+
+test('stylesheets follow mini-program-safe selectors without :disabled pseudo-class or wildcard *', () => {
+  const offenders = []
+
+  for (const file of listFiles(appRoot)) {
+    const relative = file.replace(appRoot, '').replaceAll('\\', '/')
+    const source = readFileSync(file, 'utf8')
+    for (const css of extractStyleBlocks(file, source)) {
+      const mpWeixinCss = css.replace(/\/\*\s*#ifndef\s+MP-WEIXIN\s*\*\/[\s\S]*?\/\*\s*#endif\s*\*\//g, '')
+      const clean = stripCssComments(mpWeixinCss)
+      if (/(?:&|button|\.[a-zA-Z0-9_-]+)\s*:disabled\b/.test(clean)) {
+        offenders.push(`${relative} -> uses :disabled pseudo-class instead of [disabled]`)
+      }
+      if (/(?:^|[,{\s>~+])\*(?=[\s,{:]|::before|::after)/m.test(clean)) {
+        offenders.push(`${relative} -> uses wildcard * selector`)
+      }
+    }
+  }
+
+  assert.deepEqual(offenders, [], 'unsafe WXSS selectors found:\n' + offenders.join('\n'))
+})

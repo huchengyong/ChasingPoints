@@ -137,7 +137,7 @@
 	padding: 10rpx 28rpx;
 	border-radius: 28rpx;
 	background: rgba(255, 255, 255, 0.94);
-	box-shadow: 0 10rpx 28rpx rgba(15, 23, 42, 0.05);
+	box-shadow: 0 10rpx 28rpx rgba(31, 26, 16, 0.05);
 }
 
 .section-head {
@@ -401,8 +401,8 @@
 	min-width: 240rpx;
 	padding: 24rpx 32rpx;
 	border-radius: 18rpx;
-	background: linear-gradient(135deg, #E0AE12 0%, #F59E0B 100%);
-	box-shadow: 0 12rpx 24rpx rgba(224, 174, 18, 0.22);
+	background: #E0AE12;
+	box-shadow: 0 8rpx 32rpx rgba(224, 174, 18, 0.22);
 	text-align: center;
 
 		text {
@@ -416,8 +416,9 @@
 	}
 
 	&.pending {
-		background: linear-gradient(135deg, #f97316 0%, #ea580c 100%);
-		box-shadow: 0 12rpx 24rpx rgba(249, 115, 22, 0.2);
+		background: #E0AE12;
+		opacity: 0.72;
+		box-shadow: none;
 	}
 }
 
