@@ -111,3 +111,10 @@ test('notification settings treats missing or non-boolean fields as load failure
     await page.cleanup()
   }
 })
+
+test('notification settings uses distinct uni-icons for each preference row', () => {
+  const iconTypes = [...pageSource.matchAll(/<view class="icon-wrapper[^"]*">\s*<uni-icons type="([^"]+)"/g)].map((m) => m[1])
+  assert.deepEqual(iconTypes, ['tune-filled', 'staff-filled', 'calendar', 'medal-filled', 'star-filled'])
+  assert.equal(new Set(iconTypes).size, 5)
+  assert.doesNotMatch(pageSource, /notification-filled/)
+})

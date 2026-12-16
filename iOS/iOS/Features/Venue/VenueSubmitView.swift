@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 上传球馆：表单、省市区选择、地图选点与提交后的返回。
+/// 添加球馆：表单、省市区选择、地图选点与提交后的返回。
 struct VenueSubmitView: View {
     @EnvironmentObject private var session: SessionStore
     @EnvironmentObject private var navigator: AppNavigator
@@ -20,7 +20,7 @@ struct VenueSubmitView: View {
     var body: some View {
         Group {
             if session.identity == nil {
-                StateMessageView(icon: "lock.fill", title: "登录后上传球馆", actionTitle: "去登录") {
+                StateMessageView(icon: "lock.fill", title: "登录后添加球馆", actionTitle: "去登录") {
                     navigator.openLogin()
                 }
             } else {
@@ -28,7 +28,7 @@ struct VenueSubmitView: View {
             }
         }
         .background(palette.page.ignoresSafeArea())
-        .navigationTitle("上传球馆")
+        .navigationTitle("添加球馆")
         .navigationBarTitleDisplayMode(.inline)
         .task { await model.loadIfNeeded() }
         .onChange(of: session.identity) { _, _ in
@@ -76,9 +76,6 @@ struct VenueSubmitView: View {
 
     private var intro: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("绑定常玩球馆")
-                .font(.system(size: 12))
-                .foregroundStyle(.white.opacity(0.72))
             Text(model.intro.title)
                 .font(.system(size: 22, weight: .bold))
                 .foregroundStyle(.white)
@@ -101,9 +98,9 @@ struct VenueSubmitView: View {
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(palette.textPrimary)
 
+            locationField
             nameField
             regionField
-            locationField
             addressField
         }
         .appCard()
@@ -158,10 +155,10 @@ struct VenueSubmitView: View {
             .buttonStyle(.plain)
             .disabled(model.isSubmitting || (model.isLoadingAreas && !model.isAreaReady))
 
-            if model.isResolvingLocationRegion {
-                Text("正在根据选点识别地区...")
+            if !model.regionFieldHint.isEmpty {
+                Text(model.regionFieldHint)
                     .font(.system(size: 11))
-                    .foregroundStyle(palette.brandStrong)
+                    .foregroundStyle(palette.textMuted)
             }
         }
     }
@@ -169,12 +166,12 @@ struct VenueSubmitView: View {
     private var locationField: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
-                Text("地图位置")
+                Text("地图选点")
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(palette.textPrimary)
-                Text("可选")
-                    .font(.system(size: 11))
-                    .foregroundStyle(palette.textMuted)
+                Text(model.form.location == nil ? "推荐" : "已选点")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(model.form.location == nil ? palette.textSecondary : palette.brandStrong)
                 Spacer(minLength: 0)
             }
 
@@ -209,7 +206,7 @@ struct VenueSubmitView: View {
                     isLocationPickerPresented = true
                 } label: {
                     HStack(spacing: 8) {
-                        Text("在地图上选点")
+                        Text("在地图上选点，自动填充球馆信息")
                             .font(.system(size: 14))
                             .foregroundStyle(palette.textMuted)
                         Spacer(minLength: 0)
@@ -225,9 +222,9 @@ struct VenueSubmitView: View {
                 .disabled(model.isSubmitting)
             }
 
-            Text("选点后位置更准确，附近球友能更快找到。")
+            Text(model.locationFieldHint)
                 .font(.system(size: 11))
-                .foregroundStyle(palette.textMuted)
+                .foregroundStyle(model.isResolvingLocationRegion ? palette.brandStrong : palette.textMuted)
         }
     }
 
@@ -269,7 +266,7 @@ struct VenueSubmitView: View {
             Button {
                 Task { await model.submit() }
             } label: {
-                Text(model.isSubmitting ? "提交中..." : "提交常玩球馆")
+                Text(model.isSubmitting ? "提交中..." : "添加球馆")
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(.white)
                     .padding(.horizontal, 16)

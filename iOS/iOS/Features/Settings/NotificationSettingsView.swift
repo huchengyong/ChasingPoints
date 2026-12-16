@@ -103,7 +103,7 @@ struct NotificationSettingsView: View {
         switch preference {
         case .matchResult: "trophy"
         case .friendRequest: "person.2"
-        case .challenge: "bell"
+        case .challenge: "calendar.badge.clock"
         case .tournament: "calendar"
         case .follow: "star"
         }

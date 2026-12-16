@@ -417,41 +417,6 @@
 	}
 }
 
-.nav-guide-strip {
-	margin-top: 20rpx;
-	padding: 18rpx 22rpx;
-	border-radius: 18rpx;
-	background: #FAF8F2;
-	border: 1rpx solid #E9E2CF;
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 16rpx;
-}
-
-.nav-guide-left {
-	flex: 1;
-	min-width: 0;
-	display: flex;
-	align-items: center;
-	gap: 10rpx;
-}
-
-.nav-guide-text {
-	font-size: 24rpx;
-	color: #6E6242;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
-.nav-guide-cta {
-	flex-shrink: 0;
-	font-size: 24rpx;
-	font-weight: 600;
-	color: #C69200;
-}
-
 /* 最近到访 */
 .checkin-active-box {
 	display: flex;
@@ -637,8 +602,7 @@
 	.refresh-error-action,
 	.distance-pill,
 	.desc-toggle,
-	.inline-action-text,
-	.nav-guide-cta {
+	.inline-action-text {
 		color: #F0C542;
 	}
 
@@ -694,8 +658,7 @@
 
 	.highlight-chip,
 	.contact-icon-wrap.subtle,
-	.inline-action-pill.subtle,
-	.nav-guide-strip {
+	.inline-action-pill.subtle {
 		background: #241D10;
 		border-color: #3A2E16;
 	}
@@ -703,7 +666,6 @@
 	.highlight-chip,
 	.profile-desc,
 	.inline-action-text.subtle,
-	.nav-guide-text,
 	.checkin-latest-text,
 	.checkin-empty-text,
 	.action-icon-label,

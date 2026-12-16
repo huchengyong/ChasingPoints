@@ -4,7 +4,6 @@
 			<view class="submit-content">
 				<view class="page-intro">
 					<view class="intro-copy">
-						<text class="intro-eyebrow">绑定常玩球馆</text>
 						<text class="intro-title">{{ introCopy.title }}</text>
 						<text class="intro-desc">{{ introCopy.desc }}</text>
 					</view>
@@ -93,7 +92,7 @@
 				<text v-if="submitBarCopy.tip" class="submit-tip">{{ submitBarCopy.tip }}</text>
 			</view>
 			<view class="submit-btn" :class="{ disabled: submitting, pending: missingRequiredKeys.length > 0 }" @tap="handleSubmit">
-				<text>{{ submitting ? '提交中...' : '提交常玩球馆' }}</text>
+				<text>{{ submitting ? '提交中...' : '添加球馆' }}</text>
 			</view>
 		</view>
 	</view>

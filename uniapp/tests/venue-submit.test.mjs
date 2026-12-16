@@ -1,5 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { readPagesJson } from './helpers/pages-json.mjs'
 
 import {
   buildVenueRegionSelection,
@@ -452,4 +454,18 @@ test('shouldAutoFillValue allows filling empty or unchanged auto-filled values a
   assert.equal(shouldAutoFillValue('  ', '旧球馆'), true)
   assert.equal(shouldAutoFillValue('球引力自助台球馆', '球引力自助台球馆'), true)
   assert.equal(shouldAutoFillValue('球引力自助台球馆（张江店）', '球引力自助台球馆'), false)
+})
+
+test('venue submit page uses 添加球馆 naming and removes eyebrow copy', () => {
+  const submitSource = readFileSync(new URL('../subPages/venue/submit.vue', import.meta.url), 'utf8')
+  const submitScss = readFileSync(new URL('../subPages/venue/submit.scss', import.meta.url), 'utf8')
+  const pagesJson = readPagesJson()
+
+  const venuePkg = pagesJson.subPackages.find((pkg) => pkg.root === 'subPages/venue')
+  const submitPage = venuePkg?.pages.find((page) => page.path === 'submit')
+  assert.equal(submitPage?.style?.navigationBarTitleText, '添加球馆')
+
+  assert.doesNotMatch(submitSource, /绑定常玩球馆|提交常玩球馆|intro-eyebrow/)
+  assert.doesNotMatch(submitScss, /intro-eyebrow/)
+  assert.match(submitSource, /submitting \? '提交中\.\.\.' : '添加球馆'/)
 })

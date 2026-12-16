@@ -53,7 +53,7 @@
 			<view class="settings-item">
 				<view class="item-left">
 					<view class="icon-wrapper purple">
-						<uni-icons type="notification-filled" size="24" color="#E0AE12"></uni-icons>
+						<uni-icons type="calendar" size="24" color="#E0AE12"></uni-icons>
 					</view>
 					<text class="item-text">约球提醒</text>
 				</view>
@@ -69,7 +69,7 @@
 			<view class="settings-item">
 				<view class="item-left">
 					<view class="icon-wrapper orange">
-						<uni-icons type="notification-filled" size="24" color="#E0AE12"></uni-icons>
+						<uni-icons type="medal-filled" size="24" color="#E0AE12"></uni-icons>
 					</view>
 					<text class="item-text">赛事报名提醒</text>
 				</view>
@@ -85,7 +85,7 @@
 			<view v-if="showFollowPreference" class="settings-item">
 				<view class="item-left">
 					<view class="icon-wrapper gold">
-						<uni-icons type="notification-filled" size="24" color="#E0AE12"></uni-icons>
+						<uni-icons type="star-filled" size="24" color="#E0AE12"></uni-icons>
 					</view>
 					<text class="item-text">新关注提醒</text>
 				</view>

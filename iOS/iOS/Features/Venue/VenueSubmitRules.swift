@@ -27,7 +27,7 @@ struct ResolvedLocationRegion: Equatable {
     let matchedPrefixes: [String]
 }
 
-/// 上传球馆表单，对应 submit.vue 的 `form`。
+/// 添加球馆表单，对应 submit.vue 的 `form`。
 struct VenueSubmitForm: Equatable {
     var name = ""
     var regionText = ""

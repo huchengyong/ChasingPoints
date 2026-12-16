@@ -1,7 +1,7 @@
 import Combine
 import Foundation
 
-/// 上传球馆表单状态。地区选项按 parent_id 懒加载并缓存，规则来自 VenueSubmitRules。
+/// 添加球馆表单状态。地区选项按 parent_id 懒加载并缓存，规则来自 VenueSubmitRules。
 @MainActor
 final class VenueSubmitModel: ObservableObject {
     @Published var form = VenueSubmitForm()
@@ -15,6 +15,7 @@ final class VenueSubmitModel: ObservableObject {
     @Published private(set) var didSubmit = false
     @Published private(set) var rewardStatus: FavoriteVenueRewardStatus?
     @Published private(set) var isResolvingLocationRegion = false
+    @Published private(set) var regionAutoFillSource = ""
 
     private static let initialColumns = [
         [VenueAreaOption.placeholder("地区加载中...")],
@@ -62,6 +63,22 @@ final class VenueSubmitModel: ObservableObject {
     var isRegionValid: Bool { !trimmed(form.regionText).isEmpty }
     var isAddressValid: Bool { !trimmed(form.address).isEmpty }
 
+    var locationFieldHint: String {
+        if isResolvingLocationRegion {
+            return "正在识别所选位置的省市区..."
+        }
+        if form.location != nil {
+            return isRegionValid
+                ? "已按地图选点自动填充下方信息，可继续修改。"
+                : "已记录地图位置，未能自动匹配地区，请手动选择地区。"
+        }
+        return "推荐先在地图上选点，将自动填充名称、地区和详细地址。"
+    }
+
+    var regionFieldHint: String {
+        regionAutoFillSource == "picked-location" ? "已按地图选点自动填写，可点击修改。" : ""
+    }
+
     var missingRequiredLabels: [String] {
         var labels: [String] = []
         if !isNameValid { labels.append("球馆名称") }
@@ -86,6 +103,7 @@ final class VenueSubmitModel: ObservableObject {
         // 切号或退出后丢弃上一位用户的草稿与结果。
         regionFillToken += 1
         isResolvingLocationRegion = false
+        regionAutoFillSource = ""
         autoFilledName = ""
         autoFilledAddress = ""
         form = VenueSubmitForm()
@@ -131,6 +149,7 @@ final class VenueSubmitModel: ObservableObject {
         form.areaIds = selection.areaIds
         form.city = selection.city
         form.district = selection.district
+        regionAutoFillSource = ""
         if let location = form.location,
            VenueSubmitRules.shouldAutoFillValue(current: form.address, lastAutoFilled: autoFilledAddress) {
             let regionNames = selection.regionText.split(separator: " ").map(String.init)
@@ -207,6 +226,7 @@ final class VenueSubmitModel: ObservableObject {
                     form.areaIds = selection.areaIds
                     form.city = selection.city
                     form.district = selection.district
+                    regionAutoFillSource = "picked-location"
                 }
             }
         }
@@ -233,6 +253,9 @@ final class VenueSubmitModel: ObservableObject {
         regionFillToken += 1
         isResolvingLocationRegion = false
         form.location = nil
+        if regionAutoFillSource == "picked-location" {
+            regionAutoFillSource = ""
+        }
     }
 
     /// 按小程序顺序返回第一条校验错误；全部通过返回 nil。

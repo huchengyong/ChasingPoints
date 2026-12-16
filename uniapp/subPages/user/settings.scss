@@ -26,6 +26,9 @@ $border-color-dark: rgba(247, 231, 168, 0.12);
 
 // 主内容区
 .main-content {
+    display: flex;
+    flex-direction: column;
+    gap: 24rpx;
     padding: 32rpx;
 }
 
@@ -264,7 +267,7 @@ $border-color-dark: rgba(247, 231, 168, 0.12);
 }
 
 .page-actions {
-    margin-top: 24rpx;
+    margin-top: 0;
 }
 
 .account-data-group {
@@ -314,7 +317,18 @@ $border-color-dark: rgba(247, 231, 168, 0.12);
 }
 
 .deletion-sms-fields {
+	display: flex;
+	flex-direction: column;
+	gap: 18rpx;
 	margin-top: 28rpx;
+}
+
+.deletion-field-label {
+	display: block;
+	margin-bottom: 8rpx;
+	font-size: 24rpx;
+	font-weight: 500;
+	color: $text-secondary-light;
 }
 
 .deletion-input {
@@ -332,7 +346,6 @@ $border-color-dark: rgba(247, 231, 168, 0.12);
 .deletion-code-row {
 	display: flex;
 	gap: 16rpx;
-	margin-top: 16rpx;
 }
 
 .deletion-code-input {
@@ -533,6 +546,10 @@ $border-color-dark: rgba(247, 231, 168, 0.12);
 	}
 
 	.deletion-copy {
+		color: $text-secondary-dark;
+	}
+
+	.deletion-field-label {
 		color: $text-secondary-dark;
 	}
 
