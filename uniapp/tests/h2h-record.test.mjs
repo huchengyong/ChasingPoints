@@ -270,6 +270,8 @@ test('h2h record page merges calendar and list into one month-filtered history s
   assert.match(source, /cell\.winCount/)
   assert.match(source, /cell\.lossCount/)
   assert.doesNotMatch(source, /<view class="h2h-calendar-card"[\s\S]*?<view class="empty-wrapper compact" v-if="!hasCalendarMatches">/)
+  assert.match(source, /class="history-month-button"\s+aria-label="上个月"\s+@click="shiftHistoryMonth\(-1\)"/)
+  assert.match(source, /class="history-month-button"\s+aria-label="下个月"\s+@click="shiftHistoryMonth\(1\)"/)
   assert.match(style, /\.history-view-switch/)
   assert.match(style, /\.history-month-button/)
   assert.match(style, /\.calendar-result-dot[\s\S]*&\.win[\s\S]*background-color: #22c55e;/)

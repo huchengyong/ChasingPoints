@@ -12,8 +12,8 @@ final class OpponentRecordModel: ObservableObject {
 
     /// 搜索框内容；与小程序一致，刷新时保留。
     @Published var keyword = ""
-    @Published private(set) var totalOpponents = 0
-    @Published private(set) var totalWins = 0
+    @Published private(set) var totalOpponents: Int?
+    @Published private(set) var totalWins: Int?
 
     private let session: SessionStore
     private let api: OpponentAPI
@@ -52,11 +52,26 @@ final class OpponentRecordModel: ObservableObject {
 
     var statsSummary: OpponentStatsSummary {
         OpponentRecordRules.statsSummary(
-            totalOpponents: totalOpponents,
-            totalWins: totalWins,
+            totalOpponents: totalOpponents ?? 0,
+            totalWins: totalWins ?? 0,
             targetName: targetName,
             targetUserId: targetUserId
         )
+    }
+
+    var totalOpponentsText: String {
+        OpponentRecordRules.statDisplayText(totalOpponents, isFailed: isStatsUnavailable)
+    }
+
+    var totalWinsText: String {
+        OpponentRecordRules.statDisplayText(totalWins, isFailed: isStatsUnavailable)
+    }
+
+    private var isStatsUnavailable: Bool {
+        if case .failed = list.phase, list.items.isEmpty {
+            return true
+        }
+        return false
     }
 
     var cards: [OpponentCard] {
@@ -103,7 +118,7 @@ final class OpponentRecordModel: ObservableObject {
 
     private func resetStats() {
         statsToken += 1
-        totalOpponents = 0
-        totalWins = 0
+        totalOpponents = nil
+        totalWins = nil
     }
 }

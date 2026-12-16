@@ -82,7 +82,7 @@
 							</view>
 							<view class="log-footer">
 								<text class="log-time">{{ formatLogTime(item.created_at) }}</text>
-								<text v-if="item.match_id" class="log-match">对局ID {{ item.match_id }}</text>
+								<text v-if="Number(item.match_id) > 0" class="log-match">对局ID {{ item.match_id }}</text>
 							</view>
 						</view>
 					</view>

@@ -130,7 +130,9 @@ final class StatsDetailModelTests: XCTestCase {
         XCTAssertNil(model.failure)
         XCTAssertNil(model.currentStats)
         XCTAssertEqual(model.opponentRows, [])
-        XCTAssertEqual(model.highScore, StatsHighScoreSummary(personalBest: 0, monthBest: 0))
+        XCTAssertEqual(model.highScore, StatsHighScoreSummary(personalBest: nil, monthBest: nil))
+        XCTAssertNil(model.rankTrend.currentScore)
+        XCTAssertNil(model.rankTrend.peakScore)
         XCTAssertEqual(model.rankDeltaChart.summary.upDays + model.rankDeltaChart.summary.downDays, 0)
         XCTAssertEqual(model.trendCalendar.summary.matchCount, 0)
     }

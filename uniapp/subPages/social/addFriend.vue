@@ -12,7 +12,7 @@
 					confirm-type="search"
 					@confirm="doSearch"
 				/>
-				<view v-if="keyword" class="clear-btn" @tap="clearSearch">
+				<view v-if="keyword" class="clear-btn" aria-label="清空搜索" @tap="clearSearch">
 					<uni-icons type="clear" size="18" color="#9A8C67"></uni-icons>
 				</view>
 			</view>

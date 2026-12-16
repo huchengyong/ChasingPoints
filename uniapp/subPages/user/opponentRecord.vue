@@ -30,12 +30,12 @@
         <view class="stats-content">
           <view class="stat-item">
             <text class="stat-label">总对手数</text>
-            <text class="stat-value">{{ statsData.totalOpponents }}</text>
+            <text class="stat-value">{{ totalOpponentsText }}</text>
           </view>
           <view class="stat-divider"></view>
           <view class="stat-item">
             <text class="stat-label">总胜场</text>
-            <text class="stat-value">{{ statsData.totalWins }}</text>
+            <text class="stat-value">{{ totalWinsText }}</text>
           </view>
         </view>
       </view>
@@ -138,6 +138,7 @@ import {
   buildOpponentRecordRequestParams,
   buildOpponentRecordViewModel,
   buildOpponentStatsSummary,
+  formatOpponentStatValue,
   normalizeOpponentRecordOptions
 } from '@/utils/opponent-record.js'
 import {
@@ -200,9 +201,17 @@ const opponentRefreshError = computed(() => (
 ))
 
 const statsData = reactive({
-  totalOpponents: 0,
-  totalWins: 0
+  totalOpponents: null,
+  totalWins: null
 })
+
+const totalOpponentsText = computed(() => formatOpponentStatValue(statsData.totalOpponents, {
+  hasError: Boolean(opponentPageError.value)
+}))
+
+const totalWinsText = computed(() => formatOpponentStatValue(statsData.totalWins, {
+  hasError: Boolean(opponentPageError.value)
+}))
 
 const viewModel = computed(() => buildOpponentRecordViewModel({
   targetName: targetName.value,
@@ -210,8 +219,8 @@ const viewModel = computed(() => buildOpponentRecordViewModel({
 }))
 
 const statsSummary = computed(() => buildOpponentStatsSummary({
-  totalOpponents: statsData.totalOpponents,
-  totalWins: statsData.totalWins,
+  totalOpponents: statsData.totalOpponents || 0,
+  totalWins: statsData.totalWins || 0,
   targetName: targetName.value,
   targetUserId: targetUserId.value
 }))
@@ -263,8 +272,8 @@ onShow(() => {
     opponentList.value = []
     currentPage.value = 1
     total.value = 0
-    statsData.totalOpponents = 0
-    statsData.totalWins = 0
+    statsData.totalOpponents = null
+    statsData.totalWins = null
     isLoading.value = false
     isLoadingMore.value = false
     opponentState.value = createAsyncPageState({ authGeneration: userStore.authGeneration, data: [] })

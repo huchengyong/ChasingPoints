@@ -126,6 +126,26 @@ test('buildFriendHomepageSummary exposes dedicated hidden state copy for friend 
 
   assert.equal(summary.hiddenTitle, '对方已隐藏战绩')
   assert.equal(summary.hiddenDesc, '这位好友暂时没有公开自己的战绩列表')
+
+  const hiddenSummary = buildFriendHomepageSummary({
+    stats: {
+      total_matches: 9,
+      my_wins: 4,
+      opponent_wins: 5
+    },
+    lastMatchAt: '2026-03-20T12:00:00.000Z',
+    hidden: true,
+    formatRelativeTime: () => '前天'
+  })
+
+  assert.equal(hiddenSummary.hasMatches, false)
+  assert.equal(hiddenSummary.heroTitle, '')
+  assert.equal(hiddenSummary.heroDesc, '')
+  assert.equal(hiddenSummary.totalMatchesText, '')
+  assert.equal(hiddenSummary.recordText, '')
+  assert.equal(hiddenSummary.recentMatchText, '')
+  assert.equal(hiddenSummary.hiddenTitle, '对方已隐藏战绩')
+  assert.equal(hiddenSummary.hiddenDesc, '这位好友暂时没有公开自己的战绩列表')
 })
 
 test('fetchFriendHomepageData requests stats and the first history page together', async () => {
@@ -170,4 +190,12 @@ test('friend homepage template keeps a dedicated error-state branch instead of f
 
   assert.match(source, /v-else-if="friendHomePageError"/)
   assert.match(source, /handleFriendHomeErrorAction/)
+})
+
+test('friend homepage template hides insight and fact chips when friend hides battle records', () => {
+  const source = readFileSync(new URL('../subPages/social/friendHomepage.vue', import.meta.url), 'utf8')
+
+  assert.match(source, /<view v-if="!battleListHidden" class="hero-insight">/)
+  assert.match(source, /<view v-if="!battleListHidden" class="hero-facts">/)
+  assert.match(source, /hidden: battleListHidden\.value/)
 })

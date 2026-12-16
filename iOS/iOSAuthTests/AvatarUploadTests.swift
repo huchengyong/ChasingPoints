@@ -143,6 +143,30 @@ final class AvatarUploadTests: XCTestCase {
         XCTAssertEqual(update?.bodyJSON["avatar"] as? String, avatar)
     }
 
+    func testAvatarUploadSubmitsEmptyNicknameInsteadOfFallbackPlaceholder() async {
+        let server = MockHTTPServer()
+        let session = await makeRestoredAccountSession(server, user: AuthFixtures.userInfo(nickname: ""))
+        let avatar = "https://cdn.example.com/avatars/1/empty-nick.jpg"
+        stubToken(server, key: "avatars/1/empty-nick.jpg")
+        server.stub("POST", "/", .json(["key": "avatars/1/empty-nick.jpg"]))
+        server.stub(
+            "POST",
+            "/api/user/profile",
+            .json(AuthFixtures.updateProfileResponse(nickname: "", avatar: avatar))
+        )
+        let model = AvatarUploadModel(
+            session: session,
+            uploader: QiniuAvatarUploader(session: server.makeSession())
+        )
+
+        let message = await model.upload(preparedJPEG: Data("jpeg".utf8))
+
+        XCTAssertEqual(message, "头像更新成功")
+        let update = server.requests("/api/user/profile").first
+        XCTAssertEqual(update?.bodyJSON["nickname"] as? String, "")
+        XCTAssertEqual(update?.bodyJSON["avatar"] as? String, avatar)
+    }
+
     func testLogoutDuringUploadSkipsProfileUpdate() async {
         let server = MockHTTPServer()
         let session = await makeRestoredAccountSession(server)

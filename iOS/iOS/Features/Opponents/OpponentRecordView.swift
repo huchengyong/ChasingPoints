@@ -91,23 +91,23 @@ struct OpponentRecordView: View {
             }
 
             HStack(spacing: 0) {
-                statItem(label: "总对手数", value: model.totalOpponents)
+                statItem(label: "总对手数", value: model.totalOpponentsText)
                 Rectangle()
                     .fill(palette.border)
                     .frame(width: 1, height: 32)
-                statItem(label: "总胜场", value: model.totalWins)
+                statItem(label: "总胜场", value: model.totalWinsText)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .appCard()
     }
 
-    private func statItem(label: String, value: Int) -> some View {
+    private func statItem(label: String, value: String) -> some View {
         VStack(spacing: 4) {
             Text(label)
                 .font(.system(size: 12))
                 .foregroundStyle(palette.textSecondary)
-            Text(String(value))
+            Text(value)
                 .font(.system(size: 20, weight: .bold).monospacedDigit())
                 .foregroundStyle(palette.textPrimary)
         }

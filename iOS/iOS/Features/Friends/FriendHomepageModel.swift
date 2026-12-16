@@ -33,9 +33,10 @@ final class FriendHomepageModel: ObservableObject {
 
     var summary: FriendHomepageSummary {
         FriendHomepageRules.summary(
-            totalMatches: data?.totalMatches ?? 0,
-            totalWins: data?.totalWins ?? 0,
-            lastMatchAt: data?.lastMatchAt ?? "",
+            totalMatches: hidden ? 0 : (data?.totalMatches ?? 0),
+            totalWins: hidden ? 0 : (data?.totalWins ?? 0),
+            lastMatchAt: hidden ? "" : (data?.lastMatchAt ?? ""),
+            hidden: hidden,
             now: now()
         )
     }

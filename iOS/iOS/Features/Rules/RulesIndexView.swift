@@ -68,6 +68,7 @@ struct RulesIndexView: View {
                     HStack(spacing: 10) {
                         Text("📚")
                             .font(.system(size: 24))
+                            .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 3) {
                             Text("术语词典")
                                 .font(.system(size: 15, weight: .semibold))
@@ -95,6 +96,7 @@ struct RulesIndexView: View {
             HStack(spacing: 10) {
                 Text(category.emoji)
                     .font(.system(size: 24))
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(category.name)
                         .font(.system(size: 15, weight: .semibold))

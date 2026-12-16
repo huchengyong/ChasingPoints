@@ -197,7 +197,18 @@ struct SettingsView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityValue(isOn ? "已开启" : "已关闭")
+        .accessibilityValue(Self.privacyAccessibilityValue(phase: privacy.phase, isOn: isOn))
+    }
+
+    static func privacyAccessibilityValue(phase: PrivacySettingsModel.Phase, isOn: Bool) -> String {
+        switch phase {
+        case .ready:
+            return isOn ? "已开启" : "已关闭"
+        case .idle, .loading:
+            return "读取中"
+        case .failed:
+            return "读取失败"
+        }
     }
 
     @ViewBuilder

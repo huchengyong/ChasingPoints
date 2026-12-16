@@ -510,11 +510,10 @@ struct GearAddView: View {
         case .failed(let message):
             toast.show(message)
         case .created(let itemId):
-            // 原生没有 redirectTo：先 push 详情页，返回时会回到本页。
             if let itemId {
-                navigator.open(.gearItem(id: itemId))
+                navigator.replaceTop(with: .gearItem(id: itemId))
             } else {
-                navigator.open(.gearIndex)
+                navigator.replaceTop(with: .gearIndex)
             }
         }
     }

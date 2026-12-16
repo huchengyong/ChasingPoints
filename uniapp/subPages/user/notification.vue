@@ -163,12 +163,30 @@ onShow(() => {
 	}
 })
 
-const applyPreferences = (payload = {}) => {
-	preferences.match_result_enabled = payload.match_result_enabled ?? true
-	preferences.friend_request_enabled = payload.friend_request_enabled ?? true
-	preferences.challenge_enabled = payload.challenge_enabled ?? true
-	preferences.tournament_enabled = payload.tournament_enabled ?? true
-	preferences.follow_enabled = payload.follow_enabled ?? true
+const PREFERENCE_KEYS = [
+	'match_result_enabled',
+	'friend_request_enabled',
+	'challenge_enabled',
+	'tournament_enabled',
+	'follow_enabled'
+]
+
+const hasValidPreferences = (payload) => Boolean(
+	payload &&
+	typeof payload === 'object' &&
+	PREFERENCE_KEYS.every((key) => typeof payload[key] === 'boolean')
+)
+
+const resetPreferences = () => {
+	for (const key of PREFERENCE_KEYS) {
+		preferences[key] = false
+	}
+}
+
+const applyPreferences = (payload) => {
+	for (const key of PREFERENCE_KEYS) {
+		preferences[key] = payload[key]
+	}
 }
 
 const buildPreferencesPayload = () => {
@@ -184,7 +202,7 @@ const buildPreferencesPayload = () => {
 const loadNotificationSettings = async () => {
 	const requestIdentityKey = currentIdentityKey()
 	if (notificationSettingsState.value.authGeneration !== userStore.authGeneration) {
-		applyPreferences()
+		resetPreferences()
 		notificationSettingsState.value = createAsyncPageState({ authGeneration: userStore.authGeneration, data: null })
 	}
 	const nextState = beginAsyncPageLoad(notificationSettingsState.value, {
@@ -197,6 +215,7 @@ const loadNotificationSettings = async () => {
 		const res = await getNotificationPreferences()
 		if (currentIdentityKey() !== requestIdentityKey || notificationSettingsState.value.requestId !== pageRequest.requestId || notificationSettingsState.value.authGeneration !== pageRequest.authGeneration) return
 		if (!res || res.success === false) throw createRequestError({ message: res?.message || '加载通知设置失败', category: 'business' })
+		if (!hasValidPreferences(res)) throw createRequestError({ message: '通知偏好数据格式异常', category: 'business' })
 		applyPreferences(res)
 		notificationSettingsState.value = resolveAsyncPageLoad(notificationSettingsState.value, pageRequest, {
 			data: res,
@@ -228,6 +247,7 @@ const togglePreference = async (key, event) => {
 	try {
 		const res = await saveNotificationPreferences(buildPreferencesPayload())
 		if (!res || res.success === false) throw createRequestError({ message: res?.message || '保存失败，请重试', category: 'business' })
+		if (!hasValidPreferences(res)) throw createRequestError({ message: '通知偏好数据格式异常', category: 'business' })
 		applyPreferences(res)
 	} catch (error) {
 		preferences[key] = previousValue

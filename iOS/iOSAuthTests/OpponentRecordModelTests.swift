@@ -12,6 +12,10 @@ final class OpponentRecordModelTests: XCTestCase {
             totalWins: 14
         )))
         let model = OpponentRecordModel(session: session)
+        XCTAssertNil(model.totalOpponents)
+        XCTAssertNil(model.totalWins)
+        XCTAssertEqual(model.totalOpponentsText, "—")
+        XCTAssertEqual(model.totalWinsText, "—")
 
         await model.onAppear()
 
@@ -105,6 +109,8 @@ final class OpponentRecordModelTests: XCTestCase {
         guard case .failed = model.list.phase else {
             return XCTFail("首次应失败：\(model.list.phase)")
         }
+        XCTAssertEqual(model.totalOpponentsText, "—")
+        XCTAssertEqual(model.totalWinsText, "—")
 
         await model.retry()
         XCTAssertEqual(model.list.items.map(\.id), [3])
@@ -133,8 +139,10 @@ final class OpponentRecordModelTests: XCTestCase {
         await load.value
 
         XCTAssertTrue(model.list.items.isEmpty, "退出后迟到的列表不得写入")
-        XCTAssertEqual(model.totalOpponents, 0)
-        XCTAssertEqual(model.totalWins, 0)
+        XCTAssertNil(model.totalOpponents)
+        XCTAssertNil(model.totalWins)
+        XCTAssertEqual(model.totalOpponentsText, "—")
+        XCTAssertEqual(model.totalWinsText, "—")
         XCTAssertNotEqual(model.list.phase, .loaded)
     }
 }

@@ -9,6 +9,32 @@
 	box-sizing: border-box;
 }
 
+.member-error-banner {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 20rpx;
+	margin-bottom: 20rpx;
+	padding: 18rpx 22rpx;
+	border-radius: 16rpx;
+	background: rgba(239, 68, 68, 0.1);
+}
+
+.member-error-text {
+	flex: 1;
+	min-width: 0;
+	font-size: 24rpx;
+	line-height: 1.5;
+	color: #EF4444;
+}
+
+.member-error-retry {
+	flex-shrink: 0;
+	font-size: 24rpx;
+	font-weight: 700;
+	color: #EF4444;
+}
+
 .member-hero {
 	padding: 28rpx;
 	border-radius: 28rpx;

@@ -10,6 +10,7 @@ final class ChasePointsModel: ObservableObject {
     @Published private(set) var redemptions: [ChaseRedemptionItem] = []
     @Published private(set) var redemptionsTotal: Int64 = 0
     @Published private(set) var isLoading = false
+    @Published private(set) var isLoadingRecords = false
     @Published private(set) var isRedeeming = false
     @Published private(set) var errorMessage: String?
     @Published var toastMessage: String?
@@ -56,6 +57,7 @@ final class ChasePointsModel: ObservableObject {
         requestToken += 1
         let token = requestToken
         isLoading = account == nil
+        isLoadingRecords = true
         errorMessage = nil
 
         do {
@@ -81,6 +83,7 @@ final class ChasePointsModel: ObservableObject {
         }
         if token == requestToken {
             isLoading = false
+            isLoadingRecords = false
         }
     }
 
@@ -156,6 +159,7 @@ final class ChasePointsModel: ObservableObject {
         logsPage = 1
         redemptionsPage = 1
         isLoading = false
+        isLoadingRecords = false
         isRedeeming = false
         errorMessage = nil
     }

@@ -36,7 +36,7 @@
 					</view>
 				</view>
 				<view v-if="item.status === 0" class="request-actions">
-					<view class="request-more" @tap.stop="openRequestMore(item)">
+					<view class="request-more" aria-label="更多操作" @tap.stop="openRequestMore(item)">
 						<uni-icons type="more-filled" size="20" color="#9A8C67"></uni-icons>
 					</view>
 					<button class="action-button action-reject" :disabled="isItemBusy(item)" @tap="handleReject(item)">

@@ -240,4 +240,61 @@ final class VitalityChaseModelsTests: XCTestCase {
         }
         XCTAssertEqual(sheetImage.size, CGSize(width: 393, height: 852))
     }
+
+    func testVitalityAndChaseModelsExposeErrorAndLoadingFlagsWithoutFakeData() async throws {
+        let server = MockHTTPServer()
+        let session = await makeRestoredAccountSession(server)
+        server.stub("GET", "/api/vitality/status", .raw("service unavailable", status: 503))
+        server.stub("GET", "/api/vitality/logs", .json(["success": true, "total": 0, "page": 1, "page_size": 20, "list": []]))
+        server.stub("GET", "/api/chase-points/account", .raw("service unavailable", status: 503))
+        server.stub("GET", "/api/chase-points/redeem/tiers", .json(["success": true, "available_points": 0, "frozen": false, "tiers": []]))
+        server.stub("GET", "/api/chase-points/logs", .json(["success": true, "total": 0, "page": 1, "page_size": 20, "list": []]))
+        server.stub("GET", "/api/chase-points/redemptions", .json(["success": true, "total": 0, "page": 1, "page_size": 20, "list": []]))
+
+        let vitalityModel = VitalityCenterModel(session: session)
+        await vitalityModel.syncIdentityAndLoad()
+        XCTAssertNil(vitalityModel.status)
+        XCTAssertNotNil(vitalityModel.errorMessage)
+        XCTAssertFalse(vitalityModel.isLoading)
+        XCTAssertFalse(vitalityModel.isLoadingLogs)
+
+        let chaseModel = ChasePointsModel(session: session)
+        await chaseModel.syncIdentityAndLoad()
+        XCTAssertNil(chaseModel.account)
+        XCTAssertNotNil(chaseModel.errorMessage)
+        XCTAssertFalse(chaseModel.isLoading)
+        XCTAssertFalse(chaseModel.isLoadingRecords)
+
+        // 加载阶段中 isLoadingLogs / isLoadingRecords 为 true，防止视图误显示空态文案
+        let gate = DispatchSemaphore(value: 0)
+        server.stub("GET", "/api/vitality/status") { _ in
+            _ = gate.wait(timeout: .now() + 5)
+            return .json([
+                "success": true,
+                "gate_enabled": true,
+                "current_vitality": 3,
+                "max_vitality": 3,
+                "next_refill_at": "",
+                "is_member": false,
+                "member_daily_card_enabled": true,
+                "member_daily_card_claimed": false,
+                "has_available_revive_card": false,
+                "available_revive_cards": 0,
+                "cards": [],
+                "checkin_today_done": false,
+                "checkin_streak_days": 0,
+                "checkin_target_days": 3,
+                "checkin_card_valid_days": 7
+            ])
+        }
+        let reloadTask = Task { await vitalityModel.refresh() }
+        await waitUntil { vitalityModel.isLoadingLogs }
+        XCTAssertTrue(vitalityModel.isLoading)
+        XCTAssertTrue(vitalityModel.isLoadingLogs)
+        gate.signal()
+        await reloadTask.value
+        XCTAssertFalse(vitalityModel.isLoading)
+        XCTAssertFalse(vitalityModel.isLoadingLogs)
+        XCTAssertNotNil(vitalityModel.status)
+    }
 }

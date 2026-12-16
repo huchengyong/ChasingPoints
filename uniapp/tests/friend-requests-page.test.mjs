@@ -47,3 +47,7 @@ test('friend requests empty state uses linear icon, unified copy, and add-friend
   assert.match(friendRequestsSource, /去添加球友/)
   assert.match(friendRequestsSource, /\/subPages\/social\/addFriend/)
 })
+
+test('friend requests more button exposes an accessibility label', () => {
+  assert.match(friendRequestsSource, /class="request-more"[^>]*aria-label="更多操作"/)
+})

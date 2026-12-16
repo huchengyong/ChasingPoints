@@ -89,11 +89,11 @@
 			<view class="history-section-header">
 				<text class="history-section-title">比赛历史</text>
 				<view class="history-month-row">
-					<button class="history-month-button" @click="shiftHistoryMonth(-1)">
+					<button class="history-month-button" aria-label="上个月" @click="shiftHistoryMonth(-1)">
 						<uni-icons type="left" size="18" :color="isDarkMode ? '#D7C89B' : '#6E6242'"></uni-icons>
 					</button>
 					<text class="history-month-text">{{ calendarViewModel.title }}</text>
-					<button class="history-month-button" @click="shiftHistoryMonth(1)">
+					<button class="history-month-button" aria-label="下个月" @click="shiftHistoryMonth(1)">
 						<uni-icons type="right" size="18" :color="isDarkMode ? '#D7C89B' : '#6E6242'"></uni-icons>
 					</button>
 				</view>

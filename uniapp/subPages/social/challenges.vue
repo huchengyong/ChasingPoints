@@ -75,7 +75,13 @@
 					<view class="action-btn ghost-btn" @tap.stop="rematch(item)"><text>再约一场</text></view>
 				</view>
 			</view>
-			<view v-if="tab === 'history' && nextBeforeId > 0" class="load-more" @tap="loadMoreHistory">
+			<view v-if="tab === 'history' && loadingMoreHistory" class="load-more">
+				<text>加载中...</text>
+			</view>
+			<view v-else-if="tab === 'history' && historyLoadMoreError" class="load-more load-more-error" @tap="loadMoreHistory">
+				<text>{{ historyLoadMoreError.title }}，点击重试</text>
+			</view>
+			<view v-else-if="tab === 'history' && nextBeforeId > 0" class="load-more" @tap="loadMoreHistory">
 				<text>加载更多</text>
 			</view>
 		</view>
@@ -120,7 +126,8 @@ import {
 	getAsyncPageRequest,
 	rejectAsyncPageLoad,
 	resolveAsyncPageErrorFeedback,
-	resolveAsyncPageLoad
+	resolveAsyncPageLoad,
+	shouldIgnoreAsyncPageError
 } from '@/utils/async-page-state.js'
 import { createRequestError } from '@/utils/request-errors.js'
 
@@ -133,6 +140,9 @@ const tab = ref('received')
 const activeItems = ref([])
 const historyItems = ref([])
 const nextBeforeId = ref(0)
+const loadingMoreHistory = ref(false)
+const historyLoadMoreError = ref(null)
+const historyLoadMoreSeq = ref(0)
 const loading = ref(true)
 const serverTime = ref('')
 const focusId = ref(0)
@@ -240,6 +250,9 @@ const switchTab = (value) => {
 	if (historyState.value.authGeneration !== userStore.authGeneration) {
 		historyItems.value = []
 		nextBeforeId.value = 0
+		historyLoadMoreError.value = null
+		loadingMoreHistory.value = false
+		historyLoadMoreSeq.value += 1
 	}
 	syncLoading()
 	if (value === 'history' && (historyState.value.status === ASYNC_PAGE_STATUS.IDLE || historyState.value.authGeneration !== userStore.authGeneration || historyDirty.value)) {
@@ -261,15 +274,31 @@ const loadHistory = async () => {
 }
 
 const loadMoreHistory = async () => {
+	if (loadingMoreHistory.value) return
 	const cursor = nextBeforeId.value
 	if (cursor <= 0) return
 	const userId = userStore.userId
 	const generation = userStore.authGeneration
-	const res = await getChallengeHistory({ page_size: 20, before_id: cursor })
-	if (userStore.userId !== userId || userStore.authGeneration !== generation || tab.value !== 'history' || nextBeforeId.value !== cursor) return
-	if (res?.success) {
+	const seq = historyLoadMoreSeq.value + 1
+	historyLoadMoreSeq.value = seq
+	loadingMoreHistory.value = true
+	historyLoadMoreError.value = null
+	try {
+		const res = await getChallengeHistory({ page_size: 20, before_id: cursor })
+		if (userStore.userId !== userId || userStore.authGeneration !== generation || tab.value !== 'history' || nextBeforeId.value !== cursor || historyLoadMoreSeq.value !== seq) return
+		if (!res?.success) {
+			throw createRequestError({ message: res?.message || '加载约球记录失败', category: 'business' })
+		}
 		historyItems.value = historyItems.value.concat(res.list || [])
 		nextBeforeId.value = res.next_before_id || 0
+	} catch (e) {
+		if (userStore.userId !== userId || userStore.authGeneration !== generation || tab.value !== 'history' || nextBeforeId.value !== cursor || historyLoadMoreSeq.value !== seq) return
+		if (shouldIgnoreAsyncPageError(e)) return
+		historyLoadMoreError.value = resolveAsyncPageErrorFeedback(e, { resource: '约球记录' })
+	} finally {
+		if (historyLoadMoreSeq.value === seq) {
+			loadingMoreHistory.value = false
+		}
 	}
 }
 
@@ -294,6 +323,9 @@ const fetchActiveList = async ({ force = false } = {}) => {
 		activeItems.value = []
 		historyItems.value = []
 		nextBeforeId.value = 0
+		historyLoadMoreError.value = null
+		loadingMoreHistory.value = false
+		historyLoadMoreSeq.value += 1
 	}
 	challengeState.value = nextState
 	syncLoading()
@@ -327,6 +359,9 @@ const fetchHistory = async ({ force = false } = {}) => {
 	if (historyState.value.authGeneration !== userStore.authGeneration) {
 		historyItems.value = []
 		nextBeforeId.value = 0
+		historyLoadMoreError.value = null
+		loadingMoreHistory.value = false
+		historyLoadMoreSeq.value += 1
 	}
 	historyState.value = nextState
 	syncLoading()
@@ -337,6 +372,7 @@ const fetchHistory = async ({ force = false } = {}) => {
 		if (res?.success) {
 			historyItems.value = res.list || []
 			nextBeforeId.value = res.next_before_id || 0
+			historyLoadMoreError.value = null
 			// 读取期间发生的新写入不得被这份响应覆盖。
 			historyDirty.value = historyDirtySeq.value > startDirtySeq
 		} else {

@@ -94,28 +94,30 @@ struct FriendHomepageView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
 
-            VStack(alignment: .leading, spacing: 4) {
-                Text("好友近况")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(palette.brandStrong)
-                Text(summary.heroTitle)
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(palette.textPrimary)
-                Text(summary.heroDesc)
-                    .font(.system(size: 12))
-                    .foregroundStyle(palette.textSecondary)
-            }
-
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 6) {
-                    factChip(summary.totalMatchesText)
-                    factChip(summary.recordText)
-                    factChip(summary.recentMatchText)
+            if !model.hidden {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("好友近况")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(palette.brandStrong)
+                    Text(summary.heroTitle)
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(palette.textPrimary)
+                    Text(summary.heroDesc)
+                        .font(.system(size: 12))
+                        .foregroundStyle(palette.textSecondary)
                 }
-                VStack(alignment: .leading, spacing: 6) {
-                    factChip(summary.totalMatchesText)
-                    factChip(summary.recordText)
-                    factChip(summary.recentMatchText)
+
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 6) {
+                        factChip(summary.totalMatchesText)
+                        factChip(summary.recordText)
+                        factChip(summary.recentMatchText)
+                    }
+                    VStack(alignment: .leading, spacing: 6) {
+                        factChip(summary.totalMatchesText)
+                        factChip(summary.recordText)
+                        factChip(summary.recentMatchText)
+                    }
                 }
             }
 

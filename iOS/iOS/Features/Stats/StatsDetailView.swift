@@ -112,13 +112,22 @@ struct StatsDetailView: View {
             gameTypeTabs
 
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 0) {
-                statItem("\(StatsDetailRules.formatPercent(stats?.winRate ?? 0))%", "胜率", color: palette.brandStrong)
-                statItem(String(stats?.totalMatches ?? 0), "总场次", color: palette.textPrimary)
-                statItem(String(stats?.wins ?? 0), "胜场", color: palette.success)
-                statItem(String(stats?.losses ?? 0), "负场", color: AppTheme.danger)
+                if let stats, stats.totalMatches > 0 {
+                    statItem("\(StatsDetailRules.formatPercent(stats.winRate))%", "胜率", color: palette.brandStrong)
+                    statItem(String(stats.totalMatches), "总场次", color: palette.textPrimary)
+                    statItem(String(stats.wins), "胜场", color: palette.success)
+                    statItem(String(stats.losses), "负场", color: AppTheme.danger)
+                } else {
+                    statItem("—", "胜率", color: palette.brandStrong)
+                    statItem("—", "总场次", color: palette.textPrimary)
+                    statItem("—", "胜场", color: palette.success)
+                    statItem("—", "负场", color: AppTheme.danger)
+                }
             }
 
-            winRateBar
+            if let stats, stats.totalMatches > 0 {
+                winRateBar
+            }
         }
         .appCard(padding: 14)
     }
@@ -296,7 +305,7 @@ struct StatsDetailView: View {
 
             HStack(alignment: .center, spacing: 16) {
                 VStack(spacing: 2) {
-                    Text(String(trend.currentScore))
+                    Text(trend.currentScore.map(String.init) ?? "—")
                         .font(.system(size: 28, weight: .heavy).monospacedDigit())
                         .foregroundStyle(palette.brandStrong)
                     Text("当前分")
@@ -304,7 +313,7 @@ struct StatsDetailView: View {
                         .foregroundStyle(palette.textMuted)
                 }
                 Spacer(minLength: 8)
-                rankMeta(String(trend.peakScore), "最高分", color: palette.textPrimary)
+                rankMeta(trend.peakScore.map(String.init) ?? "—", "最高分", color: palette.textPrimary)
                 rankMeta(netDeltaText(chart.summary.netDelta), "本月净变", color: netDeltaColor(chart.summary.netDelta))
             }
 
@@ -388,14 +397,14 @@ struct StatsDetailView: View {
             sectionTitle("单杆最高分")
             HStack(alignment: .center, spacing: 24) {
                 VStack(spacing: 2) {
-                    Text(String(highScore.personalBest))
+                    Text(highScore.personalBest.map(String.init) ?? "—")
                         .font(.system(size: 32, weight: .heavy).monospacedDigit())
                         .foregroundStyle(AppTheme.primary)
                     Text("个人最佳")
                         .font(.system(size: 12))
                         .foregroundStyle(palette.textMuted)
                 }
-                Text("本月最佳：\(String(highScore.monthBest))")
+                Text("本月最佳：\(highScore.monthBest.map(String.init) ?? "—")")
                     .font(.system(size: 13))
                     .foregroundStyle(palette.textSecondary)
                 Spacer(minLength: 0)

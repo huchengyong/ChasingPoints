@@ -157,11 +157,40 @@ final class SeasonHistoryModelTests: XCTestCase {
             }
             return .json(SeasonFixtures.history(total: 15, list: []))
         }
-        await model.loadMore()
+        await model.retryFailedRefresh()
 
         XCTAssertEqual(model.items.count, 15)
-        XCTAssertEqual(server.requests(path).last?.query["page"], "2", "重试必须仍请求失败的那一页")
+        XCTAssertEqual(server.requests(path).last?.query["page"], "2", "加载更多失败重试必须仍请求失败的那一页")
         XCTAssertNil(model.refreshFailure)
+    }
+
+    func testRefreshFailureKeepsItemsAndRetriesPageOneViaRetryFailedRefresh() async {
+        let server = MockHTTPServer()
+        let session = await makeRestoredAccountSession(server)
+        server.stub("GET", path, .json(SeasonFixtures.history(
+            total: 15,
+            list: (1...10).map { SeasonFixtures.historyItem(season: SeasonFixtures.season(id: Int64($0), status: 2)) }
+        )))
+        let model = SeasonHistoryModel(session: session, gameType: 3)
+        await model.loadIfNeeded()
+        XCTAssertEqual(model.items.count, 10)
+
+        server.stub("GET", path, .raw("service down", status: 503))
+        await model.refresh()
+
+        XCTAssertEqual(model.phase, .ready)
+        XCTAssertEqual(model.items.count, 10, "刷新失败必须保留已读条目")
+        XCTAssertNotNil(model.refreshFailure)
+
+        server.stub("GET", path, .json(SeasonFixtures.history(
+            total: 15,
+            list: (11...20).map { SeasonFixtures.historyItem(season: SeasonFixtures.season(id: Int64($0), status: 2)) }
+        )))
+        await model.retryFailedRefresh()
+
+        XCTAssertEqual(server.requests(path).last?.query["page"], "1", "刷新失败重试必须重新请求第 1 页而非 loadMore")
+        XCTAssertNil(model.refreshFailure)
+        XCTAssertEqual(model.items.map(\.id).first, 11)
     }
 
     func testInitialFailureThenRetry() async {

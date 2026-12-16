@@ -121,6 +121,11 @@ export const buildOpponentStatsSummary = ({
   return { title, subtitle }
 }
 
+export const formatOpponentStatValue = (value, { hasError = false } = {}) => {
+  if (hasError || value === null || value === undefined) return '—'
+  return String(value)
+}
+
 export const buildOpponentCardViewModels = ({
   opponents = [],
   subjectName = '你',
@@ -137,11 +142,15 @@ export const buildOpponentCardViewModels = ({
     opponentWins: losses
   })
 
+  const hasMatches = totalMatches > 0
+
   return {
     ...opponent,
     totalMatches,
     isMeOpponent,
-    winRateText: `${Math.round(Number(opponent.win_rate || 0))}%${showWinRateLabel ? ' 胜率' : ''}`,
+    winRateText: hasMatches
+      ? `${Math.round(Number(opponent.win_rate || 0))}%${showWinRateLabel ? ' 胜率' : ''}`
+      : '—',
     recordText: `总交锋 ${wins} 胜 ${losses} 负`,
     sampleText: totalMatches > 0 ? `${totalMatches} 场交锋` : '等待首场交锋',
     lastMatchText: opponent.last_match_at ? `上次对局 ${formatRelativeTime(opponent.last_match_at)}` : '还没交过手',

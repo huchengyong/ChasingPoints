@@ -45,6 +45,7 @@ struct ChasePointsView: View {
                             heroCard(account)
                             watermarksCard(account)
                             tiersCard
+                            recordsCard
                         } else if let error = model.errorMessage {
                             StateMessageView(
                                 icon: "exclamationmark.circle",
@@ -59,8 +60,6 @@ struct ChasePointsView: View {
                                 .frame(maxWidth: .infinity)
                                 .padding(.top, 80)
                         }
-
-                        recordsCard
 
                         Text("说明：追分值仅来自真实排位新高与赛季奖励核验发放，仅限兑换本平台会员天数，不可购买、提现、转赠或用于对局押注。")
                             .font(.system(size: 11))
@@ -288,7 +287,13 @@ struct ChasePointsView: View {
             .pickerStyle(.segmented)
 
             if activeTab == .logs {
-                if model.logs.isEmpty {
+                if (model.isLoading || model.isLoadingRecords) && model.logs.isEmpty {
+                    Text("正在加载明细...")
+                        .font(.system(size: 13))
+                        .foregroundStyle(palette.textMuted)
+                        .frame(maxWidth: .infinity, alignment: .center)
+                        .padding(.vertical, 14)
+                } else if model.logs.isEmpty {
                     Text("暂无追分值变动记录")
                         .font(.system(size: 13))
                         .foregroundStyle(palette.textMuted)
@@ -338,7 +343,13 @@ struct ChasePointsView: View {
                     }
                 }
             } else {
-                if model.redemptions.isEmpty {
+                if (model.isLoading || model.isLoadingRecords) && model.redemptions.isEmpty {
+                    Text("正在加载明细...")
+                        .font(.system(size: 13))
+                        .foregroundStyle(palette.textMuted)
+                        .frame(maxWidth: .infinity, alignment: .center)
+                        .padding(.vertical, 14)
+                } else if model.redemptions.isEmpty {
                     Text("暂无兑换记录")
                         .font(.system(size: 13))
                         .foregroundStyle(palette.textMuted)

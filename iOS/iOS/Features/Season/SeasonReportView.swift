@@ -3,6 +3,7 @@ import SwiftUI
 /// 赛季报告，对应小程序 `subPages/season/report.vue`。
 struct SeasonReportView: View {
     @EnvironmentObject private var session: SessionStore
+    @EnvironmentObject private var navigator: AppNavigator
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dismiss) private var dismiss
     @StateObject private var model: SeasonReportModel
@@ -25,7 +26,7 @@ struct SeasonReportView: View {
                     title: "登录后查看赛季报告",
                     actionTitle: "去登录"
                 ) {
-                    dismiss()
+                    navigator.openLogin()
                 }
             } else {
                 switch model.phase {
@@ -199,7 +200,7 @@ struct SeasonReportView: View {
                             Capsule().fill(palette.border)
                             Capsule()
                                 .fill(AppTheme.primary)
-                                .frame(width: proxy.size.width * CGFloat(min(100, row.wins * 10)) / 100)
+                                .frame(width: proxy.size.width * model.typeWinBarRatio(wins: row.wins))
                         }
                     }
                     .frame(height: 8)

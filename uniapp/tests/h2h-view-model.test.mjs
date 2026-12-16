@@ -36,7 +36,24 @@ test('buildH2HHeroViewModel exposes title, subtitle and badges from stats/histor
   assert.equal(viewModel.title, '你对阿杰略占上风')
   assert.equal(viewModel.subtitle, '总交锋 5 胜 3 负，近 5 场 4 胜 1 负')
   assert.equal(viewModel.scoreText, '5 : 3')
-  assert.equal(viewModel.badges.length, 3)
+  assert.deepEqual(viewModel.badges, ['近期强势', '平均分差 +1.8'])
+  assert.equal(viewModel.badges.some((badge) => badge.includes('连胜')), false)
+})
+
+test('buildH2HHeroViewModel omits streak badge even when max_win_streak is zero', () => {
+  const viewModel = buildH2HHeroViewModel({
+    stats: {
+      total_matches: 0,
+      my_wins: 0,
+      opponent_wins: 0,
+      avg_score_diff: 0,
+      max_win_streak: 0
+    },
+    opponent: { name: '阿杰' },
+    history: []
+  })
+
+  assert.deepEqual(viewModel.badges, ['等待首场交锋', '平均分差 0.0'])
 })
 
 import { toLocalRFC3339 } from '../utils/format.js'

@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 
 import {
   buildBlacklistFriendPayload,
@@ -122,4 +123,12 @@ test('blacklist removal helpers keep the canonical user id and confirmation copy
     buildUnblacklistConfirmCopy('球友 B'),
     '确定将「球友 B」移出黑名单吗？移出后对方可以重新搜索并添加你。'
   )
+})
+
+test('friend list and add friend icon-only controls expose accessibility labels', () => {
+  const friendListSource = readFileSync(new URL('../subPages/social/friendList.vue', import.meta.url), 'utf8')
+  const addFriendSource = readFileSync(new URL('../subPages/social/addFriend.vue', import.meta.url), 'utf8')
+
+  assert.match(friendListSource, /class="action-btn"[\s\S]*?:aria-label="pendingCount > 0 \? `好友申请，\$\{pendingCount\} 条待处理` : '好友申请'"/)
+  assert.match(addFriendSource, /class="clear-btn"[^>]*aria-label="清空搜索"/)
 })

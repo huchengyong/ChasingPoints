@@ -99,6 +99,11 @@ enum OpponentRecordRules {
         return OpponentStatsSummary(title: title, subtitle: subtitle)
     }
 
+    static func statDisplayText(_ value: Int?, isFailed: Bool = false) -> String {
+        guard !isFailed, let value else { return "—" }
+        return String(value)
+    }
+
     static func cards(
         opponents: [OpponentRecord],
         subjectName: String,
@@ -130,12 +135,15 @@ enum OpponentRecordRules {
         )
         // JS 用 Math.round，正数下 Swift 的 rounded() 结果相同。
         let winRate = Int(opponent.winRate.rounded())
+        let winRateText = totalMatches > 0
+            ? "\(String(winRate))%\(showWinRateLabel ? " 胜率" : "")"
+            : "—"
 
         return OpponentCard(
             opponent: opponent,
             totalMatches: totalMatches,
             isMeOpponent: isMeOpponent,
-            winRateText: "\(String(winRate))%\(showWinRateLabel ? " 胜率" : "")",
+            winRateText: winRateText,
             recordText: "总交锋 \(String(wins)) 胜 \(String(losses)) 负",
             sampleText: totalMatches > 0 ? "\(String(totalMatches)) 场交锋" : "等待首场交锋",
             lastMatchText: opponent.lastMatchAt.isEmpty

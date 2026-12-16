@@ -26,8 +26,25 @@ enum FriendHomepageRules {
         totalMatches: Int,
         totalWins: Int,
         lastMatchAt: String,
+        hidden: Bool = false,
         now: Date = Date()
     ) -> FriendHomepageSummary {
+        if hidden {
+            return FriendHomepageSummary(
+                hasMatches: false,
+                heroTitle: "",
+                heroDesc: "",
+                totalMatchesText: "",
+                recordText: "",
+                recentMatchText: "",
+                emptyTitle: "",
+                emptyDesc: "",
+                battleSectionTitle: battleSectionTitle,
+                battleSectionTip: battleSectionTip,
+                hiddenTitle: hiddenTitle,
+                hiddenDesc: hiddenDesc
+            )
+        }
         let matches = max(0, totalMatches)
         let wins = max(0, totalWins)
         let relativeTime = lastMatchAt.isEmpty ? "" : AppFormat.relativeTime(lastMatchAt, now: now)

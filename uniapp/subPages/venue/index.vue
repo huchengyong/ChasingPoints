@@ -15,7 +15,7 @@
 						<text class="location-title" :class="{ muted: isLocationFailure }">{{ locationTitle }}</text>
 						<text class="location-detail">{{ locationDetail }}</text>
 					</view>
-					<view class="refresh-hit" @tap="refreshLocation">
+					<view class="refresh-hit" aria-label="重新定位" @tap="refreshLocation">
 						<view class="refresh-circle">
 							<uni-icons type="refreshempty" size="15" :color="brandStrongColor"></uni-icons>
 						</view>
@@ -217,10 +217,8 @@ const locationTitle = computed(() => {
 			return '定位未开启'
 		case 'unavailable':
 			return '定位失败'
-		case 'located': {
-			const district = list.value[0]?.district
-			return district ? `${district}附近` : '当前位置'
-		}
+		case 'located':
+			return '当前位置'
 		default:
 			return '当前位置'
 	}

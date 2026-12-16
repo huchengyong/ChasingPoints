@@ -30,6 +30,7 @@ final class SeasonHistoryModel: ObservableObject {
     private var page = 1
     private var total: Int64 = 0
     private var lastPageCount = 0
+    private var lastFailedAppend = false
 
     init(session: SessionStore, gameType: Int) {
         self.session = session
@@ -54,6 +55,12 @@ final class SeasonHistoryModel: ObservableObject {
         await fetch(page: 1, append: false, switching: false)
     }
 
+    func refresh() async {
+        syncIdentity()
+        guard session.identity != nil, !isBusy else { return }
+        await fetch(page: 1, append: false, switching: false)
+    }
+
     /// 切球种只替换列表区域，赛季页保持一致的分页起点。
     func selectGameType(_ gameType: Int) async {
         guard gameType != currentGameType, GameTypeCatalog.isSupported(gameType) else { return }
@@ -64,8 +71,16 @@ final class SeasonHistoryModel: ObservableObject {
     }
 
     func loadMore() async {
-        guard refreshFailure != nil || hasMore, !isBusy else { return }
+        guard (lastFailedAppend && refreshFailure != nil) || hasMore, !isBusy else { return }
         await fetch(page: page + 1, append: true, switching: false)
+    }
+
+    func retryFailedRefresh() async {
+        if lastFailedAppend {
+            await loadMore()
+        } else {
+            await refresh()
+        }
     }
 
     /// 身份变化时作废在途请求并清空本页状态；相同身份不做任何事。
@@ -92,7 +107,7 @@ final class SeasonHistoryModel: ObservableObject {
         let requestedGameType = currentGameType
         if append {
             isLoadingMore = true
-        } else if !switching {
+        } else if !switching && items.isEmpty {
             phase = .loading
         }
         refreshFailure = nil
@@ -112,6 +127,7 @@ final class SeasonHistoryModel: ObservableObject {
                 total: total,
                 lastPageCount: lastPageCount
             )
+            lastFailedAppend = false
             isLoadingMore = false
             isSwitchingGameType = false
             phase = items.isEmpty ? .empty : .ready
@@ -128,10 +144,12 @@ final class SeasonHistoryModel: ObservableObject {
             let failure = LoadFailure(error)
             // 全局会话失效流程已接管重新登录，页面不重复展示失败态。
             guard failure.category != .session else { return }
-            if append {
-                // 已读条目保留，重试仍请求同一页。
+            if append || (!switching && !items.isEmpty) {
+                // 已读条目保留，按失败来源决定重试加载更多还是重试刷新。
+                lastFailedAppend = append
                 refreshFailure = failure
             } else {
+                lastFailedAppend = false
                 items = []
                 hasMore = false
                 phase = .failed(failure)
@@ -144,6 +162,7 @@ final class SeasonHistoryModel: ObservableObject {
         total = 0
         page = 1
         lastPageCount = 0
+        lastFailedAppend = false
         hasMore = false
         refreshFailure = nil
         isLoadingMore = false

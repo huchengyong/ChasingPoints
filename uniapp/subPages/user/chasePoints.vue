@@ -8,141 +8,160 @@
 			@refresherrefresh="handleRefresh"
 			@scrolltolower="handleLoadMore"
 		>
-			<!-- 追分值账户英雄卡 -->
-			<view class="hero-card">
-				<view class="hero-top">
-					<view>
-						<text class="hero-kicker">可用追分值</text>
-						<text class="hero-score">{{ account.available_points }}</text>
+			<template v-if="account">
+				<!-- 追分值账户英雄卡 -->
+				<view class="hero-card">
+					<view class="hero-top">
+						<view>
+							<text class="hero-kicker">可用追分值</text>
+							<text class="hero-score">{{ account.available_points }}</text>
+						</view>
+						<text class="rule-pill" @tap="openRules">规则说明</text>
 					</view>
-					<text class="rule-pill" @tap="openRules">规则说明</text>
-				</view>
 
-				<view class="hero-sub-row">
-					<view class="hero-sub-item">
-						<text class="sub-label">待核验冻结</text>
-						<text class="sub-val">{{ account.pending_points }}</text>
+					<view class="hero-sub-row">
+						<view class="hero-sub-item">
+							<text class="sub-label">待核验冻结</text>
+							<text class="sub-val">{{ account.pending_points }}</text>
+						</view>
+						<view v-if="account.current_season_name" class="hero-sub-item">
+							<text class="sub-label">当前赛季</text>
+							<text class="sub-val">{{ account.current_season_name }}</text>
+						</view>
 					</view>
-					<view v-if="account.current_season_name" class="hero-sub-item">
-						<text class="sub-label">当前赛季</text>
-						<text class="sub-val">{{ account.current_season_name }}</text>
-					</view>
-				</view>
 
-				<view v-if="account.frozen" class="frozen-banner">
-					<text class="frozen-text">账户追分值已冻结{{ account.frozen_reason ? `：${account.frozen_reason}` : '' }}</text>
-				</view>
-			</view>
-
-			<!-- 本赛季各球种追分线 -->
-			<view class="section-card">
-				<view class="section-head">
-					<text class="section-title">本赛季追分线</text>
-					<text class="section-sub">突破新高并核验开台后计入</text>
-				</view>
-
-				<view v-if="!account.watermarks || account.watermarks.length === 0" class="empty-box">
-					<text class="empty-text">完成任意球种 10 场定级赛后，将建立对应追分线</text>
-				</view>
-
-				<view v-for="wm in account.watermarks" :key="wm.game_type" class="wm-row">
-					<view class="wm-copy">
-						<text class="wm-name">{{ wm.game_type_name }}</text>
-						<text class="wm-meta">基线 {{ wm.baseline_score }} · 当前 {{ wm.current_score }}</text>
-					</view>
-					<view class="wm-right">
-						<text class="wm-line">追分线 {{ wm.watermark_score }}</text>
-						<text class="wm-gap" :class="wm.gap > 0 ? 'is-warn' : 'is-good'">
-							{{ wm.gap > 0 ? `还差 ${wm.gap} 分突破` : '已位于新高线' }}
-						</text>
+					<view v-if="account.frozen" class="frozen-banner">
+						<text class="frozen-text">账户追分值已冻结{{ account.frozen_reason ? `：${account.frozen_reason}` : '' }}</text>
 					</view>
 				</view>
-			</view>
 
-			<!-- 兑换会员 -->
-			<view class="section-card">
-				<view class="section-head">
-					<text class="section-title">追分值兑换会员</text>
-					<text class="section-sub">不可充值/提现/转让</text>
+				<!-- 本赛季各球种追分线 -->
+				<view class="section-card">
+					<view class="section-head">
+						<text class="section-title">本赛季追分线</text>
+						<text class="section-sub">突破新高并核验开台后计入</text>
+					</view>
+
+					<view v-if="!account.watermarks || account.watermarks.length === 0" class="empty-box">
+						<text class="empty-text">完成任意球种 10 场定级赛后，将建立对应追分线</text>
+					</view>
+
+					<view v-for="wm in account.watermarks" :key="wm.game_type" class="wm-row">
+						<view class="wm-copy">
+							<text class="wm-name">{{ wm.game_type_name }}</text>
+							<text class="wm-meta">基线 {{ wm.baseline_score }} · 当前 {{ wm.current_score }}</text>
+						</view>
+						<view class="wm-right">
+							<text class="wm-line">追分线 {{ wm.watermark_score }}</text>
+							<text class="wm-gap" :class="wm.gap > 0 ? 'is-warn' : 'is-good'">
+								{{ wm.gap > 0 ? `还差 ${wm.gap} 分突破` : '已位于新高线' }}
+							</text>
+						</view>
+					</view>
 				</view>
 
-				<view v-if="tiers.length === 0" class="empty-box">
-					<text class="empty-text">暂无开放兑换档位</text>
+				<!-- 兑换会员 -->
+				<view class="section-card">
+					<view class="section-head">
+						<text class="section-title">追分值兑换会员</text>
+						<text class="section-sub">不可充值/提现/转让</text>
+					</view>
+
+					<view v-if="tiersLoadFailed && tiers.length === 0" class="empty-box retry-box" @tap="loadTiers">
+						<text class="empty-text error-text">兑换档位读取失败，点击重试</text>
+					</view>
+					<view v-else-if="tiersLoading && !tiersLoaded" class="empty-box">
+						<text class="empty-text">正在加载兑换档位...</text>
+					</view>
+					<view v-else-if="tiersLoaded && tiers.length === 0" class="empty-box">
+						<text class="empty-text">暂无开放兑换档位</text>
+					</view>
+					<view v-else class="tier-grid">
+						<view v-for="tier in tiers" :key="tier.code" class="tier-item">
+							<text class="tier-name">{{ tier.name }}</text>
+							<text class="tier-days">+{{ tier.member_days }} 天 VIP</text>
+							<text class="tier-cost">{{ tier.points_cost }} 追分值</text>
+							<button
+								class="redeem-btn"
+								:class="{ 'is-disabled': !canRedeem(tier) || redeeming }"
+								@tap="confirmRedeem(tier)"
+							>
+								立即兑换
+							</button>
+						</view>
+					</view>
 				</view>
 
-				<view class="tier-grid">
-					<view v-for="tier in tiers" :key="tier.code" class="tier-item">
-						<text class="tier-name">{{ tier.name }}</text>
-						<text class="tier-days">+{{ tier.member_days }} 天 VIP</text>
-						<text class="tier-cost">{{ tier.points_cost }} 追分值</text>
-						<button
-							class="redeem-btn"
-							:class="{ 'is-disabled': !canRedeem(tier) || redeeming }"
-							@tap="confirmRedeem(tier)"
+				<!-- 流水 / 兑换记录 -->
+				<view class="section-card">
+					<view class="tab-row">
+						<view
+							class="tab-item"
+							:class="{ 'is-active': activeTab === 'logs' }"
+							@tap="switchTab('logs')"
 						>
-							立即兑换
-						</button>
+							<text>追分明细</text>
+						</view>
+						<view
+							class="tab-item"
+							:class="{ 'is-active': activeTab === 'redemptions' }"
+							@tap="switchTab('redemptions')"
+						>
+							<text>兑换记录</text>
+						</view>
+					</view>
+
+					<template v-if="activeTab === 'logs'">
+						<view v-if="logs.length === 0" class="empty-box">
+							<text class="empty-text">暂无追分值变动记录</text>
+						</view>
+						<view v-for="item in logs" :key="item.id" class="log-row">
+							<view class="log-copy">
+								<text class="log-title">{{ getChaseBizTypeLabel(item.biz_type) }}</text>
+								<text v-if="item.remark" class="log-remark">{{ item.remark }}</text>
+								<text class="log-time">{{ formatShortTime(item.created_at) }} · 可用结余 {{ item.available_after }}</text>
+							</view>
+							<view class="log-nums">
+								<text v-if="item.available_change !== 0" class="log-delta" :class="item.available_change > 0 ? 'is-pos' : 'is-neg'">
+									{{ item.available_change > 0 ? `+${item.available_change}` : item.available_change }} 可用
+								</text>
+								<text v-if="item.pending_change !== 0" class="log-pending">
+									{{ item.pending_change > 0 ? `+${item.pending_change}` : item.pending_change }} 待核验
+								</text>
+							</view>
+						</view>
+					</template>
+
+					<template v-else>
+						<view v-if="redemptions.length === 0" class="empty-box">
+							<text class="empty-text">暂无兑换记录</text>
+						</view>
+						<view v-for="item in redemptions" :key="item.id" class="log-row">
+							<view class="log-copy">
+								<text class="log-title">{{ item.tier_name }}（+{{ item.member_days }}天）</text>
+								<text class="log-time">有效期至 {{ formatShortTime(item.member_expires_after) }}</text>
+								<text class="log-time">{{ formatShortTime(item.created_at) }}</text>
+							</view>
+							<text class="log-delta is-neg">-{{ item.points_cost }}</text>
+						</view>
+					</template>
+
+					<view v-if="activeListLength > 0" class="load-more">
+						<text>{{ hasMoreCurrent ? '上拉加载更多' : '没有更多记录了' }}</text>
 					</view>
 				</view>
+			</template>
+
+			<view v-else-if="accountLoadFailed" class="state-card">
+				<uni-icons type="info" size="42" :color="isDarkMode ? '#d7c89b' : '#9A8C67'"></uni-icons>
+				<text class="state-title">追分值加载失败</text>
+				<text class="state-desc">{{ accountErrorMessage || '请稍后重试' }}</text>
+				<button class="retry-btn" @tap="handleRetryAccount">重新加载</button>
 			</view>
 
-			<!-- 流水 / 兑换记录 -->
-			<view class="section-card">
-				<view class="tab-row">
-					<view
-						class="tab-item"
-						:class="{ 'is-active': activeTab === 'logs' }"
-						@tap="switchTab('logs')"
-					>
-						<text>追分明细</text>
-					</view>
-					<view
-						class="tab-item"
-						:class="{ 'is-active': activeTab === 'redemptions' }"
-						@tap="switchTab('redemptions')"
-					>
-						<text>兑换记录</text>
-					</view>
-				</view>
-
-				<template v-if="activeTab === 'logs'">
-					<view v-if="logs.length === 0" class="empty-box">
-						<text class="empty-text">暂无追分值变动记录</text>
-					</view>
-					<view v-for="item in logs" :key="item.id" class="log-row">
-						<view class="log-copy">
-							<text class="log-title">{{ getChaseBizTypeLabel(item.biz_type) }}</text>
-							<text v-if="item.remark" class="log-remark">{{ item.remark }}</text>
-							<text class="log-time">{{ formatShortTime(item.created_at) }} · 可用结余 {{ item.available_after }}</text>
-						</view>
-						<view class="log-nums">
-							<text v-if="item.available_change !== 0" class="log-delta" :class="item.available_change > 0 ? 'is-pos' : 'is-neg'">
-								{{ item.available_change > 0 ? `+${item.available_change}` : item.available_change }} 可用
-							</text>
-							<text v-if="item.pending_change !== 0" class="log-pending">
-								{{ item.pending_change > 0 ? `+${item.pending_change}` : item.pending_change }} 待核验
-							</text>
-						</view>
-					</view>
-				</template>
-
-				<template v-else>
-					<view v-if="redemptions.length === 0" class="empty-box">
-						<text class="empty-text">暂无兑换记录</text>
-					</view>
-					<view v-for="item in redemptions" :key="item.id" class="log-row">
-						<view class="log-copy">
-							<text class="log-title">{{ item.tier_name }}（+{{ item.member_days }}天）</text>
-							<text class="log-time">有效期至 {{ formatShortTime(item.member_expires_after) }}</text>
-							<text class="log-time">{{ formatShortTime(item.created_at) }}</text>
-						</view>
-						<text class="log-delta is-neg">-{{ item.points_cost }}</text>
-					</view>
-				</template>
-
-				<view v-if="activeListLength > 0" class="load-more">
-					<text>{{ hasMoreCurrent ? '上拉加载更多' : '没有更多记录了' }}</text>
-				</view>
+			<view v-else class="state-card">
+				<uni-icons type="spinner-cycle" size="38" color="#E0AE12"></uni-icons>
+				<text class="state-desc">加载中…</text>
 			</view>
 
 			<view class="compliance-tip">
@@ -178,8 +197,14 @@ const vcStore = useVitalityChaseStore()
 
 const refreshing = ref(false)
 const redeeming = ref(false)
+const accountLoading = ref(false)
+const accountLoadFailed = ref(false)
+const accountErrorMessage = ref('')
 const activeTab = ref('logs')
 const tiers = ref([])
+const tiersLoaded = ref(false)
+const tiersLoading = ref(false)
+const tiersLoadFailed = ref(false)
 const logs = ref([])
 const logsPage = ref(1)
 const logsTotal = ref(0)
@@ -187,22 +212,16 @@ const redemptions = ref([])
 const redemptionsPage = ref(1)
 const redemptionsTotal = ref(0)
 const listLoading = ref(false)
+let lastIdentityKey = ''
 
 const getIdentity = () => ({
 	userId: userStore.userId,
 	authGeneration: userStore.authGeneration
 })
 
-const account = computed(() => vcStore.chaseAccount || {
-	enabled: true,
-	available_points: 0,
-	pending_points: 0,
-	frozen: false,
-	frozen_reason: '',
-	current_season_id: 0,
-	current_season_name: '',
-	watermarks: []
-})
+const getIdentityKey = (identity = getIdentity()) => `${identity.userId}:${identity.authGeneration}`
+
+const account = computed(() => vcStore.chaseAccount)
 
 const activeListLength = computed(() => (
 	activeTab.value === 'logs' ? logs.value.length : redemptions.value.length
@@ -220,21 +239,57 @@ const formatShortTime = (value) => {
 }
 
 const canRedeem = (tier) => (
+	Boolean(account.value) &&
 	Boolean(tier?.enabled) &&
 	!account.value.frozen &&
 	Number(account.value.available_points) >= Number(tier.points_cost)
 )
 
-const loadAccountAndTiers = async () => {
+const loadAccount = async () => {
 	const identity = getIdentity()
-	const [, tierRes] = await Promise.allSettled([
-		vcStore.fetchChaseAccount(identity, { silent: true }),
-		getChaseRedeemTiers()
-	])
-	if (tierRes.status === 'fulfilled' && tierRes.value?.success) {
-		tiers.value = Array.isArray(tierRes.value.tiers) ? tierRes.value.tiers : []
+	if (!identity.userId) return
+	accountLoading.value = true
+	accountLoadFailed.value = false
+	accountErrorMessage.value = ''
+	try {
+		await vcStore.fetchChaseAccount(identity, { silent: true })
+	} catch (error) {
+		if (identity.userId !== userStore.userId || identity.authGeneration !== userStore.authGeneration) return
+		accountErrorMessage.value = error?.message || ''
+	} finally {
+		if (identity.userId === userStore.userId && identity.authGeneration === userStore.authGeneration) {
+			accountLoading.value = false
+			accountLoadFailed.value = !vcStore.chaseAccount
+		}
 	}
 }
+
+const loadTiers = async () => {
+	const identity = getIdentity()
+	if (!identity.userId || tiersLoading.value) return
+	tiersLoading.value = true
+	tiersLoadFailed.value = false
+	try {
+		const res = await getChaseRedeemTiers()
+		if (identity.userId !== userStore.userId || identity.authGeneration !== userStore.authGeneration) return
+		if (res?.success) {
+			tiers.value = Array.isArray(res.tiers) ? res.tiers : []
+			tiersLoaded.value = true
+			tiersLoadFailed.value = false
+		} else {
+			tiersLoadFailed.value = tiers.value.length === 0
+		}
+	} catch {
+		if (identity.userId !== userStore.userId || identity.authGeneration !== userStore.authGeneration) return
+		tiersLoadFailed.value = tiers.value.length === 0
+	} finally {
+		if (identity.userId === userStore.userId && identity.authGeneration === userStore.authGeneration) {
+			tiersLoading.value = false
+		}
+	}
+}
+
+const loadAccountAndTiers = () => Promise.allSettled([loadAccount(), loadTiers()])
 
 const loadLogs = async ({ append = false } = {}) => {
 	const identity = getIdentity()
@@ -274,19 +329,49 @@ const loadRedemptions = async ({ append = false } = {}) => {
 	}
 }
 
+const resetPageState = () => {
+	accountLoading.value = false
+	accountLoadFailed.value = false
+	accountErrorMessage.value = ''
+	tiers.value = []
+	tiersLoaded.value = false
+	tiersLoading.value = false
+	tiersLoadFailed.value = false
+	logs.value = []
+	logsPage.value = 1
+	logsTotal.value = 0
+	redemptions.value = []
+	redemptionsPage.value = 1
+	redemptionsTotal.value = 0
+}
+
 onShow(async () => {
 	if (!userStore.isLoggedIn) {
+		lastIdentityKey = ''
 		vcStore.clear()
-		logs.value = []
-		redemptions.value = []
+		resetPageState()
 		return
 	}
+	const identityKey = getIdentityKey()
+	if (lastIdentityKey && lastIdentityKey !== identityKey) {
+		resetPageState()
+	}
+	lastIdentityKey = identityKey
 	await Promise.allSettled([
 		loadAccountAndTiers(),
 		loadLogs({ append: false }),
 		loadRedemptions({ append: false })
 	])
 })
+
+const handleRetryAccount = async () => {
+	if (accountLoading.value) return
+	await Promise.allSettled([
+		loadAccountAndTiers(),
+		loadLogs({ append: false }),
+		loadRedemptions({ append: false })
+	])
+}
 
 const handleRefresh = async () => {
 	refreshing.value = true
@@ -312,7 +397,7 @@ const switchTab = (tab) => {
 }
 
 const confirmRedeem = (tier) => {
-	if (redeeming.value) return
+	if (redeeming.value || !account.value) return
 	if (!canRedeem(tier)) {
 		uni.showToast({
 			title: account.value.frozen ? '追分值账户已冻结' : '可用追分值不足',
@@ -682,6 +767,59 @@ const openRules = () => {
 	text-align: center;
 	font-size: 22rpx;
 	color: var(--c-sub);
+}
+
+.retry-box {
+	border-radius: 14rpx;
+	background: var(--c-soft);
+}
+
+.error-text {
+	color: #EF4444;
+	font-weight: 600;
+}
+
+.state-card {
+	margin-top: 80rpx;
+	padding: 48rpx 32rpx;
+	border-radius: 24rpx;
+	background: var(--c-surface);
+	border: 1rpx solid var(--c-border);
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 16rpx;
+	text-align: center;
+}
+
+.state-title {
+	font-size: 30rpx;
+	font-weight: 700;
+	color: var(--c-text);
+}
+
+.state-desc {
+	font-size: 24rpx;
+	color: var(--c-sub);
+	line-height: 1.5;
+}
+
+.retry-btn {
+	min-width: 200rpx;
+	height: 72rpx;
+	line-height: 72rpx;
+	margin: 8rpx 0 0;
+	padding: 0 32rpx;
+	border-radius: 999rpx;
+	background: #E0AE12;
+	color: #FFFFFF;
+	font-size: 26rpx;
+	font-weight: 700;
+	border: none;
+
+	&::after {
+		display: none;
+	}
 }
 
 .compliance-tip {

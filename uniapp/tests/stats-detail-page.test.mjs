@@ -182,3 +182,17 @@ test('trend calendar and rank delta chart consume RFC3339 match_time in local ti
   ], { monthKey: expectedMonth })
   assert.equal(rank.monthKey, expectedMonth)
 })
+
+test('stats detail shows em dash for missing stats, hides empty win-rate bar, and labels month buttons', () => {
+  assert.match(statsDetailSource, /const hasCurrentGameStats = computed\(\(\) => \{/)
+  assert.match(statsDetailSource, /v-if="hasCurrentGameStats" class="win-rate-bar"/)
+  assert.match(statsDetailSource, /if \(!durationSeconds \|\| durationSeconds <= 0\) return '—'/)
+  assert.match(statsDetailSource, /return firstValid \? firstValid\.score : '—'/)
+  assert.match(statsDetailSource, /return scores\.length \? Math\.max\(\.\.\.scores\) : '—'/)
+  assert.match(statsDetailSource, /highScore\.personal_best !== null && highScore\.personal_best !== undefined \? highScore\.personal_best : '—'/)
+  assert.match(statsDetailSource, /highScore\.month_best !== null && highScore\.month_best !== undefined \? highScore\.month_best : '—'/)
+  const prevMatches = statsDetailSource.match(/class="month-btn" aria-label="上个月"/g) || []
+  const nextMatches = statsDetailSource.match(/class="month-btn" aria-label="下个月"/g) || []
+  assert.equal(prevMatches.length, 2)
+  assert.equal(nextMatches.length, 2)
+})

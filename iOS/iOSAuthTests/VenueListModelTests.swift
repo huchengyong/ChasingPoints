@@ -17,7 +17,7 @@ final class VenueListModelTests: XCTestCase {
 
         XCTAssertEqual(model.mode, .nearby)
         XCTAssertEqual(model.locationStatus, .located)
-        XCTAssertEqual(model.locationTitle, "南山区附近")
+        XCTAssertEqual(model.locationTitle, "当前位置")
         XCTAssertEqual(model.locationDetail, "10 公里内 · 2 家")
         XCTAssertEqual(model.items.map(\.id), [1, 2])
         XCTAssertFalse(model.hasMore, "附近接口不再分页")
@@ -103,6 +103,7 @@ final class VenueListModelTests: XCTestCase {
         await model.loadIfNeeded()
 
         XCTAssertEqual(model.phase, .empty)
+        XCTAssertEqual(model.locationTitle, "当前位置")
         XCTAssertEqual(model.emptyTitle, "10 公里内暂无球馆")
     }
 

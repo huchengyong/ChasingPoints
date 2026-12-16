@@ -76,4 +76,23 @@ final class FriendHomepageRulesTests: XCTestCase {
         XCTAssertEqual(summary.totalMatchesText, "真实对局 0 场")
         XCTAssertEqual(summary.recordText, "累计胜场 0 场")
     }
+
+    func testSummaryHidesInsightAndFactChipsWhenHiddenIsTrue() {
+        let summary = FriendHomepageRules.summary(
+            totalMatches: 9,
+            totalWins: 4,
+            lastMatchAt: "2026-10-09 12:00:00",
+            hidden: true,
+            now: now
+        )
+
+        XCTAssertFalse(summary.hasMatches)
+        XCTAssertEqual(summary.heroTitle, "")
+        XCTAssertEqual(summary.heroDesc, "")
+        XCTAssertEqual(summary.totalMatchesText, "")
+        XCTAssertEqual(summary.recordText, "")
+        XCTAssertEqual(summary.recentMatchText, "")
+        XCTAssertEqual(summary.hiddenTitle, "对方已隐藏战绩")
+        XCTAssertEqual(summary.hiddenDesc, "这位好友暂时没有公开自己的战绩列表")
+    }
 }

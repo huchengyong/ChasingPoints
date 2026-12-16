@@ -142,6 +142,7 @@ struct FriendRequestsView: View {
                             .frame(width: 32, height: 32)
                             .contentShape(Rectangle())
                     }
+                    .accessibilityLabel("更多操作")
 
                     Spacer(minLength: 0)
 

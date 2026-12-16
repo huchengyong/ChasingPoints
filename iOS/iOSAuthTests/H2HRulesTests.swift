@@ -86,7 +86,23 @@ final class H2HRulesTests: XCTestCase {
         XCTAssertEqual(hero.scoreText, "5 : 3")
         XCTAssertEqual(hero.leftName, "你")
         XCTAssertEqual(hero.rightName, "阿杰")
-        XCTAssertEqual(hero.badges, ["近期强势", "当前 3 连胜", "平均分差 +1.8"])
+        XCTAssertEqual(hero.badges, ["近期强势", "平均分差 +1.8"])
+
+        let zeroStreakHero = H2HRules.hero(
+            stats: H2HStats(
+                totalMatches: 0,
+                myWins: 0,
+                opponentWins: 0,
+                winRate: 0,
+                avgScoreDiff: 0,
+                maxWinStreak: 0
+            ),
+            opponent: H2HOpponent(id: 18, name: "阿杰", avatar: ""),
+            history: [],
+            subjectName: "你",
+            subjectAvatar: ""
+        )
+        XCTAssertEqual(zeroStreakHero.badges, ["等待首场交锋", "平均分差 0.0"])
     }
 
     func testCalendarAggregatesSameDayWinsAndLosses() throws {

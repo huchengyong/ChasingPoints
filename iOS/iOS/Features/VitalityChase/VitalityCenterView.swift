@@ -31,6 +31,7 @@ struct VitalityCenterView: View {
                             heroCard(status)
                             channelsCard(status)
                             cardsSection(status)
+                            logsSection
                         } else if let error = model.errorMessage {
                             StateMessageView(
                                 icon: "exclamationmark.circle",
@@ -45,8 +46,6 @@ struct VitalityCenterView: View {
                                 .frame(maxWidth: .infinity)
                                 .padding(.top, 80)
                         }
-
-                        logsSection
                     }
                     .padding(.horizontal, 16)
                     .padding(.vertical, 14)
@@ -284,7 +283,13 @@ struct VitalityCenterView: View {
                 }
             }
 
-            if model.logs.isEmpty {
+            if (model.isLoading || model.isLoadingLogs) && model.logs.isEmpty {
+                Text("正在加载明细...")
+                    .font(.system(size: 13))
+                    .foregroundStyle(palette.textMuted)
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .padding(.vertical, 16)
+            } else if model.logs.isEmpty {
                 Text("暂无活力变化记录")
                     .font(.system(size: 13))
                     .foregroundStyle(palette.textMuted)

@@ -52,13 +52,13 @@
 					<text class="status-desc">这里直接看 TA 的公开战绩，想看你们之间的对比就去 PK 报表。</text>
 				</view>
 
-				<view class="hero-insight">
+				<view v-if="!battleListHidden" class="hero-insight">
 					<text class="insight-label">好友近况</text>
 					<text class="insight-title">{{ summary.heroTitle }}</text>
 					<text class="insight-desc">{{ summary.heroDesc }}</text>
 				</view>
 
-				<view class="hero-facts">
+				<view v-if="!battleListHidden" class="hero-facts">
 					<view class="fact-chip">
 						<text>{{ summary.totalMatchesText }}</text>
 					</view>
@@ -231,7 +231,8 @@ const stats = reactive({
 
 const summary = computed(() => buildFriendHomepageSummary({
 	stats,
-	lastMatchAt: lastMatchAt.value
+	lastMatchAt: lastMatchAt.value,
+	hidden: battleListHidden.value
 }))
 
 const avatarText = computed(() => {
@@ -265,6 +266,7 @@ const loadData = async ({ force = false } = {}) => {
 	if (hasLoadedOnce.value && !force && loadedIdentityKey.value === requestIdentityKey && loadedOpponentScopeVersion.value === requestScopeVersion) return
 	latestRequestId.value = requestId
 	if (friendHomeState.value.authGeneration !== userStore.authGeneration) {
+		battleListHidden.value = false
 		battleOpponents.value = []
 		lastMatchAt.value = ''
 		stats.total_matches = 0
@@ -297,11 +299,12 @@ const loadData = async ({ force = false } = {}) => {
 		if (requestId !== latestRequestId.value || currentIdentityKey() !== requestIdentityKey || friendHomeState.value.requestId !== pageRequest.requestId || friendHomeState.value.authGeneration !== pageRequest.authGeneration) return
 		if (!response?.success) throw createRequestError({ message: response?.message || '加载好友主页失败', category: 'business' })
 		const list = Array.isArray(response.list) ? response.list : []
-		battleListHidden.value = Boolean(response.hidden || response.is_hidden || response.message === '对方已隐藏战绩')
-		battleOpponents.value = battleListHidden.value ? [] : list
-		stats.total_matches = Number(response.total_matches) || list.reduce((sum, item = {}) => sum + Number(item.total_matches || 0), 0)
-		stats.total_wins = Number(response.total_wins || 0)
-		lastMatchAt.value = list[0]?.last_match_at || ''
+		const isHidden = Boolean(response.hidden || response.is_hidden || response.message === '对方已隐藏战绩')
+		battleListHidden.value = isHidden
+		battleOpponents.value = isHidden ? [] : list
+		stats.total_matches = isHidden ? 0 : (Number(response.total_matches) || list.reduce((sum, item = {}) => sum + Number(item.total_matches || 0), 0))
+		stats.total_wins = isHidden ? 0 : Number(response.total_wins || 0)
+		lastMatchAt.value = isHidden ? '' : (list[0]?.last_match_at || '')
 		hasLoadedOnce.value = true
 		loadedIdentityKey.value = requestIdentityKey
 		loadedOpponentScopeVersion.value = requestScopeVersion

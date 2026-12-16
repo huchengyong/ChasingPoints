@@ -28,8 +28,26 @@ export const normalizeFriendHomepageOptions = (options = {}) => ({
 export const buildFriendHomepageSummary = ({
   stats = {},
   lastMatchAt = '',
+  hidden = false,
   formatRelativeTime: relativeFormatter = formatRelativeTime
 } = {}) => {
+  if (hidden) {
+    return {
+      hasMatches: false,
+      heroTitle: '',
+      heroDesc: '',
+      totalMatchesText: '',
+      recordText: '',
+      recentMatchText: '',
+      emptyTitle: '',
+      emptyDesc: '',
+      battleSectionTitle: BATTLE_SECTION_TITLE,
+      battleSectionTip: BATTLE_SECTION_TIP,
+      hiddenTitle: HIDDEN_TITLE,
+      hiddenDesc: HIDDEN_DESC
+    }
+  }
+
   const totalMatches = Number(
     stats.total_matches ??
     stats.totalMatches ??

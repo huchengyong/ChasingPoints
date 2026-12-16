@@ -80,7 +80,7 @@
 					<view v-for="(wins, type) in report.win_rate_by_type" :key="type" class="type-item">
 						<text class="type-name">{{ getGameTypeLabel(type, '球种' + type) }}</text>
 						<view class="type-bar">
-							<view class="type-fill" :style="{ width: Math.min(wins * 10, 100) + '%' }"></view>
+							<view class="type-fill" :style="{ width: getTypeWinBarWidth(wins) }"></view>
 						</view>
 						<text class="type-wins">{{ wins }}胜</text>
 					</view>
@@ -168,6 +168,22 @@ const winRate = computed(() => {
 	if (!report.value || !report.value.record || report.value.record.matches_played === 0) return 0
 	return Math.round((report.value.record.wins / report.value.record.matches_played) * 100)
 })
+
+const maxTypeWins = computed(() => {
+	const map = report.value?.win_rate_by_type
+	if (!map || typeof map !== 'object') return 0
+	return Object.values(map).reduce((max, value) => {
+		const num = Math.max(0, Number(value) || 0)
+		return num > max ? num : max
+	}, 0)
+})
+
+const getTypeWinBarWidth = (wins) => {
+	if (maxTypeWins.value <= 0) return '0%'
+	const safeWins = Math.max(0, Number(wins) || 0)
+	const percent = Math.min(100, Math.round((safeWins / maxTypeWins.value) * 10000) / 100)
+	return `${percent}%`
+}
 
 const formatUnlockTime = (value) => {
 	if (!value) return '已解锁'

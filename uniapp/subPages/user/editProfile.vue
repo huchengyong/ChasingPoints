@@ -6,6 +6,7 @@
 				class="avatar-picker avatar-picker-wechat"
 				open-type="chooseAvatar"
 				:disabled="isUploadingAvatar"
+				aria-label="更换头像"
 				@chooseavatar="handleChooseAvatar"
 			>
 				<image class="profile-avatar" :src="userAvatar" mode="aspectFill"></image>
@@ -16,7 +17,7 @@
 			<!-- #endif -->
 
 			<!-- #ifndef MP-WEIXIN -->
-			<view class="avatar-picker" @click="chooseAvatarSource">
+			<view class="avatar-picker" aria-label="更换头像" @click="chooseAvatarSource">
 				<image class="profile-avatar" :src="userAvatar" mode="aspectFill"></image>
 				<view class="camera-badge">
 					<uni-icons type="camera-filled" size="18" color="#ffffff"></uni-icons>
@@ -163,7 +164,7 @@ const uploadAvatar = async (filePath) => {
 		if (!avatarUrl) throw new Error('头像地址生成失败')
 
 		const res = await updateUserProfile({
-			nickname: userNickname.value,
+			nickname: userStore.userInfo?.nickname || '',
 			avatar: avatarUrl
 		})
 		if (res?.success && res.user_info) {
@@ -180,7 +181,7 @@ const uploadAvatar = async (filePath) => {
 }
 
 const openEditNicknameModal = () => {
-	newNickname.value = userNickname.value
+	newNickname.value = userStore.userInfo?.nickname || ''
 	showEditNicknameModal.value = true
 }
 
@@ -213,7 +214,7 @@ const handleSaveNickname = async () => {
 		uni.showToast({ title: '昵称长度需要在2-12个字符之间', icon: 'none' })
 		return
 	}
-	if (nickname === userNickname.value) {
+	if (nickname === (userStore.userInfo?.nickname || '')) {
 		closeEditNicknameModal()
 		return
 	}

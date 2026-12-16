@@ -8,6 +8,7 @@ import {
   buildOpponentRecordRequestParams,
   buildOpponentStatsSummary,
   buildOpponentRecordViewModel,
+  formatOpponentStatValue,
   normalizeOpponentRecordOptions
 } from '../utils/opponent-record.js'
 
@@ -165,11 +166,52 @@ test('buildOpponentCardViewModels uses backend total_matches as the sample sourc
   assert.equal(card.relationshipText, '你明显占优')
 })
 
+test('buildOpponentCardViewModels shows em dash win rate when there are no matches yet', () => {
+  const [defaultCard] = buildOpponentCardViewModels({
+    subjectName: '你',
+    opponents: [{
+      id: 21,
+      name: '新球友',
+      total_matches: 0,
+      wins: 0,
+      losses: 0,
+      win_rate: 0
+    }]
+  })
+  const [labeledCard] = buildOpponentCardViewModels({
+    subjectName: '球友 B',
+    showWinRateLabel: true,
+    opponents: [{
+      id: 21,
+      name: '新球友',
+      total_matches: 0,
+      wins: 0,
+      losses: 0,
+      win_rate: 0
+    }]
+  })
+
+  assert.equal(defaultCard.winRateText, '—')
+  assert.equal(labeledCard.winRateText, '—')
+})
+
+test('formatOpponentStatValue displays em dash before load or on error and preserves zero after load', () => {
+  assert.equal(formatOpponentStatValue(null), '—')
+  assert.equal(formatOpponentStatValue(undefined), '—')
+  assert.equal(formatOpponentStatValue(5, { hasError: true }), '—')
+  assert.equal(formatOpponentStatValue(0), '0')
+  assert.equal(formatOpponentStatValue(14), '14')
+})
+
 test('opponent record page keeps search state on refresh and uses card view models', () => {
   const source = readFileSync(new URL('../subPages/user/opponentRecord.vue', import.meta.url), 'utf8')
 
   assert.match(source, /buildOpponentCardViewModels/)
   assert.match(source, /buildOpponentStatsSummary/)
+  assert.match(source, /formatOpponentStatValue/)
+  assert.match(source, /totalOpponents:\s*null,\s*totalWins:\s*null/)
+  assert.match(source, /totalOpponentsText/)
+  assert.match(source, /totalWinsText/)
   assert.match(source, /retry-btn/)
   assert.doesNotMatch(source, /searchKeyword\.value = ''/)
 })

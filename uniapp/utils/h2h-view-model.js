@@ -64,11 +64,6 @@ const getRecentMomentumBadge = (history = []) => {
   return '五五开'
 }
 
-const getStreakBadge = (stats = {}) => {
-  const streak = Number(stats.max_win_streak || 0)
-  return streak > 0 ? `当前 ${streak} 连胜` : '等待连胜'
-}
-
 const getDiffBadge = (stats = {}) => {
   const diff = Number(stats.avg_score_diff || 0)
   return `平均分差 ${diff > 0 ? '+' : ''}${diff.toFixed(1)}`
@@ -100,7 +95,6 @@ export const buildH2HHeroViewModel = ({
   rightAvatar: opponent.avatar || '',
   badges: [
     getRecentMomentumBadge(history),
-    getStreakBadge(stats),
     getDiffBadge(stats)
   ],
   advantageLevel: resolveAdvantageLevel({

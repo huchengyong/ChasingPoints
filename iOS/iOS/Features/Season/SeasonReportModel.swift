@@ -63,6 +63,16 @@ final class SeasonReportModel: ObservableObject {
             .sorted { $0.type < $1.type }
     }
 
+    var maxTypeWins: Int {
+        typeWinRows.map(\.wins).max() ?? 0
+    }
+
+    func typeWinBarRatio(wins: Int) -> Double {
+        let maxWins = maxTypeWins
+        guard maxWins > 0 else { return 0 }
+        return min(1, max(0, Double(wins) / Double(maxWins)))
+    }
+
     var trendText: String {
         let trend = report?.rankTrend ?? []
         guard !trend.isEmpty else { return "本赛季暂无可展示的段位趋势" }

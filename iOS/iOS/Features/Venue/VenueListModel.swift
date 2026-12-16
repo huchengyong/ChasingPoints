@@ -75,9 +75,6 @@ final class VenueListModel: ObservableObject {
         case .unavailable:
             return "定位失败"
         case .located:
-            if let district = items.first?.district, !district.isEmpty {
-                return "\(district)附近"
-            }
             return "当前位置"
         }
     }

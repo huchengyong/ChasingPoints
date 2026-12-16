@@ -210,7 +210,6 @@ enum H2HRules {
             rightAvatar: opponent?.avatar ?? "",
             badges: [
                 momentumBadge(history),
-                streakBadge(maxWinStreak: stats?.maxWinStreak ?? 0),
                 diffBadge(avgScoreDiff: stats?.avgScoreDiff ?? 0),
             ],
             advantageLevel: level,
@@ -236,10 +235,6 @@ enum H2HRules {
         if net >= 2 { return "近期强势" }
         if net <= -2 { return "近期回落" }
         return "五五开"
-    }
-
-    static func streakBadge(maxWinStreak: Int) -> String {
-        maxWinStreak > 0 ? "当前 \(String(maxWinStreak)) 连胜" : "等待连胜"
     }
 
     static func diffBadge(avgScoreDiff: Double) -> String {
