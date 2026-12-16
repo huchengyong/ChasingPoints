@@ -121,7 +121,7 @@ test('bind phone sheet exposes a clear later action when it is closable', () => 
 
 test('bind phone agreement styles stay aligned with the login funnel gold theme', () => {
   assert.match(source, /\.checkbox\s*\{[\s\S]*?border:\s*2rpx solid rgba\(224, 174, 18, 0\.18\);/)
-  assert.match(source, /\.checkbox\s*\{[\s\S]*?&\.checked\s*\{[\s\S]*?background:\s*#f7d86a;/)
+  assert.match(source, /\.checkbox\s*\{[\s\S]*?&\.checked\s*\{[\s\S]*?background:\s*#E0AE12;/)
   assert.match(source, /\.agreement-text\s*\{[\s\S]*?color:\s*#6e6242;/)
   assert.match(source, /\.agreement-links\s*\{[\s\S]*?color:\s*#9a8c67;/)
   assert.match(source, /\.agreement-links\s*\{[\s\S]*?\.link\s*\{[\s\S]*?color:\s*#8a6510;/)

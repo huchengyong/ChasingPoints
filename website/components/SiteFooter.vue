@@ -56,7 +56,7 @@ defineProps<{
 <style scoped>
 .site-footer {
   padding: 28px 0 48px;
-  border-top: 1px solid rgba(31, 26, 16, 0.08);
+  border-top: 1px solid var(--ui-border-default);
 }
 
 .site-footer__inner {
@@ -76,7 +76,7 @@ defineProps<{
 .site-footer p {
   max-width: 24rem;
   margin: 10px 0 0;
-  color: rgba(31, 26, 16, 0.68);
+  color: var(--ui-text-secondary);
   line-height: 1.7;
 }
 
@@ -90,7 +90,7 @@ defineProps<{
 .site-footer__record {
   display: inline-flex;
   align-items: center;
-  color: rgba(31, 26, 16, 0.62);
+  color: var(--ui-text-muted);
   font-size: 0.92rem;
 }
 
@@ -106,7 +106,7 @@ defineProps<{
 }
 
 .site-footer__link {
-  color: rgba(31, 26, 16, 0.7);
+  color: var(--ui-text-secondary);
 }
 
 @media (max-width: 720px) {

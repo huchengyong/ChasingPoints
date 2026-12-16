@@ -321,8 +321,9 @@ const handlePublish = async () => {
 
 .publish-section {
 	.publish-btn {
+		margin: 0;
 		width: 100%;
-		background: linear-gradient(135deg, #E0AE12 0%, #F59E0B 100%);
+		background: #E0AE12;
 		color: #ffffff;
 		border-radius: 18rpx;
 		height: 88rpx;
@@ -333,7 +334,7 @@ const handlePublish = async () => {
 
 		&[disabled] {
 			background: #E9E2CF;
-			color: #9A8C67;
+			color: #6E6242;
 		}
 
 		&::after {

@@ -26,7 +26,7 @@ const sections = VITALITY_CHASE_RULE_SECTIONS
 .rules-page {
 	--r-bg: #F7F4EC;
 	--r-surface: #FFFFFF;
-	--r-border: #ECE4CC;
+	--r-border: #E9E2CF;
 	--r-text: #231C0B;
 	--r-sub: #6E6242;
 	--r-accent: #C69200;

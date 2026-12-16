@@ -55,7 +55,7 @@ defineProps<{
 
 .section-heading__intro {
   margin: 16px 0 0;
-  color: rgba(31, 26, 16, 0.72);
+  color: var(--ui-text-secondary);
   line-height: 1.8;
 }
 
@@ -68,10 +68,10 @@ defineProps<{
 
 .feature-grid__card {
   padding: 24px;
-  border-radius: 24px;
-  background: rgba(255, 255, 255, 0.7);
-  border: 1px solid rgba(31, 26, 16, 0.08);
-  box-shadow: 0 18px 40px rgba(31, 26, 16, 0.06);
+  border-radius: var(--ui-radius-lg);
+  background: var(--ui-surface-card);
+  border: 1px solid var(--ui-border-default);
+  box-shadow: var(--ui-shadow-card);
 }
 
 .feature-grid__card h3 {
@@ -81,7 +81,7 @@ defineProps<{
 
 .feature-grid__card p {
   margin: 12px 0 0;
-  color: rgba(31, 26, 16, 0.7);
+  color: var(--ui-text-secondary);
   line-height: 1.7;
 }
 

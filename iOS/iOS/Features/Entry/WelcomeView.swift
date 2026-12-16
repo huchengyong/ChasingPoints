@@ -195,7 +195,7 @@ struct WelcomeView: View {
                             startPoint: .topLeading,
                             endPoint: .bottomTrailing
                         ),
-                        in: RoundedRectangle(cornerRadius: 9)
+                        in: RoundedRectangle(cornerRadius: 12)
                     )
                     .shadow(color: palette.brandStrong.opacity(0.18), radius: 14, y: 7)
             }

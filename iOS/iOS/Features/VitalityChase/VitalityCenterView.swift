@@ -90,10 +90,10 @@ struct VitalityCenterView: View {
                     navigator.open(.vitalityChaseRules)
                 }
                 .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(AppTheme.primary)
+                .foregroundStyle(.white)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 5)
-                .background(AppTheme.primary.opacity(0.16), in: Capsule())
+                .background(Color.black.opacity(0.18), in: Capsule())
                 .buttonStyle(.plain)
             }
 
@@ -209,14 +209,11 @@ struct VitalityCenterView: View {
     private func pillButtonStyle<V: View>(_ button: V, disabled: Bool) -> some View {
         button
             .font(.system(size: 12, weight: .bold))
-            .foregroundStyle(disabled ? palette.textMuted : Color(hex: 0x231C0B))
+            .foregroundStyle(disabled ? palette.textSecondary : .white)
             .padding(.horizontal, 12)
             .padding(.vertical, 7)
-            .background(disabled ? palette.card : AppTheme.primary, in: Capsule())
-            .overlay(
-                Capsule()
-                    .stroke(disabled ? palette.border : Color.clear, lineWidth: 1)
-            )
+            .background(disabled ? palette.border : AppTheme.primary, in: Capsule())
+            .buttonStyle(.plain)
     }
 
     private func cardsSection(_ status: VitalityStatusResponse) -> some View {
@@ -315,7 +312,7 @@ struct VitalityCenterView: View {
                         Spacer()
                         Text(item.changeAmount > 0 ? "+\(String(item.changeAmount))" : String(item.changeAmount))
                             .font(.system(size: 16, weight: .bold))
-                            .foregroundStyle(item.changeAmount >= 0 ? Color(hex: 0x18B05B) : AppTheme.warning)
+                            .foregroundStyle(item.changeAmount >= 0 ? palette.success : AppTheme.warning)
                     }
                     .padding(.vertical, 8)
                     .overlay(alignment: .top) {

@@ -119,43 +119,14 @@ struct RankExplainView: View {
     }
 
     private var errorState: some View {
-        VStack(spacing: 0) {
-            ZStack {
-                Circle()
-                    .fill(palette.brandTint)
-                    .frame(width: 56, height: 56)
-                Image(systemName: "info.circle.fill")
-                    .font(.system(size: 14))
-                    .foregroundStyle(RankHeroPalette.warningText)
-            }
-            Text("段位数据加载失败")
-                .font(.system(size: 16, weight: .bold))
-                .foregroundStyle(palette.textPrimary)
-                .padding(.top, 14)
-            Text("请检查网络连接后重新加载")
-                .font(.system(size: 12))
-                .foregroundStyle(palette.textSecondary)
-                .padding(.top, 6)
-            Button {
-                Task { await model.retry() }
-            } label: {
-                Text("重新加载")
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(.white)
-                    .frame(width: 126, height: 40)
-                    .background(
-                        LinearGradient(
-                            colors: [palette.gradientStart, palette.gradientEnd],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        ),
-                        in: Capsule()
-                    )
-            }
-            .buttonStyle(.plain)
-            .padding(.top, 15)
+        StateMessageView(
+            icon: "exclamationmark.triangle",
+            title: "段位数据加载失败",
+            detail: "请检查网络连接后重新加载",
+            actionTitle: "重新加载"
+        ) {
+            Task { await model.retry() }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private func heroCard(_ hero: RankHeroModel) -> some View {
@@ -538,7 +509,6 @@ struct RankExplainView: View {
 private enum RankHeroPalette {
     static let placementText = Color(hex: 0xFFF1BD)
     static let progressStart = Color(hex: 0xFFE28A)
-    static let warningText = Color(hex: 0xB77908)
     static let exampleTitle = Color(hex: 0xFFE49A)
     static let exampleStart = Color(hex: 0x2B230F)
     static let exampleEnd = Color(hex: 0x664909)

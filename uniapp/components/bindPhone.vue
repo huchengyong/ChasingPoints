@@ -434,18 +434,18 @@ export default {
 // 浅色模式变量
 $light-bg: #ffffff;
 $light-sheet-bg: #fffdf9;
-$light-text-primary: #1a1a1a;
-$light-text-secondary: rgba(0, 0, 0, 0.6);
-$light-border: #e5e5e5;
-$light-input-bg: #ffffff;
+$light-text-primary: #231C0B;
+$light-text-secondary: #6E6242;
+$light-border: #E9E2CF;
+$light-input-bg: #FAF8F2;
 
 // 深色模式变量
 $dark-bg: rgba(0, 0, 0, 0.5);
 $dark-sheet-bg: #1b170f;
-$dark-text-primary: #ffffff;
-$dark-text-secondary: rgba(255, 255, 255, 0.7);
-$dark-border: #4a4a4a;
-$dark-input-bg: transparent;
+$dark-text-primary: #FFF7E1;
+$dark-text-secondary: #D7C89B;
+$dark-border: #3A2E16;
+$dark-input-bg: #241D10;
 
 .bind-phone-overlay {
 	position: fixed;
@@ -627,8 +627,8 @@ $dark-input-bg: transparent;
 		align-items: center;
 		justify-content: center;
 		padding: 0;
-		background-color: #e5e5e5;
-		color: #9A8C67;
+		background-color: #E9E2CF;
+		color: #6E6242;
 		font-size: 32rpx;
 		font-weight: bold;
 		text-align: center;
@@ -636,13 +636,13 @@ $dark-input-bg: transparent;
 		border: none;
 
 		&.active {
-			background: linear-gradient(135deg, #e0ae12 0%, #c69200 100%);
+			background: #E0AE12;
 			color: #ffffff;
 		}
 
 		&[disabled] {
-			background-color: #e5e5e5;
-			color: #9A8C67;
+			background-color: #E9E2CF;
+			color: #6E6242;
 		}
 
 		&::after {
@@ -677,13 +677,13 @@ $dark-input-bg: transparent;
 		width: 100%;
 		height: 72rpx;
 		line-height: 72rpx;
-		margin-top: 20rpx;
+		margin: 20rpx 0 0;
 		display: flex;
 		align-items: center;
 		justify-content: center;
 		padding: 0;
 		background: transparent;
-		color: #8a6510;
+		color: #C69200;
 		font-size: 26rpx;
 		font-weight: 600;
 		border: none;
@@ -693,7 +693,7 @@ $dark-input-bg: transparent;
 		}
 
 		&[disabled] {
-			opacity: 0.45;
+			opacity: 0.58;
 		}
 	}
 
@@ -724,8 +724,8 @@ $dark-input-bg: transparent;
 		transition: all 0.2s;
 
 		&.checked {
-			background: #f7d86a;
-			border-color: #f7d86a;
+			background: #E0AE12;
+			border-color: #E0AE12;
 		}
 	}
 
@@ -809,10 +809,10 @@ $dark-input-bg: transparent;
 
 		.bind-btn {
 			background-color: $dark-border;
-			color: #9F926E;
+			color: #D7C89B;
 
 			&.active {
-				background: linear-gradient(135deg, #e5b928 0%, #c99700 100%);
+				background: #E0AE12;
 				color: #ffffff;
 			}
 		}
@@ -831,8 +831,8 @@ $dark-input-bg: transparent;
 			border-color: rgba(247, 231, 168, 0.18);
 
 			&.checked {
-				background: #f7d86a;
-				border-color: #f7d86a;
+				background: #E0AE12;
+				border-color: #E0AE12;
 			}
 		}
 

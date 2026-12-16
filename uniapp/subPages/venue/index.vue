@@ -1043,14 +1043,14 @@ onMounted(() => {
 	gap: 20rpx;
 	padding: 18rpx 22rpx;
 	border-radius: 18rpx;
-	background: rgba(224, 174, 18, 0.12);
-	color: #C69200;
+	background: rgba(239, 68, 68, 0.1);
+	color: #EF4444;
 	font-size: 24rpx;
 }
 
 .refresh-error-action {
 	flex-shrink: 0;
-	color: #C69200;
+	color: #EF4444;
 	font-weight: 600;
 }
 
@@ -1147,9 +1147,17 @@ onMounted(() => {
 		color: #D7C89B;
 	}
 
-	.location-banner-action,
-	.refresh-error-action {
+	.location-banner-action {
 		color: #F0C542;
+	}
+
+	.refresh-error-banner {
+		background: rgba(239, 68, 68, 0.16);
+		color: #EF4444;
+	}
+
+	.refresh-error-action {
+		color: #EF4444;
 	}
 
 	.skeleton-card,

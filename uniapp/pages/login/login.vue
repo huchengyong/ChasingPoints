@@ -857,7 +857,7 @@ onUnmounted(() => {
 	}
 
 	&[disabled] {
-		opacity: 0.5;
+		opacity: 0.58;
 		color: #ffffff !important;
 		box-shadow: none;
 	}
@@ -870,7 +870,7 @@ onUnmounted(() => {
 }
 
 .phone-login-btn[disabled] {
-	opacity: 0.45;
+	opacity: 0.58;
 }
 
 .authenticating {
@@ -982,8 +982,8 @@ onUnmounted(() => {
 	box-sizing: border-box;
 
 	&.checked {
-		background: #f7d86a;
-		border-color: #f7d86a;
+		background: #E0AE12;
+		border-color: #E0AE12;
 	}
 }
 
@@ -1007,8 +1007,8 @@ onUnmounted(() => {
 	background: rgba(255, 255, 255, 0.04);
 
 	&.checked {
-		background: #f7d86a;
-		border-color: #f7d86a;
+		background: #E0AE12;
+		border-color: #E0AE12;
 	}
 }
 
@@ -1169,7 +1169,7 @@ onUnmounted(() => {
 	}
 
 	&[disabled] {
-		opacity: 0.48;
+		opacity: 0.58;
 		color: #86620d !important;
 	}
 }
@@ -1207,7 +1207,7 @@ onUnmounted(() => {
 	line-height: 96rpx;
 	margin: 4rpx 0 0;
 	padding: 0;
-	background: linear-gradient(135deg, #e5b928 0%, #c99700 100%);
+	background: linear-gradient(135deg, var(--ui-brand-gradient-start, #D9A617) 0%, var(--ui-brand-gradient-end, #BB8400) 100%);
 	color: #ffffff;
 	display: flex;
 	align-items: center;
@@ -1215,7 +1215,7 @@ onUnmounted(() => {
 	box-shadow: 0 14rpx 28rpx rgba(201, 151, 0, 0.18);
 
 	&[disabled] {
-		opacity: 0.45;
+		opacity: 0.58;
 		color: #ffffff !important;
 		box-shadow: none;
 	}

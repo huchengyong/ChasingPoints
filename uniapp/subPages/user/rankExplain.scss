@@ -17,16 +17,16 @@
     top: 0;
     margin: 0 -24rpx 20rpx;
     padding: 24rpx 24rpx 18rpx;
-    background: linear-gradient(180deg, #FAF8F2 82%, rgba(246, 247, 248, 0));
+    background: linear-gradient(180deg, #FAF8F2 82%, rgba(247, 244, 236, 0));
 }
 
 .game-tabs {
     display: flex;
     padding: 8rpx;
-    border: 1rpx solid rgba(148, 163, 184, 0.16);
+    border: 1rpx solid #E9E2CF;
     border-radius: 28rpx;
     background: rgba(255, 255, 255, 0.94);
-    box-shadow: 0 12rpx 32rpx rgba(15, 23, 42, 0.06);
+    box-shadow: 0 12rpx 32rpx rgba(31, 26, 16, 0.06);
     box-sizing: border-box;
 }
 
@@ -43,7 +43,7 @@
     transition: opacity 0.2s ease, background-color 0.2s ease;
 
     &.active {
-        background: linear-gradient(135deg, #e0ae12 0%, #c69200 100%);
+        background: #E0AE12;
         box-shadow: 0 10rpx 22rpx rgba(224, 174, 18, 0.22);
 
         .game-tab-text {
@@ -91,7 +91,7 @@
     align-items: center;
     justify-content: center;
     border-radius: 50%;
-    background: #fff7df;
+    background: rgba(239, 68, 68, 0.12);
 }
 
 .error-title {
@@ -114,7 +114,7 @@
     padding: 0;
     border: 0;
     border-radius: 999rpx;
-    background: linear-gradient(135deg, #e0ae12 0%, #c69200 100%);
+    background: #E0AE12;
     box-shadow: 0 14rpx 30rpx rgba(224, 174, 18, 0.2);
     color: #ffffff;
     font-size: 24rpx;
@@ -325,7 +325,7 @@
 .section {
     margin-top: 24rpx;
     padding: 30rpx;
-    border: 1rpx solid rgba(148, 163, 184, 0.16);
+    border: 1rpx solid #E9E2CF;
     border-radius: 34rpx;
     background: #ffffff;
     box-sizing: border-box;

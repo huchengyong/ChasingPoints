@@ -279,13 +279,14 @@ const handleSubmitVoucher = async () => {
 <style lang="scss" scoped>
 .vc-card {
 	--vc-surface: #FFFFFF;
-	--vc-surface-soft: #FAF7EE;
-	--vc-border: #ECE4CC;
+	--vc-surface-soft: #FAF8F2;
+	--vc-border: #E9E2CF;
 	--vc-text: #231C0B;
 	--vc-text-sub: #6E6242;
 	--vc-accent: #C69200;
 	--vc-good: #18B05B;
-	--vc-warn: #D97706;
+	--vc-warn: #F97316;
+	--vc-danger: #EF4444;
 	margin: 20rpx 0;
 	padding: 26rpx 24rpx;
 	border: 1rpx solid var(--vc-border);
@@ -295,12 +296,20 @@ const handleSubmitVoucher = async () => {
 
 	&.dark-mode {
 		--vc-surface: #1E180D;
-		--vc-surface-soft: #261E10;
+		--vc-surface-soft: #241D10;
 		--vc-border: #3A2E16;
 		--vc-text: #FFF7E1;
 		--vc-text-sub: #D7C89B;
 		--vc-accent: #F0C542;
-		--vc-warn: #FBBF24;
+		--vc-good: #22C55E;
+		--vc-warn: #F97316;
+		--vc-danger: #EF4444;
+
+		.vc-btn-primary.is-disabled {
+			background: #3A2E16;
+			color: #D7C89B;
+			opacity: 0.72;
+		}
 	}
 }
 
@@ -402,12 +411,12 @@ const handleSubmitVoucher = async () => {
 	margin-top: 10rpx;
 	padding: 14rpx 16rpx;
 	border-radius: 12rpx;
-	background: rgba(217, 119, 6, 0.1);
+	background: rgba(239, 68, 68, 0.1);
 }
 
 .vc-reject-text {
 	font-size: 24rpx;
-	color: var(--vc-warn);
+	color: var(--vc-danger);
 }
 
 .vc-upload-panel {
@@ -556,7 +565,7 @@ const handleSubmitVoucher = async () => {
 	line-height: 76rpx;
 	margin: 0;
 	padding: 0 24rpx;
-	border-radius: 16rpx;
+	border-radius: 18rpx;
 	font-size: 26rpx;
 	font-weight: 700;
 	border: none;
@@ -566,13 +575,19 @@ const handleSubmitVoucher = async () => {
 	}
 
 	&.is-disabled {
-		opacity: 0.5;
+		opacity: 0.6;
 	}
 }
 
 .vc-btn-primary {
-	background: linear-gradient(135deg, #F0C542 0%, #C69200 100%);
-	color: #231C0B;
+	background: #E0AE12;
+	color: #FFFFFF;
+
+	&.is-disabled {
+		background: #E9E2CF;
+		color: #6E6242;
+		opacity: 1;
+	}
 }
 
 .vc-btn-secondary {

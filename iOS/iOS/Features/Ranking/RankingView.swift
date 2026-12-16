@@ -133,7 +133,7 @@ struct RankingView: View {
                 if isFirst {
                     Image(systemName: "medal.fill")
                         .font(.system(size: 22))
-                        .foregroundStyle(RankingPalette.medalGold)
+                        .foregroundStyle(AppTheme.primary)
                         .frame(height: 18)
                         .offset(y: 8)
                         .zIndex(1)
@@ -150,9 +150,9 @@ struct RankingView: View {
                 .overlay(alignment: .bottom) {
                     Text(String(slot.rank))
                         .font(.system(size: isFirst ? 16 : 14, weight: .bold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(AppTheme.rankMedalForeground(slot.rank, palette: palette))
                         .frame(width: isFirst ? 32 : 24, height: isFirst ? 32 : 24)
-                        .background(Circle().fill(rankBadgeColor(slot.placement)))
+                        .background(AppTheme.rankMedalBackground(slot.rank, palette: palette), in: Circle())
                         .offset(y: isFirst ? 11 : 6)
                 }
                 .padding(.bottom, 8)
@@ -173,22 +173,25 @@ struct RankingView: View {
     }
 
     private func podiumBase(_ slot: PodiumSlot, isFirst: Bool) -> some View {
-        VStack(spacing: 4) {
+        let baseTitleColor = podiumBaseTitleColor(slot.placement)
+        let baseSubtitleColor = podiumBaseSubtitleColor(slot.placement)
+
+        return VStack(spacing: 4) {
             if let user = slot.user {
                 Text(user.rankName)
                     .font(.system(size: isFirst ? 20 : 16, weight: isFirst ? .heavy : .semibold))
-                    .foregroundStyle(.white.opacity(0.9))
+                    .foregroundStyle(baseTitleColor)
                     .lineLimit(1)
                 Text(verbatim: "胜率 \(String(user.winRate))%")
                     .font(.system(size: isFirst ? 12 : 11))
-                    .foregroundStyle(.white.opacity(0.9))
+                    .foregroundStyle(baseSubtitleColor)
                     .lineLimit(1)
             }
         }
         .frame(maxWidth: .infinity)
         .frame(height: isFirst ? 100 : (slot.placement == "third" ? 80 : 70))
         .background(
-            rankBaseColor(slot.placement),
+            rankBaseStyle(slot.placement),
             in: UnevenRoundedRectangle(topLeadingRadius: 8, topTrailingRadius: 8)
         )
         .padding(.horizontal, slot.placement == "second" || slot.placement == "third" ? 4 : 0)
@@ -331,40 +334,39 @@ struct RankingView: View {
         }
     }
 
-    private func rankBadgeColor(_ placement: String) -> Color {
+    private func rankBaseStyle(_ placement: String) -> AnyShapeStyle {
         switch placement {
-        case "first": RankingPalette.medalGold
-        case "third": RankingPalette.bronze
-        default: RankingPalette.silver
+        case "first":
+            return AnyShapeStyle(LinearGradient(
+                colors: [palette.gradientStart, palette.gradientEnd],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            ))
+        case "third":
+            return AnyShapeStyle(colorScheme == .dark ? Color(hex: 0x8C5A2E) : Color(hex: 0xC2834B))
+        default:
+            if colorScheme == .dark {
+                return AnyShapeStyle(palette.border)
+            }
+            return AnyShapeStyle(LinearGradient(
+                colors: [Color(hex: 0xE3E7EC), Color(hex: 0xA9B2BD)],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            ))
         }
     }
 
-    private func rankBaseColor(_ placement: String) -> Color {
-        colorScheme == .dark
-            ? RankingPalette.darkBase(placement)
-            : RankingPalette.lightBase(placement)
-    }
-}
-
-/// 领奖台名次色与台座色，取值照搬 `pages/ranking/index.scss`。
-private enum RankingPalette {
-    static let medalGold = Color(hex: 0xFBBF24)
-    static let silver = Color(hex: 0x9A8C67)
-    static let bronze = Color(hex: 0xA16207)
-
-    static func lightBase(_ placement: String) -> Color {
-        switch placement {
-        case "first": Color(hex: 0xFCD34D)
-        case "third": Color(hex: 0xA16207)
-        default: Color(hex: 0xE9E2CF)
+    private func podiumBaseTitleColor(_ placement: String) -> Color {
+        if placement == "second" {
+            return colorScheme == .dark ? palette.textPrimary : Color(hex: 0x2F3640)
         }
+        return .white
     }
 
-    static func darkBase(_ placement: String) -> Color {
-        switch placement {
-        case "first": Color(hex: 0xD97706)
-        case "third": Color(hex: 0x78350F)
-        default: Color(hex: 0x3A2E16)
+    private func podiumBaseSubtitleColor(_ placement: String) -> Color {
+        if placement == "second" {
+            return colorScheme == .dark ? palette.textSecondary : Color(hex: 0x2F3640).opacity(0.85)
         }
+        return .white.opacity(0.92)
     }
 }

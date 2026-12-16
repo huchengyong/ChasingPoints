@@ -760,7 +760,7 @@ const openCompose = () => {
 		background: rgba(59, 130, 246, 0.12);
 
 		text {
-			color: #2563EB;
+			color: #3B82F6;
 		}
 	}
 }
@@ -784,7 +784,7 @@ const openCompose = () => {
 		flex: 1;
 		height: 76rpx;
 		line-height: 76rpx;
-		border-radius: 999rpx;
+		border-radius: 18rpx;
 		text-align: center;
 
 		text {

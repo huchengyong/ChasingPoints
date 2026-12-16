@@ -227,7 +227,7 @@ onMounted(() => {
 		margin-top: 8rpx;
 		font-size: 20rpx;
 		.status-pending { color: #6E6242; }
-		.status-live { color: #f59e0b; }
+		.status-live { color: #18B05B; }
 		.status-done { color: #6E6242; }
 	}
 }

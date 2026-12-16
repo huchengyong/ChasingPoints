@@ -37,9 +37,9 @@ defineProps<{
 
 .legal-article__header {
   padding: 28px;
-  border-radius: 28px;
-  background: rgba(255, 255, 255, 0.72);
-  border: 1px solid rgba(31, 26, 16, 0.08);
+  border-radius: var(--ui-radius-xl);
+  background: var(--ui-surface-card);
+  border: 1px solid var(--ui-border-default);
 }
 
 .legal-article__header h2 {
@@ -50,7 +50,7 @@ defineProps<{
 .legal-article__date,
 .legal-article__intro,
 .legal-article__section p {
-  color: rgba(31, 26, 16, 0.72);
+  color: var(--ui-text-secondary);
   line-height: 1.9;
 }
 
@@ -65,9 +65,9 @@ defineProps<{
 .legal-article__section {
   margin-top: 18px;
   padding: 24px 28px;
-  border-radius: 24px;
-  background: rgba(255, 255, 255, 0.65);
-  border: 1px solid rgba(31, 26, 16, 0.08);
+  border-radius: var(--ui-radius-lg);
+  background: var(--ui-surface-card);
+  border: 1px solid var(--ui-border-default);
 }
 
 .legal-article__section h3 {

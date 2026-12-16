@@ -659,26 +659,12 @@ struct HomeView: View {
         }
     }
 
-    // 与小程序首页 .ranking-medal--1/2/3 同值：金 / 冷银渐变 / 铜
     private func medalBackground(_ rank: Int) -> AnyShapeStyle {
-        switch rank {
-        case 1: AnyShapeStyle(AppTheme.primary)
-        case 2: AnyShapeStyle(LinearGradient(
-            colors: [Color(hex: 0xE3E7EC), Color(hex: 0xA9B2BD)],
-            startPoint: .topLeading,
-            endPoint: .bottomTrailing
-        ))
-        case 3: AnyShapeStyle(Color(hex: 0xC2834B))
-        default: AnyShapeStyle(palette.subtle)
-        }
+        AppTheme.rankMedalBackground(rank, palette: palette)
     }
 
     private func medalForeground(_ rank: Int) -> Color {
-        switch rank {
-        case 1, 3: .white
-        case 2: Color(hex: 0x2F3640)
-        default: palette.textSecondary
-        }
+        AppTheme.rankMedalForeground(rank, palette: palette)
     }
 
     // MARK: - 附近球房

@@ -201,7 +201,7 @@ onLoad((options) => {
 
 		&.active {
 			background: #E0AE12;
-			color: #231C0B;
+			color: #FFFFFF;
 		}
 	}
 }
@@ -288,7 +288,7 @@ onLoad((options) => {
 	line-height: 76rpx;
 	margin: 12rpx 0 0;
 	padding: 0 32rpx;
-	border-radius: 38rpx;
+	border-radius: 999rpx;
 	background: #E0AE12;
 	color: #ffffff;
 	font-size: 28rpx;
@@ -316,7 +316,7 @@ onLoad((options) => {
 
 		&.active {
 			background: #E0AE12;
-			color: #231c0b;
+			color: #FFFFFF;
 		}
 	}
 

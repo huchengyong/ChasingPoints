@@ -441,25 +441,32 @@ const openRules = () => {
 .cp-page {
 	--c-bg: #F7F4EC;
 	--c-surface: #FFFFFF;
-	--c-soft: #FAF7EE;
-	--c-border: #ECE4CC;
+	--c-soft: #FAF8F2;
+	--c-border: #E9E2CF;
 	--c-text: #231C0B;
 	--c-sub: #6E6242;
 	--c-accent: #C69200;
 	--c-good: #18B05B;
-	--c-warn: #D97706;
+	--c-warn: #F97316;
 	min-height: 100vh;
 	background: var(--c-bg);
 
 	&.dark-mode {
 		--c-bg: #141109;
 		--c-surface: #1E180D;
-		--c-soft: #261E10;
+		--c-soft: #241D10;
 		--c-border: #3A2E16;
 		--c-text: #FFF7E1;
 		--c-sub: #D7C89B;
 		--c-accent: #F0C542;
-		--c-warn: #FBBF24;
+		--c-good: #22C55E;
+		--c-warn: #F97316;
+
+		.redeem-btn.is-disabled {
+			background: #3A2E16;
+			color: #D7C89B;
+			opacity: 0.72;
+		}
 	}
 }
 
@@ -537,12 +544,12 @@ const openRules = () => {
 	margin-top: 16rpx;
 	padding: 12rpx 16rpx;
 	border-radius: 12rpx;
-	background: rgba(217, 119, 6, 0.2);
+	background: rgba(239, 68, 68, 0.18);
 }
 
 .frozen-text {
 	font-size: 22rpx;
-	color: #FBBF24;
+	color: #FCA5A5;
 }
 
 .section-card {
@@ -658,8 +665,8 @@ const openRules = () => {
 	height: 60rpx;
 	line-height: 60rpx;
 	border-radius: 999rpx;
-	background: linear-gradient(135deg, #F0C542 0%, #C69200 100%);
-	color: #231C0B;
+	background: #E0AE12;
+	color: #FFFFFF;
 	font-size: 24rpx;
 	font-weight: 700;
 	border: none;
@@ -669,7 +676,9 @@ const openRules = () => {
 	}
 
 	&.is-disabled {
-		opacity: 0.45;
+		background: #E9E2CF;
+		color: #6E6242;
+		opacity: 1;
 	}
 }
 
@@ -691,8 +700,8 @@ const openRules = () => {
 	color: var(--c-sub);
 
 	&.is-active {
-		background: linear-gradient(135deg, #F0C542 0%, #C69200 100%);
-		color: #231C0B;
+		background: #E0AE12;
+		color: #FFFFFF;
 	}
 }
 

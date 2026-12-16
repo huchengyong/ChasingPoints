@@ -59,7 +59,7 @@ useSeoMeta({
 
 <style scoped>
 .page-shell {
-  width: min(920px, calc(100vw - 32px));
+  width: min(1120px, calc(100vw - 32px));
   margin: 0 auto;
 }
 
@@ -69,17 +69,17 @@ useSeoMeta({
   gap: 32px;
   margin: 8px 0 48px;
   padding: 32px;
-  border-radius: 28px;
-  background: rgba(255, 255, 255, 0.72);
-  border: 1px solid rgba(31, 26, 16, 0.08);
+  border-radius: var(--ui-radius-xl);
+  background: var(--ui-surface-card);
+  border: 1px solid var(--ui-border-default);
 }
 
 .entry-card__qr {
   width: 200px;
   height: 200px;
-  border-radius: 20px;
-  border: 1px solid rgba(31, 26, 16, 0.1);
-  background: #fff;
+  border-radius: var(--ui-radius-lg);
+  border: 1px solid var(--ui-border-default);
+  background: var(--ui-surface-card);
 }
 
 .entry-card__hint {
@@ -89,7 +89,7 @@ useSeoMeta({
 
 .entry-card__note {
   margin: 14px 0 24px;
-  color: rgba(31, 26, 16, 0.72);
+  color: var(--ui-text-secondary);
   line-height: 1.8;
 }
 
@@ -100,10 +100,11 @@ useSeoMeta({
   min-width: 140px;
   height: 44px;
   padding: 0 20px;
-  border-radius: 999px;
+  border-radius: var(--ui-radius-pill);
   background: linear-gradient(135deg, var(--ui-brand-gradient-start), var(--ui-brand-gradient-end));
   color: #fff;
   font-weight: 700;
+  box-shadow: var(--ui-shadow-primary);
 }
 
 @media (max-width: 900px) {

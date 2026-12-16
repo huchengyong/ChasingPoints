@@ -89,9 +89,9 @@ usePageSeo({
 .download-card,
 .download-notes {
   padding: 28px;
-  border-radius: 28px;
-  background: rgba(255, 255, 255, 0.72);
-  border: 1px solid rgba(31, 26, 16, 0.08);
+  border-radius: var(--ui-radius-xl);
+  background: var(--ui-surface-card);
+  border: 1px solid var(--ui-border-default);
 }
 
 .download-card {
@@ -113,7 +113,7 @@ usePageSeo({
 
 .download-card__note {
   margin: 14px 0 0;
-  color: rgba(31, 26, 16, 0.72);
+  color: var(--ui-text-secondary);
   line-height: 1.8;
 }
 
@@ -130,23 +130,26 @@ usePageSeo({
   min-width: 120px;
   height: 44px;
   padding: 0 18px;
-  border-radius: 999px;
+  border-radius: var(--ui-radius-pill);
   background: linear-gradient(135deg, var(--ui-brand-gradient-start), var(--ui-brand-gradient-end));
   color: #fff;
   font-weight: 700;
+  box-shadow: var(--ui-shadow-primary);
 }
 
 .download-card__qr {
   width: 132px;
   height: 132px;
-  border-radius: 18px;
-  border: 1px solid rgba(31, 26, 16, 0.1);
-  background: #fff;
+  border-radius: var(--ui-radius-md);
+  border: 1px solid var(--ui-border-default);
+  background: var(--ui-surface-card);
 }
 
 .download-card__button--disabled {
-  background: rgba(31, 26, 16, 0.08);
-  color: rgba(31, 26, 16, 0.55);
+  background: var(--ui-surface-subtle);
+  border: 1px solid var(--ui-border-default);
+  color: var(--ui-text-muted);
+  box-shadow: none;
 }
 
 .download-notes {
@@ -156,7 +159,7 @@ usePageSeo({
 .download-notes ul {
   margin: 18px 0 0;
   padding-left: 20px;
-  color: rgba(31, 26, 16, 0.72);
+  color: var(--ui-text-secondary);
   line-height: 1.9;
 }
 

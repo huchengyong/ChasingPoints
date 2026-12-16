@@ -651,7 +651,7 @@ const goLogin = () => {
 	line-height: 76rpx;
 	margin: 12rpx 0 0;
 	padding: 0 32rpx;
-	border-radius: 38rpx;
+	border-radius: 999rpx;
 	background: #E0AE12;
 	color: #ffffff;
 	font-size: 28rpx;
@@ -670,14 +670,14 @@ const goLogin = () => {
 	margin: 0 24rpx 20rpx;
 	padding: 18rpx 22rpx;
 	border-radius: 14rpx;
-	background: rgba(224, 174, 18, 0.12);
-	color: #8a5b00;
+	background: rgba(239, 68, 68, 0.1);
+	color: #EF4444;
 	font-size: 24rpx;
 }
 
 .refresh-error-action {
 	flex-shrink: 0;
-	color: #a86f00;
+	color: #EF4444;
 	font-weight: 600;
 }
 

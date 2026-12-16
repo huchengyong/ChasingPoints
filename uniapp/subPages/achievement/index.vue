@@ -6,13 +6,13 @@
 		</view>
 
 		<view v-else-if="sessionHandled && !loaded" class="state-panel full-state">
-			<uni-icons type="info-filled" size="40" color="#E0AE12"></uni-icons>
+			<uni-icons type="info-filled" size="40" color="#3B82F6"></uni-icons>
 			<text class="state-title">正在重新登录</text>
 			<text class="state-description">登录状态已更新，即将返回登录页</text>
 		</view>
 
 		<view v-else-if="loadFailed && !loaded" class="state-panel full-state">
-			<uni-icons type="info-filled" size="40" color="#E0AE12"></uni-icons>
+			<uni-icons type="info-filled" size="40" color="#EF4444"></uni-icons>
 			<text class="state-title">{{ loadErrorState?.title || '荣誉墙暂时没加载出来' }}</text>
 			<text class="state-description">{{ loadErrorState?.description || '请稍后重试，已有荣誉不会受到影响' }}</text>
 			<button v-if="loadErrorState?.showRetry" class="retry-button" @tap="loadData">
@@ -388,7 +388,7 @@
 					</view>
 
 					<view v-else-if="titleListFailed" class="title-selector-state title-selector-failed">
-						<uni-icons type="info-filled" size="32" color="#E0AE12"></uni-icons>
+						<uni-icons type="info-filled" size="32" color="#EF4444"></uni-icons>
 						<text class="title-selector-state-title">称号列表暂时没加载出来</text>
 						<text class="title-selector-state-description">当前佩戴状态不会改变，可以重新加载后再选择</text>
 						<button class="title-selector-retry" @tap="loadTitles">

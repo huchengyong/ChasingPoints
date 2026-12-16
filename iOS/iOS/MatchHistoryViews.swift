@@ -478,15 +478,9 @@ struct MatchHistoryStateMessage: View {
                     .multilineTextAlignment(.center)
             }
             if let actionTitle, let action {
-                Button(action: action) {
-                    Text(actionTitle)
-                        .font(.system(size: 15, weight: .semibold))
-                        .padding(.horizontal, 24)
-                        .padding(.vertical, 10)
-                        .foregroundStyle(.white)
-                        .background(AppTheme.primary, in: RoundedRectangle(cornerRadius: 10))
-                }
-                .padding(.top, 4)
+                Button(actionTitle, action: action)
+                    .buttonStyle(.appPill)
+                    .padding(.top, 4)
             }
         }
         .padding(24)

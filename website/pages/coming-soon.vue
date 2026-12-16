@@ -46,7 +46,7 @@ usePageSeo({
 
 <style scoped>
 .page-shell {
-  width: min(880px, calc(100vw - 32px));
+  width: min(1120px, calc(100vw - 32px));
   margin: 0 auto;
   min-height: calc(100vh - 152px);
   display: flex;
@@ -55,18 +55,20 @@ usePageSeo({
 
 .coming-soon-card {
   width: 100%;
+  max-width: 880px;
+  margin: 0 auto;
   padding: 12px 32px 40px;
-  border-radius: 32px;
+  border-radius: var(--ui-radius-xl);
   background:
     radial-gradient(circle at top right, rgba(224, 174, 18, 0.18), transparent 28%),
-    rgba(255, 255, 255, 0.78);
-  border: 1px solid rgba(31, 26, 16, 0.08);
-  box-shadow: 0 24px 50px rgba(31, 26, 16, 0.08);
+    var(--ui-surface-card);
+  border: 1px solid var(--ui-border-default);
+  box-shadow: var(--ui-shadow-card);
 }
 
 .coming-soon-card__detail {
   margin: -4px 0 0;
-  color: rgba(31, 26, 16, 0.72);
+  color: var(--ui-text-secondary);
   line-height: 1.8;
   font-size: 1.02rem;
 }
@@ -86,18 +88,19 @@ usePageSeo({
   min-width: 132px;
   height: 48px;
   padding: 0 20px;
-  border-radius: 999px;
+  border-radius: var(--ui-radius-pill);
   font-weight: 600;
 }
 
 .coming-soon-card__primary {
   background: linear-gradient(135deg, var(--ui-brand-gradient-start), var(--ui-brand-gradient-end));
   color: #fff;
+  box-shadow: var(--ui-shadow-primary);
 }
 
 .coming-soon-card__secondary {
-  border: 1px solid rgba(31, 26, 16, 0.1);
-  background: rgba(255, 255, 255, 0.82);
-  color: var(--ui-text-primary);
+  border: 1px solid var(--ui-border-default);
+  background: var(--ui-surface-subtle);
+  color: var(--ui-text-secondary);
 }
 </style>

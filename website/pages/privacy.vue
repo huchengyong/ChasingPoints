@@ -33,7 +33,7 @@ usePageSeo({
 
 <style scoped>
 .page-shell {
-  width: min(960px, calc(100vw - 32px));
+  width: min(1120px, calc(100vw - 32px));
   margin: 0 auto;
 }
 </style>

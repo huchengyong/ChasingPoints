@@ -28,7 +28,7 @@ defineProps<{
   justify-content: space-between;
   gap: 24px;
   padding: 32px;
-  border-radius: 28px;
+  border-radius: var(--ui-radius-xl);
   background:
     radial-gradient(circle at top right, var(--ui-brand-tint), transparent 34%),
     linear-gradient(135deg, #1d170b, #2a2110);
@@ -54,11 +54,12 @@ defineProps<{
   min-width: 148px;
   height: 52px;
   padding: 0 22px;
-  border-radius: 999px;
+  border-radius: var(--ui-radius-pill);
   background: linear-gradient(135deg, var(--ui-brand-gradient-start), var(--ui-brand-gradient-end));
   color: #fff;
   font-weight: 700;
   white-space: nowrap;
+  box-shadow: var(--ui-shadow-primary);
 }
 
 @media (max-width: 720px) {

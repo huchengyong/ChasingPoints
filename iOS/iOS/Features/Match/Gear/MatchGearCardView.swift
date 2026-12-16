@@ -226,11 +226,8 @@ struct MatchGearEditorSheet: View {
                     Task { await save() }
                 } label: {
                     Text(model.editor.saving ? "保存中..." : "保存")
-                        .font(.system(size: 15, weight: .semibold))
-                        .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(AppTheme.primary)
+                .buttonStyle(.appPrimary)
                 .disabled(model.editor.saving || model.editor.itemsLoading)
                 .padding(16)
                 .background(palette.card)

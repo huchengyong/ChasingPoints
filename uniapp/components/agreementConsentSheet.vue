@@ -130,10 +130,10 @@ const handleClose = () => {
 .sheet-confirm-btn {
 	width: 100%;
 	height: 96rpx;
-	line-height: 96rpx; 
-	margin-top: 32rpx;
+	line-height: 96rpx;
+	margin: 32rpx 0 0;
 	border-radius: 18rpx;
-	background: linear-gradient(135deg, #f7d86a 0%, #e0ae12 48%, #c69200 100%);
+	background: linear-gradient(135deg, var(--ui-brand-gradient-start, #D9A617) 0%, var(--ui-brand-gradient-end, #BB8400) 100%);
 	color: #ffffff;
 	font-size: 32rpx;
 	font-weight: 700;

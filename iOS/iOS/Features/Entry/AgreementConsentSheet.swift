@@ -54,7 +54,7 @@ struct AgreementConsentSheet: View {
                                 startPoint: .topLeading,
                                 endPoint: .bottomTrailing
                             ),
-                            in: RoundedRectangle(cornerRadius: 9)
+                            in: RoundedRectangle(cornerRadius: 12)
                         )
                 }
                 .padding(.top, 16)
@@ -109,7 +109,7 @@ struct AgreementConsentRow: View {
         }
         .buttonStyle(.plain)
         .disabled(isDisabled)
-        .opacity(isDisabled ? 0.45 : 1)
+        .opacity(isDisabled ? 0.5 : 1)
         .accessibilityLabel("我已阅读并同意用户协议和隐私政策")
         .accessibilityValue(hasAgreed ? "已同意" : "未同意")
     }
