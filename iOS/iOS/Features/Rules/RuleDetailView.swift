@@ -13,6 +13,14 @@ struct RuleDetailView: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            if let notice = model.categoryNotice {
+                Text(notice)
+                    .font(.system(size: 12))
+                    .foregroundStyle(palette.textSecondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 16)
+                    .padding(.top, 12)
+            }
             tabs
             LoadableContent(
                 loader: model.loader(for: model.type),

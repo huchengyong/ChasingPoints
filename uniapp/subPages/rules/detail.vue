@@ -1,5 +1,9 @@
 <template>
 	<view class="detail-page" :class="{ 'dark-mode': isDarkMode }">
+		<view v-if="showAmericanNineNotice" class="category-notice">
+			<text>美式九球暂无单独规则，以下内容与九球追分相同</text>
+		</view>
+
 		<!-- 内容类型 Tab -->
 		<view class="content-tabs">
 			<view
@@ -97,6 +101,8 @@ const resolveRuleCategory = (value) => {
 	return value === 'american_nine' ? 'nine_ball' : value
 }
 
+const showAmericanNineNotice = computed(() => category.value === 'american_nine')
+
 const getCategoryLabel = () => {
 	return getRuleCategoryLabel(category.value, '规则')
 }
@@ -170,6 +176,13 @@ onLoad((options) => {
 .detail-page {
 	min-height: 100vh;
 	background: #F7F4EC;
+}
+
+.category-notice {
+	padding: 20rpx 24rpx 0;
+	font-size: 24rpx;
+	line-height: 1.5;
+	color: #6E6242;
 }
 
 .content-tabs {
@@ -305,6 +318,10 @@ onLoad((options) => {
 			background: #E0AE12;
 			color: #231c0b;
 		}
+	}
+
+	.category-notice {
+		color: #d7c89b;
 	}
 
 	.content-list .content-item .item-content,
