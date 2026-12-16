@@ -78,27 +78,14 @@ struct OpponentRecordView: View {
     }
 
     private var statsCard: some View {
-        let summary = model.statsSummary
-
-        return VStack(alignment: .leading, spacing: 14) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(summary.title)
-                    .font(.system(size: 18, weight: .semibold))
-                    .foregroundStyle(palette.textPrimary)
-                Text(summary.subtitle)
-                    .font(.system(size: 13))
-                    .foregroundStyle(palette.textSecondary)
-            }
-
-            HStack(spacing: 0) {
-                statItem(label: "总对手数", value: model.totalOpponentsText)
-                Rectangle()
-                    .fill(palette.border)
-                    .frame(width: 1, height: 32)
-                statItem(label: "总胜场", value: model.totalWinsText)
-            }
+        HStack(spacing: 0) {
+            statItem(label: "总对手数", value: model.totalOpponentsText)
+            Rectangle()
+                .fill(palette.border)
+                .frame(width: 1, height: 32)
+            statItem(label: "总胜场", value: model.totalWinsText)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity)
         .appCard()
     }
 
@@ -228,7 +215,7 @@ private struct OpponentCardRow: View {
     private var palette: AppPalette { AppTheme.palette(for: colorScheme) }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
+        HStack(alignment: .center, spacing: 12) {
             AvatarView(
                 avatar: card.opponent.avatar,
                 userId: card.opponent.id,
@@ -249,10 +236,6 @@ private struct OpponentCardRow: View {
                         .background(toneColor.opacity(0.14), in: Capsule())
                 }
 
-                Text(card.relationshipText)
-                    .font(.system(size: 13))
-                    .foregroundStyle(palette.textSecondary)
-
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 6) {
                         chip(card.recordText)
@@ -267,16 +250,14 @@ private struct OpponentCardRow: View {
 
             Spacer(minLength: 8)
 
-            VStack(alignment: .trailing, spacing: 6) {
+            HStack(spacing: 8) {
                 Text(card.winRateText)
                     .font(.system(size: 15, weight: .bold).monospacedDigit())
                     .foregroundStyle(toneColor)
-                Text(card.sampleText)
-                    .font(.system(size: 12))
-                    .foregroundStyle(palette.textSecondary)
-                Text("查看交锋")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(palette.brandStrong)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(palette.textMuted)
+                    .accessibilityHidden(true)
             }
         }
         .padding(14)

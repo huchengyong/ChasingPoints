@@ -387,15 +387,8 @@
 	min-width: 0;
 }
 
-.contact-label {
-	display: block;
-	font-size: 20rpx;
-	color: #9A8C67;
-}
-
 .contact-value {
 	display: block;
-	margin-top: 6rpx;
 	font-size: 26rpx;
 	line-height: 1.5;
 	color: #231C0B;
@@ -689,7 +682,6 @@
 	.profile-region,
 	.section-tip,
 	.section-link-text,
-	.contact-label,
 	.action-icon-label.muted {
 		color: #9F926E;
 	}

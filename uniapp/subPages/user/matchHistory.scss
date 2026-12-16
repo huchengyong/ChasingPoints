@@ -438,11 +438,6 @@ $border-color-dark: #3A2E16;
     align-items: center;
     gap: 4rpx;
 
-    .vs-label {
-        font-size: 22rpx;
-        color: $text-tertiary-light;
-    }
-
     .vs-score {
         font-size: 36rpx;
         font-weight: 700;
@@ -537,7 +532,6 @@ $border-color-dark: #3A2E16;
     }
 
     .referee-vs {
-        .vs-label { color: $text-tertiary-dark; }
         .vs-score { color: $text-primary-dark; }
     }
 

@@ -97,14 +97,9 @@ struct VenueSubmitView: View {
 
     private var formSection: some View {
         VStack(alignment: .leading, spacing: 16) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("常玩球馆资料")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(palette.textPrimary)
-                Text(model.intro.sectionTip)
-                    .font(.system(size: 12))
-                    .foregroundStyle(palette.textMuted)
-            }
+            Text("常玩球馆资料")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(palette.textPrimary)
 
             nameField
             regionField
@@ -163,11 +158,11 @@ struct VenueSubmitView: View {
             .buttonStyle(.plain)
             .disabled(model.isSubmitting || (model.isLoadingAreas && !model.isAreaReady))
 
-            Text(model.isResolvingLocationRegion
-                ? "正在根据选点识别地区..."
-                : "选择省、市、区后，审核和定位都会更准确。")
-                .font(.system(size: 11))
-                .foregroundStyle(model.isResolvingLocationRegion ? palette.brandStrong : palette.textMuted)
+            if model.isResolvingLocationRegion {
+                Text("正在根据选点识别地区...")
+                    .font(.system(size: 11))
+                    .foregroundStyle(palette.brandStrong)
+            }
         }
     }
 
@@ -254,7 +249,7 @@ struct VenueSubmitView: View {
                         model.form.address = String(value.prefix(100))
                     }
                 }
-            fieldMeta(hint: "建议包含楼层或门牌，首次到店更容易找到。", count: "\(model.form.address.count)/100")
+            fieldMeta(count: "\(model.form.address.count)/100")
         }
     }
 
@@ -264,9 +259,11 @@ struct VenueSubmitView: View {
                 Text(model.barCopy.title)
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(palette.textPrimary)
-                Text(model.barCopy.tip)
-                    .font(.system(size: 11))
-                    .foregroundStyle(palette.textMuted)
+                if !model.barCopy.tip.isEmpty {
+                    Text(model.barCopy.tip)
+                        .font(.system(size: 11))
+                        .foregroundStyle(palette.textMuted)
+                }
             }
             Spacer(minLength: 8)
             Button {
@@ -298,18 +295,22 @@ struct VenueSubmitView: View {
             Text(title)
                 .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(palette.textPrimary)
-            Text(isComplete ? "已完成" : "必填")
-                .font(.system(size: 11))
-                .foregroundStyle(isComplete ? palette.success : palette.brandStrong)
+            if !isComplete {
+                Text("必填")
+                    .font(.system(size: 11))
+                    .foregroundStyle(palette.brandStrong)
+            }
             Spacer(minLength: 0)
         }
     }
 
-    private func fieldMeta(hint: String, count: String) -> some View {
+    private func fieldMeta(hint: String = "", count: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(hint)
-                .font(.system(size: 11))
-                .foregroundStyle(palette.textMuted)
+            if !hint.isEmpty {
+                Text(hint)
+                    .font(.system(size: 11))
+                    .foregroundStyle(palette.textMuted)
+            }
             Spacer(minLength: 0)
             Text(count)
                 .font(.system(size: 11))

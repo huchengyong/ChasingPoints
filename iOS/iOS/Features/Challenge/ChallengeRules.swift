@@ -424,14 +424,6 @@ enum ChallengeRules {
         }
     }
 
-    static func emptyDetail(tab: ChallengeTab) -> String {
-        switch tab {
-        case .received: return "球友向你发起约球后，会出现在这里等你回应"
-        case .sent: return "你发出且还没结束的约球会显示在这里"
-        case .history: return "完成、取消或过期的约球都会归档在这里"
-        }
-    }
-
     static func matchModeLabel(_ value: String?) -> String {
         value == "practice" ? "练习" : "排位"
     }

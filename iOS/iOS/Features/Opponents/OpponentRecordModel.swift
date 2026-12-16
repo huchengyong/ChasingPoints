@@ -50,15 +50,6 @@ final class OpponentRecordModel: ObservableObject {
         OpponentRecordRules.viewModel(targetName: targetName, targetUserId: targetUserId)
     }
 
-    var statsSummary: OpponentStatsSummary {
-        OpponentRecordRules.statsSummary(
-            totalOpponents: totalOpponents ?? 0,
-            totalWins: totalWins ?? 0,
-            targetName: targetName,
-            targetUserId: targetUserId
-        )
-    }
-
     var totalOpponentsText: String {
         OpponentRecordRules.statDisplayText(totalOpponents, isFailed: isStatsUnavailable)
     }

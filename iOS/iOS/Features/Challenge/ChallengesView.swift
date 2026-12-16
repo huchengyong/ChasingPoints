@@ -260,13 +260,6 @@ struct ChallengesView: View {
                 .foregroundStyle(palette.textPrimary)
                 .padding(.top, 20)
 
-            Text(ChallengeRules.emptyDetail(tab: model.tab))
-                .font(.system(size: 12))
-                .foregroundStyle(palette.textMuted)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: 240)
-                .padding(.top, 6)
-
             if model.tab != .history {
                 Button("发起约球") {
                     navigator.open(.challengeCompose(target: nil))

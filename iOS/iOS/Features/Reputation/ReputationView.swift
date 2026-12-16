@@ -111,14 +111,9 @@ struct ReputationView: View {
     private var logsSection: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("信誉记录")
-                        .font(.system(size: 18, weight: .semibold))
-                        .foregroundStyle(palette.textPrimary)
-                    Text("只展示你自己的信誉变更流水")
-                        .font(.system(size: 13))
-                        .foregroundStyle(palette.textSecondary)
-                }
+                Text("信誉记录")
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(palette.textPrimary)
                 Spacer(minLength: 8)
                 if model.logs.total > 0 {
                     Text("共 \(String(model.logs.total)) 条")
@@ -213,9 +208,9 @@ struct ReputationView: View {
             }
 
             HStack(spacing: 8) {
-                Text("变更前 \(String(item.beforeScore))")
+                Text(String(item.beforeScore))
                 Text("→")
-                Text("变更后 \(String(item.afterScore))")
+                Text(String(item.afterScore))
             }
             .font(.system(size: 13))
             .foregroundStyle(palette.textSecondary)

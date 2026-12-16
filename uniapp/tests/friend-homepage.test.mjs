@@ -53,8 +53,8 @@ test('buildFriendHomepageSummary exposes readable stat copy for matched friends'
     }),
     {
       hasMatches: true,
-      heroTitle: '这位球友最近有 12 场真实对局',
-      heroDesc: '可以直接往下看 TA 的对手战绩列表，PK 报表里再看双方对比。',
+      heroTitle: '',
+      heroDesc: '',
       totalMatchesText: '真实对局 12 场',
       recordText: '累计胜场 7 场',
       recentMatchText: '最近更新 3天前',
@@ -195,7 +195,7 @@ test('friend homepage template keeps a dedicated error-state branch instead of f
 test('friend homepage template hides insight and fact chips when friend hides battle records', () => {
   const source = readFileSync(new URL('../subPages/social/friendHomepage.vue', import.meta.url), 'utf8')
 
-  assert.match(source, /<view v-if="!battleListHidden" class="hero-insight">/)
+  assert.match(source, /<view v-if="!battleListHidden && \(summary\.heroTitle \|\| summary\.heroDesc\)" class="hero-insight">/)
   assert.match(source, /<view v-if="!battleListHidden" class="hero-facts">/)
   assert.match(source, /hidden: battleListHidden\.value/)
 })

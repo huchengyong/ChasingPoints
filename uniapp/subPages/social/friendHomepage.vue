@@ -20,8 +20,6 @@
 				<text class="refresh-error-action" @tap="retryFriendHomepage">重试</text>
 			</view>
 			<view class="hero-card">
-				<text class="hero-kicker">好友名片</text>
-
 				<view class="identity-row">
 					<memberAvatar
 						v-if="friendProfile.avatar || friendProfile.vipLevel > 0"
@@ -45,17 +43,9 @@
 					</view>
 				</view>
 
-				<view class="status-row">
-					<view class="status-chip">
-						<text>已是好友</text>
-					</view>
-					<text class="status-desc">这里直接看 TA 的公开战绩，想看你们之间的对比就去 PK 报表。</text>
-				</view>
-
-				<view v-if="!battleListHidden" class="hero-insight">
-					<text class="insight-label">好友近况</text>
-					<text class="insight-title">{{ summary.heroTitle }}</text>
-					<text class="insight-desc">{{ summary.heroDesc }}</text>
+				<view v-if="!battleListHidden && (summary.heroTitle || summary.heroDesc)" class="hero-insight">
+					<text v-if="summary.heroTitle" class="insight-title">{{ summary.heroTitle }}</text>
+					<text v-if="summary.heroDesc" class="insight-desc">{{ summary.heroDesc }}</text>
 				</view>
 
 				<view v-if="!battleListHidden" class="hero-facts">

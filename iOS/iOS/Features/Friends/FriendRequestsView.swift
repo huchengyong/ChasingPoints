@@ -260,12 +260,6 @@ struct FriendRequestsView: View {
                 .foregroundStyle(palette.textPrimary)
                 .padding(.top, 16)
 
-            Text("新收到的球友申请会第一时间显示在这里")
-                .font(.system(size: 12))
-                .foregroundStyle(palette.textMuted)
-                .multilineTextAlignment(.center)
-                .padding(.top, 6)
-
             Button {
                 navigator.open(.addFriend)
             } label: {

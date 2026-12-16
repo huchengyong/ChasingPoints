@@ -88,7 +88,7 @@ struct SettingsView: View {
                 SettingsDivider()
                 privacyToggleRow(
                     title: "隐藏战绩",
-                    subtitle: "控制是否在公开场景展示你的战绩",
+                    subtitle: "开启后，他人在公开场景看不到你的战绩",
                     symbol: "lock",
                     isOn: privacy.hideMatchRecord,
                     action: { await privacy.toggleHideMatch() }
@@ -96,7 +96,6 @@ struct SettingsView: View {
                 SettingsDivider()
                 navigationRow(
                     "黑名单",
-                    subtitle: "查看并移出已拉黑的用户",
                     symbol: "person.crop.circle.badge.xmark",
                     route: .blacklist
                 )
@@ -125,7 +124,6 @@ struct SettingsView: View {
             SettingsDivider()
             navigationRow(
                 "帮助、投诉与举报",
-                subtitle: "提交问题建议、投诉举报或获取帮助",
                 symbol: "bubble.left.and.bubble.right",
                 route: .feedback(prefill: nil)
             )

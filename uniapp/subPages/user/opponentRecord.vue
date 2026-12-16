@@ -22,11 +22,6 @@
       </view>
 
       <view class="stats-card">
-        <view class="stats-copy">
-          <text class="stats-title">{{ statsSummary.title }}</text>
-          <text class="stats-subtitle">{{ statsSummary.subtitle }}</text>
-        </view>
-
         <view class="stats-content">
           <view class="stat-item">
             <text class="stat-label">总对手数</text>
@@ -100,7 +95,6 @@
                     <text>{{ opponent.relationshipBadge }}</text>
                   </view>
                 </view>
-                <text class="opponent-summary">{{ opponent.relationshipText }}</text>
                 <view class="meta-row">
                   <text class="meta-chip">{{ opponent.recordText }}</text>
                   <text class="meta-chip">{{ opponent.lastMatchText }}</text>
@@ -110,8 +104,7 @@
 
             <view class="opponent-right">
               <text class="win-rate" :class="opponent.toneClass">{{ opponent.winRateText }}</text>
-              <text class="win-loss">{{ opponent.sampleText }}</text>
-              <text class="detail-link">查看交锋</text>
+              <uni-icons type="right" size="20" :color="isDarkMode ? '#9F926E' : '#9A8C67'"></uni-icons>
             </view>
           </view>
         </view>
@@ -137,7 +130,6 @@ import {
   buildOpponentH2HUrl,
   buildOpponentRecordRequestParams,
   buildOpponentRecordViewModel,
-  buildOpponentStatsSummary,
   formatOpponentStatValue,
   normalizeOpponentRecordOptions
 } from '@/utils/opponent-record.js'
@@ -214,13 +206,6 @@ const totalWinsText = computed(() => formatOpponentStatValue(statsData.totalWins
 }))
 
 const viewModel = computed(() => buildOpponentRecordViewModel({
-  targetName: targetName.value,
-  targetUserId: targetUserId.value
-}))
-
-const statsSummary = computed(() => buildOpponentStatsSummary({
-  totalOpponents: statsData.totalOpponents || 0,
-  totalWins: statsData.totalWins || 0,
   targetName: targetName.value,
   targetUserId: targetUserId.value
 }))

@@ -81,7 +81,6 @@
 		<!-- 初始引导 -->
 		<view v-else class="guide-state">
 			<text class="guide-icon">🔍</text>
-			<text class="guide-text">输入昵称或手机号搜索用户</text>
 		</view>
 	</view>
 </template>
@@ -356,10 +355,6 @@ const handleAdd = async (item) => {
 		font-size: 80rpx;
 		margin-bottom: 24rpx;
 	}
-	.guide-text {
-		font-size: 28rpx;
-		color: #9A8C67;
-	}
 }
 
 .error-state {
@@ -435,7 +430,6 @@ const handleAdd = async (item) => {
 	.loading-text,
 	.empty-text,
 	.user-id,
-	.guide-text,
 	.error-text {
 		color: #9f926e;
 	}

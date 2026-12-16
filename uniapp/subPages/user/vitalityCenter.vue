@@ -47,7 +47,7 @@
 				<view class="section-card">
 					<view class="section-head">
 						<text class="section-title">恢复活力途径</text>
-						<text class="section-sub">{{ cardSummarySub }}</text>
+						<text v-if="cardSummarySub" class="section-sub">{{ cardSummarySub }}</text>
 					</view>
 
 					<view class="benefit-row">
@@ -63,7 +63,7 @@
 							:class="{ 'is-disabled': !status.member_daily_card_enabled || status.member_daily_card_claimed || acting }"
 							@tap="handleClaimMemberCard"
 						>
-							{{ status.member_daily_card_claimed ? '今日已领' : (status.member_daily_card_enabled ? '立即领取' : '暂未开启') }}
+							{{ status.member_daily_card_claimed ? '今日已领' : (status.member_daily_card_enabled ? '立即领取' : '未开启') }}
 						</button>
 						<button v-else class="action-btn is-outline" @tap="openMemberCenter">去开通</button>
 					</view>
@@ -95,7 +95,7 @@
 					</view>
 
 					<view v-if="availableCards.length === 0" class="empty-box">
-						<text class="empty-text">暂无可用复活卡，可通过上方会员领取或连续签到获取</text>
+						<text class="empty-text">暂无可用复活卡</text>
 					</view>
 
 					<view v-for="card in availableCards" :key="card.id" class="card-row">
@@ -213,11 +213,10 @@ const availableCards = computed(() => (
 
 const cardSummarySub = computed(() => {
 	if (!status.value) return ''
-	const bagCount = availableCards.value.length
 	if (status.value.is_member && status.value.member_daily_card_enabled && !status.value.member_daily_card_claimed) {
-		return `包内 ${bagCount} 张 · 今日可领 1 张`
+		return '今日可领 1 张'
 	}
-	return `包内 ${bagCount} 张`
+	return ''
 })
 
 const formatShortTime = (value) => {

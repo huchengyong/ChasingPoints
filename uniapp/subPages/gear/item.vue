@@ -95,7 +95,6 @@
 			<view class="action-card">
 				<button class="ghost-btn action-btn" :disabled="busy" @tap="toggleRetire">{{ retired ? '恢复使用' : '退役' }}</button>
 				<button class="danger-btn" :disabled="busy" @tap="confirmDelete">删除装备</button>
-				<text class="action-hint">退役后装备会收进「已退役」，历史对局的记录不受影响；删除后不再出现在装备列表里。</text>
 			</view>
 		</template>
 	</view>

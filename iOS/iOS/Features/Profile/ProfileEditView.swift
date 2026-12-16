@@ -48,9 +48,11 @@ struct ProfileEditView: View {
                     .disabled(avatarModel.isUploading)
                     .accessibilityLabel("更换头像")
 
-                    Text(avatarModel.isUploading ? "上传中..." : "点击更换头像")
-                        .font(.system(size: 12))
-                        .foregroundStyle(palette.textSecondary)
+                    if avatarModel.isUploading {
+                        Text("上传中...")
+                            .font(.system(size: 12))
+                            .foregroundStyle(palette.textSecondary)
+                    }
                 }
                 .padding(.top, 8)
 

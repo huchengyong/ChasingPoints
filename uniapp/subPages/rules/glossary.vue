@@ -175,7 +175,7 @@ onLoad(() => {
 			background: rgba(224, 174, 18, 0.12);
 			color: #C69200;
 			padding: 4rpx 16rpx;
-			border-radius: 12rpx;
+			border-radius: 999rpx;
 		}
 	}
 }

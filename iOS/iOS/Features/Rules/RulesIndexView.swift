@@ -61,22 +61,14 @@ struct RulesIndexView: View {
                     categoryCard(RuleCategory.ordered[index])
                 }
 
-                SectionHeader(title: "更多")
-                    .padding(.top, 8)
-
                 NavigationLink(value: AppRoute.glossary) {
                     HStack(spacing: 10) {
                         Text("📚")
                             .font(.system(size: 24))
                             .accessibilityHidden(true)
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text("术语词典")
-                                .font(.system(size: 15, weight: .semibold))
-                                .foregroundStyle(palette.textPrimary)
-                            Text("台球专业术语大全")
-                                .font(.system(size: 12))
-                                .foregroundStyle(palette.textMuted)
-                        }
+                        Text("术语词典")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(palette.textPrimary)
                         Spacer(minLength: 8)
                         Image(systemName: "chevron.right")
                             .font(.system(size: 14, weight: .semibold))
@@ -85,6 +77,7 @@ struct RulesIndexView: View {
                     .appCard()
                 }
                 .buttonStyle(.plain)
+                .padding(.top, 8)
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 20)

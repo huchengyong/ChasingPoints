@@ -1,7 +1,7 @@
 import Combine
 import Foundation
 
-/// 附近 / 全部球馆列表状态。定位失败时降级到全部球馆并给出提示。
+/// 附近 / 全部球馆列表状态。定位失败时降级到全部球馆。
 @MainActor
 final class VenueListModel: ObservableObject {
     enum Mode: CaseIterable, Equatable {
@@ -40,8 +40,6 @@ final class VenueListModel: ObservableObject {
     @Published private(set) var refreshError: String?
     @Published private(set) var loadMoreError: String?
     @Published private(set) var hasMore = false
-    /// 需要以轻提示告知用户的定位结果。
-    @Published private(set) var notice: String?
 
     private enum FetchKind {
         case first
@@ -84,7 +82,7 @@ final class VenueListModel: ObservableObject {
         case .idle:
             return "正在获取位置"
         case .denied, .unavailable:
-            return "已展示全部球馆"
+            return "全部球馆"
         case .located:
             switch mode {
             case .nearby:
@@ -116,7 +114,7 @@ final class VenueListModel: ObservableObject {
 
     var emptyDetail: String {
         mode == .nearby
-            ? "看看全部球馆，或把你常去的球馆加进来"
+            ? ""
             : "你可以提交常去球馆，审核通过后会展示给附近球友。"
     }
 
@@ -189,14 +187,10 @@ final class VenueListModel: ObservableObject {
     /// 从系统设置返回前台后静默复查定位权限，恢复后自动切回附近球馆。
     func handleForegroundReturn() async {
         guard locationStatus == .denied else { return }
-        await resolveLocation(notify: false)
+        await resolveLocation()
         if locationStatus == .located, mode == .list {
             await switchMode(.nearby)
         }
-    }
-
-    func clearNotice() {
-        notice = nil
     }
 
     private var isBusy: Bool {
@@ -270,8 +264,8 @@ final class VenueListModel: ObservableObject {
         }
     }
 
-    /// 取当前位置；失败时切换为全部球馆并提示，与小程序 getLocation 一致。
-    private func resolveLocation(notify: Bool = true) async {
+    /// 取当前位置；失败时切换为全部球馆。
+    private func resolveLocation() async {
         guard !isLocating else { return }
         isLocating = true
         defer { isLocating = false }
@@ -282,9 +276,6 @@ final class VenueListModel: ObservableObject {
         } catch {
             let denied = (error as? LocationError) == .denied
             locationStatus = denied ? .denied : .unavailable
-            if notify {
-                notice = denied ? "定位权限未开启，将仅展示全部球馆" : "定位失败，将仅展示全部球馆"
-            }
             if mode == .nearby {
                 mode = .list
             }

@@ -28,10 +28,7 @@
 
 			<view class="section-block">
 				<view class="section-header">
-					<view>
-						<text class="section-title">信誉记录</text>
-						<text class="section-subtitle">只展示你自己的信誉变更流水</text>
-					</view>
+					<text class="section-title">信誉记录</text>
 					<text class="section-total" v-if="total > 0">共 {{ total }} 条</text>
 				</view>
 
@@ -76,9 +73,9 @@
 								</text>
 							</view>
 							<view class="log-meta">
-								<text class="log-meta-text">变更前 {{ item.before_score }}</text>
+								<text class="log-meta-text">{{ item.before_score }}</text>
 								<text class="log-meta-divider">→</text>
-								<text class="log-meta-text">变更后 {{ item.after_score }}</text>
+								<text class="log-meta-text">{{ item.after_score }}</text>
 							</view>
 							<view class="log-footer">
 								<text class="log-time">{{ formatLogTime(item.created_at) }}</text>

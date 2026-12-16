@@ -37,7 +37,7 @@ final class H2HRulesTests: XCTestCase {
         )
     }
 
-    func testSubtitleIncludesTotalRecordAndRecentForm() {
+    func testSubtitleShowsRecentFormWithoutRepeatingTotalRecord() {
         let history = [
             matchItem(id: 1, result: 1),
             matchItem(id: 2, result: 1),
@@ -48,7 +48,11 @@ final class H2HRulesTests: XCTestCase {
 
         XCTAssertEqual(
             H2HRules.subtitle(myWins: 5, opponentWins: 3, recentHistory: history),
-            "总交锋 5 胜 3 负，近 5 场 4 胜 1 负"
+            "近 5 场 4 胜 1 负"
+        )
+        XCTAssertEqual(
+            H2HRules.subtitle(myWins: 0, opponentWins: 0, recentHistory: []),
+            ""
         )
     }
 
@@ -82,11 +86,11 @@ final class H2HRulesTests: XCTestCase {
         )
 
         XCTAssertEqual(hero.title, "你对阿杰略占上风")
-        XCTAssertEqual(hero.subtitle, "总交锋 5 胜 3 负，近 5 场 4 胜 1 负")
+        XCTAssertEqual(hero.subtitle, "近 5 场 4 胜 1 负")
         XCTAssertEqual(hero.scoreText, "5 : 3")
         XCTAssertEqual(hero.leftName, "你")
         XCTAssertEqual(hero.rightName, "阿杰")
-        XCTAssertEqual(hero.badges, ["近期强势", "平均分差 +1.8"])
+        XCTAssertEqual(hero.badges, ["近期强势"])
 
         let zeroStreakHero = H2HRules.hero(
             stats: H2HStats(
@@ -102,7 +106,7 @@ final class H2HRulesTests: XCTestCase {
             subjectName: "你",
             subjectAvatar: ""
         )
-        XCTAssertEqual(zeroStreakHero.badges, ["等待首场交锋", "平均分差 0.0"])
+        XCTAssertEqual(zeroStreakHero.badges, ["等待首场交锋"])
     }
 
     func testCalendarAggregatesSameDayWinsAndLosses() throws {
@@ -152,10 +156,10 @@ final class H2HRulesTests: XCTestCase {
 
         XCTAssertEqual(cards[0].scoreText, "7 : 5")
         XCTAssertEqual(cards[0].diffText, "+2")
-        XCTAssertEqual(cards[0].tags, ["险胜"])
+        XCTAssertEqual(cards[0].tags, [])
         XCTAssertEqual(cards[1].tags, ["大胜"])
         XCTAssertEqual(cards[2].tags, ["被压制"])
-        XCTAssertEqual(cards[3].tags, ["平局"])
+        XCTAssertEqual(cards[3].tags, [])
         XCTAssertEqual(cards[3].resultText, "平")
     }
 

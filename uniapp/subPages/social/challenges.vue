@@ -18,10 +18,6 @@
 			</view>
 		</view>
 
-		<view v-if="tab === 'history' && activeFailureBanner" class="history-refresh-error" @tap="refresh">
-			<text>{{ activeFailureBanner.title }}，点击重试</text>
-		</view>
-
 		<view v-if="loading" class="loading-state">
 			<uni-icons type="spinner-cycle" size="36" color="#E0AE12"></uni-icons>
 			<text class="loading-text">加载中...</text>
@@ -93,7 +89,6 @@
 				<view class="vs-slot is-pending"><text>?</text></view>
 			</view>
 			<text class="empty-text">{{ emptyText }}</text>
-			<text class="empty-hint">{{ emptyHint }}</text>
 			<button v-if="tab !== 'history'" class="empty-cta-btn" @tap="openCompose">发起约球</button>
 		</view>
 	</view>
@@ -186,11 +181,6 @@ const historyRefreshError = computed(() => (
 const pageError = computed(() => (
 	tab.value === 'history' ? historyPageError.value : challengePageError.value
 ))
-const activeFailureBanner = computed(() => (
-	challengeState.value.status === ASYNC_PAGE_STATUS.ERROR
-		? resolveAsyncPageErrorFeedback(challengeState.value.error, { resource: '约球状态' })
-		: null
-))
 
 const receivedCount = computed(() => activeItems.value.filter((item) => isMineReceivedPending(item)).length)
 const list = computed(() => {
@@ -204,11 +194,6 @@ const emptyText = computed(() => {
 	if (tab.value === 'received') return '还没有人约你'
 	if (tab.value === 'sent') return '暂无进行中的约球'
 	return '暂无约球记录'
-})
-const emptyHint = computed(() => {
-	if (tab.value === 'received') return '球友向你发起约球后，会出现在这里等你回应'
-	if (tab.value === 'sent') return '你发出且还没结束的约球会显示在这里'
-	return '完成、取消或过期的约球都会归档在这里'
 })
 
 const myUserId = computed(() => Number(userStore.userId) || 0)
@@ -892,14 +877,6 @@ const openCompose = () => {
 		color: #231C0B;
 	}
 
-	.empty-hint {
-		margin-top: 12rpx;
-		max-width: 480rpx;
-		font-size: 24rpx;
-		line-height: 1.6;
-		color: #9A8C67;
-	}
-
 	.empty-cta-btn {
 		height: 72rpx;
 		line-height: 72rpx;
@@ -1034,10 +1011,6 @@ const openCompose = () => {
 
 		.empty-text {
 			color: #FFF7E1;
-		}
-
-		.empty-hint {
-			color: #9F926E;
 		}
 	}
 	.loading-text,

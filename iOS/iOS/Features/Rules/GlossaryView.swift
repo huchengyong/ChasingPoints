@@ -89,7 +89,7 @@ struct GlossaryView: View {
                     .foregroundStyle(palette.brandStrong)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 2)
-                    .background(palette.brandTint, in: RoundedRectangle(cornerRadius: 6))
+                    .background(palette.brandTint, in: Capsule())
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

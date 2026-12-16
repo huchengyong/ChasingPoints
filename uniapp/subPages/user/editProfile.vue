@@ -25,7 +25,7 @@
 			</view>
 			<!-- #endif -->
 
-			<text class="avatar-hint">{{ isUploadingAvatar ? '上传中...' : '点击更换头像' }}</text>
+			<text v-if="isUploadingAvatar" class="avatar-hint">上传中...</text>
 		</view>
 
 		<view class="profile-card">

@@ -157,14 +157,6 @@
 	color: #231C0B;
 }
 
-.section-tip {
-	display: block;
-	margin-top: 10rpx;
-	font-size: 22rpx;
-	line-height: 1.5;
-	color: #6E6242;
-}
-
 .form-group {
 	padding: 24rpx 0 28rpx;
 	border-bottom: 1rpx solid #E9E2CF;
@@ -282,6 +274,7 @@
 
 .field-count {
 	flex-shrink: 0;
+	margin-left: auto;
 	font-size: 22rpx;
 	color: #9A8C67;
 }
@@ -450,7 +443,6 @@
 		color: #fff7e1;
 	}
 
-	.section-tip,
 	.field-hint,
 	.field-count,
 	.location-subtitle,

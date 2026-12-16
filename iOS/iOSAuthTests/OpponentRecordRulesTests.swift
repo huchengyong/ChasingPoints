@@ -80,21 +80,6 @@ final class OpponentRecordRulesTests: XCTestCase {
         )
     }
 
-    func testStatsSummaryExplainsHowToUseTheList() {
-        XCTAssertEqual(
-            OpponentRecordRules.statsSummary(
-                totalOpponents: 6,
-                totalWins: 14,
-                targetName: "",
-                targetUserId: 0
-            ),
-            OpponentStatsSummary(
-                title: "你的对手档案",
-                subtitle: "已经形成 6 个对手样本，累计拿下 14 场胜利"
-            )
-        )
-    }
-
     func testStatDisplayTextShowsEmDashWhenNilOrFailed() {
         XCTAssertEqual(OpponentRecordRules.statDisplayText(nil), "—")
         XCTAssertEqual(OpponentRecordRules.statDisplayText(4, isFailed: true), "—")

@@ -40,7 +40,7 @@
 						</view>
 						<view class="menu-copy">
 							<text class="menu-text">隐藏战绩</text>
-							<text class="menu-description">控制是否在公开场景展示你的战绩</text>
+							<text class="menu-description">开启后，他人在公开场景看不到你的战绩</text>
 						</view>
 					</view>
 					<view v-if="privacyReady" class="privacy-switch" :class="{ active: isHideMatch }">
@@ -53,10 +53,7 @@
 						<view class="icon-wrapper rose">
 							<uni-icons type="clear" size="24" color="#c69200"></uni-icons>
 						</view>
-						<view class="menu-copy">
-							<text class="menu-text">黑名单</text>
-							<text class="menu-description">查看并移出已拉黑的用户</text>
-						</view>
+						<text class="menu-text">黑名单</text>
 					</view>
 					<view class="menu-right">
 						<uni-icons type="right" size="20" :color="isDarkMode ? '#c6b78c' : '#9A8C67'"></uni-icons>
@@ -104,10 +101,7 @@
 					<view class="icon-wrapper blue">
 						<uni-icons type="chat" size="24" color="#E0AE12"></uni-icons>
 					</view>
-					<view class="menu-copy">
-						<text class="menu-text">帮助、投诉与举报</text>
-						<text class="menu-description">提交问题建议、投诉举报或获取帮助</text>
-					</view>
+					<text class="menu-text">帮助、投诉与举报</text>
 				</view>
 				<view class="menu-right">
 					<uni-icons type="right" size="20" :color="isDarkMode ? '#c6b78c' : '#9A8C67'"></uni-icons>
@@ -485,8 +479,8 @@ const submitDeleteAccount = async () => {
 
 const handleLogout = () => {
 	uni.showModal({
-		title: '提示',
-		content: '确定要退出登录吗？',
+		title: '确认退出登录？',
+		content: '退出后需重新登录，主题偏好会保留',
 		success: ({ confirm }) => {
 			if (!confirm) return
 			userStore.logout()

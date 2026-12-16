@@ -316,8 +316,7 @@
 
 .recent-type,
 .unlocked-tag,
-.history-type,
-.season-status {
+.history-type {
 	padding: 5rpx 10rpx;
 	border-radius: 999rpx;
 	font-size: 19rpx;
@@ -590,11 +589,6 @@
 	margin-top: 8rpx;
 	font-size: 22rpx;
 	color: #d7c997;
-}
-
-.season-status {
-	color: #fff4c7;
-	background: rgba(255, 255, 255, 0.1);
 }
 
 .challenge-card,

@@ -34,9 +34,9 @@ test('buildH2HHeroViewModel exposes title, subtitle and badges from stats/histor
   })
 
   assert.equal(viewModel.title, '你对阿杰略占上风')
-  assert.equal(viewModel.subtitle, '总交锋 5 胜 3 负，近 5 场 4 胜 1 负')
+  assert.equal(viewModel.subtitle, '近 5 场 4 胜 1 负')
   assert.equal(viewModel.scoreText, '5 : 3')
-  assert.deepEqual(viewModel.badges, ['近期强势', '平均分差 +1.8'])
+  assert.deepEqual(viewModel.badges, ['近期强势'])
   assert.equal(viewModel.badges.some((badge) => badge.includes('连胜')), false)
 })
 
@@ -53,7 +53,7 @@ test('buildH2HHeroViewModel omits streak badge even when max_win_streak is zero'
     history: []
   })
 
-  assert.deepEqual(viewModel.badges, ['等待首场交锋', '平均分差 0.0'])
+  assert.deepEqual(viewModel.badges, ['等待首场交锋'])
 })
 
 import { toLocalRFC3339 } from '../utils/format.js'
@@ -84,7 +84,7 @@ test('buildH2HCalendarViewModel aggregates same-day wins and losses', () => {
   assert.equal(leadingCell.isCurrentMonth, false)
 })
 
-test('buildH2HMatchCards produces cards with diff and default tags', () => {
+test('buildH2HMatchCards only tags dominant wins and heavy losses', () => {
   const cards = buildH2HMatchCards([
     {
       id: 10,
@@ -93,12 +93,39 @@ test('buildH2HMatchCards produces cards with diff and default tags', () => {
       opponent_score: 5,
       result: 1,
       match_time: '2026-03-28T10:00:00Z'
+    },
+    {
+      id: 11,
+      game_type_name: '中八',
+      my_score: 7,
+      opponent_score: 1,
+      result: 1,
+      match_time: '2026-03-28T11:00:00Z'
+    },
+    {
+      id: 12,
+      game_type_name: '中八',
+      my_score: 1,
+      opponent_score: 7,
+      result: 2,
+      match_time: '2026-03-28T12:00:00Z'
+    },
+    {
+      id: 13,
+      game_type_name: '中八',
+      my_score: 4,
+      opponent_score: 4,
+      result: 3,
+      match_time: '2026-03-28T13:00:00Z'
     }
   ])
 
   assert.equal(cards[0].scoreText, '7 : 5')
   assert.equal(cards[0].diffText, '+2')
-  assert.deepEqual(cards[0].tags, ['险胜'])
+  assert.deepEqual(cards[0].tags, [])
+  assert.deepEqual(cards[1].tags, ['大胜'])
+  assert.deepEqual(cards[2].tags, ['被压制'])
+  assert.deepEqual(cards[3].tags, [])
 })
 
 test('resolveH2HPageStatus returns partial when only stats are available', () => {

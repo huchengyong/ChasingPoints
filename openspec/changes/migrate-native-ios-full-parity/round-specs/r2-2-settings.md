@@ -55,11 +55,11 @@ func deleteAccount(smsCode: String) async throws
 
 1. 主题模式（三段：跟随系统 / 浅色 / 深色，沿用 `@AppStorage("theme_mode")`）
 2. 通知管理 → `.notificationSettings`
-3. 隐藏战绩（副标题「控制是否在公开场景展示你的战绩」，右侧开关）
-4. 黑名单（副标题「查看并移出已拉黑的用户」）→ `.blacklist`
+3. 隐藏战绩（副标题「开启后，他人在公开场景看不到你的战绩」，右侧开关）
+4. 黑名单 → `.blacklist`
 5. 仅允许好友约球（副标题「开启后，非好友无法向你发送约球邀请」，右侧开关）
 6. 隐私政策、7. 用户协议：沿用现有的两个外链（`https://www.zhuifen.cn/privacy`、`/agreement`）
-8. 帮助、投诉与举报（副标题「提交问题建议、投诉举报或获取帮助」）→ `.feedback`
+8. 帮助、投诉与举报 → `.feedback`
 9. 常用球种（副标题「「我的」段位卡优先展示，发起 PK 时自动预选」）：五个选项「每次询问」+ 四个球种，用 `GameTypePreference` 读写；切换后 Toast「常用球种已更新」/「已改为每次询问」
 10. 注销账号（危险色，副标题「删除个人资料与关系，此操作不可恢复」）
 11. 底部按钮「退出登录」：沿用现有确认弹窗与文案，确认后另加 Toast「已退出登录」
@@ -86,7 +86,7 @@ func deleteAccount(smsCode: String) async throws
 
 对应 `editProfile.vue`。新增路由 `case editProfile`（标题「编辑资料」）→ `ProfileEditView`；`.editNickname` 的标题改为「编辑昵称」。「我的」页资料头的点击目标从 `.editNickname` 改为 `.editProfile`（只改这一处）。
 
-- 顶部：头像（96pt，`AvatarView`）+ 右下角相机角标；提示文字「点击更换头像」，上传中显示「上传中...」。点击头像用系统 `PhotosPicker`（只选 1 张图片）。**平台差异**：不提供「拍照」（需要相机权限，后续统一处理）。
+- 顶部：头像（96pt，`AvatarView`）+ 右下角相机角标；上传中显示「上传中...」，平时不显示提示文字。点击头像用系统 `PhotosPicker`（只选 1 张图片）。**平台差异**：不提供「拍照」（需要相机权限，后续统一处理）。
 - 资料卡两行：「昵称」→ 右侧当前昵称 + 箭头 → `.editNickname`；「手机号」→ 右侧 `formatSettingsPhone` 的结果，没有手机号显示「未绑定」，不可点击（原生端账号必有手机号，不做绑定流程）。
 - 头像上传流程（对应 `uploadAvatar`），放进 `@MainActor final class AvatarUploadModel: ObservableObject` + 一个可注入网络的 `AvatarUploader`：
   1. 图片处理：最长边缩到不超过 512px（不放大），编码为 JPEG，质量 0.8（对应 `AVATAR_IMAGE_MAX_EDGE` / `AVATAR_IMAGE_QUALITY`）。缩放尺寸的计算照搬 `getAvatarCompressionDimensions`。

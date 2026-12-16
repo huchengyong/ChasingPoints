@@ -61,7 +61,7 @@ struct ChasePointsView: View {
                                 .padding(.top, 80)
                         }
 
-                        Text("说明：追分值仅来自真实排位新高与赛季奖励核验发放，仅限兑换本平台会员天数，不可购买、提现、转赠或用于对局押注。")
+                        Text("追分值仅来自真实排位新高与赛季奖励核验发放，仅限兑换本平台会员天数，不可购买、提现、转赠或用于对局押注。")
                             .font(.system(size: 11))
                             .foregroundStyle(palette.textMuted)
                             .multilineTextAlignment(.center)
@@ -218,15 +218,9 @@ struct ChasePointsView: View {
 
     private var tiersCard: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text("追分值兑换会员")
-                    .font(.system(size: 16, weight: .bold))
-                    .foregroundStyle(palette.textPrimary)
-                Spacer()
-                Text("不可充值/提现/转让")
-                    .font(.system(size: 11))
-                    .foregroundStyle(palette.textMuted)
-            }
+            Text("追分值兑换会员")
+                .font(.system(size: 16, weight: .bold))
+                .foregroundStyle(palette.textPrimary)
 
             if model.tiers.isEmpty {
                 Text("暂无开放兑换档位")

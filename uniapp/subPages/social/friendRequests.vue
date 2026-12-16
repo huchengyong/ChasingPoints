@@ -74,7 +74,6 @@
 				</view>
 			</view>
 			<text class="empty-text">暂无好友申请</text>
-			<text class="empty-hint">新收到的球友申请会第一时间显示在这里</text>
 			<button class="empty-cta" @tap="goToAddFriend">去添加球友</button>
 		</view>
 	</view>

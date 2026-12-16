@@ -174,8 +174,9 @@ final class VenueSubmitModelTests: XCTestCase {
         await model.loadIfNeeded()
 
         XCTAssertEqual(model.intro.title, "免费领取 1 个月VIP")
+        XCTAssertTrue(model.intro.desc.contains("VIP"))
         fill(model)
-        XCTAssertEqual(model.barCopy.tip, "首次有效补充并审核通过，送 1 个月VIP。")
+        XCTAssertEqual(model.barCopy.tip, "")
     }
 
     func testAccountChangeClearsDraft() async {

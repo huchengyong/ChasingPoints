@@ -104,20 +104,20 @@ test('stripRegionPrefix prefers longer region names for municipalities', () => {
   assert.equal(stripRegionPrefix('上海市浦东新区世纪大道100号', []), '上海市浦东新区世纪大道100号')
 })
 
-test('resolveVenueSubmitCopy only promises VIP while the venue reward is claimable', () => {
+test('resolveVenueSubmitCopy guides missing fields and omits duplicate reward tip when ready', () => {
   assert.deepEqual(resolveVenueSubmitCopy([], { enabled: true, reward_days: 30, status: 'not_started' }), {
     title: '确认常玩球馆后提交',
-    tip: '首次有效补充并审核通过，送 1 个月VIP。'
+    tip: ''
   })
 
   assert.deepEqual(resolveVenueSubmitCopy([]), {
     title: '确认常玩球馆后提交',
-    tip: '审核通过后会展示给附近球友。'
+    tip: ''
   })
 
   assert.deepEqual(resolveVenueSubmitCopy([], { enabled: true, reward_days: 30, status: 'reward_granted' }), {
     title: '确认常玩球馆后提交',
-    tip: '审核通过后会展示给附近球友。'
+    tip: ''
   })
 
   assert.deepEqual(resolveVenueSubmitCopy(['球馆名称', '详细地址'], { enabled: true, reward_days: 30 }), {
@@ -127,9 +127,13 @@ test('resolveVenueSubmitCopy only promises VIP while the venue reward is claimab
 })
 
 test('resolveVenueSubmitIntro uses the configured reward duration only when claimable', () => {
-  assert.deepEqual(resolveVenueSubmitIntro({ enabled: true, reward_days: 14, status: 'not_started' }).title, '免费领取 14 天VIP')
+  const claimable = resolveVenueSubmitIntro({ enabled: true, reward_days: 14, status: 'not_started' })
+  assert.equal(claimable.title, '免费领取 14 天VIP')
+  assert.match(claimable.desc, /VIP/)
+  assert.equal('sectionTip' in claimable, false)
+
   assert.equal(resolveVenueSubmitIntro({ enabled: false, reward_days: 30, status: 'not_started' }).title, '提交常去球馆')
-  assert.doesNotMatch(resolveVenueSubmitIntro({ enabled: true, reward_days: 30, status: 'reward_granted' }).sectionTip, /VIP/)
+  assert.doesNotMatch(resolveVenueSubmitIntro({ enabled: true, reward_days: 30, status: 'reward_granted' }).desc, /VIP/)
 })
 
 test('buildVenueRegionSelection maps province city district path into display and payload fields', () => {

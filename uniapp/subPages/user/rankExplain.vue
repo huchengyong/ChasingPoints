@@ -60,22 +60,17 @@
 							<view class="progress-fill" :style="{ width: heroModel.progressPercent + '%' }"></view>
 						</view>
 						<view class="progress-footer">
-							<text class="progress-hint">本段位进度 {{ heroModel.progressPercent }}%</text>
 							<text class="next-pill">还差 {{ heroModel.remaining }} 分</text>
 						</view>
 					</view>
 					<!-- 王者满级（等级 6） -->
 					<view class="hero-progress" v-else>
 						<view class="progress-copy">
-							<text class="progress-title">最高段位成就</text>
 							<text class="progress-value">MAX</text>
+							<text class="next-pill">已达最高段位</text>
 						</view>
 						<view class="progress-track">
 							<view class="progress-fill" style="width: 100%"></view>
-						</view>
-						<view class="progress-footer">
-							<text class="progress-hint">已解锁全部段位成长节点</text>
-							<text class="next-pill">已达最高段位</text>
 						</view>
 					</view>
 				</view>
@@ -86,10 +81,6 @@
 						<view class="section-heading-copy">
 							<text class="section-title">段位之路</text>
 							<text class="section-subtitle">达到对应排位分即可晋级</text>
-						</view>
-						<view class="current-legend">
-							<text class="current-legend-dot"></text>
-							<text class="current-legend-text">我的段位</text>
 						</view>
 					</view>
 					<view class="rank-path">
@@ -117,7 +108,6 @@
 					<view class="section-heading">
 						<view class="section-heading-copy">
 							<text class="section-title">段位分怎么算？</text>
-							<text class="section-subtitle">先看关键规则，再按需查看细节</text>
 						</view>
 					</view>
 					<view v-if="rankRules.notice" class="rule-notice">

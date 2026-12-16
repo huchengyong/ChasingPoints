@@ -98,6 +98,8 @@ test('vitalityCenter hides fake defaults during loading and failure, then render
     assert.equal(page.wrapper.find('.hero-card').exists(), true)
     assert.match(page.wrapper.text(), /恢复活力途径/)
     assert.match(page.wrapper.text(), /我的复活卡/)
+    assert.match(page.wrapper.text(), /暂无可用复活卡/)
+    assert.doesNotMatch(page.wrapper.text(), /可通过上方会员领取|今日可领 1 张|包内/)
     assert.match(page.wrapper.text(), /活力明细/)
   } finally {
     await page.cleanup()

@@ -83,13 +83,11 @@
 			</view>
 
 			<!-- 术语词典入口 -->
-			<view class="section-title"><text>更多</text></view>
 			<view class="glossary-entry" @tap="goToGlossary">
 				<view class="glossary-left">
 					<text class="glossary-emoji">📚</text>
 					<view class="glossary-info">
 						<text class="glossary-name">术语词典</text>
-						<text class="glossary-desc">台球专业术语大全</text>
 					</view>
 				</view>
 				<uni-icons type="right" size="18" color="#9A8C67"></uni-icons>
@@ -265,6 +263,7 @@ const goToGlossary = () => {
 	background: #fff;
 	border-radius: 16rpx;
 	padding: 32rpx 28rpx;
+	margin-top: 16rpx;
 
 	.glossary-left {
 		display: flex;
@@ -280,11 +279,6 @@ const goToGlossary = () => {
 				font-weight: 600;
 				color: #231C0B;
 				display: block;
-				margin-bottom: 6rpx;
-			}
-			.glossary-desc {
-				font-size: 24rpx;
-				color: #9A8C67;
 			}
 		}
 	}
@@ -380,7 +374,6 @@ const goToGlossary = () => {
 
 	.section-title,
 	.game-cards .game-card .card-info .card-desc,
-	.glossary-entry .glossary-info .glossary-desc,
 	.search-results .result-category,
 	.empty-hint,
 	.error-text {

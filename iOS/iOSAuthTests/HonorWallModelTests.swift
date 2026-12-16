@@ -211,7 +211,7 @@ final class HonorWallModelTests: XCTestCase {
         XCTAssertFalse(model.isSelf)
         XCTAssertEqual(model.tabs, [.career, .history])
         XCTAssertEqual(model.profileKicker, "好友公开荣誉")
-        XCTAssertEqual(model.equippedTitleSource, "TA 暂未佩戴称号")
+        XCTAssertEqual(model.equippedTitleSource, "")
         XCTAssertTrue(model.upcomingSection.hidden)
         XCTAssertEqual(model.universalGroups.map(\.key), ["match"])
         XCTAssertTrue(model.specialtyAchievements.isEmpty)

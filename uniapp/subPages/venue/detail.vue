@@ -106,7 +106,6 @@
 						<uni-icons type="location-filled" size="16" :color="brandStrongColor"></uni-icons>
 					</view>
 					<view class="contact-copy">
-						<text class="contact-label">详细地址</text>
 						<text class="contact-value">{{ fullAddressText || '暂无详细地址' }}</text>
 					</view>
 					<view v-if="fullAddressText" class="inline-action-pill" @tap="copyAddress">
@@ -127,7 +126,6 @@
 						<uni-icons type="phone-filled" size="15" :color="secondaryTextColor"></uni-icons>
 					</view>
 					<view class="contact-copy">
-						<text class="contact-label">联系电话</text>
 						<text class="contact-value">{{ venue.phone }}</text>
 					</view>
 					<view class="inline-action-pill subtle">
@@ -140,7 +138,7 @@
 			<view class="surface-card">
 				<view class="section-head">
 					<text class="section-title">最近到访</text>
-					<text class="section-tip">{{ checkinSummaryTip }}</text>
+					<text v-if="checkinSummaryTip" class="section-tip">{{ checkinSummaryTip }}</text>
 				</view>
 
 				<view v-if="recentCheckins.length > 0" class="checkin-active-box">
@@ -159,7 +157,7 @@
 					<text v-if="latestCheckinText" class="checkin-latest-text">{{ latestCheckinText }}</text>
 				</view>
 				<text v-else-if="venue.checkin_count > 0" class="checkin-empty-text">
-					已有 {{ venue.checkin_count }} 次打卡记录，欢迎来球房签到留痕。
+					欢迎来球房签到留痕。
 				</text>
 				<text v-else class="checkin-empty-text">
 					还没有球友来过，来成为第一个打卡的人吧。
@@ -290,7 +288,7 @@ const canToggleDesc = computed(() => descriptionText.value.length > 60)
 
 const checkinSummaryTip = computed(() => {
 	const count = Number(venue.value?.checkin_count) || 0
-	return count > 0 ? `${count} 人次到访` : '暂无打卡'
+	return count > 0 ? `${count} 人次签到` : ''
 })
 
 const latestCheckinText = computed(() => {

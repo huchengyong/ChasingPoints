@@ -54,10 +54,10 @@ enum FriendHomepageRules {
         return FriendHomepageSummary(
             hasMatches: hasMatches,
             heroTitle: hasMatches
-                ? "这位球友最近有 \(String(matches)) 场真实对局"
+                ? ""
                 : "这位球友还没有公开的对局样本",
             heroDesc: hasMatches
-                ? "可以直接往下看 TA 的对手战绩列表，PK 报表里再看双方对比。"
+                ? ""
                 : "等 TA 完成更多真实对局后，这里会直接更新最新战绩列表。",
             totalMatchesText: "真实对局 \(String(matches)) 场",
             recordText: "累计胜场 \(String(wins)) 场",

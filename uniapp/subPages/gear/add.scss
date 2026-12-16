@@ -41,14 +41,8 @@
 .pick-banner {
 	display: flex;
 	align-items: center;
-	justify-content: space-between;
+	justify-content: flex-end;
 	margin: 4rpx 4rpx 20rpx;
-
-	.pick-title {
-		font-size: 32rpx;
-		font-weight: 700;
-		color: var(--ui-text-primary);
-	}
 
 	.pick-clear {
 		padding: 8rpx 4rpx;

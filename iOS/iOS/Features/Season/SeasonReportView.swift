@@ -80,8 +80,8 @@ struct SeasonReportView: View {
         ScrollView {
             VStack(spacing: 12) {
                 gameTypeTabs
-                summaryCard
                 if model.report?.record != nil {
+                    summaryCard
                     rankCard
                 }
                 if !model.typeWinRows.isEmpty {
@@ -175,10 +175,12 @@ struct SeasonReportView: View {
                         .foregroundStyle(palette.textSecondary)
                         .frame(maxWidth: .infinity)
                 }
-                Text(model.trendText)
-                    .font(.system(size: 13))
-                    .foregroundStyle(palette.textSecondary)
-                    .frame(maxWidth: .infinity)
+                if let trendText = model.trendText {
+                    Text(trendText)
+                        .font(.system(size: 13))
+                        .foregroundStyle(palette.textSecondary)
+                        .frame(maxWidth: .infinity)
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -232,10 +234,12 @@ struct SeasonReportView: View {
                             .font(.system(size: 13, weight: .semibold))
                             .foregroundStyle(palette.textPrimary)
                             .lineLimit(1)
-                        Text(achievement.description.isEmpty ? "本赛季达成的关键里程碑" : achievement.description)
-                            .font(.system(size: 11))
-                            .foregroundStyle(palette.textSecondary)
-                            .lineLimit(2)
+                        if !achievement.description.isEmpty {
+                            Text(achievement.description)
+                                .font(.system(size: 11))
+                                .foregroundStyle(palette.textSecondary)
+                                .lineLimit(2)
+                        }
                     }
                     Spacer(minLength: 4)
                     Text(unlockTime(achievement.unlockedAt))

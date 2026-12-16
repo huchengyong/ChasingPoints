@@ -108,6 +108,7 @@ test('chasePoints distinguishes account failure, tier failure with retry, and em
     await page.flushPromises()
     assert.doesNotMatch(page.wrapper.text(), /兑换档位读取失败，点击重试/)
     assert.match(page.wrapper.text(), /暂无开放兑换档位/)
+    assert.doesNotMatch(page.wrapper.text(), /不可充值\/提现\/转让|说明：/)
   } finally {
     await page.cleanup()
   }

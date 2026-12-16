@@ -6,7 +6,6 @@ import {
   buildOpponentCardViewModels,
   buildOpponentH2HUrl,
   buildOpponentRecordRequestParams,
-  buildOpponentStatsSummary,
   buildOpponentRecordViewModel,
   formatOpponentStatValue,
   normalizeOpponentRecordOptions
@@ -92,21 +91,6 @@ test('buildOpponentH2HUrl keeps target user context when opening friend battle d
       targetAvatar: 'https://img.example/b.png'
     }),
     '/subPages/user/h2hRecord?target_user_id=52&target_name=%E7%90%83%E5%8F%8B%20B&target_avatar=https%3A%2F%2Fimg.example%2Fb.png&opponent_id=18&opponent_name=%E9%98%BF%E6%9D%B0'
-  )
-})
-
-test('buildOpponentStatsSummary explains how to use the list before drilling down', () => {
-  assert.deepEqual(
-    buildOpponentStatsSummary({
-      totalOpponents: 6,
-      totalWins: 14,
-      targetName: '',
-      targetUserId: 0
-    }),
-    {
-      title: '你的对手档案',
-      subtitle: '已经形成 6 个对手样本，累计拿下 14 场胜利'
-    }
   )
 })
 
@@ -207,11 +191,12 @@ test('opponent record page keeps search state on refresh and uses card view mode
   const source = readFileSync(new URL('../subPages/user/opponentRecord.vue', import.meta.url), 'utf8')
 
   assert.match(source, /buildOpponentCardViewModels/)
-  assert.match(source, /buildOpponentStatsSummary/)
   assert.match(source, /formatOpponentStatValue/)
   assert.match(source, /totalOpponents:\s*null,\s*totalWins:\s*null/)
   assert.match(source, /totalOpponentsText/)
   assert.match(source, /totalWinsText/)
   assert.match(source, /retry-btn/)
+  assert.match(source, /<uni-icons type="right"/)
+  assert.doesNotMatch(source, /stats-title|stats-subtitle|opponent-summary|查看交锋/)
   assert.doesNotMatch(source, /searchKeyword\.value = ''/)
 })

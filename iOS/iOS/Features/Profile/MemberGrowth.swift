@@ -41,7 +41,7 @@ struct MemberGrowthCard: Equatable {
         let hasGrowthProfile = frozen || growthPoints > 0 || todayGrowthCount > 0
 
         var statusText = "待开启"
-        var description = "开通VIP后，完成真实对局可累计成长。"
+        var description = ""
         var nextLevelText = "开通VIP后，完成真实对局可累计成长"
 
         if isActive {

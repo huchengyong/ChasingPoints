@@ -58,6 +58,8 @@ test('reputation page renders match_id only when Number(match_id) > 0', async ()
 
     const matchTags = page.wrapper.findAll('.log-match').map((node) => node.text())
     assert.deepEqual(matchTags, ['对局ID 889'])
+    assert.doesNotMatch(page.wrapper.text(), /只展示你自己的信誉变更流水|变更前|变更后/)
+    assert.match(page.wrapper.find('.log-meta').text(), /99\s*→\s*100/)
   } finally {
     await page.cleanup()
   }

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 规则详情：球种名称 + 规则 / 犯规 / 术语三个 Tab。
+/// 规则详情：规则 / 犯规 / 术语三个 Tab。
 struct RuleDetailView: View {
     @Environment(\.colorScheme) private var colorScheme
     @StateObject private var model: RuleDetailModel
@@ -13,7 +13,6 @@ struct RuleDetailView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            header
             tabs
             LoadableContent(
                 loader: model.loader(for: model.type),
@@ -41,20 +40,7 @@ struct RuleDetailView: View {
     }
 
     private var navigationTitle: String {
-        "\(RuleCategory.label(for: model.category, fallback: "规则")) - 规则"
-    }
-
-    private var header: some View {
-        HStack(spacing: 8) {
-            Text(RuleCategory.emoji(for: model.category))
-                .font(.system(size: 24))
-            Text(RuleCategory.label(for: model.category, fallback: "规则"))
-                .font(.system(size: 18, weight: .bold))
-                .foregroundStyle(palette.textPrimary)
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 16)
-        .padding(.top, 16)
+        RuleCategory.label(for: model.category, fallback: "规则")
     }
 
     private var tabs: some View {

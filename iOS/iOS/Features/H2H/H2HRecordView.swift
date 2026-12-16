@@ -161,10 +161,12 @@ struct H2HRecordView: View {
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(palette.textPrimary)
                     .multilineTextAlignment(.center)
-                Text(hero.subtitle)
-                    .font(.system(size: 13))
-                    .foregroundStyle(palette.textSecondary)
-                    .multilineTextAlignment(.center)
+                if !hero.subtitle.isEmpty {
+                    Text(hero.subtitle)
+                        .font(.system(size: 13))
+                        .foregroundStyle(palette.textSecondary)
+                        .multilineTextAlignment(.center)
+                }
             }
             .frame(maxWidth: .infinity)
 
@@ -496,14 +498,16 @@ private struct H2HMatchCardRow: View {
                 Text(card.gameTypeText)
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(palette.textPrimary)
-                HStack(spacing: 6) {
-                    ForEach(card.tags, id: \.self) { tag in
-                        Text(tag)
-                            .font(.system(size: 11))
-                            .foregroundStyle(palette.textSecondary)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 2)
-                            .background(palette.subtle, in: RoundedRectangle(cornerRadius: 6))
+                if !card.tags.isEmpty {
+                    HStack(spacing: 6) {
+                        ForEach(card.tags, id: \.self) { tag in
+                            Text(tag)
+                                .font(.system(size: 11))
+                                .foregroundStyle(palette.textSecondary)
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 2)
+                                .background(palette.subtle, in: RoundedRectangle(cornerRadius: 6))
+                        }
                     }
                 }
             }

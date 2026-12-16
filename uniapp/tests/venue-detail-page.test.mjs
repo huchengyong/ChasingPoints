@@ -38,6 +38,8 @@ test('venue detail page wires share, memberAvatar, res.message, and DESIGN.md pa
   assert.doesNotMatch(source, /res\.msg/)
   assert.doesNotMatch(scssSource, /\*(?:\s*\{|::before|::after)/)
   assert.doesNotMatch(scssSource, /#F8FAFC|248,\s*250,\s*252|15,\s*23,\s*42|148,\s*163,\s*184/i)
+  assert.match(source, /\$\{count\} 人次签到/)
+  assert.doesNotMatch(source, /人次到访|暂无打卡|次打卡记录|contact-label/)
 })
 
 test('parseVenueDetailOptions and buildVenueDetailUrl handle coordinates safely', () => {

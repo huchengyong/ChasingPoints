@@ -64,7 +64,6 @@
 				<view class="section-card">
 					<view class="section-head">
 						<text class="section-title">追分值兑换会员</text>
-						<text class="section-sub">不可充值/提现/转让</text>
 					</view>
 
 					<view v-if="tiersLoadFailed && tiers.length === 0" class="empty-box retry-box" @tap="loadTiers">
@@ -119,7 +118,7 @@
 							<view class="log-copy">
 								<text class="log-title">{{ getChaseBizTypeLabel(item.biz_type) }}</text>
 								<text v-if="item.remark" class="log-remark">{{ item.remark }}</text>
-								<text class="log-time">{{ formatShortTime(item.created_at) }} · 可用结余 {{ item.available_after }}</text>
+								<text class="log-time">{{ formatShortTime(item.created_at) }} · 可用 {{ item.available_after }}</text>
 							</view>
 							<view class="log-nums">
 								<text v-if="item.available_change !== 0" class="log-delta" :class="item.available_change > 0 ? 'is-pos' : 'is-neg'">
@@ -165,7 +164,7 @@
 			</view>
 
 			<view class="compliance-tip">
-				<text>说明：追分值仅来自真实排位新高与赛季奖励核验发放，仅限兑换本平台会员天数，不可购买、提现、转赠或用于对局押注。</text>
+				<text>追分值仅来自真实排位新高与赛季奖励核验发放，仅限兑换本平台会员天数，不可购买、提现、转赠或用于对局押注。</text>
 			</view>
 		</scroll-view>
 	</view>

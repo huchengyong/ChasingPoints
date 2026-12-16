@@ -182,3 +182,63 @@ test('venue list page keeps fixed 当前位置 title when located and sets refre
     await rm(tempDir, { recursive: true, force: true })
   }
 })
+
+test('venue list page omits toast and simplifies copy on location failure or empty nearby', async () => {
+  const tempDir = await mkdtemp(join(appDir, '.venue-list-empty-'))
+  const toasts = []
+  globalThis.uni = {
+    showToast: (opts) => toasts.push(opts),
+    navigateTo: () => {},
+    navigateBack: () => {}
+  }
+  globalThis.__VENUE_LIST_TEST__ = {
+    getCurrentLocation: async () => ({
+      success: false,
+      permission: { granted: false, reason: 'denied' }
+    }),
+    getNearbyVenues: async () => ({ success: true, list: [] }),
+    getVenueList: async () => ({
+      success: true,
+      list: [{ id: 1, name: '星轨台球', address: '科苑路 8 号', checkin_count: 5 }],
+      total: 1
+    })
+  }
+
+  let wrapper = null
+  try {
+    await vueRuntimePromise
+    const moduleUrl = await compileVenueListPage(tempDir)
+    const [{ mount, flushPromises }, componentModule] = await Promise.all([
+      testUtilsPromise,
+      import(`${moduleUrl}?v=${Date.now()}`)
+    ])
+    wrapper = mount(componentModule.default, {
+      global: {
+        stubs: {
+          'uni-icons': true,
+          'scroll-view': { template: '<div><slot /></div>' }
+        }
+      }
+    })
+    await flushPromises()
+
+    assert.equal(toasts.length, 0)
+    assert.equal(wrapper.find('.location-detail').text(), '全部球馆')
+    assert.equal(wrapper.find('.venue-checkins').text(), '5 人次签到')
+
+    globalThis.__VENUE_LIST_TEST__.getCurrentLocation = async () => ({
+      success: true,
+      location: { latitude: 22.54, longitude: 113.91 }
+    })
+    await wrapper.find('.refresh-hit').trigger('tap')
+    await flushPromises()
+
+    assert.equal(wrapper.find('.empty-title').text(), '10 公里内暂无球馆')
+    assert.equal(wrapper.find('.empty-detail').exists(), false)
+  } finally {
+    wrapper?.unmount()
+    delete globalThis.__VENUE_LIST_TEST__
+    delete globalThis.uni
+    await rm(tempDir, { recursive: true, force: true })
+  }
+})

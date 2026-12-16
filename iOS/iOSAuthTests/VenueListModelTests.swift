@@ -33,7 +33,7 @@ final class VenueListModelTests: XCTestCase {
         XCTAssertEqual(server.requestCount("/api/venue/list"), 0)
     }
 
-    func testDeniedLocationFallsBackToListAndNotifies() async {
+    func testDeniedLocationFallsBackToListWithoutToast() async {
         let server = MockHTTPServer()
         let session = makeGuestVenueSession(server)
         let provider = StubLocationProvider(result: .failure(.denied))
@@ -45,8 +45,8 @@ final class VenueListModelTests: XCTestCase {
         XCTAssertEqual(model.mode, .list)
         XCTAssertEqual(model.locationStatus, .denied)
         XCTAssertEqual(model.locationTitle, "定位未开启")
+        XCTAssertEqual(model.locationDetail, "全部球馆")
         XCTAssertEqual(model.locationBanner?.actionTitle, "去开启")
-        XCTAssertEqual(model.notice, "定位权限未开启，将仅展示全部球馆")
         XCTAssertEqual(model.items.map(\.id), [1])
         XCTAssertEqual(server.requestCount("/api/venue/nearby"), 0)
         XCTAssertEqual(server.requestCount("/api/venue/list"), 1)
@@ -64,8 +64,8 @@ final class VenueListModelTests: XCTestCase {
         XCTAssertEqual(model.mode, .list)
         XCTAssertEqual(model.locationStatus, .unavailable)
         XCTAssertEqual(model.locationTitle, "定位失败")
+        XCTAssertEqual(model.locationDetail, "全部球馆")
         XCTAssertEqual(model.locationBanner?.actionTitle, "重试")
-        XCTAssertEqual(model.notice, "定位失败，将仅展示全部球馆")
         XCTAssertEqual(model.phase, .empty)
     }
 
@@ -105,6 +105,7 @@ final class VenueListModelTests: XCTestCase {
         XCTAssertEqual(model.phase, .empty)
         XCTAssertEqual(model.locationTitle, "当前位置")
         XCTAssertEqual(model.emptyTitle, "10 公里内暂无球馆")
+        XCTAssertEqual(model.emptyDetail, "")
     }
 
     func testEmptyListModeShowsListEmptyCopy() async {
@@ -118,6 +119,7 @@ final class VenueListModelTests: XCTestCase {
 
         XCTAssertEqual(model.phase, .empty)
         XCTAssertEqual(model.emptyTitle, "暂无球馆数据")
+        XCTAssertEqual(model.emptyDetail, "你可以提交常去球馆，审核通过后会展示给附近球友。")
     }
 
     func testFailureCanBeRetried() async {

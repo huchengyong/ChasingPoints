@@ -29,12 +29,9 @@
 			color: #FFF7E1;
 		}
 
-		.status-desc,
 		.section-tip,
 		.loading-text,
 		.error-text,
-		.hero-kicker,
-		.insight-label,
 		.insight-desc {
 			color: #9F926E;
 		}
@@ -43,7 +40,6 @@
 			color: #FFF7E1;
 		}
 
-		.status-chip,
 		.retry-btn,
 		.battle-avatar-placeholder,
 		.battle-badge.waiting,
@@ -167,19 +163,10 @@
 	background: linear-gradient(180deg, rgba(224, 174, 18, 0.18) 0%, #ffffff 44%, #fffaf0 100%);
 }
 
-.hero-kicker {
-	display: block;
-	font-size: 22rpx;
-	font-weight: 600;
-	letter-spacing: 2rpx;
-	color: #C69200;
-}
-
 .identity-row {
 	display: flex;
 	align-items: center;
 	gap: 24rpx;
-	margin-top: 20rpx;
 }
 
 .avatar-member {
@@ -237,39 +224,11 @@
 	color: #3A2E16;
 }
 
-.status-row {
-	margin-top: 24rpx;
-	display: flex;
-	align-items: center;
-	flex-wrap: wrap;
-	gap: 16rpx;
-}
-
-.status-chip {
-	text {
-		font-size: 22rpx;
-		font-weight: 500;
-		color: #C69200;
-	}
-}
-
-.status-desc {
-	font-size: 24rpx;
-	line-height: 1.6;
-	color: #6E6242;
-}
-
 .hero-insight {
 	margin-top: 24rpx;
 	padding: 24rpx;
 	background: rgba(255, 255, 255, 0.72);
 	backdrop-filter: blur(8rpx);
-}
-
-.insight-label {
-	display: block;
-	font-size: 22rpx;
-	color: #6E6242;
 }
 
 .insight-title {

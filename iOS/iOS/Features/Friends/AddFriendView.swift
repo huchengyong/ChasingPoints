@@ -116,9 +116,6 @@ struct AddFriendView: View {
             Text("🔍")
                 .font(.system(size: 40))
                 .accessibilityHidden(true)
-            Text("输入昵称或手机号搜索用户")
-                .font(.system(size: 14))
-                .foregroundStyle(palette.textMuted)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(.top, 120)

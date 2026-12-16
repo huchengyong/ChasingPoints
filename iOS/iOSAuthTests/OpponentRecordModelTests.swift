@@ -91,7 +91,6 @@ final class OpponentRecordModelTests: XCTestCase {
         await model.onAppear()
 
         XCTAssertEqual(model.list.phase, .empty)
-        XCTAssertEqual(model.statsSummary.subtitle, "先找到最值得点进复盘的那个对手")
     }
 
     func testFailureCanBeRetried() async {

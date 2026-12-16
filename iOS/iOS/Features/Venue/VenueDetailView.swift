@@ -377,14 +377,9 @@ struct VenueDetailView: View {
                     .frame(width: 28, height: 28)
                     .background(palette.brandTint, in: RoundedRectangle(cornerRadius: 8))
 
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("详细地址")
-                        .font(.system(size: 10.5))
-                        .foregroundStyle(palette.textMuted)
-                    Text(fullAddress.isEmpty ? "暂无详细地址" : fullAddress)
-                        .font(.system(size: 13.5))
-                        .foregroundStyle(palette.textPrimary)
-                }
+                Text(fullAddress.isEmpty ? "暂无详细地址" : fullAddress)
+                    .font(.system(size: 13.5))
+                    .foregroundStyle(palette.textPrimary)
                 Spacer(minLength: 6)
                 if !fullAddress.isEmpty {
                     Button("复制") {
@@ -459,14 +454,9 @@ struct VenueDetailView: View {
                             .overlay {
                                 RoundedRectangle(cornerRadius: 8).stroke(cardBorderColor, lineWidth: 1)
                             }
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("联系电话")
-                                .font(.system(size: 10.5))
-                                .foregroundStyle(palette.textMuted)
-                            Text(venue.phone)
-                                .font(.system(size: 13.5))
-                                .foregroundStyle(palette.textPrimary)
-                        }
+                        Text(venue.phone)
+                            .font(.system(size: 13.5))
+                            .foregroundStyle(palette.textPrimary)
                         Spacer(minLength: 6)
                         Text("拨打")
                             .font(.system(size: 11.5, weight: .semibold))
@@ -497,10 +487,12 @@ struct VenueDetailView: View {
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(palette.textPrimary)
                 Spacer(minLength: 8)
-                Text(venue.checkinCount > 0 ? "\(String(venue.checkinCount)) 人次到访" : "暂无打卡")
-                    .font(.system(size: 12))
-                    .monospacedDigit()
-                    .foregroundStyle(palette.textMuted)
+                if venue.checkinCount > 0 {
+                    Text("\(String(venue.checkinCount)) 人次签到")
+                        .font(.system(size: 12))
+                        .monospacedDigit()
+                        .foregroundStyle(palette.textMuted)
+                }
             }
 
             if !recentCheckins.isEmpty {
@@ -527,7 +519,7 @@ struct VenueDetailView: View {
                         .foregroundStyle(palette.textSecondary)
                 }
             } else if venue.checkinCount > 0 {
-                Text("已有 \(String(venue.checkinCount)) 次打卡记录，欢迎来球房签到留痕。")
+                Text("欢迎来球房签到留痕。")
                     .font(.system(size: 12.5))
                     .foregroundStyle(palette.textSecondary)
             } else {

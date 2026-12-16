@@ -64,11 +64,6 @@ const getRecentMomentumBadge = (history = []) => {
   return '五五开'
 }
 
-const getDiffBadge = (stats = {}) => {
-  const diff = Number(stats.avg_score_diff || 0)
-  return `平均分差 ${diff > 0 ? '+' : ''}${diff.toFixed(1)}`
-}
-
 export const buildH2HHeroViewModel = ({
   stats = {},
   opponent = {},
@@ -84,8 +79,6 @@ export const buildH2HHeroViewModel = ({
     subjectName
   }),
   subtitle: buildH2HSubtitle({
-    myWins: stats.my_wins || 0,
-    opponentWins: stats.opponent_wins || 0,
     recentHistory: history
   }),
   scoreText: `${stats.my_wins || 0} : ${stats.opponent_wins || 0}`,
@@ -94,8 +87,7 @@ export const buildH2HHeroViewModel = ({
   rightName: opponent.name || '对手',
   rightAvatar: opponent.avatar || '',
   badges: [
-    getRecentMomentumBadge(history),
-    getDiffBadge(stats)
+    getRecentMomentumBadge(history)
   ],
   advantageLevel: resolveAdvantageLevel({
     totalMatches: stats.total_matches || 0,
@@ -175,11 +167,11 @@ export const buildH2HCalendarViewModel = (history = [], { monthKey = '' } = {}) 
 
 export const buildH2HMatchCards = (history = []) => history.map((item = {}) => {
   const diff = Number(item.my_score || 0) - Number(item.opponent_score || 0)
-  let tag = '平局'
-  if (item.result === 1) {
-    tag = diff >= 4 ? '大胜' : '险胜'
-  } else if (item.result === 2) {
-    tag = diff <= -4 ? '被压制' : '惜败'
+  const tags = []
+  if (item.result === 1 && diff >= 4) {
+    tags.push('大胜')
+  } else if (item.result === 2 && diff <= -4) {
+    tags.push('被压制')
   }
 
   return {
@@ -190,7 +182,7 @@ export const buildH2HMatchCards = (history = []) => history.map((item = {}) => {
     scoreText: `${item.my_score || 0} : ${item.opponent_score || 0}`,
     resultText: getResultLabel(item.result || 0),
     diffText: `${diff > 0 ? '+' : ''}${diff}`,
-    tags: [tag]
+    tags
   }
 })
 

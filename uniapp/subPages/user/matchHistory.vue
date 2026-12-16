@@ -152,7 +152,6 @@
 						</view>
 						<view class="referee-vs">
 							<text class="vs-score">{{ item.player1_score }} - {{ item.player2_score }}</text>
-							<text class="vs-label">VS</text>
 						</view>
 						<view class="referee-player">
 							<image class="referee-avatar" :src="resolveAvatarUrl(item.player2_avatar, item.player2_id)" mode="aspectFill"/>
@@ -495,7 +494,7 @@ const getResultText = (result) => {
 		case 1: return '胜利'
 		case 2: return '失败'
 		case 3: return '平局'
-		default: return '未知'
+		default: return '结果未知'
 	}
 }
 

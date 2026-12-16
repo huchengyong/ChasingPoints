@@ -193,6 +193,8 @@ test('stats detail shows em dash for missing stats, hides empty win-rate bar, an
   assert.match(statsDetailSource, /highScore\.month_best !== null && highScore\.month_best !== undefined \? highScore\.month_best : '—'/)
   const prevMatches = statsDetailSource.match(/class="month-btn" aria-label="上个月"/g) || []
   const nextMatches = statsDetailSource.match(/class="month-btn" aria-label="下个月"/g) || []
-  assert.equal(prevMatches.length, 2)
-  assert.equal(nextMatches.length, 2)
+  assert.equal(prevMatches.length, 1)
+  assert.equal(nextMatches.length, 1)
+  assert.match(statsDetailSource, /当月最佳/)
+  assert.doesNotMatch(statsDetailSource, /本月净变|本月最佳：/)
 })

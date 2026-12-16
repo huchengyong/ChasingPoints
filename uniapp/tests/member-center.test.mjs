@@ -296,12 +296,16 @@ test('memberCenter shows error banner with retry and hides fake empty/unopened c
     assert.match(page.wrapper.find('.member-error-banner').text(), /网络异常/)
     assert.doesNotMatch(page.wrapper.text(), /暂无权益|暂未获得VIP权益|待开启/)
 
-    // 恢复成功后显示真实英雄卡与成长卡
+    // 恢复成功后显示真实英雄卡与成长卡，且合规模式下不渲染底栏、眉标与冗余副标题
     mode = 'success'
     await page.wrapper.find('.member-error-retry').trigger('click')
     await page.flushPromises()
     assert.equal(page.wrapper.find('.member-error-banner').exists(), false)
-    assert.match(page.wrapper.find('.member-hero').text(), /VIP权益中/)
+    assert.match(page.wrapper.find('.member-hero').text(), /获赠VIP权益已生效/)
+    assert.equal(page.wrapper.find('.member-hero-eyebrow').exists(), false)
+    assert.equal(page.wrapper.find('.member-hero-status').exists(), false)
+    assert.equal(page.wrapper.find('.member-action-bar').exists(), false)
+    assert.doesNotMatch(page.wrapper.find('.member-analysis-section').text(), /会员权益/)
     assert.match(page.wrapper.find('.member-growth-section').text(), /成长中/)
   } finally {
     await page.cleanup()

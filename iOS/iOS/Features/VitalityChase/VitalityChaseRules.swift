@@ -19,7 +19,6 @@ struct VitalityGatePrompt: Equatable {
 struct VitalityChaseRuleSection: Identifiable, Equatable {
     let key: String
     let title: String
-    let summary: String
     let items: [String]
 
     var id: String { key }
@@ -82,7 +81,6 @@ enum VitalityChaseRules {
         VitalityChaseRuleSection(
             key: "concepts",
             title: "三个核心概念（互不混淆）",
-            summary: "排位分、活力值、追分值各自独立计算与使用",
             items: [
                 "排位分（V2）：只衡量个人实力、段位与榜单名次，赢加输扣，不可消费或兑换。",
                 "活力值：参加排位赛的每日资格，全局各球种共用，输一场有效排位扣 1 点，每业务日自动回满；会员“成长值”仅用于VIP等级展示，与活力值完全独立。",
@@ -92,7 +90,6 @@ enum VitalityChaseRules {
         VitalityChaseRuleSection(
             key: "vitality",
             title: "活力值与复活卡规则",
-            summary: "每日自动恢复，定级期免扣，练习赛不限",
             items: [
                 "定级赛保护：某球种 V2 已计分不足 10 场时，输球不扣活力值，保障新人完成定级。",
                 "开局门槛：仅排位赛要求双方活力值 ≥ 1；练习赛不受活力值限制。",
@@ -102,7 +99,6 @@ enum VitalityChaseRules {
         VitalityChaseRuleSection(
             key: "chase_points",
             title: "追分值核验与隔离底线",
-            summary: "开台订单截图核验发放，杜绝互刷与涉赌风险",
             items: [
                 "追分线按“用户 × 球种 × 赛季”独立记录，只升不降；掉分后再打回未超出部分不重复发放。",
                 "对局产生的追分值先进入“待核验”，需在 48 小时内上传真实球房付费开台订单截图，核验通过后转为可用。",

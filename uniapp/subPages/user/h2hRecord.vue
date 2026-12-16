@@ -36,7 +36,7 @@
 
 			<view class="hero-copy">
 				<text class="hero-title">{{ heroViewModel.title }}</text>
-				<text class="hero-subtitle">{{ heroViewModel.subtitle }}</text>
+				<text v-if="heroViewModel.subtitle" class="hero-subtitle">{{ heroViewModel.subtitle }}</text>
 			</view>
 
 			<view class="total-score">

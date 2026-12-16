@@ -20,7 +20,7 @@ final class SeasonReportModelTests: XCTestCase {
         XCTAssertEqual(model.typeWinRows.map(\.type), [1, 3])
         XCTAssertEqual(model.typeWinRows.map(\.label), ["斯诺克", "中式八球"])
         XCTAssertEqual(model.typeWinRows.map(\.wins), [2, 6])
-        XCTAssertEqual(model.trendText, "趋势记录：1250 / 1280 / 1310")
+        XCTAssertEqual(model.trendText, "段位趋势 1250 → 1280 → 1310")
         XCTAssertEqual(model.report?.topAchievements?.first?.name, "赛季十胜")
 
         let request = server.requests(path).first
@@ -74,6 +74,17 @@ final class SeasonReportModelTests: XCTestCase {
         XCTAssertEqual(model.typeWinRows.map(\.type), [2])
         XCTAssertEqual(model.typeWinRows.map(\.wins), [2])
         XCTAssertEqual(server.requests(path).last?.query["game_type"], "2")
+    }
+
+    func testEmptyRankTrendHidesTrendText() async {
+        let server = MockHTTPServer()
+        let session = await makeRestoredAccountSession(server)
+        server.stub("GET", path, .json(SeasonFixtures.report(rankTrend: [])))
+        let model = SeasonReportModel(session: session, seasonId: 2, gameType: 3)
+
+        await model.loadIfNeeded()
+
+        XCTAssertNil(model.trendText)
     }
 
     func testFailureThenRetry() async {

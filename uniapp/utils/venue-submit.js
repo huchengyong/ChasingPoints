@@ -359,19 +359,17 @@ export const resolveVenueSubmitIntro = (rewardStatus = {}) => {
   if (isFavoriteVenueRewardClaimable(rewardStatus)) {
     return {
       title: `免费领取 ${formatRewardDuration(rewardStatus.reward_days || 30)}`,
-      desc: '填写球馆真实的位置信息，审核通过后会自动发放VIP。虚假信息将不予通过。',
-      sectionTip: '请填写球馆名称、地区和详细地址，审核通过后会自动发放VIP。'
+      desc: '填写球馆真实的位置信息，审核通过后会自动发放VIP。虚假信息将不予通过。'
     }
   }
 
   return {
     title: '提交常去球馆',
-    desc: '填写球馆真实的位置信息，审核通过后会展示给附近球友。虚假信息将不予通过。',
-    sectionTip: '请填写球馆名称、地区和详细地址，审核通过后会展示给附近球友。'
+    desc: '填写球馆真实的位置信息，审核通过后会展示给附近球友。虚假信息将不予通过。'
   }
 }
 
-export const resolveVenueSubmitCopy = (missingRequiredLabels = [], rewardStatus = {}) => {
+export const resolveVenueSubmitCopy = (missingRequiredLabels = []) => {
   if (missingRequiredLabels.length > 0) {
     return {
       title: `还有 ${missingRequiredLabels.length} 项未填写`,
@@ -381,8 +379,6 @@ export const resolveVenueSubmitCopy = (missingRequiredLabels = [], rewardStatus 
 
   return {
     title: '确认常玩球馆后提交',
-    tip: isFavoriteVenueRewardClaimable(rewardStatus)
-      ? `首次有效补充并审核通过，送 ${formatRewardDuration(rewardStatus.reward_days || 30)}。`
-      : '审核通过后会展示给附近球友。'
+    tip: ''
   }
 }

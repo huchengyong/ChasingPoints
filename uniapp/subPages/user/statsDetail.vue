@@ -72,18 +72,20 @@
 				<uni-icons type="right" size="16" :color="isDarkMode ? '#9F926E' : '#9A8C67'"></uni-icons>
 			</view>
 
+			<!-- 月份切换 -->
+			<view class="section month-switch-bar">
+				<view class="month-switch">
+					<view class="month-btn" aria-label="上个月" @tap="handleStatsMonthChange(-1)">‹</view>
+					<text class="month-label">{{ trendCalendar.title }}</text>
+					<view class="month-btn" aria-label="下个月" @tap="handleStatsMonthChange(1)">›</view>
+				</view>
+			</view>
+
 			<!-- 近期趋势 -->
 			<view class="section">
-				<view class="section-header">
-					<text class="section-title">近期趋势</text>
-					<view class="month-switch">
-						<view class="month-btn" aria-label="上个月" @tap="handleStatsMonthChange(-1)">‹</view>
-						<text class="month-label">{{ trendCalendar.title }}</text>
-						<view class="month-btn" aria-label="下个月" @tap="handleStatsMonthChange(1)">›</view>
-					</view>
-				</view>
+				<text class="section-title">近期趋势</text>
 				<view class="trend-summary">
-					<text class="trend-rate">本月{{ trendCalendar.summary.matchCount }}场，胜率{{ trendCalendar.summary.winRate }}%</text>
+					<text class="trend-rate">{{ trendCalendar.summary.matchCount }}场，胜率{{ trendCalendar.summary.winRate }}%</text>
 				</view>
 				<view class="stats-calendar">
 					<view class="calendar-weekdays">
@@ -118,14 +120,7 @@
 
 			<!-- 段位分变化 -->
 			<view class="section">
-				<view class="section-header">
-					<text class="section-title">段位分变化</text>
-					<view class="month-switch">
-						<view class="month-btn" aria-label="上个月" @tap="handleStatsMonthChange(-1)">‹</view>
-						<text class="month-label">{{ rankDeltaChart.title }}</text>
-						<view class="month-btn" aria-label="下个月" @tap="handleStatsMonthChange(1)">›</view>
-					</view>
-				</view>
+				<text class="section-title">段位分变化</text>
 				<view class="rank-summary">
 					<view class="rank-current">
 						<text class="rank-value">{{ currentRankScore }}</text>
@@ -140,7 +135,7 @@
 							<text class="meta-value" :class="{ up: rankDeltaChart.summary.netDelta > 0, down: rankDeltaChart.summary.netDelta < 0 }">
 								{{ rankDeltaChart.summary.netDelta > 0 ? '+' : '' }}{{ rankDeltaChart.summary.netDelta }}
 							</text>
-							<text class="meta-label">本月净变</text>
+							<text class="meta-label">净变</text>
 						</view>
 					</view>
 				</view>
@@ -189,8 +184,9 @@
 						<text class="score-number">{{ highScore.personal_best !== null && highScore.personal_best !== undefined ? highScore.personal_best : '—' }}</text>
 						<text class="score-label">个人最佳</text>
 					</view>
-					<view class="score-sub">
-						<text class="score-month">本月最佳：{{ highScore.month_best !== null && highScore.month_best !== undefined ? highScore.month_best : '—' }}</text>
+					<view class="score-main">
+						<text class="score-number">{{ highScore.month_best !== null && highScore.month_best !== undefined ? highScore.month_best : '—' }}</text>
+						<text class="score-label">当月最佳</text>
 					</view>
 				</view>
 			</view>
@@ -580,7 +576,6 @@ const goLogin = () => {
 		.rank-label,
 		.meta-label,
 		.score-label,
-		.score-month,
 		.duration-label,
 		.tier-name,
 		.empty-hint {
@@ -604,6 +599,11 @@ const goLogin = () => {
 		.stats-calendar .calendar-cell,
 		.opponent-list .opponent-item .tier-bar {
 			background: #3a2e16;
+		}
+
+		.month-btn {
+			background: #241d10;
+			color: #d7c89b;
 		}
 
 		.stats-calendar .calendar-weekdays,
@@ -723,16 +723,11 @@ const goLogin = () => {
 	}
 }
 
-.section-header {
+.month-switch-bar {
 	display: flex;
 	align-items: center;
-	justify-content: space-between;
-	gap: 16rpx;
-	margin-bottom: 20rpx;
-
-	.section-title {
-		margin-bottom: 0;
-	}
+	justify-content: center;
+	padding: 18rpx 28rpx;
 }
 
 .month-switch {
@@ -1068,6 +1063,7 @@ const goLogin = () => {
 	gap: 32rpx;
 
 	.score-main {
+		flex: 1;
 		display: flex;
 		flex-direction: column;
 		align-items: center;
@@ -1080,12 +1076,6 @@ const goLogin = () => {
 		.score-label {
 			font-size: 24rpx;
 			color: #9A8C67;
-		}
-	}
-	.score-sub {
-		.score-month {
-			font-size: 26rpx;
-			color: #6E6242;
 		}
 	}
 }

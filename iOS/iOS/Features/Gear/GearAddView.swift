@@ -121,9 +121,6 @@ struct GearAddView: View {
 
     private var pickBanner: some View {
         HStack {
-            Text("选择\(model.categoryLabel)")
-                .font(.system(size: 16, weight: .bold))
-                .foregroundStyle(palette.textPrimary)
             Spacer(minLength: 8)
             Button("不使用") { finishPick(nil) }
                 .font(.system(size: 13))

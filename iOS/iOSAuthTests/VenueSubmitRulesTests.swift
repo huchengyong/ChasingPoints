@@ -133,18 +133,18 @@ final class VenueSubmitRulesTests: XCTestCase {
         )
     }
 
-    func testResolveBarCopyOnlyPromisesVIPWhileRewardIsClaimable() {
+    func testResolveBarCopyGuidesMissingFieldsAndOmitsDuplicateRewardTip() {
         XCTAssertEqual(
             VenueSubmitRules.resolveBarCopy(
                 missingRequiredLabels: [],
                 rewardStatus: rewardStatus(enabled: true, rewardDays: 30, status: "not_started")
             ),
-            VenueSubmitBarCopy(title: "确认常玩球馆后提交", tip: "首次有效补充并审核通过，送 1 个月VIP。")
+            VenueSubmitBarCopy(title: "确认常玩球馆后提交", tip: "")
         )
 
         XCTAssertEqual(
             VenueSubmitRules.resolveBarCopy(missingRequiredLabels: [], rewardStatus: nil),
-            VenueSubmitBarCopy(title: "确认常玩球馆后提交", tip: "审核通过后会展示给附近球友。")
+            VenueSubmitBarCopy(title: "确认常玩球馆后提交", tip: "")
         )
 
         XCTAssertEqual(
@@ -152,7 +152,7 @@ final class VenueSubmitRulesTests: XCTestCase {
                 missingRequiredLabels: [],
                 rewardStatus: rewardStatus(enabled: true, rewardDays: 30, status: "reward_granted")
             ),
-            VenueSubmitBarCopy(title: "确认常玩球馆后提交", tip: "审核通过后会展示给附近球友。")
+            VenueSubmitBarCopy(title: "确认常玩球馆后提交", tip: "")
         )
 
         XCTAssertEqual(
@@ -165,17 +165,17 @@ final class VenueSubmitRulesTests: XCTestCase {
     }
 
     func testResolveIntroUsesConfiguredRewardDurationOnlyWhenClaimable() {
-        XCTAssertEqual(
-            VenueSubmitRules.resolveIntro(rewardStatus(enabled: true, rewardDays: 14, status: "not_started")).title,
-            "免费领取 14 天VIP"
-        )
+        let claimable = VenueSubmitRules.resolveIntro(rewardStatus(enabled: true, rewardDays: 14, status: "not_started"))
+        XCTAssertEqual(claimable.title, "免费领取 14 天VIP")
+        XCTAssertTrue(claimable.desc.contains("VIP"))
+
         XCTAssertEqual(
             VenueSubmitRules.resolveIntro(rewardStatus(enabled: false, rewardDays: 30, status: "not_started")).title,
             "提交常去球馆"
         )
         XCTAssertFalse(
             VenueSubmitRules.resolveIntro(rewardStatus(enabled: true, rewardDays: 30, status: "reward_granted"))
-                .sectionTip
+                .desc
                 .contains("VIP")
         )
     }

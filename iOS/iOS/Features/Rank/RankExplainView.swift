@@ -228,10 +228,9 @@ struct RankExplainView: View {
 
                 if hero.isMax {
                     progressBlock(
-                        title: "最高段位成就",
+                        title: nil,
                         value: "MAX",
                         percent: 100,
-                        hint: "已解锁全部段位成长节点",
                         pill: "已达最高段位"
                     )
                 } else {
@@ -239,7 +238,6 @@ struct RankExplainView: View {
                         title: "晋级\(hero.nextName ?? "")",
                         value: "\(String(hero.earned ?? 0)) / \(String(hero.span ?? 0))",
                         percent: hero.progressPercent,
-                        hint: "本段位进度 \(String(hero.progressPercent))%",
                         pill: "还差 \(String(hero.remaining ?? 0)) 分"
                     )
                 }
@@ -251,10 +249,9 @@ struct RankExplainView: View {
     }
 
     private func progressBlock(
-        title: String,
+        title: String?,
         value: String,
         percent: Int,
-        hint: String,
         pill: String
     ) -> some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -263,10 +260,12 @@ struct RankExplainView: View {
                 .frame(height: 1)
 
             HStack(spacing: 8) {
-                Text(title)
-                    .font(.system(size: 11))
-                    .foregroundStyle(Color.white.opacity(0.78))
-                Spacer(minLength: 4)
+                if let title {
+                    Text(title)
+                        .font(.system(size: 11))
+                        .foregroundStyle(Color.white.opacity(0.78))
+                    Spacer(minLength: 4)
+                }
                 Text(value)
                     .font(.system(size: 11, weight: .bold))
                     .foregroundStyle(.white)
@@ -290,9 +289,6 @@ struct RankExplainView: View {
             .frame(height: 7)
 
             HStack(spacing: 8) {
-                Text(hint)
-                    .font(.system(size: 10))
-                    .foregroundStyle(Color.white.opacity(0.72))
                 Spacer(minLength: 4)
                 Text(pill)
                     .font(.system(size: 10, weight: .semibold))
@@ -310,25 +306,13 @@ struct RankExplainView: View {
 
     private var growthSection: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .bottom, spacing: 8) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("段位之路")
-                        .font(.system(size: 15, weight: .bold))
-                        .foregroundStyle(palette.textPrimary)
-                    Text("达到对应排位分即可晋级")
-                        .font(.system(size: 10))
-                        .foregroundStyle(palette.textMuted)
-                }
-                Spacer(minLength: 8)
-                HStack(spacing: 5) {
-                    Circle()
-                        .fill(AppTheme.primary)
-                        .frame(width: 7, height: 7)
-                        .shadow(color: AppTheme.primary.opacity(0.14), radius: 3)
-                    Text("我的段位")
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(palette.brandStrong)
-                }
+            VStack(alignment: .leading, spacing: 3) {
+                Text("段位之路")
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundStyle(palette.textPrimary)
+                Text("达到对应排位分即可晋级")
+                    .font(.system(size: 10))
+                    .foregroundStyle(palette.textMuted)
             }
 
             VStack(spacing: 0) {
@@ -409,14 +393,9 @@ struct RankExplainView: View {
         let rules = model.rankRules
 
         return VStack(alignment: .leading, spacing: 10) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text("段位分怎么算？")
-                    .font(.system(size: 15, weight: .bold))
-                    .foregroundStyle(palette.textPrimary)
-                Text("先看关键规则，再按需查看细节")
-                    .font(.system(size: 10))
-                    .foregroundStyle(palette.textMuted)
-            }
+            Text("段位分怎么算？")
+                .font(.system(size: 15, weight: .bold))
+                .foregroundStyle(palette.textPrimary)
 
             if !rules.notice.isEmpty {
                 Text(rules.notice)
@@ -485,19 +464,6 @@ struct RankExplainView: View {
             .buttonStyle(.plain)
             .accessibilityValue(isRuleDetailsOpen ? "已展开" : "已收起")
 
-            Button {
-                navigator.open(.vitalityChaseRules)
-            } label: {
-                Text("查看活力值与追分值说明")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(palette.brandStrong)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 36)
-                    .background(palette.brandTint, in: RoundedRectangle(cornerRadius: 11))
-            }
-            .buttonStyle(.plain)
-            .padding(.top, 8)
-
             if isRuleDetailsOpen {
                 VStack(spacing: 0) {
                     ForEach(Array(rules.detailRows.enumerated()), id: \.offset) { _, row in
@@ -544,6 +510,19 @@ struct RankExplainView: View {
                     Rectangle().fill(palette.border).frame(height: 1)
                 }
             }
+
+            Button {
+                navigator.open(.vitalityChaseRules)
+            } label: {
+                Text("查看活力值与追分值说明")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(palette.brandStrong)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 36)
+                    .background(palette.brandTint, in: RoundedRectangle(cornerRadius: 11))
+            }
+            .buttonStyle(.plain)
+            .padding(.top, 8)
         }
         .padding(15)
         .background(palette.card, in: RoundedRectangle(cornerRadius: 17))
