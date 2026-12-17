@@ -297,10 +297,12 @@ const handleClaimMemberCard = async () => {
 	acting.value = true
 	try {
 		const res = await claimMemberReviveCard()
-		uni.showToast({ title: res?.message || (res?.success ? '已领取' : '领取失败'), icon: res?.success ? 'success' : 'none' })
 		if (res?.success) {
+			uni.showToast({ title: res?.already_claimed ? '今日已领取' : '已领取', icon: 'success' })
 			userOverviewStore.markDirty()
 			await loadStatus()
+		} else {
+			uni.showToast({ title: res?.message || '领取失败', icon: 'none' })
 		}
 	} finally {
 		acting.value = false
@@ -312,10 +314,15 @@ const handleDailyCheckin = async () => {
 	acting.value = true
 	try {
 		const res = await dailyCheckin()
-		uni.showToast({ title: res?.message || (res?.success ? '签到成功' : '签到失败'), icon: res?.success ? 'success' : 'none' })
 		if (res?.success) {
+			uni.showToast({
+				title: res?.already_checked_in ? '今日已签到' : (res?.reward_granted ? '签到送复活卡' : '签到成功'),
+				icon: 'success'
+			})
 			userOverviewStore.markDirty()
 			await loadStatus()
+		} else {
+			uni.showToast({ title: res?.message || '签到失败', icon: 'none' })
 		}
 	} finally {
 		acting.value = false
@@ -327,10 +334,12 @@ const handleUseCard = async (card) => {
 	acting.value = true
 	try {
 		const res = await useReviveCard({ card_id: Number(card?.id) || 0 })
-		uni.showToast({ title: res?.message || (res?.success ? '活力已回满' : '使用失败'), icon: res?.success ? 'success' : 'none' })
 		if (res?.success) {
+			uni.showToast({ title: '活力已回满', icon: 'success' })
 			userOverviewStore.markDirty()
 			await Promise.allSettled([loadStatus(), loadLogs({ append: false })])
+		} else {
+			uni.showToast({ title: res?.message || '使用失败', icon: 'none' })
 		}
 	} finally {
 		acting.value = false

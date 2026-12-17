@@ -394,7 +394,7 @@ const leaveWaiting = async () => {
 		if (res?.success) {
 			activityStore.markDirty()
 			if (!pageActive) return
-			uni.showToast({ title: '已退出等待，约球保留', icon: 'success' })
+			uni.showToast({ title: '已退出等待', icon: 'success' })
 		} else if (res?.match_id > 0) {
 			activityStore.markDirty()
 			if (!pageActive) return

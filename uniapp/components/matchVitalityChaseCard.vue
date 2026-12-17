@@ -237,7 +237,7 @@ const handleReuseVoucher = async (item) => {
 			uni.showToast({ title: res?.message || '复用凭证失败', icon: 'none' })
 			return
 		}
-		uni.showToast({ title: '已关联凭证，等待审核', icon: 'success' })
+		uni.showToast({ title: '已关联，待审核', icon: 'success' })
 		panelOpen.value = false
 		emit('submitted')
 	} catch (error) {

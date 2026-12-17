@@ -409,7 +409,7 @@ const handleReadAll = async () => {
 			item.is_read = true
 		})
 		notificationStore.clearUnread(getReadIdentity())
-		uni.showToast({ title: '已全部标记为已读', icon: 'success' })
+		uni.showToast({ title: '全部标为已读', icon: 'success' })
 	} catch (e) {
 		console.error('全部已读失败:', e)
 		uni.showToast({ title: '操作失败', icon: 'none' })

@@ -472,7 +472,7 @@ const handleSubmit = async () => {
 		const res = await createVenue(data)
 		if (res.success) {
 			userOverviewStore.markDirty()
-			uni.showToast({ title: res.message || '已提交，审核通过后会展示给附近球友', icon: 'success' })
+			uni.showToast({ title: '已提交，待审核', icon: 'success' })
 			setTimeout(() => {
 				uni.navigateBack()
 			}, 1500)

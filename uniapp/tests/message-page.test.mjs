@@ -329,7 +329,7 @@ test('opening an unread notification marks it read, updates the shared counts an
 })
 
 test('mark all read and delete keep the unread counter consistent', async () => {
-  const { wrapper, flushPromises, calls, show, cleanup } = await mountMessage()
+  const { wrapper, flushPromises, calls, recorder, show, cleanup } = await mountMessage()
   try {
     await show()
     calls.unread.length = 0
@@ -343,6 +343,7 @@ test('mark all read and delete keep the unread counter consistent', async () => 
     await wrapper.find('.read-all-btn').trigger('tap')
     await flushPromises()
     assert.deepEqual(calls.unread, [['clear', { userId: 7, authGeneration: 1 }]])
+    assert.deepEqual(recorder.lastOf('showToast').options, { title: '全部标为已读', icon: 'success' })
   } finally {
     await cleanup()
   }

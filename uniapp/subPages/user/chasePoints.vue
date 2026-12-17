@@ -416,14 +416,16 @@ const confirmRedeem = (tier) => {
 					tier_code: tier.code,
 					request_no: buildRedeemRequestNo(tier.code)
 				})
-				uni.showToast({ title: res?.message || (res?.success ? '兑换成功' : '兑换失败'), icon: res?.success ? 'success' : 'none' })
 				if (res?.success) {
+					uni.showToast({ title: '兑换成功', icon: 'success' })
 					userOverviewStore.markDirty()
 					await Promise.allSettled([
 						loadAccountAndTiers(),
 						loadLogs({ append: false }),
 						loadRedemptions({ append: false })
 					])
+				} else {
+					uni.showToast({ title: res?.message || '兑换失败', icon: 'none' })
 				}
 			} finally {
 				redeeming.value = false
