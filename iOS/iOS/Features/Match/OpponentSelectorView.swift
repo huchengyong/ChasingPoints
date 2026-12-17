@@ -6,23 +6,33 @@ struct OpponentSelectorView: View {
     @EnvironmentObject private var navigator: AppNavigator
     @Environment(\.colorScheme) private var colorScheme
     @StateObject private var model: OpponentSelectorModel
+    @State private var shouldReloadOnAppear = false
+    private let selectedUserId: Int64?
     private let onSelect: ((OpponentCandidate) -> Void)?
+    private let onAddFriend: (() -> Void)?
 
     init(
         session: SessionStore,
         model: OpponentSelectorModel? = nil,
-        onSelect: ((OpponentCandidate) -> Void)? = nil
+        selectedUserId: Int64? = nil,
+        onSelect: ((OpponentCandidate) -> Void)? = nil,
+        onAddFriend: (() -> Void)? = nil
     ) {
         _model = StateObject(wrappedValue: model ?? OpponentSelectorModel(session: session))
+        self.selectedUserId = selectedUserId
         self.onSelect = onSelect
+        self.onAddFriend = onAddFriend
     }
 
     private var palette: AppPalette { AppTheme.palette(for: colorScheme) }
+    private var isPickerSheet: Bool { onSelect != nil }
 
     var body: some View {
         ScrollView {
             VStack(spacing: 16) {
-                intro
+                if !isPickerSheet {
+                    intro
+                }
                 content
             }
             .padding(.horizontal, 14)
@@ -32,6 +42,11 @@ struct OpponentSelectorView: View {
         .navigationTitle("选择球友")
         .navigationBarTitleDisplayMode(.inline)
         .task { await model.loadIfNeeded() }
+        .onAppear {
+            guard shouldReloadOnAppear else { return }
+            shouldReloadOnAppear = false
+            Task { await model.retry() }
+        }
     }
 
     private var intro: some View {
@@ -68,6 +83,16 @@ struct OpponentSelectorView: View {
                     .font(.system(size: 13))
                     .foregroundStyle(palette.textSecondary)
                     .multilineTextAlignment(.center)
+                Button("去添加好友") {
+                    if let onAddFriend {
+                        onAddFriend()
+                    } else {
+                        shouldReloadOnAppear = true
+                        navigator.open(.addFriend)
+                    }
+                }
+                .buttonStyle(.appPill)
+                .padding(.top, 4)
             }
         case .loaded:
             VStack(spacing: 8) {
@@ -96,11 +121,12 @@ struct OpponentSelectorView: View {
             content()
         }
         .frame(maxWidth: .infinity)
-        .padding(.top, 80)
+        .padding(.top, isPickerSheet ? 48 : 80)
     }
 
     private func opponentRow(_ opponent: OpponentCandidate) -> some View {
-        Button {
+        let isSelected = selectedUserId.map { $0 > 0 && $0 == opponent.userId } ?? false
+        return Button {
             if let onSelect {
                 onSelect(opponent)
             } else {
@@ -123,14 +149,23 @@ struct OpponentSelectorView: View {
                         .foregroundStyle(palette.textMuted)
                 }
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(palette.textMuted)
+                if isSelected {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundStyle(palette.brandStrong)
+                        .accessibilityHidden(true)
+                } else if !isPickerSheet {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(palette.textMuted)
+                        .accessibilityHidden(true)
+                }
             }
             .padding(11)
-            .background(palette.card, in: RoundedRectangle(cornerRadius: 11))
+            .background(isSelected ? palette.brandTint : palette.card, in: RoundedRectangle(cornerRadius: 11))
             .overlay {
-                RoundedRectangle(cornerRadius: 11).stroke(palette.border, lineWidth: 1)
+                RoundedRectangle(cornerRadius: 11)
+                    .stroke(isSelected ? AppTheme.primary : palette.border, lineWidth: isSelected ? 1.5 : 1)
             }
         }
         .buttonStyle(.plain)

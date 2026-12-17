@@ -11,6 +11,7 @@ struct ChallengeComposeView: View {
     @State private var pendingConflict: PendingConflict?
     @State private var vitalityAlert: VitalityPromptAlert?
     @State private var isSelectingOpponent = false
+    @State private var shouldOpenAddFriend = false
 
     private struct VitalityPromptAlert: Identifiable {
         let prompt: VitalityGatePrompt
@@ -44,15 +45,41 @@ struct ChallengeComposeView: View {
         .navigationTitle("发起约球")
         .navigationBarTitleDisplayMode(.inline)
         .task { await model.onAppear() }
-        .navigationDestination(isPresented: $isSelectingOpponent) {
-            OpponentSelectorView(session: session) { candidate in
-                model.replaceOpponent(ChallengeComposeTarget(
-                    userId: candidate.userId,
-                    nickname: candidate.name,
-                    avatar: candidate.avatar
-                ))
-                isSelectingOpponent = false
+        .onChange(of: session.identity) { _, _ in
+            shouldOpenAddFriend = false
+            isSelectingOpponent = false
+        }
+        .sheet(isPresented: $isSelectingOpponent, onDismiss: {
+            guard shouldOpenAddFriend else { return }
+            shouldOpenAddFriend = false
+            navigator.open(.addFriend)
+        }) {
+            NavigationStack {
+                OpponentSelectorView(
+                    session: session,
+                    selectedUserId: model.opponent?.userId,
+                    onSelect: { candidate in
+                        model.replaceOpponent(ChallengeComposeTarget(
+                            userId: candidate.userId,
+                            nickname: candidate.name,
+                            avatar: candidate.avatar
+                        ))
+                        isSelectingOpponent = false
+                    },
+                    onAddFriend: {
+                        shouldOpenAddFriend = true
+                        isSelectingOpponent = false
+                    }
+                )
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("关闭") { isSelectingOpponent = false }
+                            .foregroundStyle(palette.brandStrong)
+                    }
+                }
             }
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
         }
         .alert(item: $pendingConflict) { item in
             Alert(

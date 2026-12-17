@@ -77,6 +77,15 @@
 		<button class="submit-btn" :disabled="submitting" @tap="submit">
 			<text>{{ submitting ? '发送中…' : '发送约球' }}</text>
 		</button>
+
+		<opponentPickerSheet
+			:visible="opponentPickerVisible"
+			:is-dark-mode="isDarkMode"
+			:selected-id="opponent.id"
+			@close="opponentPickerVisible = false"
+			@select="handleSelectOpponent"
+			@add-friend="handleAddFriend"
+		/>
 	</view>
 </template>
 
@@ -84,6 +93,7 @@
 import { onLoad, onShow, onHide, onUnload } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
 import { sendChallenge, getChallengeSummary } from '@/api/challenge.js'
+import opponentPickerSheet from '@/components/opponentPickerSheet.vue'
 import { useActivityStore } from '@/store/activity.js'
 import { useUserStore } from '@/store/user.js'
 import { GAME_TYPE_OPTIONS } from '@/utils/game-types.js'
@@ -107,6 +117,7 @@ const userStore = useUserStore()
 const gameTypes = GAME_TYPE_OPTIONS
 
 const opponent = ref({ id: 0, nickname: '', avatar: '' })
+const opponentPickerVisible = ref(false)
 const gameType = ref(3)
 const matchMode = ref('ranked')
 const message = ref('')
@@ -231,23 +242,32 @@ onShow(() => {
 onHide(() => {
 	pageActive = false
 	pageGeneration += 1
+	opponentPickerVisible.value = false
 })
 onUnload(() => {
 	pageActive = false
 	pageGeneration += 1
+	opponentPickerVisible.value = false
 })
 
 const chooseOpponent = () => {
-	// 选人后回填时保留已选比赛类型、预约起止时刻与附言，只替换对手。
-	const query = [
-		'from=challenge',
-		`game_type=${gameType.value}`,
-		`match_mode=${matchMode.value}`,
-		`scheduled_start_at=${encodeURIComponent(scheduledStartAt.value)}`,
-		`scheduled_end_at=${encodeURIComponent(scheduledEndAt.value)}`
-	]
-	if (message.value) query.push(`message=${encodeURIComponent(message.value)}`)
-	uni.navigateTo({ url: `/subPages/match/opponentSelector?${query.join('&')}` })
+	// 通过底部抽屉页内选人，直接保留已填表单、附言与导航栈。
+	opponentPickerVisible.value = true
+}
+
+const handleSelectOpponent = (picked) => {
+	if (!picked?.id) return
+	opponent.value = {
+		id: Number(picked.id) || 0,
+		nickname: picked.nickname || '',
+		avatar: picked.avatar || ''
+	}
+	opponentPickerVisible.value = false
+}
+
+const handleAddFriend = () => {
+	opponentPickerVisible.value = false
+	uni.navigateTo({ url: '/subPages/social/addFriend' })
 }
 
 const chooseDay = (value) => {

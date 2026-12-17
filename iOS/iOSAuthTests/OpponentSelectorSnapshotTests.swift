@@ -37,6 +37,26 @@ final class OpponentSelectorSnapshotTests: XCTestCase {
         try await render("opponent-selector-failed", session: session, view: OpponentSelectorView(session: session, model: model))
     }
 
+    func testSheetModeWithSelectionSnapshot() async throws {
+        let server = MockHTTPServer()
+        let session = await makeRestoredAccountSession(server)
+        server.stub("GET", "/api/opponent/candidates", .json(MatchStartFixtures.opponentCandidatesJSON()))
+        let model = OpponentSelectorModel(session: session, api: MatchStartAPI(session: session))
+        await model.loadIfNeeded()
+
+        try await render(
+            "opponent-selector-sheet",
+            session: session,
+            view: OpponentSelectorView(
+                session: session,
+                model: model,
+                selectedUserId: 20,
+                onSelect: { _ in },
+                onAddFriend: {}
+            )
+        )
+    }
+
     private func render<Content: View>(
         _ name: String,
         session: SessionStore,

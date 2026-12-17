@@ -9,7 +9,7 @@ import { JSDOM } from 'jsdom'
 import * as challengeTime from '../utils/challenge-time.js'
 
 const appDir = dirname(dirname(fileURLToPath(import.meta.url)))
-const CUSTOM_ELEMENTS = ['view', 'text', 'image', 'picker', 'uni-icons']
+const CUSTOM_ELEMENTS = ['view', 'text', 'image', 'picker', 'scroll-view', 'uni-icons']
 
 // 动态桩：行为由每个用例通过 globalThis.__QUICK_MATCH_FLOW__ 注入。
 const stubSources = {
@@ -39,6 +39,13 @@ export const enterChallenge = call('enterChallenge')
 export const leaveChallenge = call('leaveChallenge')
 export const sendChallenge = call('sendChallenge')
 `,
+  '@/api/opponent.js': `
+const call = (name) => (...args) => {
+  const handler = globalThis.__QUICK_MATCH_FLOW__.api[name]
+  return handler ? handler(...args) : Promise.resolve({ success: true, list: [] })
+}
+export const getOpponentCandidates = call('getOpponentCandidates')
+`,
   '@/store/user.js': `
 export const useUserStore = () => globalThis.__QUICK_MATCH_FLOW__.user
 `,
@@ -55,6 +62,9 @@ export const usePageTheme = () => ({ isDarkMode: ref(false) })
 `,
   '@/components/memberAvatar.vue': `
 export default { name: 'memberAvatar', props: ['avatar', 'userId', 'vipLevel', 'rankLevel', 'size'], render: () => null }
+`,
+  '@/components/opponentPickerSheet.vue': `
+export default { name: 'opponentPickerSheet', props: ['visible', 'isDarkMode', 'selectedId'], emits: ['close', 'select', 'add-friend'], render: () => null }
 `,
   '@/utils/user-profile.js': `
 export const resolveAvatarUrl = () => ''
@@ -141,7 +151,7 @@ async function compilePage(file, tempDir) {
   return pathToFileURL(join(tempDir, fileName)).href
 }
 
-async function mountPage({ file, user, api = {}, activityDirty = () => {}, globals = {} }) {
+async function mountPage({ file, user, api = {}, props = {}, activityDirty = () => {}, globals = {} }) {
   const tempDir = await mkdtemp(join(appDir, '.quick-match-flow-'))
   const hooks = { onLoad: [], onShow: [], onHide: [], onUnload: [] }
   const reactiveUser = (await vueRuntimePromise).reactive(user)
@@ -153,7 +163,7 @@ async function mountPage({ file, user, api = {}, activityDirty = () => {}, globa
       testUtilsPromise,
       import(`${moduleUrl}?v=${Date.now()}`)
     ])
-    const wrapper = mount(componentModule.default, { global: { stubs: { 'uni-icons': true } } })
+    const wrapper = mount(componentModule.default, { props, global: { stubs: { 'uni-icons': true } } })
     return {
       wrapper,
       user: reactiveUser,
@@ -589,6 +599,146 @@ test('发起页发送失败保留输入，提交锁释放后可重试', async ()
     assert.deepEqual(writes[1], writes[0], '重试必须沿用原输入')
   } finally {
     await new Promise((resolve) => setTimeout(resolve, 650))
+    await page.cleanup()
+  }
+})
+
+test('发起页通过底部抽屉页内选人，不跳转内页且保留已填表单与附言', async () => {
+  const navigated = []
+  let posted
+  const page = await mountPage({
+    file: 'subPages/match/challengeCompose.vue',
+    user: { userId: 1, authGeneration: 1 },
+    api: {
+      getChallengeSummary: async () => ({ success: true, server_time: '2026-09-24 12:00:00' }),
+      sendChallenge: async (payload) => {
+        posted = payload
+        return { success: false }
+      }
+    },
+    globals: {
+      uni: {
+        showToast: () => {},
+        navigateTo: (options) => navigated.push(options.url)
+      }
+    }
+  })
+  try {
+    page.runHooks('onLoad', { match_mode: 'practice', message: '带自己的杆' })
+    page.runHooks('onShow')
+    await page.flushPromises()
+
+    await page.wrapper.find('.opponent-card.empty').trigger('tap')
+    assert.deepEqual(navigated, [], '点击选择球友不得再跳转内页')
+    const sheet = page.wrapper.findComponent({ name: 'opponentPickerSheet' })
+    assert.equal(sheet.props('visible'), true)
+    assert.equal(sheet.props('selectedId'), 0)
+
+    sheet.vm.$emit('select', { id: 9, nickname: '小张', avatar: 'z.png' })
+    await page.flushPromises()
+    assert.equal(sheet.props('visible'), false)
+    assert.equal(page.wrapper.find('.opponent-name').text(), '小张')
+
+    await page.wrapper.find('.submit-btn').trigger('tap')
+    await page.flushPromises()
+    assert.equal(posted.to_user_id, 9)
+    assert.equal(posted.match_mode, 'practice')
+    assert.equal(posted.message, '带自己的杆')
+
+    await page.wrapper.find('.opponent-change').trigger('tap')
+    assert.equal(sheet.props('visible'), true)
+    assert.equal(sheet.props('selectedId'), 9)
+    page.runHooks('onHide')
+    await page.flushPromises()
+    assert.equal(sheet.props('visible'), false, '页面隐藏时应关闭抽屉')
+
+    await page.wrapper.find('.opponent-change').trigger('tap')
+    sheet.vm.$emit('add-friend')
+    await page.flushPromises()
+    assert.equal(sheet.props('visible'), false)
+    assert.deepEqual(navigated, ['/subPages/social/addFriend'])
+  } finally {
+    await page.cleanup()
+  }
+})
+
+test('球友选择抽屉支持失败重试、空态去添加好友、同账号缓存与切号隔离', async () => {
+  const pending = []
+  let calls = 0
+  const page = await mountPage({
+    file: 'components/opponentPickerSheet.vue',
+    user: { userId: 1, authGeneration: 1 },
+    props: { visible: false },
+    api: {
+      getOpponentCandidates: (params) => {
+        assert.deepEqual(params, { limit: 30 })
+        calls += 1
+        const d = defer()
+        pending.push(d)
+        return d.promise
+      }
+    }
+  })
+  try {
+    assert.equal(calls, 0)
+    await page.wrapper.setProps({ visible: true })
+    await page.flushPromises()
+    assert.equal(calls, 1)
+
+    // 首次失败展示重试按钮，不误判为空态。
+    pending[0].resolve({ success: false, message: '网络异常' })
+    await page.flushPromises()
+    assert.match(page.wrapper.text(), /加载球友失败/)
+    assert.equal(page.wrapper.find('.sheet-action-btn').text(), '重新加载')
+
+    // 点击重试成功后展示并可选中。
+    await page.wrapper.find('.sheet-action-btn').trigger('tap')
+    await page.flushPromises()
+    assert.equal(calls, 2)
+    pending[1].resolve({ success: true, list: [{ user_id: 20, name: '好友A', avatar: 'a.png', source: 'friend' }] })
+    await page.flushPromises()
+    await page.wrapper.find('.opponent-item').trigger('tap')
+    assert.deepEqual(page.wrapper.emitted('select'), [[{ id: 20, nickname: '好友A', avatar: 'a.png' }]])
+
+    // 同账号关闭再打开复用缓存。
+    await page.wrapper.setProps({ visible: false })
+    await page.wrapper.setProps({ visible: true })
+    await page.flushPromises()
+    assert.equal(calls, 2)
+
+    // 切号后立即清空旧列表，且迟到的旧账号响应不得回写。
+    page.user.userId = 2
+    page.user.authGeneration = 2
+    await page.flushPromises()
+    assert.equal(calls, 3)
+    page.user.authGeneration = 3
+    await page.flushPromises()
+    assert.equal(calls, 4)
+
+    pending[3].resolve({ success: true, list: [] })
+    await page.flushPromises()
+    pending[2].resolve({ success: true, list: [{ user_id: 99, name: '旧账号好友', source: 'friend' }] })
+    await page.flushPromises()
+    assert.doesNotMatch(page.wrapper.text(), /旧账号好友/)
+    assert.match(page.wrapper.text(), /暂无可邀请的球友/)
+    assert.equal(page.wrapper.find('.sheet-action-btn').text(), '去添加好友')
+
+    // 点击去添加好友后失效缓存，再次打开重新拉取。
+    await page.wrapper.find('.sheet-action-btn').trigger('tap')
+    assert.equal(page.wrapper.emitted('add-friend')?.length, 1)
+    await page.wrapper.setProps({ visible: false })
+    await page.wrapper.setProps({ visible: true })
+    await page.flushPromises()
+    assert.equal(calls, 5)
+
+    // 加载中关闭抽屉，旧响应作废，再次打开重新请求。
+    await page.wrapper.setProps({ visible: false })
+    pending[4].resolve({ success: true, list: [{ user_id: 88, name: '已作废好友', source: 'friend' }] })
+    await page.flushPromises()
+    await page.wrapper.setProps({ visible: true })
+    await page.flushPromises()
+    assert.equal(calls, 6)
+  } finally {
     await page.cleanup()
   }
 })
