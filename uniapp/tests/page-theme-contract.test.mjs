@@ -15,7 +15,8 @@ const registeredRoutes = [
 const getRouteSource = (route) => readFileSync(new URL(`../${route}.vue`, import.meta.url), 'utf8')
 const themeAwareComponents = [
   'components/agreementConsentSheet.vue',
-  'components/bindPhone.vue'
+  'components/bindPhone.vue',
+  'components/opponentPickerSheet.vue'
 ]
 
 const getRouteStyleSource = (route) => {

@@ -49,6 +49,26 @@
 	color: #231C0B;
 }
 
+.selector-action-btn {
+	height: 76rpx;
+	line-height: 76rpx;
+	margin: 12rpx 0 0;
+	padding: 0 44rpx;
+	border-radius: 999rpx;
+	background: #E0AE12;
+	color: #FFFFFF;
+	font-size: 28rpx;
+	font-weight: 600;
+
+	&::after {
+		display: none;
+	}
+
+	&:active {
+		opacity: 0.88;
+	}
+}
+
 .opponent-list {
 	margin-top: 26rpx;
 	display: flex;
