@@ -124,3 +124,15 @@ test('列表页写响应与前台恢复都受页面生命周期约束', () => {
   assert.match(source, /onShow\(\(\) => \{[\s\S]{0,420}markHistoryDirty\(\)/)
   assert.match(source, /if \(confirm && pageActive\) action\(\)/)
 })
+
+test('发起页「选择球友」空态复用 .opponent-info 且保留提交按钮上边距', () => {
+  const compose = readAppFile('subPages/match/challengeCompose.vue')
+  const style = readAppFile('subPages/match/challengeCompose.scss')
+  assert.match(
+    compose,
+    /class="opponent-card empty"[\s\S]*?opponent-avatar is-empty[\s\S]*?class="opponent-info"[\s\S]*?class="opponent-name"[\s\S]*?class="opponent-sub"[\s\S]*?type="right"/
+  )
+  const submitBlock = style.match(/\.submit-btn\s*\{[\s\S]*?^\t\}/m)?.[0] || ''
+  assert.match(submitBlock, /margin:\s*40rpx 0 0;/)
+  assert.doesNotMatch(submitBlock, /margin:\s*0;/)
+})
