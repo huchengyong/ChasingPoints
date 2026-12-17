@@ -107,15 +107,33 @@ struct ChallengeComposeView: View {
             Button {
                 isSelectingOpponent = true
             } label: {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("选择球友")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(palette.textPrimary)
-                    Text("好友和最近对手都可以约")
-                        .font(.system(size: 12))
+                HStack(spacing: 12) {
+                    Circle()
+                        .fill(palette.brandTint)
+                        .frame(width: 46, height: 46)
+                        .overlay {
+                            Image(systemName: "person.badge.plus")
+                                .font(.system(size: 19, weight: .semibold))
+                                .foregroundStyle(palette.brandStrong)
+                        }
+                        .accessibilityHidden(true)
+
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("选择球友")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(palette.textPrimary)
+                        Text("好友和最近对手都可以约")
+                            .font(.system(size: 12))
+                            .foregroundStyle(palette.textMuted)
+                    }
+
+                    Spacer(minLength: 8)
+
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(palette.textMuted)
+                        .accessibilityHidden(true)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
