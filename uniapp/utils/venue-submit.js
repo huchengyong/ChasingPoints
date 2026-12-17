@@ -364,7 +364,7 @@ export const resolveVenueSubmitIntro = (rewardStatus = {}) => {
   }
 
   return {
-    title: '提交常去球馆',
+    title: '',
     desc: '填写球馆真实的位置信息，审核通过后会展示给附近球友。虚假信息将不予通过。'
   }
 }
@@ -372,13 +372,13 @@ export const resolveVenueSubmitIntro = (rewardStatus = {}) => {
 export const resolveVenueSubmitCopy = (missingRequiredLabels = []) => {
   if (missingRequiredLabels.length > 0) {
     return {
-      title: `还有 ${missingRequiredLabels.length} 项未填写`,
-      tip: `请先填写：${missingRequiredLabels.join('、')}`
+      title: `未填：${missingRequiredLabels.join('、')}`,
+      tip: ''
     }
   }
 
   return {
-    title: '确认常玩球馆后提交',
+    title: '',
     tip: ''
   }
 }

@@ -82,7 +82,7 @@ const routes = [
         path: 'venues/reward-records',
         name: 'VenueRewardRecords',
         component: () => import('@/views/venues/reward-records.vue'),
-        meta: { title: '奖励发放记录', parent: '/venues' }
+        meta: { title: '常玩球馆奖励记录', parent: '/venues' }
       },
       {
         path: 'gear',

@@ -67,16 +67,14 @@ final class VenueSubmitModel: ObservableObject {
         if isResolvingLocationRegion {
             return "正在识别所选位置的省市区..."
         }
-        if form.location != nil {
-            return isRegionValid
-                ? "已按地图选点自动填充下方信息，可继续修改。"
-                : "已记录地图位置，未能自动匹配地区，请手动选择地区。"
+        if form.location != nil && !isRegionValid {
+            return "已记录地图位置，未能自动匹配地区，请手动选择地区。"
         }
-        return "推荐先在地图上选点，将自动填充名称、地区和详细地址。"
+        return ""
     }
 
     var regionFieldHint: String {
-        regionAutoFillSource == "picked-location" ? "已按地图选点自动填写，可点击修改。" : ""
+        ""
     }
 
     var missingRequiredLabels: [String] {
@@ -294,7 +292,11 @@ final class VenueSubmitModel: ObservableObject {
             notice = result.message.isEmpty ? "已提交，审核通过后会展示给附近球友" : result.message
         } catch {
             guard session.identity == requestOwner else { return }
-            notice = "提交失败"
+            if let apiError = error as? APIError, apiError.kind == .business, !apiError.message.isEmpty {
+                notice = apiError.message
+            } else {
+                notice = "提交失败，请稍后重试"
+            }
         }
     }
 

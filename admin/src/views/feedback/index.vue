@@ -3,7 +3,7 @@
     <el-card>
       <template #header>
         <div class="card-header">
-          <span>投诉举报管理</span>
+          <span>投诉举报</span>
           <div class="header-filters">
             <el-select v-model="filterStatus" placeholder="处理状态" style="width: 140px" @change="handleFilterChange">
               <el-option label="全部" :value="-1" />

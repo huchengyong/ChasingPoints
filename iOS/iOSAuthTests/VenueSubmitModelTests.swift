@@ -20,7 +20,7 @@ final class VenueSubmitModelTests: XCTestCase {
 
         model.form.address = "科苑路 8 号"
         XCTAssertNil(model.validate())
-        XCTAssertEqual(model.barCopy.title, "确认常玩球馆后提交")
+        XCTAssertEqual(model.barCopy.title, "")
     }
 
     func testSubmitRequiresLoginWithoutSendingRequest() async {
@@ -75,7 +75,7 @@ final class VenueSubmitModelTests: XCTestCase {
 
         XCTAssertFalse(model.didSubmit)
         XCTAssertFalse(model.isSubmitting)
-        XCTAssertEqual(model.notice, "提交失败")
+        XCTAssertEqual(model.notice, "提交失败，请稍后重试")
         XCTAssertEqual(model.form.name, "星轨台球")
         XCTAssertEqual(model.form.address, "科苑路 8 号")
 
@@ -84,6 +84,22 @@ final class VenueSubmitModelTests: XCTestCase {
         XCTAssertTrue(model.didSubmit)
         XCTAssertEqual(model.notice, "已提交，审核通过后会展示给附近球友")
         XCTAssertEqual(server.requestCount("/api/venue/create"), 2)
+    }
+
+    func testBusinessFailureSurfacesServerMessage() async {
+        let server = MockHTTPServer()
+        let session = await makeSignedInVenueSession(server)
+        server.stub("POST", "/api/venue/create", .json([
+            "success": false,
+            "message": "该地址已存在，请勿重复上传",
+        ]))
+        let model = makeModel(session)
+        fill(model)
+
+        await model.submit()
+
+        XCTAssertFalse(model.didSubmit)
+        XCTAssertEqual(model.notice, "该地址已存在，请勿重复上传")
     }
 
     func testSubmittingBlocksDuplicateRequests() async {
@@ -410,7 +426,7 @@ final class VenueSubmitModelTests: XCTestCase {
         stubAreas(server)
         let model = makeModel(session)
 
-        XCTAssertEqual(model.locationFieldHint, "推荐先在地图上选点，将自动填充名称、地区和详细地址。")
+        XCTAssertEqual(model.locationFieldHint, "")
         XCTAssertEqual(model.regionFieldHint, "")
 
         await model.applyPickedLocation(PickedLocation(
@@ -419,11 +435,11 @@ final class VenueSubmitModelTests: XCTestCase {
             name: "星轨台球",
             address: "广东省深圳市南山区科苑路 8 号"
         ))
-        XCTAssertEqual(model.locationFieldHint, "已按地图选点自动填充下方信息，可继续修改。")
-        XCTAssertEqual(model.regionFieldHint, "已按地图选点自动填写，可点击修改。")
+        XCTAssertEqual(model.locationFieldHint, "")
+        XCTAssertEqual(model.regionFieldHint, "")
 
         model.clearLocation()
-        XCTAssertEqual(model.locationFieldHint, "推荐先在地图上选点，将自动填充名称、地区和详细地址。")
+        XCTAssertEqual(model.locationFieldHint, "")
         XCTAssertEqual(model.regionFieldHint, "")
 
         server.stub("GET", "/api/venue/reverse-region", .raw("down", status: 503))
@@ -439,7 +455,7 @@ final class VenueSubmitModelTests: XCTestCase {
 
         await model.loadIfNeeded()
         _ = await model.confirmAreaSelection()
-        XCTAssertEqual(model.locationFieldHint, "已按地图选点自动填充下方信息，可继续修改。")
+        XCTAssertEqual(model.locationFieldHint, "")
         XCTAssertEqual(model.regionFieldHint, "")
     }
 

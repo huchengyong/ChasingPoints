@@ -63,7 +63,7 @@ func (l *AdminUpdateVenueLogic) AdminUpdateVenue(req *types.AdminVenueUpdateReq)
 			return &types.AdminWriteResp{Code: 400, Success: false, Message: "待审核球馆请通过审核操作变更状态"}, nil
 		}
 		if venue.Status == model.VenueStatusRejected && req.Status != model.VenueStatusRejected {
-			return &types.AdminWriteResp{Code: 400, Success: false, Message: "已拒绝球馆请通过审核操作变更状态"}, nil
+			return &types.AdminWriteResp{Code: 400, Success: false, Message: "已拒绝的球馆不可修改状态"}, nil
 		}
 		if (venue.Status == model.VenueStatusPublished || venue.Status == model.VenueStatusHidden) &&
 			req.Status != model.VenueStatusPublished && req.Status != model.VenueStatusHidden {
@@ -73,7 +73,7 @@ func (l *AdminUpdateVenueLogic) AdminUpdateVenue(req *types.AdminVenueUpdateReq)
 	}
 
 	fullAddress := model.BuildVenueFullAddress(cleaned.City, cleaned.District, cleaned.Address)
-	if fullAddress != venue.FullAddress {
+	if nextStatus != model.VenueStatusRejected && fullAddress != venue.FullAddress {
 		existing, findErr := l.svcCtx.VenueModel.FindByFullAddress(fullAddress)
 		if findErr != nil {
 			l.Logger.Errorf("检查球馆地址唯一性失败: venueId=%d fullAddress=%s err=%v", venue.Id, fullAddress, findErr)

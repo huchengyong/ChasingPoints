@@ -126,8 +126,8 @@ export const resolveHomeVenueEmptyAction = (rewardStatus) => {
   const rewardClaimable = isFavoriteVenueRewardClaimable(rewardStatus)
 
   return {
-    text: rewardClaimable ? '添加球馆领取VIP' : '添加附近球馆',
-    desc: rewardClaimable ? '你可以提交常玩球馆，审核通过后VIP会自动到账。' : '你可以提交常去球馆，审核通过后会展示给附近球友。',
+    text: rewardClaimable ? '添加球馆领取VIP' : '添加球馆',
+    desc: rewardClaimable ? '审核通过后 VIP 自动到账' : '审核通过后会展示给附近球友',
     url: '/subPages/venue/submit'
   }
 }

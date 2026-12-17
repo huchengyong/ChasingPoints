@@ -301,7 +301,7 @@ struct MemberCenterView: View {
         if AppFlags.complianceMode {
             list.append("VIP权益由活动发放，到账后会自动同步到这里，无需订阅或支付。")
             if model.venueRewardClaimable {
-                list.append("补充常玩球馆并审核通过后，可获得 \(model.venueRewardText)，无需订阅或支付。")
+                list.append("添加常玩球馆并审核通过后，可获得 \(model.venueRewardText)。")
             }
         } else {
             list.append("支付成功后会自动更新VIP状态。")

@@ -13,7 +13,7 @@
 					</view>
 					<view class="location-text-col">
 						<text class="location-title" :class="{ muted: isLocationFailure }">{{ locationTitle }}</text>
-						<text class="location-detail">{{ locationDetail }}</text>
+						<text v-if="locationDetail" class="location-detail">{{ locationDetail }}</text>
 					</view>
 					<view class="refresh-hit" aria-label="重新定位" @tap="refreshLocation">
 						<view class="refresh-circle">
@@ -130,8 +130,8 @@
 				</view>
 
 				<view v-if="mode === 'nearby'" class="nearby-guide-card" @tap="goSubmit">
-					<text class="nearby-guide-q">没找到常去的球馆？</text>
-					<text class="nearby-guide-cta">添加常玩球馆 ›</text>
+					<text class="nearby-guide-q">没找到常玩的球馆？</text>
+					<text class="nearby-guide-cta">添加球馆 ›</text>
 				</view>
 
 				<view v-if="mode === 'list' && !hasMore" class="no-more">
@@ -160,13 +160,12 @@
 				<text v-if="emptyDetail" class="empty-detail">{{ emptyDetail }}</text>
 
 				<view v-if="mode === 'nearby'" class="ugc-card">
-					<text class="ugc-headline">成为第一个添加附近球馆的人</text>
-					<button class="ugc-primary-btn" @tap="goSubmit">添加常玩球馆</button>
+					<button class="ugc-primary-btn" @tap="goSubmit">添加球馆</button>
 				</view>
 
 				<text v-if="mode === 'nearby'" class="empty-text-link" @tap="goViewAll">查看全部球馆</text>
 
-				<button v-else class="empty-pill-btn" @tap="goSubmit">添加常玩球馆</button>
+				<button v-else class="empty-pill-btn" @tap="goSubmit">添加球馆</button>
 			</view>
 		</scroll-view>
 	</view>
@@ -225,9 +224,8 @@ const locationTitle = computed(() => {
 })
 
 const locationDetail = computed(() => {
-	if (locationStatus.value === 'idle') return '正在获取位置'
-	if (locationStatus.value === 'denied' || locationStatus.value === 'unavailable') {
-		return '全部球馆'
+	if (locationStatus.value === 'idle' || locationStatus.value === 'denied' || locationStatus.value === 'unavailable') {
+		return ''
 	}
 	if (mode.value === 'nearby') {
 		if (venueState.value.status === ASYNC_PAGE_STATUS.READY && list.value.length > 0) {
@@ -235,16 +233,16 @@ const locationDetail = computed(() => {
 		}
 		return '10 公里内'
 	}
-	return '全部球馆 · 按距离排序'
+	return '按距离排序'
 })
 
 const locationBanner = computed(() => {
 	if (mode.value !== 'list') return null
 	if (locationStatus.value === 'denied') {
-		return { text: '定位未开启，已为你展示全部球馆', actionTitle: '去开启' }
+		return { text: '开启定位后可查看附近球馆', actionTitle: '去开启' }
 	}
 	if (locationStatus.value === 'unavailable') {
-		return { text: '定位失败，已为你展示全部球馆', actionTitle: '重试' }
+		return { text: '重新定位后可查看附近球馆', actionTitle: '重试' }
 	}
 	return null
 })
@@ -256,7 +254,7 @@ const emptyTitle = computed(() => (
 const emptyDetail = computed(() => (
 	mode.value === 'nearby'
 		? ''
-		: '你可以提交常去球馆，审核通过后会展示给附近球友。'
+		: '审核通过后会展示给附近球友'
 ))
 
 const venuePageError = computed(() => (
@@ -278,7 +276,7 @@ const formatDistance = (meters) => {
 const getLocation = async () => {
 	const result = await getCurrentLocation({
 		uniApi: uni,
-		action: '查看附近球房'
+		action: '查看附近球馆'
 	})
 
 	if (!result.success) {

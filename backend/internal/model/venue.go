@@ -17,7 +17,7 @@ type Venue struct {
 	Address            string     `gorm:"size:256;not null" json:"address"`
 	City               string     `gorm:"size:64;not null;index" json:"city"`
 	District           string     `gorm:"size:64;not null;default:''" json:"district"`
-	FullAddress        string     `gorm:"size:512;not null;default:'';uniqueIndex:uniq_full_address" json:"full_address"`
+	FullAddress        string     `gorm:"size:512;not null;default:'';index:idx_full_address" json:"full_address"`
 	Latitude           float64    `gorm:"not null;default:0" json:"latitude"`
 	Longitude          float64    `gorm:"not null;default:0" json:"longitude"`
 	Phone              string     `gorm:"size:32;not null;default:''" json:"phone"`
@@ -308,7 +308,7 @@ func (m *VenueModel) FindByFullAddress(fullAddress string) (*Venue, error) {
 	}
 
 	var venue Venue
-	err := m.db.Where("full_address = ?", fullAddress).First(&venue).Error
+	err := m.db.Where("full_address = ? AND status <> ?", fullAddress, VenueStatusRejected).First(&venue).Error
 	if err == gorm.ErrRecordNotFound {
 		return nil, nil
 	}

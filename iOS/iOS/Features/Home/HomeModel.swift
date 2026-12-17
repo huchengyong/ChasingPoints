@@ -179,14 +179,14 @@ final class HomeModel: ObservableObject {
         !leaderboardTopThree.isEmpty || topEventNews != nil || !liveMatches.isEmpty || !nearbyVenues.isEmpty
     }
 
-    /// 附近球房的失败提示，对应模板 nearbyVenueFeedback。
+    /// 附近球馆的失败提示，对应模板 nearbyVenueFeedback。
     var nearbyFeedback: LoadFailure.Feedback? {
         switch nearbyLocationIssue {
         case .denied:
             return LoadFailure.Feedback(
                 title: "未开启定位权限",
-                description: "开启定位权限后可查看附近球房",
-                actionText: "重试",
+                description: "",
+                actionText: "去开启",
                 retryable: true
             )
         case .unavailable:
@@ -198,7 +198,7 @@ final class HomeModel: ObservableObject {
             )
         case nil:
             guard case .failed(let failure) = nearbyPhase else { return nil }
-            return failure.feedback(resource: "附近球房")
+            return failure.feedback(resource: "附近球馆")
         }
     }
 

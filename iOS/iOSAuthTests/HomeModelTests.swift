@@ -214,7 +214,7 @@ final class HomeModelTests: XCTestCase {
         await home.model.onAppear()
 
         XCTAssertEqual(home.model.venueEmptyAction.text, "添加球馆领取VIP")
-        XCTAssertEqual(home.model.venueEmptyAction.desc, "你可以提交常玩球馆，审核通过后VIP会自动到账。")
+        XCTAssertEqual(home.model.venueEmptyAction.desc, "审核通过后 VIP 自动到账")
     }
 
     func testVenueEmptyActionFallsBackWhenRewardReadFails() async {
@@ -225,7 +225,7 @@ final class HomeModelTests: XCTestCase {
 
         await home.model.onAppear()
 
-        XCTAssertEqual(home.model.venueEmptyAction.text, "添加附近球馆")
+        XCTAssertEqual(home.model.venueEmptyAction.text, "添加球馆")
     }
 
     func testVenueEmptyActionFallsBackWhenSignedOutWithoutOverviewRequest() async {
@@ -235,7 +235,7 @@ final class HomeModelTests: XCTestCase {
 
         await home.model.onAppear()
 
-        XCTAssertEqual(home.model.venueEmptyAction.text, "添加附近球馆")
+        XCTAssertEqual(home.model.venueEmptyAction.text, "添加球馆")
         XCTAssertEqual(server.requestCount("/api/user/overview"), 0)
     }
 
@@ -252,7 +252,7 @@ final class HomeModelTests: XCTestCase {
         home.session.logout()
         await home.model.onIdentityChanged()
 
-        XCTAssertEqual(home.model.venueEmptyAction.text, "添加附近球馆")
+        XCTAssertEqual(home.model.venueEmptyAction.text, "添加球馆")
     }
 
     func testNearbyRelocatesOnlyAfterThreeMinutes() async {
@@ -286,7 +286,8 @@ final class HomeModelTests: XCTestCase {
         XCTAssertEqual(home.model.nearbyLocationIssue, .denied)
         XCTAssertEqual(home.model.nearbyPhase, .loaded)
         XCTAssertEqual(home.model.nearbyFeedback?.title, "未开启定位权限")
-        XCTAssertEqual(home.model.nearbyFeedback?.description, "开启定位权限后可查看附近球房")
+        XCTAssertEqual(home.model.nearbyFeedback?.description, "")
+        XCTAssertEqual(home.model.nearbyFeedback?.actionText, "去开启")
         XCTAssertEqual(server.requestCount(HomeFixtures.nearbyPath), 0, "没有坐标不请求附近球房")
 
         home.location.result = .success(coordinate)

@@ -2,7 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 
 import {
+  buildVenueApproveConfirmMessage,
   buildVenueUpdatePayload,
+  isVenueRewardConfigActive,
   parseImageLines,
   parseVenueImages,
   validateVenueEditForm,
@@ -68,4 +70,38 @@ test('validateVenueEditForm rejects invalid coordinates, table count, and image 
     /9 张/
   )
   assert.deepEqual(parseImageLines(' /a.jpg \n\n/a.jpg\nhttps://b.com/2.jpg '), ['/a.jpg', 'https://b.com/2.jpg'])
+})
+
+test('buildVenueApproveConfirmMessage reflects reward config status and window', () => {
+  const baseConfig = {
+    enabled: true,
+    popup_enabled: false,
+    reward_days: 30,
+    welcome_reward_enabled: true,
+    welcome_reward_days: 7,
+    start_at: '',
+    end_at: ''
+  }
+  const now = new Date('2026-12-17T12:00:00+08:00')
+
+  assert.match(buildVenueApproveConfirmMessage('星轨球馆', null, now), /以奖励配置为准/)
+  assert.match(buildVenueApproveConfirmMessage('星轨球馆', { ...baseConfig, enabled: false }, now), /不会发放 VIP/)
+  assert.match(
+    buildVenueApproveConfirmMessage('星轨球馆', { ...baseConfig, start_at: '2026-12-18 00:00:00' }, now),
+    /不会发放 VIP/
+  )
+  assert.match(
+    buildVenueApproveConfirmMessage('星轨球馆', { ...baseConfig, end_at: '2026-12-17T11:59:59+08:00' }, now),
+    /不会发放 VIP/
+  )
+  assert.match(
+    buildVenueApproveConfirmMessage(
+      '星轨球馆',
+      { ...baseConfig, start_at: '2026-12-17 00:00:00', end_at: '2026-12-18T00:00:00+08:00' },
+      now
+    ),
+    /自动发放 30 天 VIP/
+  )
+  assert.equal(isVenueRewardConfigActive({ ...baseConfig, reward_days: 0 }, now), true)
+  assert.match(buildVenueApproveConfirmMessage('星轨球馆', { ...baseConfig, reward_days: 0 }, now), /以奖励配置为准/)
 })

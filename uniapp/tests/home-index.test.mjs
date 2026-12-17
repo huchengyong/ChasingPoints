@@ -189,6 +189,8 @@ test('resolveCompactRewardEntry keeps only actionable or pending reward states',
   const pending = resolveCompactRewardEntry({ enabled: true, status: 'pending_review' })
   const rejected = resolveCompactRewardEntry({ enabled: true, status: 'rejected', reject_reason: '资料不完整' })
 
+  assert.equal(notStarted.title, '送 1 个月VIP')
+  assert.equal(notStarted.description, '添加常玩球馆，审核通过后自动到账')
   assert.equal(notStarted.action, 'favorite-venue')
   assert.equal(pending.visible, true)
   assert.equal(pending.action, '')
@@ -305,22 +307,22 @@ test('formatHomeVenueDistance keeps home cards compact', () => {
 test('home nearby venue empty action mentions member reward only when activity is enabled', () => {
   assert.deepEqual(resolveHomeVenueEmptyAction({ enabled: true }), {
     text: '添加球馆领取VIP',
-    desc: '你可以提交常玩球馆，审核通过后VIP会自动到账。',
+    desc: '审核通过后 VIP 自动到账',
     url: '/subPages/venue/submit'
   })
   assert.deepEqual(resolveHomeVenueEmptyAction({ enabled: false }), {
-    text: '添加附近球馆',
-    desc: '你可以提交常去球馆，审核通过后会展示给附近球友。',
+    text: '添加球馆',
+    desc: '审核通过后会展示给附近球友',
     url: '/subPages/venue/submit'
   })
   assert.deepEqual(resolveHomeVenueEmptyAction({ enabled: true, status: 'reward_granted' }), {
-    text: '添加附近球馆',
-    desc: '你可以提交常去球馆，审核通过后会展示给附近球友。',
+    text: '添加球馆',
+    desc: '审核通过后会展示给附近球友',
     url: '/subPages/venue/submit'
   })
   assert.deepEqual(resolveHomeVenueEmptyAction(null), {
-    text: '添加附近球馆',
-    desc: '你可以提交常去球馆，审核通过后会展示给附近球友。',
+    text: '添加球馆',
+    desc: '审核通过后会展示给附近球友',
     url: '/subPages/venue/submit'
   })
 })
@@ -329,10 +331,11 @@ test('home page exposes nearby venues preview and configurable add venue CTA', (
   assert.match(homeIndexVueSource, /publicReadStore\.loadNearbyVenues/)
   assert.match(homeIndexVueSource, /userOverviewStore\.fetch/)
   assert.match(homeIndexVueSource, /nearby-venue-section/)
-  assert.match(homeIndexVueSource, /全部球房/)
+  assert.match(homeIndexVueSource, /全部球馆/)
   assert.match(homeIndexVueSource, /\/subPages\/venue\/index/)
   assert.match(homeIndexVueSource, /homeVenueEmptyAction\.text/)
   assert.match(homeIndexVueSource, /homeVenueEmptyAction\.url/)
+  assert.match(homeIndexVueSource, /handleNearbyVenueFeedbackAction/)
   assert.match(homeIndexScssSource, /\.venue-empty-card\s*\{[\s\S]*text-align:\s*center;/)
   assert.match(homeIndexScssSource, /\.venue-empty-card\s*\{[\s\S]*\.empty-action\s*\{[\s\S]*align-self:\s*center;/)
 })

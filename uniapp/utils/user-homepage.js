@@ -296,8 +296,8 @@ export const resolveCompactRewardEntry = (rewardStatus = {}) => {
 
   let { title, description } = card
   if (status === 'not_started') {
-    title = '免费VIP赠送'
-    description = `绑定你常去的球馆，审核通过后可免费领取 ${formatRewardDuration(rewardStatus?.reward_days || 30)}`
+    title = `送 ${formatRewardDuration(rewardStatus?.reward_days || 30)}`
+    description = '添加常玩球馆，审核通过后自动到账'
   }
 
   return {

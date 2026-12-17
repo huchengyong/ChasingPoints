@@ -2,7 +2,7 @@
 	<view class="feedback-container" :class="{ 'dark-mode': isDarkMode }">
 		<view class="form-section">
 			<view class="form-tip">
-				<text>此入口受理使用问题、投诉与举报。涉及账号、内容或线下纠纷时，请尽量补充对象、时间和证据线索。</text>
+				<text>涉及账号、内容或线下纠纷时，请尽量补充对象、时间和证据线索。</text>
 			</view>
 
 			<view class="form-item">
@@ -41,7 +41,7 @@
 
 		<view class="submit-section">
 			<button class="submit-btn" :disabled="isSubmitting" @click="handleSubmit">
-				{{ isSubmitting ? '提交中...' : '提交投诉举报与反馈' }}
+				{{ isSubmitting ? '提交中...' : '提交' }}
 			</button>
 		</view>
 	</view>

@@ -3,7 +3,7 @@
     <el-card>
       <template #header>
         <div class="card-header">
-          <span>常玩球馆奖励发放记录</span>
+          <span>常玩球馆奖励记录</span>
         </div>
       </template>
 

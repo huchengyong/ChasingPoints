@@ -55,8 +55,8 @@ export const resolveFavoriteVenueRewardPopupCopy = (rewardStatus = {}) => {
   const rewardText = formatRewardDuration(rewardStatus.reward_days || 30)
 
   return {
-    title: `补充常玩球馆，送 ${rewardText}`,
-    description: '补充你常玩的球馆，审核通过后自动到账，不影响正常使用。',
+    title: `添加常玩球馆，送 ${rewardText}`,
+    description: '添加你常玩的球馆，审核通过后自动到账，不影响正常使用。',
     primaryText: '去领取',
     secondaryText: '暂不领取'
   }
@@ -81,11 +81,11 @@ export const resolveFavoriteVenueRewardTaskCard = (rewardStatus = {}) => {
   }
 
   if (status === 'pending_review') {
-    const reviewOutcome = claimable ? '通过后会自动发放VIP。' : '审核通过后会展示给附近球友。'
+    const outcome = claimable ? '通过后自动发放 VIP' : '通过后展示给附近球友'
     return {
       visible: true,
-      title: '常玩球馆审核中',
-      description: submittedVenueName ? `${submittedVenueName} 正在审核中，${reviewOutcome}` : `球馆信息审核中，${reviewOutcome}`,
+      title: '常玩球馆',
+      description: submittedVenueName ? `${submittedVenueName} · ${outcome}` : outcome,
       actionText: '',
       statusText: '审核中'
     }
@@ -104,8 +104,10 @@ export const resolveFavoriteVenueRewardTaskCard = (rewardStatus = {}) => {
   if (status === 'rejected') {
     return {
       visible: true,
-      title: claimable ? '补充信息后可重新领取VIP' : '补充信息后可重新提交',
-      description: rejectReason ? `本次未通过：${rejectReason}` : '本次提交未通过，补充完整后可重新提交。',
+      title: '常玩球馆未通过',
+      description: rejectReason
+        ? `原因：${rejectReason}`
+        : (claimable ? '补充完整后，审核通过仍可领取 VIP' : '补充完整后可重新提交'),
       actionText: '重新提交',
       statusText: '未通过'
     }
@@ -113,8 +115,8 @@ export const resolveFavoriteVenueRewardTaskCard = (rewardStatus = {}) => {
 
   return {
     visible: true,
-    title: `补充常玩球馆，送 ${rewardText}`,
-    description: '首次有效补充并审核通过后，VIP会自动到账。',
+    title: `添加常玩球馆，送 ${rewardText}`,
+    description: '首次有效添加并审核通过后，VIP会自动到账。',
     actionText: '去领取',
     statusText: '常玩球馆奖励'
   }

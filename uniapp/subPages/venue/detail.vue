@@ -149,16 +149,16 @@
 					<text v-if="latestCheckinText" class="checkin-latest-text">{{ latestCheckinText }}</text>
 				</view>
 				<text v-else-if="venue.checkin_count > 0" class="checkin-empty-text">
-					欢迎来球房签到留痕。
+					最近没有球友签到
 				</text>
 				<text v-else class="checkin-empty-text">
-					还没有球友来过，来成为第一个打卡的人吧。
+					还没有球友签到
 				</text>
 			</view>
 
 			<!-- 底部固定操作栏 -->
 			<view class="action-bar">
-				<view class="action-icon-btn" :class="{ disabled: !hasValidCoord }" @tap="openNavigation">
+				<view class="action-icon-btn" :class="{ disabled: !hasValidCoord }" :aria-disabled="!hasValidCoord" @tap="openNavigation">
 					<uni-icons
 						type="navigate"
 						size="18"
@@ -288,12 +288,12 @@ const latestCheckinText = computed(() => {
 	if (!first) return ''
 	const name = String(first.nickname || '').trim() || '球友'
 	const relative = formatRelativeTime(first.checked_in_at)
-	return relative ? `${name} ${relative}打过卡` : `${name} 最近打过卡`
+	return relative ? `${name} ${relative}签到` : `${name} 最近签到`
 })
 
 const checkinButtonText = computed(() => {
 	if (checkingIn.value) return '签到中...'
-	return hasCheckedIn.value ? '今日已签到' : '签到打卡'
+	return hasCheckedIn.value ? '今日已签到' : '签到'
 })
 
 const venueDetailPageError = computed(() => (

@@ -233,9 +233,6 @@ struct VenueLocationPicker: View {
                         .controlSize(.small)
                 }
                 Spacer(minLength: 8)
-                Text("拖动地图或搜索调整")
-                    .font(.system(size: 11))
-                    .foregroundStyle(palette.textMuted)
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
@@ -338,20 +335,8 @@ struct VenueLocationPicker: View {
                 }
                 .background(palette.card)
             } else {
-                VStack(spacing: 8) {
-                    Image(systemName: "building.2.crop.circle")
-                        .font(.system(size: 26))
-                        .foregroundStyle(palette.textMuted)
-                    Text(model.searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                        ? "输入球馆名称、商圈或路名，快速定位精准门店"
-                        : "按键盘“搜索”查看完整匹配结果")
-                        .font(.system(size: 13))
-                        .foregroundStyle(palette.textMuted)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 24)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(palette.card)
+                palette.card
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
     }
@@ -384,6 +369,7 @@ struct VenueLocationPicker: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
         .overlay(alignment: .bottom) {
             Rectangle()
                 .fill(palette.border.opacity(0.6))

@@ -58,7 +58,7 @@ test('resolveFavoriteVenueRewardTaskCard returns entry copy for not started user
   })
 
   assert.equal(card.visible, true)
-  assert.equal(card.title, '补充常玩球馆，送 1 个月VIP')
+  assert.equal(card.title, '添加常玩球馆，送 1 个月VIP')
   assert.equal(card.actionText, '去领取')
 })
 
@@ -71,8 +71,9 @@ test('resolveFavoriteVenueRewardTaskCard returns waiting copy for pending review
   })
 
   assert.equal(card.visible, true)
-  assert.equal(card.title, '常玩球馆审核中')
-  assert.match(card.description, /南山台球会/)
+  assert.equal(card.title, '常玩球馆')
+  assert.equal(card.statusText, '审核中')
+  assert.equal(card.description, '南山台球会 · 通过后自动发放 VIP')
 })
 
 test('resolveFavoriteVenueRewardTaskCard returns granted copy for rewarded users', () => {
@@ -98,8 +99,8 @@ test('resolveFavoriteVenueRewardTaskCard returns retry copy for rejected users',
   })
 
   assert.equal(card.visible, true)
-  assert.equal(card.title, '补充信息后可重新领取VIP')
-  assert.match(card.description, /地址信息不完整/)
+  assert.equal(card.title, '常玩球馆未通过')
+  assert.equal(card.description, '原因：地址信息不完整')
   assert.equal(card.actionText, '重新提交')
 })
 
@@ -121,7 +122,7 @@ test('resolveFavoriteVenueRewardTaskCard drops VIP promises from review and retr
     submitted_venue_name: '南山台球会'
   })
   assert.equal(pending.visible, true)
-  assert.equal(pending.description, '南山台球会 正在审核中，审核通过后会展示给附近球友。')
+  assert.equal(pending.description, '南山台球会 · 通过后展示给附近球友')
 
   const rejected = resolveFavoriteVenueRewardTaskCard({
     enabled: false,
@@ -129,7 +130,14 @@ test('resolveFavoriteVenueRewardTaskCard drops VIP promises from review and retr
     status: 'rejected',
     reject_reason: '地址信息不完整'
   })
-  assert.equal(rejected.title, '补充信息后可重新提交')
+  assert.equal(rejected.title, '常玩球馆未通过')
+
+  const rejectedNoReason = resolveFavoriteVenueRewardTaskCard({
+    enabled: true,
+    reward_days: 30,
+    status: 'rejected'
+  })
+  assert.equal(rejectedNoReason.description, '补充完整后，审核通过仍可领取 VIP')
 })
 
 test('resolveFavoriteVenueRewardPopupCopy uses reward duration in the title', () => {
@@ -137,7 +145,7 @@ test('resolveFavoriteVenueRewardPopupCopy uses reward duration in the title', ()
     reward_days: 30
   })
 
-  assert.equal(copy.title, '补充常玩球馆，送 1 个月VIP')
+  assert.equal(copy.title, '添加常玩球馆，送 1 个月VIP')
   assert.match(copy.description, /审核通过后自动到账/)
   assert.equal(copy.primaryText, '去领取')
 })

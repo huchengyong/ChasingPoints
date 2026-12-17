@@ -222,20 +222,20 @@
             </view>
           </view>
 
-          <!-- 附近球房 -->
+          <!-- 附近球馆 -->
           <view class="home-section nearby-venue-section">
             <view class="section-header">
-              <text class="section-title">附近球房</text>
+              <text class="section-title">附近球馆</text>
               <view class="section-more" @tap="goTo('/subPages/venue/index')">
-                <text>全部球房</text>
+                <text>全部球馆</text>
                 <uni-icons type="right" size="14" :color="mutedIconColor"></uni-icons>
               </view>
             </view>
 
             <view v-if="nearbyVenueFeedback" class="section-empty">
               <text class="empty-title">{{ nearbyVenueFeedback.title }}</text>
-              <text class="empty-desc">{{ nearbyVenueFeedback.description }}</text>
-              <text class="section-error__action" @tap="retryNearbyVenues">重试</text>
+              <text v-if="nearbyVenueFeedback.description" class="empty-desc">{{ nearbyVenueFeedback.description }}</text>
+              <text class="section-error__action" @tap="handleNearbyVenueFeedbackAction">{{ nearbyVenueFeedback.actionText || '重试' }}</text>
             </view>
 
             <view v-else-if="(!nearbyVenueActivated || nearbyVenueLoading) && nearbyVenues.length === 0" class="skeleton-card skeleton-card--venue"></view>
@@ -248,12 +248,12 @@
                 @tap="goToVenueDetail(item.id)"
               >
                 <view class="venue-main">
-                  <text class="venue-name">{{ item.name || '球房' }}</text>
+                  <text class="venue-name">{{ item.name || '球馆' }}</text>
                   <text v-if="item.address || item.city" class="venue-address">{{ item.address || item.city }}</text>
                   <view class="venue-tags">
                     <text v-if="item.table_count" class="venue-tag">{{ item.table_count }}台</text>
                     <text v-if="item.price_range" class="venue-tag">{{ item.price_range }}</text>
-                    <text v-if="item.checkin_count" class="venue-tag">{{ item.checkin_count }}人签到</text>
+                    <text v-if="item.checkin_count" class="venue-tag">{{ item.checkin_count }} 人次签到</text>
                   </view>
                 </view>
                 <text v-if="item.distance" class="venue-distance">{{ formatVenueDistance(item.distance) }}</text>
@@ -264,7 +264,7 @@
               <view class="empty-icon">
                 <uni-icons type="map-pin-ellipse" size="20" :color="mutedIconColor"></uni-icons>
               </view>
-              <text class="empty-title">附近暂无球房</text>
+              <text class="empty-title">附近暂无球馆</text>
               <text class="empty-desc">{{ homeVenueEmptyAction.desc }}</text>
               <view class="empty-action" @tap="goTo(homeVenueEmptyAction.url)">
                 <text>{{ homeVenueEmptyAction.text }}</text>
@@ -431,13 +431,13 @@ const liveMatchError = computed(() => (
 const nearbyVenueLocationIssue = ref('')
 const nearbyVenueFeedback = computed(() => {
   if (nearbyVenueLocationIssue.value === 'denied') {
-    return { title: '未开启定位权限', description: '开启定位权限后可查看附近球房' }
+    return { title: '未开启定位权限', description: '', actionText: '去开启' }
   }
   if (nearbyVenueLocationIssue.value === 'unavailable') {
     return { title: '暂时无法获取位置', description: '请检查定位服务后重试' }
   }
   return nearbyVenueError.value
-    ? resolveAsyncPageErrorFeedback(nearbyVenueError.value, { resource: '附近球房' })
+    ? resolveAsyncPageErrorFeedback(nearbyVenueError.value, { resource: '附近球馆' })
     : null
 })
 
@@ -623,7 +623,7 @@ const loadNearbyVenues = async ({ force = false, passive = false } = {}) => {
     // 定位接口在部分平台不可用时会直接抛错，统一按「无法获取位置」展示，不暴露原始报错
     const locationResult = await getCurrentLocation({
       uniApi: uni,
-      action: '查看附近球房',
+      action: '查看附近球馆',
       onPermissionDenied: (permission) => {
         if (passive) return
         uni.showToast({
@@ -644,7 +644,7 @@ const loadNearbyVenues = async ({ force = false, passive = false } = {}) => {
     nearbyVenueCoords.value = { latitude: params.latitude, longitude: params.longitude }
 
     const res = await publicReadStore.loadNearbyVenues(params, { force })
-    if (!res?.success) throw createRequestError({ message: res?.message || '加载附近球房失败', category: 'business' })
+    if (!res?.success) throw createRequestError({ message: res?.message || '加载附近球馆失败', category: 'business' })
     nearbyVenues.value = Array.isArray(res.list) ? res.list.slice(0, params.limit) : []
   } catch (error) {
     nearbyVenueError.value = error
@@ -664,6 +664,24 @@ const retryNearbyVenues = () => {
   nearbyVenueObserver?.disconnect()
   nearbyVenueObserver = null
   loadNearbyVenues({ force: true })
+}
+
+const handleNearbyVenueFeedbackAction = () => {
+  if (nearbyVenueLocationIssue.value === 'denied') {
+    if (typeof uni.openSetting !== 'function') {
+      uni.showToast({ title: '请在系统设置中开启定位', icon: 'none' })
+      return
+    }
+    uni.openSetting({
+      success: ({ authSetting = {} } = {}) => {
+        if (authSetting['scope.userLocation']) {
+          retryNearbyVenues()
+        }
+      }
+    })
+    return
+  }
+  retryNearbyVenues()
 }
 
 const handleHomeErrorAction = () => {

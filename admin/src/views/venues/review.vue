@@ -3,12 +3,12 @@
     <el-card>
       <template #header>
         <div class="card-header">
-          <span>球馆审核管理</span>
+          <span>球馆审核</span>
           <div class="header-filters">
             <el-select v-model="filterStatus" placeholder="审核状态" clearable @change="handleFilterChange">
               <el-option label="全部" :value="-1" />
               <el-option label="待审核" :value="2" />
-              <el-option label="已通过" :value="1" />
+              <el-option label="已发布" :value="1" />
               <el-option label="已拒绝" :value="3" />
               <el-option label="隐藏" :value="0" />
             </el-select>
@@ -73,6 +73,7 @@
     <el-dialog v-model="detailVisible" title="球馆详情" width="640px">
       <el-descriptions :column="2" border v-if="currentVenue">
         <el-descriptions-item label="球馆名称" :span="2">{{ currentVenue.name }}</el-descriptions-item>
+        <el-descriptions-item label="提交人 ID">{{ currentVenue.owner_user_id || '-' }}</el-descriptions-item>
         <el-descriptions-item label="城市">{{ currentVenue.city }}</el-descriptions-item>
         <el-descriptions-item label="区域">{{ currentVenue.district || '-' }}</el-descriptions-item>
         <el-descriptions-item label="详细地址" :span="2">{{ currentVenue.address }}</el-descriptions-item>
@@ -201,7 +202,9 @@
             <el-tag :type="getStatusType(editForm.originalStatus)">
               {{ getStatusLabel(editForm.originalStatus) }}
             </el-tag>
-            <span class="status-readonly-tip">待审核或已拒绝球馆请通过审核操作变更状态</span>
+            <span class="status-readonly-tip">
+              {{ editForm.originalStatus === 2 ? '审核通过后可调整' : '已拒绝，不可修改' }}
+            </span>
           </template>
         </el-form-item>
         <el-form-item label="球馆图片">
@@ -245,9 +248,10 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { getVenueList, reviewVenue, updateVenue, type Venue } from '@/api/venue'
+import { getVenueList, getVenueRewardConfig, reviewVenue, updateVenue, type Venue, type VenueRewardConfig } from '@/api/venue'
 import { formatLocalDateTime } from '@/utils/datetime'
 import {
+  buildVenueApproveConfirmMessage,
   buildVenueUpdatePayload,
   parseImageLines,
   parseVenueImages,
@@ -289,7 +293,7 @@ const previewEditImages = computed(() => parseImageLines(editForm.value.imagesTe
 
 const statusMap: Record<number, { label: string; type: 'success' | 'warning' | 'danger' | 'info' }> = {
   0: { label: '隐藏', type: 'info' },
-  1: { label: '已通过', type: 'success' },
+  1: { label: '已发布', type: 'success' },
   2: { label: '待审核', type: 'warning' },
   3: { label: '已拒绝', type: 'danger' }
 }
@@ -341,27 +345,37 @@ const handleReview = async (venue: Venue, status: number) => {
     let rejectReason = ''
     if (status === 3) {
       const prompt = await ElMessageBox.prompt(
-        `请填写拒绝"${venue.name}"的原因`,
+        `请填写拒绝"${venue.name}"的原因（必填，将展示给提交用户，拒绝后不能在后台撤回）`,
         '审核拒绝',
         {
-          confirmButtonText: '确定',
+          confirmButtonText: '确认拒绝',
           cancelButtonText: '取消',
           inputPlaceholder: '例如：地址信息不完整',
-          inputValue: venue.reject_reason || ''
+          inputValue: venue.reject_reason || '',
+          inputValidator: (value: string) => (String(value || '').trim() ? true : '请填写拒绝原因'),
+          inputErrorMessage: '请填写拒绝原因'
         }
       )
       rejectReason = prompt.value.trim()
-    }
-
-    await ElMessageBox.confirm(
-      `确定要${action}"${venue.name}"的审核吗？`,
-      '确认审核',
-      {
-        confirmButtonText: '确定',
-        cancelButtonText: '取消',
-        type: status === 1 ? 'success' : 'warning'
+    } else {
+      let rewardConfig: VenueRewardConfig | null = null
+      try {
+        const cfg = await getVenueRewardConfig()
+        rewardConfig = cfg?.success ? cfg : null
+      } catch {
+        rewardConfig = null
       }
-    )
+
+      await ElMessageBox.confirm(
+        buildVenueApproveConfirmMessage(venue.name, rewardConfig),
+        '确认审核',
+        {
+          confirmButtonText: '确定',
+          cancelButtonText: '取消',
+          type: 'success'
+        }
+      )
+    }
 
     const res = await reviewVenue({
       venue_id: venue.id,
@@ -377,7 +391,7 @@ const handleReview = async (venue: Venue, status: number) => {
       ElMessage.error(res.message || '操作失败')
     }
   } catch (error: any) {
-    if (error !== 'cancel') {
+    if (error !== 'cancel' && error !== 'close') {
       ElMessage.error(error.message || '操作失败')
     }
   }

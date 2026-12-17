@@ -384,7 +384,7 @@ enum VenueSubmitRules {
             )
         }
         return VenueSubmitIntro(
-            title: "提交常去球馆",
+            title: "",
             desc: "填写球馆真实的位置信息，审核通过后会展示给附近球友。虚假信息将不予通过。"
         )
     }
@@ -395,11 +395,11 @@ enum VenueSubmitRules {
     ) -> VenueSubmitBarCopy {
         if !missingRequiredLabels.isEmpty {
             return VenueSubmitBarCopy(
-                title: "还有 \(missingRequiredLabels.count) 项未填写",
-                tip: "请先填写：\(missingRequiredLabels.joined(separator: "、"))"
+                title: "未填：\(missingRequiredLabels.joined(separator: "、"))",
+                tip: ""
             )
         }
-        return VenueSubmitBarCopy(title: "确认常玩球馆后提交", tip: "")
+        return VenueSubmitBarCopy(title: "", tip: "")
     }
 
     private static let regionSuffixes = [

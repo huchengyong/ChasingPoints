@@ -1,4 +1,4 @@
-import type { Venue, VenueUpdateParams } from '@/api/venue'
+import type { Venue, VenueRewardConfig, VenueUpdateParams } from '@/api/venue'
 
 export interface VenueEditForm {
   venue_id: number
@@ -136,4 +136,43 @@ export const buildVenueUpdatePayload = (form: VenueEditForm): VenueUpdateParams 
     description: String(form.description || '').trim(),
     status
   }
+}
+
+const DATETIME_LOCAL_PATTERN = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}(:\d{2})?$/
+
+const parseRewardTime = (raw?: string): Date | null => {
+  const text = String(raw || '').trim()
+  if (!text) return null
+  const normalized = DATETIME_LOCAL_PATTERN.test(text) ? `${text.replace(' ', 'T')}+08:00` : text
+  const parsed = new Date(normalized)
+  return Number.isNaN(parsed.getTime()) ? null : parsed
+}
+
+export const isVenueRewardConfigActive = (
+  config: VenueRewardConfig | null | undefined,
+  now: Date = new Date()
+): boolean => {
+  if (!config || !config.enabled) return false
+  const startAt = parseRewardTime(config.start_at)
+  if (startAt && now < startAt) return false
+  const endAt = parseRewardTime(config.end_at)
+  if (endAt && now > endAt) return false
+  return true
+}
+
+export const buildVenueApproveConfirmMessage = (
+  venueName: string,
+  config: VenueRewardConfig | null | undefined,
+  now: Date = new Date()
+): string => {
+  const generic = `确定要通过"${venueName}"的审核吗？若常玩球馆奖励活动生效，将自动给提交人发放 VIP（以奖励配置为准）。`
+  if (config == null) return generic
+  if (!isVenueRewardConfigActive(config, now)) {
+    return `确定要通过"${venueName}"的审核吗？当前常玩球馆奖励未生效，不会发放 VIP。`
+  }
+  const rewardDays = Number(config.reward_days)
+  if (Number.isFinite(rewardDays) && rewardDays > 0) {
+    return `确定要通过"${venueName}"的审核吗？若提交人未领过常玩球馆奖励，将自动发放 ${rewardDays} 天 VIP。`
+  }
+  return generic
 }

@@ -41,13 +41,15 @@ func TestGeocodeAccountTableName(t *testing.T) {
 }
 
 func TestIsDuplicateVenueFullAddressError(t *testing.T) {
-	err := &mysqlDriver.MySQLError{
-		Number:  1062,
-		Message: "Duplicate entry '上海市浦东新区东明路' for key 'uniq_full_address'",
-	}
+	for _, key := range []string{"uniq_full_address", "uniq_active_full_address"} {
+		err := &mysqlDriver.MySQLError{
+			Number:  1062,
+			Message: "Duplicate entry '上海市浦东新区东明路' for key '" + key + "'",
+		}
 
-	if !IsDuplicateVenueFullAddressError(err) {
-		t.Fatal("expected duplicate full address error to be recognized")
+		if !IsDuplicateVenueFullAddressError(err) {
+			t.Fatalf("expected duplicate full address error for key %s to be recognized", key)
+		}
 	}
 }
 

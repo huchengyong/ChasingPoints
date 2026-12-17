@@ -174,3 +174,53 @@ func TestAdminUpdateVenueValidationAndStatusGuards(t *testing.T) {
 		})
 	}
 }
+
+func TestAdminUpdateVenueWithRejectedVenues(t *testing.T) {
+	svcCtx := newAdminUpdateVenueTestSvc(t)
+
+	for _, venue := range []model.Venue{
+		{Id: 801, Name: "被拒球馆", City: "深圳", Address: "拒绝地址 1 号", FullAddress: "深圳拒绝地址 1 号", Status: model.VenueStatusRejected},
+		{Id: 802, Name: "已发布球馆", City: "深圳", Address: "发布地址 2 号", FullAddress: "深圳发布地址 2 号", Status: model.VenueStatusPublished},
+	} {
+		v := venue
+		if err := svcCtx.VenueModel.Create(&v); err != nil {
+			t.Fatalf("seed venue %d: %v", v.Id, err)
+		}
+	}
+
+	// 已发布球馆可以改成与已拒绝球馆相同的地址
+	reuseResp, err := NewAdminUpdateVenueLogic(context.Background(), svcCtx).AdminUpdateVenue(&types.AdminVenueUpdateReq{
+		VenueId: 802,
+		Name:    "已发布球馆",
+		City:    "深圳",
+		Address: "拒绝地址 1 号",
+		Status:  model.VenueStatusPublished,
+	})
+	if err != nil || !reuseResp.Success {
+		t.Fatalf("expected published venue to reuse rejected address, got err=%v resp=%+v", err, reuseResp)
+	}
+
+	// 已拒绝球馆不可修改状态
+	statusResp, err := NewAdminUpdateVenueLogic(context.Background(), svcCtx).AdminUpdateVenue(&types.AdminVenueUpdateReq{
+		VenueId: 801,
+		Name:    "被拒球馆",
+		City:    "深圳",
+		Address: "拒绝地址 1 号",
+		Status:  model.VenueStatusPublished,
+	})
+	if err != nil || statusResp.Success || !strings.Contains(statusResp.Message, "已拒绝的球馆不可修改状态") {
+		t.Fatalf("expected rejected status change to fail, got err=%v resp=%+v", err, statusResp)
+	}
+
+	// 修改已拒绝球馆资料且状态不变，即使地址与已发布球馆相同也不应阻塞
+	editRejectedResp, err := NewAdminUpdateVenueLogic(context.Background(), svcCtx).AdminUpdateVenue(&types.AdminVenueUpdateReq{
+		VenueId: 801,
+		Name:    "被拒球馆改名",
+		City:    "深圳",
+		Address: "拒绝地址 1 号",
+		Status:  model.VenueStatusRejected,
+	})
+	if err != nil || !editRejectedResp.Success {
+		t.Fatalf("expected editing rejected venue keeping status to succeed, got err=%v resp=%+v", err, editRejectedResp)
+	}
+}

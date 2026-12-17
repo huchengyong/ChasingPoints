@@ -153,7 +153,7 @@
 				</view>
 				<view class="tips-card">
 					<text v-if="isComplianceMode" class="tips-item">VIP权益由活动发放，到账后会自动同步到这里，无需订阅或支付。</text>
-					<text v-if="isComplianceMode && venueRewardClaimable" class="tips-item">补充常玩球馆并审核通过后，可获得 {{ venueRewardText }}，无需订阅或支付。</text>
+					<text v-if="isComplianceMode && venueRewardClaimable" class="tips-item">添加常玩球馆并审核通过后，可获得 {{ venueRewardText }}。</text>
 					<text v-if="!isComplianceMode" class="tips-item">支付成功后会自动更新VIP状态。</text>
 					<text v-if="!isComplianceMode" class="tips-item">如果你当前VIP仍在有效期内，续费会在现有到期时间基础上顺延。</text>
 					<text class="tips-item">VIP成长只统计真实完赛对局，每天最多计入 {{ growthCard.dailyCap }} 场。</text>

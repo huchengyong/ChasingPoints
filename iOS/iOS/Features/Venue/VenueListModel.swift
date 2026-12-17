@@ -79,10 +79,8 @@ final class VenueListModel: ObservableObject {
 
     var locationDetail: String {
         switch locationStatus {
-        case .idle:
-            return "正在获取位置"
-        case .denied, .unavailable:
-            return "全部球馆"
+        case .idle, .denied, .unavailable:
+            return ""
         case .located:
             switch mode {
             case .nearby:
@@ -91,7 +89,7 @@ final class VenueListModel: ObservableObject {
                 }
                 return "10 公里内"
             case .list:
-                return "全部球馆 · 按距离排序"
+                return "按距离排序"
             }
         }
     }
@@ -100,9 +98,9 @@ final class VenueListModel: ObservableObject {
         guard mode == .list else { return nil }
         switch locationStatus {
         case .denied:
-            return ("定位未开启，已为你展示全部球馆", "去开启")
+            return ("开启定位后可查看附近球馆", "去开启")
         case .unavailable:
-            return ("定位失败，已为你展示全部球馆", "重试")
+            return ("重新定位后可查看附近球馆", "重试")
         case .idle, .located:
             return nil
         }
@@ -115,7 +113,7 @@ final class VenueListModel: ObservableObject {
     var emptyDetail: String {
         mode == .nearby
             ? ""
-            : "你可以提交常去球馆，审核通过后会展示给附近球友。"
+            : "审核通过后会展示给附近球友"
     }
 
     /// 身份变化时清空列表；定位结果与访问者无关，保留。

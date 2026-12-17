@@ -200,9 +200,9 @@ enum UserHomepageRules {
         var title = card.title
         var description = card.description
         if state == "not_started" {
-            title = "免费VIP赠送"
-            description = "绑定你常去的球馆，审核通过后可免费领取 "
-                + FavoriteVenueReward.formatDuration(rewardDays: FavoriteVenueReward.rewardDays(rewardStatus))
+            let duration = FavoriteVenueReward.formatDuration(rewardDays: FavoriteVenueReward.rewardDays(rewardStatus))
+            title = "送 \(duration)"
+            description = "添加常玩球馆，审核通过后自动到账"
         }
 
         return CompactRewardEntry(

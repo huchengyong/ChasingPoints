@@ -4,21 +4,17 @@
 			<view class="submit-content">
 				<view class="page-intro">
 					<view class="intro-copy">
-						<text class="intro-title">{{ introCopy.title }}</text>
+						<text v-if="introCopy.title" class="intro-title">{{ introCopy.title }}</text>
 						<text class="intro-desc">{{ introCopy.desc }}</text>
 					</view>
 				</view>
 
 		<view class="form-section">
-			<view class="section-head">
-				<text class="section-title">常玩球馆资料</text>
-			</view>
-
 			<!-- #ifdef MP-WEIXIN -->
 			<view class="form-group">
 				<view class="label-row">
 					<text class="form-label">地图选点</text>
-					<text :class="form.location ? 'label-complete' : 'label-optional'">{{ form.location ? '已选点' : '推荐' }}</text>
+					<text v-if="!form.location" class="label-optional">推荐</text>
 				</view>
 				<view v-if="form.location" class="location-picker">
 					<view class="location-copy">
@@ -31,10 +27,10 @@
 					</view>
 				</view>
 				<view v-else class="form-input form-picker is-placeholder" @tap="handleChooseLocation">
-					<text class="picker-value">在地图上选点，自动填充球馆信息</text>
+					<text class="picker-value">选点后自动填充名称、地区和地址</text>
 					<text class="picker-arrow">›</text>
 				</view>
-				<text class="field-hint">{{ locationFieldHint }}</text>
+				<text v-if="locationFieldHint" class="field-hint">{{ locationFieldHint }}</text>
 			</view>
 			<!-- #endif -->
 
@@ -45,7 +41,6 @@
 				</view>
 				<input class="form-input" :class="{ 'input-missing': showValidation && !requiredFieldStatus.name }" v-model="form.name" placeholder-style="color: #9A8C67" placeholder="例如：星轨台球俱乐部" maxlength="50" />
 				<view class="field-meta">
-					<text class="field-hint">建议填写门店常用名称，方便大家识别。</text>
 					<text class="field-count">{{ form.name.length }}/50</text>
 				</view>
 			</view>
@@ -88,7 +83,7 @@
 
 		<view class="submit-bar">
 			<view class="submit-copy">
-				<text class="submit-title">{{ submitBarCopy.title }}</text>
+				<text v-if="submitBarCopy.title" class="submit-title">{{ submitBarCopy.title }}</text>
 				<text v-if="submitBarCopy.tip" class="submit-tip">{{ submitBarCopy.tip }}</text>
 			</view>
 			<view class="submit-btn" :class="{ disabled: submitting, pending: missingRequiredKeys.length > 0 }" @tap="handleSubmit">
@@ -185,13 +180,12 @@ const locationFieldHint = computed(() => {
 	if (resolvingLocationRegion.value) return '正在识别所选位置的省市区...'
 	if (form.value.location) {
 		return requiredFieldStatus.value.region
-			? '已按地图选点自动填充下方信息，可继续修改。'
+			? ''
 			: '已记录地图位置，未能自动匹配地区，请手动选择地区。'
 	}
-	return '推荐先在地图上选点，将自动填充名称、地区和详细地址。'
+	return ''
 })
 const regionFieldHint = computed(() => {
-	if (regionAutoFillSource.value === 'picked-location') return '已按地图选点自动填写，可点击修改。'
 	if (regionAutoFillSource.value === 'current-location') return '已按当前位置自动填写，可点击修改。'
 	return ''
 })

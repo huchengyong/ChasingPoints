@@ -94,7 +94,7 @@ const menuList = [
     icon: 'OfficeBuilding',
     children: [
       { path: '/venues/review', title: '球馆审核' },
-      { path: '/venues/reward-records', title: '奖励发放记录' }
+      { path: '/venues/reward-records', title: '常玩球馆奖励记录' }
     ]
   },
   {

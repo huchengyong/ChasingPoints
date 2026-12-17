@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// 首页：开局卡、约球待办、正在进行、赛事、排行榜与附近球房，对应 `pages/index/index.vue`。
 ///
@@ -667,17 +668,23 @@ struct HomeView: View {
         AppTheme.rankMedalForeground(rank, palette: palette)
     }
 
-    // MARK: - 附近球房
+    // MARK: - 附近球馆
 
     private var nearbySection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            SectionHeader(title: "附近球房", moreTitle: "全部球房") {
+            SectionHeader(title: "附近球馆", moreTitle: "全部球馆") {
                 navigator.open(.venueList)
             }
 
             if let feedback = model.nearbyFeedback {
                 sectionError(feedback) {
-                    Task { await model.retryNearby() }
+                    if model.nearbyLocationIssue == .denied {
+                        if let url = URL(string: UIApplication.openSettingsURLString) {
+                            UIApplication.shared.open(url)
+                        }
+                    } else {
+                        Task { await model.retryNearby() }
+                    }
                 }
             } else if (model.nearbyPhase == .loading || model.nearbyPhase == .idle) && model.nearbyVenues.isEmpty {
                 skeleton(height: 96)
@@ -719,7 +726,7 @@ struct HomeView: View {
     private func venueRow(_ venue: VenueInfo) -> some View {
         HStack(alignment: .center, spacing: 10) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(venue.name.isEmpty ? "球房" : venue.name)
+                Text(venue.name.isEmpty ? "球馆" : venue.name)
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(palette.textPrimary)
                     .lineLimit(1)
@@ -761,7 +768,7 @@ struct HomeView: View {
         var tags: [String] = []
         if venue.tableCount > 0 { tags.append("\(String(venue.tableCount))台") }
         if !venue.priceRange.isEmpty { tags.append(venue.priceRange) }
-        if venue.checkinCount > 0 { tags.append("\(String(venue.checkinCount))人签到") }
+        if venue.checkinCount > 0 { tags.append("\(String(venue.checkinCount)) 人次签到") }
         return tags
     }
 
@@ -774,7 +781,7 @@ struct HomeView: View {
                 .frame(width: 36, height: 36)
                 .background(palette.subtle, in: Circle())
                 .accessibilityHidden(true)
-            Text("附近暂无球房")
+            Text("附近暂无球馆")
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(palette.textPrimary)
             Text(action.desc)
@@ -842,11 +849,13 @@ struct HomeView: View {
             Text(feedback.title)
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(palette.textPrimary)
-            Text(feedback.description)
-                .font(.system(size: 12))
-                .foregroundStyle(palette.textSecondary)
+            if !feedback.description.isEmpty {
+                Text(feedback.description)
+                    .font(.system(size: 12))
+                    .foregroundStyle(palette.textSecondary)
+            }
             if feedback.retryable {
-                Button("重试", action: retry)
+                Button(feedback.actionText.isEmpty ? "重试" : feedback.actionText, action: retry)
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(palette.brandStrong)
                     .buttonStyle(.plain)

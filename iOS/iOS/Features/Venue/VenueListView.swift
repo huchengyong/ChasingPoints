@@ -88,11 +88,13 @@ struct VenueListView: View {
                     .font(.system(size: 14, weight: isLocationFailure ? .medium : .semibold))
                     .foregroundStyle(isLocationFailure ? palette.textMuted : palette.textPrimary)
                     .lineLimit(1)
-                Text(model.locationDetail)
-                    .font(.system(size: 11))
-                    .monospacedDigit()
-                    .foregroundStyle(palette.textMuted)
-                    .lineLimit(1)
+                if !model.locationDetail.isEmpty {
+                    Text(model.locationDetail)
+                        .font(.system(size: 11))
+                        .monospacedDigit()
+                        .foregroundStyle(palette.textMuted)
+                        .lineLimit(1)
+                }
             }
 
             Button {
@@ -165,6 +167,7 @@ struct VenueListView: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityAddTraits(isActive ? .isSelected : [])
             }
         }
         .padding(4)
@@ -316,11 +319,11 @@ struct VenueListView: View {
     private var nearbyGuideCard: some View {
         NavigationLink(value: AppRoute.venueSubmit) {
             HStack {
-                Text("没找到常去的球馆？")
+                Text("没找到常玩的球馆？")
                     .font(.system(size: 13))
                     .foregroundStyle(palette.textSecondary)
                 Spacer(minLength: 8)
-                Text("添加常玩球馆 ›")
+                Text("添加球馆 ›")
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(palette.brandStrong)
             }
@@ -451,10 +454,7 @@ struct VenueListView: View {
 
                 if model.mode == .nearby {
                     VStack(spacing: 12) {
-                        Text("成为第一个添加附近球馆的人")
-                            .font(.system(size: 13.5, weight: .semibold))
-                            .foregroundStyle(palette.textPrimary)
-                        Button("添加常玩球馆") {
+                        Button("添加球馆") {
                             navigator.open(.venueSubmit)
                         }
                         .buttonStyle(.appPrimary)
@@ -477,7 +477,7 @@ struct VenueListView: View {
                     .padding(.horizontal, 12)
                     .padding(.top, 4)
                 } else {
-                    Button("添加常玩球馆") {
+                    Button("添加球馆") {
                         navigator.open(.venueSubmit)
                     }
                     .buttonStyle(.appPill)

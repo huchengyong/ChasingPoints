@@ -200,6 +200,7 @@ struct VenueDetailView: View {
                         }
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("查看大图，第 \(String(index + 1)) 张")
                     .tag(index)
                 }
             }
@@ -392,6 +393,7 @@ struct VenueDetailView: View {
                     .padding(.vertical, 5)
                     .background(palette.brandTint, in: Capsule())
                     .buttonStyle(.plain)
+                    .accessibilityLabel("复制地址")
                 }
             }
 
@@ -463,6 +465,7 @@ struct VenueDetailView: View {
                     .overlay {
                         Capsule().stroke(cardBorderColor, lineWidth: 1)
                     }
+                    .accessibilityLabel("复制电话")
                     .buttonStyle(.plain)
                 }
             }
@@ -509,16 +512,16 @@ struct VenueDetailView: View {
                 if let latest = recentCheckins.first {
                     let name = latest.nickname.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "球友" : latest.nickname
                     let relative = AppFormat.relativeTime(latest.checkedInAt)
-                    Text(relative.isEmpty ? "\(name) 最近打过卡" : "\(name) \(relative)打过卡")
+                    Text(relative.isEmpty ? "\(name) 最近签到" : "\(name) \(relative)签到")
                         .font(.system(size: 12.5))
                         .foregroundStyle(palette.textSecondary)
                 }
             } else if venue.checkinCount > 0 {
-                Text("欢迎来球房签到留痕。")
+                Text("最近没有球友签到")
                     .font(.system(size: 12.5))
                     .foregroundStyle(palette.textSecondary)
             } else {
-                Text("还没有球友来过，来成为第一个打卡的人吧。")
+                Text("还没有球友签到")
                     .font(.system(size: 12.5))
                     .foregroundStyle(palette.textMuted)
             }
@@ -573,7 +576,7 @@ struct VenueDetailView: View {
                         Image(systemName: "checkmark")
                             .font(.system(size: 13, weight: .bold))
                     }
-                    Text(model.isCheckingIn ? "签到中..." : (model.hasCheckedIn ? "今日已签到" : "签到打卡"))
+                    Text(model.isCheckingIn ? "签到中..." : (model.hasCheckedIn ? "今日已签到" : "签到"))
                         .font(.system(size: 15, weight: .semibold))
                 }
                 .foregroundStyle(model.hasCheckedIn ? palette.success : Color.white)

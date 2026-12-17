@@ -208,11 +208,11 @@ enum HomeRules {
         FavoriteVenueReward.isClaimable(rewardStatus)
             ? HomeVenueEmptyAction(
                 text: "添加球馆领取VIP",
-                desc: "你可以提交常玩球馆，审核通过后VIP会自动到账。"
+                desc: "审核通过后 VIP 自动到账"
             )
             : HomeVenueEmptyAction(
-                text: "添加附近球馆",
-                desc: "你可以提交常去球馆，审核通过后会展示给附近球友。"
+                text: "添加球馆",
+                desc: "审核通过后会展示给附近球友"
             )
     }
 

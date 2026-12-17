@@ -105,7 +105,7 @@ test('venue list page removes emoji and debug location text', () => {
 
 test('venue list page implements UGC empty state C and location setting guidance', () => {
   assert.match(venueListSource, /10 公里内暂无球馆/)
-  assert.match(venueListSource, /成为第一个添加附近球馆的人/)
+  assert.doesNotMatch(venueListSource, /成为第一个添加附近球馆的人/)
   assert.match(venueListSource, /查看全部球馆/)
   assert.match(venueListSource, /去开启/)
   assert.match(venueListSource, /openSetting/)
@@ -223,7 +223,7 @@ test('venue list page omits toast and simplifies copy on location failure or emp
     await flushPromises()
 
     assert.equal(toasts.length, 0)
-    assert.equal(wrapper.find('.location-detail').text(), '全部球馆')
+    assert.equal(wrapper.find('.location-detail').exists(), false)
     assert.equal(wrapper.find('.venue-checkins').text(), '5 人次签到')
 
     globalThis.__VENUE_LIST_TEST__.getCurrentLocation = async () => ({

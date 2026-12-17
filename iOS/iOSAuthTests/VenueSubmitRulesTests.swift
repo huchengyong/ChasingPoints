@@ -139,12 +139,12 @@ final class VenueSubmitRulesTests: XCTestCase {
                 missingRequiredLabels: [],
                 rewardStatus: rewardStatus(enabled: true, rewardDays: 30, status: "not_started")
             ),
-            VenueSubmitBarCopy(title: "确认常玩球馆后提交", tip: "")
+            VenueSubmitBarCopy(title: "", tip: "")
         )
 
         XCTAssertEqual(
             VenueSubmitRules.resolveBarCopy(missingRequiredLabels: [], rewardStatus: nil),
-            VenueSubmitBarCopy(title: "确认常玩球馆后提交", tip: "")
+            VenueSubmitBarCopy(title: "", tip: "")
         )
 
         XCTAssertEqual(
@@ -152,7 +152,7 @@ final class VenueSubmitRulesTests: XCTestCase {
                 missingRequiredLabels: [],
                 rewardStatus: rewardStatus(enabled: true, rewardDays: 30, status: "reward_granted")
             ),
-            VenueSubmitBarCopy(title: "确认常玩球馆后提交", tip: "")
+            VenueSubmitBarCopy(title: "", tip: "")
         )
 
         XCTAssertEqual(
@@ -160,7 +160,7 @@ final class VenueSubmitRulesTests: XCTestCase {
                 missingRequiredLabels: ["球馆名称", "详细地址"],
                 rewardStatus: rewardStatus(enabled: true, rewardDays: 30)
             ),
-            VenueSubmitBarCopy(title: "还有 2 项未填写", tip: "请先填写：球馆名称、详细地址")
+            VenueSubmitBarCopy(title: "未填：球馆名称、详细地址", tip: "")
         )
     }
 
@@ -171,7 +171,7 @@ final class VenueSubmitRulesTests: XCTestCase {
 
         XCTAssertEqual(
             VenueSubmitRules.resolveIntro(rewardStatus(enabled: false, rewardDays: 30, status: "not_started")).title,
-            "提交常去球馆"
+            ""
         )
         XCTAssertFalse(
             VenueSubmitRules.resolveIntro(rewardStatus(enabled: true, rewardDays: 30, status: "reward_granted"))

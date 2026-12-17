@@ -45,7 +45,7 @@ final class VenueListModelTests: XCTestCase {
         XCTAssertEqual(model.mode, .list)
         XCTAssertEqual(model.locationStatus, .denied)
         XCTAssertEqual(model.locationTitle, "定位未开启")
-        XCTAssertEqual(model.locationDetail, "全部球馆")
+        XCTAssertEqual(model.locationDetail, "")
         XCTAssertEqual(model.locationBanner?.actionTitle, "去开启")
         XCTAssertEqual(model.items.map(\.id), [1])
         XCTAssertEqual(server.requestCount("/api/venue/nearby"), 0)
@@ -64,7 +64,7 @@ final class VenueListModelTests: XCTestCase {
         XCTAssertEqual(model.mode, .list)
         XCTAssertEqual(model.locationStatus, .unavailable)
         XCTAssertEqual(model.locationTitle, "定位失败")
-        XCTAssertEqual(model.locationDetail, "全部球馆")
+        XCTAssertEqual(model.locationDetail, "")
         XCTAssertEqual(model.locationBanner?.actionTitle, "重试")
         XCTAssertEqual(model.phase, .empty)
     }
@@ -119,7 +119,7 @@ final class VenueListModelTests: XCTestCase {
 
         XCTAssertEqual(model.phase, .empty)
         XCTAssertEqual(model.emptyTitle, "暂无球馆数据")
-        XCTAssertEqual(model.emptyDetail, "你可以提交常去球馆，审核通过后会展示给附近球友。")
+        XCTAssertEqual(model.emptyDetail, "审核通过后会展示给附近球友")
     }
 
     func testFailureCanBeRetried() async {

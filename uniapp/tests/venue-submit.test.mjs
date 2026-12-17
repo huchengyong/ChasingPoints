@@ -108,23 +108,23 @@ test('stripRegionPrefix prefers longer region names for municipalities', () => {
 
 test('resolveVenueSubmitCopy guides missing fields and omits duplicate reward tip when ready', () => {
   assert.deepEqual(resolveVenueSubmitCopy([], { enabled: true, reward_days: 30, status: 'not_started' }), {
-    title: '确认常玩球馆后提交',
+    title: '',
     tip: ''
   })
 
   assert.deepEqual(resolveVenueSubmitCopy([]), {
-    title: '确认常玩球馆后提交',
+    title: '',
     tip: ''
   })
 
   assert.deepEqual(resolveVenueSubmitCopy([], { enabled: true, reward_days: 30, status: 'reward_granted' }), {
-    title: '确认常玩球馆后提交',
+    title: '',
     tip: ''
   })
 
   assert.deepEqual(resolveVenueSubmitCopy(['球馆名称', '详细地址'], { enabled: true, reward_days: 30 }), {
-    title: '还有 2 项未填写',
-    tip: '请先填写：球馆名称、详细地址'
+    title: '未填：球馆名称、详细地址',
+    tip: ''
   })
 })
 
@@ -134,7 +134,7 @@ test('resolveVenueSubmitIntro uses the configured reward duration only when clai
   assert.match(claimable.desc, /VIP/)
   assert.equal('sectionTip' in claimable, false)
 
-  assert.equal(resolveVenueSubmitIntro({ enabled: false, reward_days: 30, status: 'not_started' }).title, '提交常去球馆')
+  assert.equal(resolveVenueSubmitIntro({ enabled: false, reward_days: 30, status: 'not_started' }).title, '')
   assert.doesNotMatch(resolveVenueSubmitIntro({ enabled: true, reward_days: 30, status: 'reward_granted' }).desc, /VIP/)
 })
 
