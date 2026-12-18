@@ -43,7 +43,7 @@ struct ScanConfirmView: View {
         .onChange(of: model.liveMatchId) { _, matchId in
             guard let matchId else { return }
             model.consumeNavigation()
-            navigator.open(.liveMatch(matchId: matchId))
+            navigator.replaceTop(with: .liveMatch(matchId: matchId))
         }
         .onChange(of: model.toastMessage) { _, message in
             guard let message else { return }
@@ -55,6 +55,20 @@ struct ScanConfirmView: View {
             Button("稍后处理", role: .cancel) { model.dismissSelfOngoing() }
         } message: {
             Text(model.selfOngoingPrompt?.message ?? "")
+        }
+        .alert(
+            model.selfVitalityPrompt?.title ?? "活力值不足",
+            isPresented: selfVitalityBinding
+        ) {
+            Button(model.selfVitalityPrompt?.confirmText ?? "前往活力中心") {
+                model.dismissSelfVitality()
+                navigator.open(.vitalityCenter)
+            }
+            Button(model.selfVitalityPrompt?.cancelText ?? "改打练习赛", role: .cancel) {
+                model.switchToPracticeMode()
+            }
+        } message: {
+            Text(model.selfVitalityPrompt?.message ?? "")
         }
         .fullScreenCover(isPresented: $isRescanPresented) {
             QRScannerView { outcome in
@@ -319,6 +333,13 @@ struct ScanConfirmView: View {
         )
     }
 
+    private var selfVitalityBinding: Binding<Bool> {
+        Binding(
+            get: { model.selfVitalityPrompt != nil },
+            set: { if !$0 { model.dismissSelfVitality() } }
+        )
+    }
+
     /// 重新扫码拿到新的交接后就地重载，避免重复压栈。
     private func handleRescan(_ outcome: ScanOutcome) async {
         guard let result = try? await quickScan.start(rematch: model.rematch, scan: { outcome }) else {
@@ -335,7 +356,7 @@ struct ScanConfirmView: View {
         case .mismatch:
             toast.show("请扫描指定对手的匹配码")
         case .spectate(let matchId):
-            navigator.open(.liveMatch(matchId: matchId))
+            navigator.replaceTop(with: .liveMatch(matchId: matchId))
         case .busy, .cancelled, .stale:
             break
         }

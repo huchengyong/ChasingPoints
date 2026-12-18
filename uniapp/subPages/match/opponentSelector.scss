@@ -7,9 +7,10 @@
 
 .selector-intro {
 	padding: 30rpx;
-	border-radius: 26rpx;
-	background: #1E180D;
-	box-shadow: 0 18rpx 46rpx rgba(15, 23, 42, 0.16);
+	border-radius: 24rpx;
+	background: #FFFFFF;
+	border: 1rpx solid #E9E2CF;
+	box-shadow: 0 2rpx 8rpx rgba(31, 26, 16, 0.05);
 }
 
 .selector-title,
@@ -20,14 +21,14 @@
 .selector-title {
 	font-size: 38rpx;
 	font-weight: 800;
-	color: #ffffff;
+	color: #231C0B;
 }
 
 .selector-copy {
 	margin-top: 12rpx;
 	font-size: 25rpx;
 	line-height: 1.6;
-	color: #d1d5db;
+	color: #6E6242;
 }
 
 .selector-state {
@@ -48,6 +49,26 @@
 	color: #231C0B;
 }
 
+.selector-action-btn {
+	height: 76rpx;
+	line-height: 76rpx;
+	margin: 12rpx 0 0;
+	padding: 0 44rpx;
+	border-radius: 999rpx;
+	background: #E0AE12;
+	color: #FFFFFF;
+	font-size: 28rpx;
+	font-weight: 600;
+
+	&::after {
+		display: none;
+	}
+
+	&:active {
+		opacity: 0.88;
+	}
+}
+
 .opponent-list {
 	margin-top: 26rpx;
 	display: flex;
@@ -63,7 +84,7 @@
 	border: 2rpx solid transparent;
 	border-radius: 22rpx;
 	background: #ffffff;
-	box-shadow: 0 8rpx 24rpx rgba(15, 23, 42, 0.06);
+	box-shadow: 0 8rpx 24rpx rgba(31, 26, 16, 0.06);
 
 	&.selected {
 		border-color: #e0ae12;
@@ -109,7 +130,7 @@
 	padding: 24rpx 28rpx calc(24rpx + env(safe-area-inset-bottom));
 	box-sizing: border-box;
 	background: rgba(255, 255, 255, 0.96);
-	box-shadow: 0 -16rpx 44rpx rgba(15, 23, 42, 0.1);
+	box-shadow: 0 -16rpx 44rpx rgba(31, 26, 16, 0.08);
 }
 
 .game-type-title {
@@ -151,7 +172,7 @@
 	margin: 20rpx 0 0;
 	padding: 0;
 	border-radius: 18rpx;
-	background: #1E180D;
+	background: #E0AE12;
 	font-size: 28rpx;
 	font-weight: 750;
 	color: #ffffff;
@@ -159,7 +180,7 @@
 	&::after { display: none; }
 
 	&[disabled] {
-		opacity: 0.45;
+		opacity: 0.58;
 		color: #ffffff;
 	}
 }
@@ -167,8 +188,15 @@
 .dark-mode {
 	background: linear-gradient(180deg, #2b210e 0, #141109 360rpx);
 
+	.selector-intro {
+		background: #1E180D;
+		border-color: #3A2E16;
+		box-shadow: none;
+	}
+	.selector-title { color: #FFF7E1; }
+	.selector-copy { color: #D7C89B; }
 	.opponent-card,
-	.selector-footer { background: #211b0f; }
+	.selector-footer { background: #1E180D; }
 	.opponent-card.selected { background: #30230b; }
 	.opponent-name,
 	.selector-empty-title { color: #fff7e1; }

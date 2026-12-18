@@ -15,12 +15,14 @@ final class ChallengesModel: ObservableObject {
         case cancel(ChallengeInfo)
         case closeOwn(ChallengeInfo)
         case typeConflict(message: String)
+        case vitalityEmpty(VitalityGatePrompt)
 
         var id: String {
             switch self {
             case .cancel(let item): "cancel-\(String(item.id))"
             case .closeOwn(let item): "close-own-\(String(item.id))"
             case .typeConflict: "type-conflict"
+            case .vitalityEmpty: "vitality-empty"
             }
         }
     }
@@ -183,6 +185,7 @@ final class ChallengesModel: ObservableObject {
             activeItems = pending.list
             if let summary, summary.success, !summary.serverTime.isEmpty {
                 serverTime = summary.serverTime
+                ServerClock.sync(serverTime: summary.serverTime)
             }
             activeLoaded = true
             activeFailure = nil
@@ -272,8 +275,23 @@ final class ChallengesModel: ObservableObject {
                 prompt = .closeOwn(item)
             } else if failure?.typeConflict == true {
                 prompt = .typeConflict(message: message)
+            } else if let gatePrompt = VitalityChaseRules.resolveGatePrompt(
+                blockReason: failure?.blockReason,
+                message: message,
+                hasReviveCard: failure?.hasReviveCard,
+                availableReviveCards: failure?.availableReviveCards,
+                isMember: failure?.isMember
+            ) {
+                if gatePrompt.kind == .selfEmpty {
+                    prompt = .vitalityEmpty(gatePrompt)
+                } else {
+                    feedback = gatePrompt.message
+                }
             } else {
-                feedback = message.isEmpty ? "接受失败" : message
+                let banTip = (failure?.banUntil?.isEmpty == false)
+                    ? "（\(AppFormat.shortDateTime(failure?.banUntil)) 解禁）"
+                    : ""
+                feedback = "\(message.isEmpty ? "接受失败" : message)\(banTip)"
             }
         }
     }

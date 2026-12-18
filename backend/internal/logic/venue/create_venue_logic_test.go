@@ -1,12 +1,19 @@
 package venue
 
 import (
+	"context"
 	"math"
 	"testing"
 	"time"
 
 	"chasing_points/internal/model"
+	"chasing_points/internal/svc"
 	"chasing_points/internal/types"
+
+	miniredis "github.com/alicebob/miniredis/v2"
+	"github.com/redis/go-redis/v9"
+	"gorm.io/driver/sqlite"
+	"gorm.io/gorm"
 )
 
 func TestValidateCreateVenueReqRejectsMissingBaseFields(t *testing.T) {
@@ -196,5 +203,113 @@ func TestBuildCreateVenueRespUsesAsyncMessage(t *testing.T) {
 	}
 	if resp.Message != "已提交，审核通过后会展示给附近球友" {
 		t.Fatalf("unexpected success message %q", resp.Message)
+	}
+}
+
+func newCreateVenueTestSvc(t *testing.T) *svc.ServiceContext {
+	t.Helper()
+	miniRedis := miniredis.RunT(t)
+	client := redis.NewClient(&redis.Options{Addr: miniRedis.Addr()})
+	t.Cleanup(func() { _ = client.Close() })
+	ResetVenueCacheForTest()
+
+	db, err := gorm.Open(sqlite.Open("file:"+t.Name()+"?mode=memory&cache=shared"), &gorm.Config{})
+	if err != nil {
+		t.Fatalf("open sqlite: %v", err)
+	}
+	if err := db.AutoMigrate(&model.Venue{}, &model.VenueGeocodeTask{}); err != nil {
+		t.Fatalf("migrate test schema: %v", err)
+	}
+	return &svc.ServiceContext{
+		DB:                    db,
+		Redis:                 client,
+		VenueModel:            model.NewVenueModel(db),
+		VenueGeocodeTaskModel: model.NewVenueGeocodeTaskModel(db),
+	}
+}
+
+func TestCreateVenueAllowsResubmittingRejectedFullAddress(t *testing.T) {
+	svcCtx := newCreateVenueTestSvc(t)
+	rejected := &model.Venue{
+		Name:         "星轨台球",
+		City:         "上海市",
+		District:     "浦东新区",
+		Address:      "世纪大道100号",
+		FullAddress:  "上海市浦东新区世纪大道100号",
+		OwnerUserId:  101,
+		Status:       model.VenueStatusRejected,
+		RejectReason: "门牌号有误",
+	}
+	if err := svcCtx.VenueModel.Create(rejected); err != nil {
+		t.Fatalf("seed rejected venue: %v", err)
+	}
+
+	req := &types.CreateVenueReq{
+		Name:     "星轨台球俱乐部",
+		City:     "上海市",
+		District: "浦东新区",
+		Address:  "世纪大道100号",
+	}
+	for _, userID := range []int64{101, 102} {
+		ctx := context.WithValue(context.Background(), "user_id", userID)
+		resp, err := NewCreateVenueLogic(ctx, svcCtx).CreateVenue(req)
+		if err != nil {
+			t.Fatalf("create venue for user %d: %v", userID, err)
+		}
+		if userID == 101 {
+			if !resp.Success || resp.VenueId <= rejected.Id {
+				t.Fatalf("expected resubmit to succeed with new id > %d, got %+v", rejected.Id, resp)
+			}
+			// 第二次不同用户在已有待审核记录后再次提交同地址，应被拦截
+			continue
+		}
+		if resp.Success || resp.Message != "该地址已存在，请勿重复上传" {
+			t.Fatalf("expected duplicate active address rejection for user %d, got %+v", userID, resp)
+		}
+	}
+
+	oldVenue, err := svcCtx.VenueModel.FindById(rejected.Id)
+	if err != nil || oldVenue == nil || oldVenue.Status != model.VenueStatusRejected {
+		t.Fatalf("expected rejected venue record to remain intact, got err=%v venue=%+v", err, oldVenue)
+	}
+}
+
+func TestCreateVenueBlocksDuplicateActiveFullAddress(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		status int
+	}{
+		{name: "待审核", status: model.VenueStatusPending},
+		{name: "已发布", status: model.VenueStatusPublished},
+		{name: "隐藏", status: model.VenueStatusHidden},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			svcCtx := newCreateVenueTestSvc(t)
+			if err := svcCtx.VenueModel.Create(&model.Venue{
+				Name:        "老球馆",
+				City:        "深圳市",
+				District:    "南山区",
+				Address:     "科苑路10号",
+				FullAddress: "深圳市南山区科苑路10号",
+				OwnerUserId: 201,
+				Status:      tc.status,
+			}); err != nil {
+				t.Fatalf("seed venue: %v", err)
+			}
+
+			ctx := context.WithValue(context.Background(), "user_id", int64(202))
+			resp, err := NewCreateVenueLogic(ctx, svcCtx).CreateVenue(&types.CreateVenueReq{
+				Name:     "新球馆",
+				City:     "深圳市",
+				District: "南山区",
+				Address:  "科苑路10号",
+			})
+			if err != nil {
+				t.Fatalf("create venue: %v", err)
+			}
+			if resp.Success || resp.Message != "该地址已存在，请勿重复上传" {
+				t.Fatalf("expected duplicate block for status %d, got %+v", tc.status, resp)
+			}
+		})
 	}
 }

@@ -45,6 +45,7 @@ test('resolveMemberGrowthCard returns unopened guidance for users without growth
   assert.equal(card.growthPointsText, '成长值 0')
   assert.equal(card.todayProgressText, '今日已计入 0/8')
   assert.equal(card.nextLevelText, '开通VIP后，完成真实对局可累计成长')
+  assert.equal(card.description, '')
 })
 
 test('resolveMemberCenterSummary includes growth progress for active members', () => {

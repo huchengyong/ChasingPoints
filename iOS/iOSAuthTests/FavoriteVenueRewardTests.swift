@@ -25,8 +25,8 @@ final class FavoriteVenueRewardTests: XCTestCase {
         )
 
         XCTAssertTrue(card.visible)
-        XCTAssertEqual(card.title, "补充常玩球馆，送 1 个月VIP")
-        XCTAssertEqual(card.description, "首次有效补充并审核通过后，VIP会自动到账。")
+        XCTAssertEqual(card.title, "添加常玩球馆，送 1 个月VIP")
+        XCTAssertEqual(card.description, "首次有效添加并审核通过后，VIP会自动到账。")
         XCTAssertEqual(card.actionText, "去领取")
         XCTAssertEqual(card.statusText, "常玩球馆奖励")
     }
@@ -40,8 +40,8 @@ final class FavoriteVenueRewardTests: XCTestCase {
         )
 
         XCTAssertTrue(card.visible)
-        XCTAssertEqual(card.title, "常玩球馆审核中")
-        XCTAssertEqual(card.description, "南山台球会 正在审核中，通过后会自动发放VIP。")
+        XCTAssertEqual(card.title, "常玩球馆")
+        XCTAssertEqual(card.description, "南山台球会 · 通过后自动发放 VIP")
         XCTAssertEqual(card.actionText, "")
         XCTAssertEqual(card.statusText, "审核中")
     }
@@ -63,8 +63,8 @@ final class FavoriteVenueRewardTests: XCTestCase {
         )
 
         XCTAssertTrue(card.visible)
-        XCTAssertEqual(card.title, "补充信息后可重新领取VIP")
-        XCTAssertEqual(card.description, "本次未通过：地址信息不完整")
+        XCTAssertEqual(card.title, "常玩球馆未通过")
+        XCTAssertEqual(card.description, "原因：地址信息不完整")
         XCTAssertEqual(card.actionText, "重新提交")
         XCTAssertEqual(card.statusText, "未通过")
     }
@@ -86,7 +86,7 @@ final class FavoriteVenueRewardTests: XCTestCase {
             )
         )
         XCTAssertTrue(pending.visible)
-        XCTAssertEqual(pending.description, "南山台球会 正在审核中，审核通过后会展示给附近球友。")
+        XCTAssertEqual(pending.description, "南山台球会 · 通过后展示给附近球友")
 
         let rejected = FavoriteVenueReward.taskCard(
             ProfileFixtures.favoriteVenueRewardModel(
@@ -95,7 +95,12 @@ final class FavoriteVenueRewardTests: XCTestCase {
                 rejectReason: "地址信息不完整"
             )
         )
-        XCTAssertEqual(rejected.title, "补充信息后可重新提交")
+        XCTAssertEqual(rejected.title, "常玩球馆未通过")
+
+        let rejectedNoReason = FavoriteVenueReward.taskCard(
+            ProfileFixtures.favoriteVenueRewardModel(enabled: true, status: "rejected")
+        )
+        XCTAssertEqual(rejectedNoReason.description, "补充完整后，审核通过仍可领取 VIP")
     }
 
     func testTaskCardDoesNotUseNewUserWording() {

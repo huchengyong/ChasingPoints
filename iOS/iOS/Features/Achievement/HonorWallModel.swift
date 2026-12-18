@@ -68,13 +68,13 @@ final class HonorWallModel: ObservableObject {
     }
 
     var profileKicker: String { isSelf ? "我的荣誉墙" : "好友公开荣誉" }
-    var profileNote: String { isSelf ? "生涯永久累计，赛季挑战独立刷新" : "仅展示已获得成就与永久荣誉" }
+    var profileNote: String { isSelf ? "" : "仅展示已获得成就与永久荣誉" }
 
     var equippedTitleName: String { wall?.equippedTitle?.titleName ?? "暂未佩戴称号" }
 
     var equippedTitleSource: String {
         guard let title = wall?.equippedTitle else {
-            return isSelf ? "选择一个已获称号进行展示" : "TA 暂未佩戴称号"
+            return isSelf ? "选择一个已获称号进行展示" : ""
         }
         return AchievementPageRules.titleSourceDescription(title)
     }

@@ -6,6 +6,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	logicx "chasing_points/internal/logic"
 	"chasing_points/internal/model"
 	"chasing_points/internal/svc"
 	"chasing_points/internal/types"
@@ -49,10 +50,9 @@ func (l *SendChallengeLogic) SendChallenge(req *types.SendChallengeReq) (resp *t
 		return resp, nil
 	}
 	// 事务外先做输入校验，无效请求不占用锁。
-	if _, _, scheduleErr := ValidateChallengeSchedule(ChallengeScheduleInput{
-		ScheduledDate: req.ScheduledDate,
-		StartHour:     req.StartHour,
-		EndHour:       req.EndHour,
+	if _, _, _, scheduleErr := ValidateChallengeSchedule(ChallengeScheduleInput{
+		ScheduledStartAt: req.ScheduledStartAt,
+		ScheduledEndAt:   req.ScheduledEndAt,
 	}, time.Now()); scheduleErr != nil {
 		resp.Message = scheduleErr.Error()
 		return resp, nil
@@ -83,10 +83,9 @@ func (l *SendChallengeLogic) SendChallenge(req *types.SendChallengeReq) (resp *t
 		// 锁后再取当前时间：锁等待跨过失效时刻的旧约球不再占用发送资格。
 		now := time.Now()
 		// 锁后重新校验时段并计算失效：锁等待跨过区间结束的请求必须拒绝。
-		scheduled, expiresAt, scheduleErr := ValidateChallengeSchedule(ChallengeScheduleInput{
-			ScheduledDate: req.ScheduledDate,
-			StartHour:     req.StartHour,
-			EndHour:       req.EndHour,
+		startAt, endAt, expiresAt, scheduleErr := ValidateChallengeSchedule(ChallengeScheduleInput{
+			ScheduledStartAt: req.ScheduledStartAt,
+			ScheduledEndAt:   req.ScheduledEndAt,
 		}, now)
 		if scheduleErr != nil {
 			resp.Message = scheduleErr.Error()
@@ -120,18 +119,31 @@ func (l *SendChallengeLogic) SendChallenge(req *types.SendChallengeReq) (resp *t
 			resp.Message = "你已有未结束的约球，请先处理当前约球"
 			return nil
 		}
+		if startReq.MatchMode == model.MatchModeRanked {
+			gateRes, gateErr := logicx.CheckRankedVitalityGateWithTx(tx, l.svcCtx, userId, req.ToUserId, now)
+			if gateErr != nil {
+				return gateErr
+			}
+			if gateRes.Blocked {
+				resp.Message = gateRes.Message
+				resp.BlockReason = gateRes.BlockReason
+				resp.HasReviveCard = gateRes.HasReviveCard
+				resp.AvailableReviveCards = gateRes.AvailableReviveCards
+				resp.IsMember = gateRes.IsMember
+				return nil
+			}
+		}
 
 		challenge := &model.Challenge{
-			FromUserId:    userId,
-			ToUserId:      req.ToUserId,
-			GameType:      req.GameType,
-			ScheduledDate: &scheduled,
-			StartHour:     &req.StartHour,
-			EndHour:       &req.EndHour,
-			MatchMode:     startReq.MatchMode,
-			Message:       trimmedMessage,
-			Status:        model.ChallengeStatusPending,
-			ExpiresAt:     expiresAt,
+			FromUserId:       userId,
+			ToUserId:         req.ToUserId,
+			GameType:         req.GameType,
+			ScheduledStartAt: &startAt,
+			ScheduledEndAt:   &endAt,
+			MatchMode:        startReq.MatchMode,
+			Message:          trimmedMessage,
+			Status:           model.ChallengeStatusPending,
+			ExpiresAt:        expiresAt,
 		}
 		if err := l.svcCtx.ChallengeModel.CreateWithTx(tx, challenge); err != nil {
 			return err

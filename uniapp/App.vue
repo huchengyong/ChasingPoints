@@ -25,23 +25,29 @@
 	})
 
 	export default {
-		themeChangeCallback: null, // 保存主题变化回调函数引用
-		userSessionReadyCallback: null,
-		websocketSessionInvalidCallback: null,
-		bootstrapActivityReservation: null,
-		ongoingMatchReminderShown: false,
-		ongoingMatchReminderPending: false,
-		ongoingMatchReminderPendingKey: '',
-		ongoingMatchPromptVisible: false,
-		ongoingMatchReminderRetryCount: 0,
-		ongoingMatchReminderRetryTimer: null,
-		maxOngoingMatchReminderRetries: 5,
-		appIsForeground: false,
-		sessionRecoveryLifecycle: 0,
-		validatedAuthGeneration: -1,
-		pushTokenUploadPendingKey: '',
-		pushTokenUploadedKey: '',
-		networkStatusCallback: null,
+		// Vue 3 Options API 中顶层自定义字段不会挂到组件实例 this（会落在 $options 上），
+		// 必须放在 data() 里，否则 this.sessionRecoveryLifecycle += 1 会得到 NaN，导致冷启动永远丢弃 bootstrap 快照。
+		data() {
+			return {
+				themeChangeCallback: null, // 保存主题变化回调函数引用
+				userSessionReadyCallback: null,
+				websocketSessionInvalidCallback: null,
+				bootstrapActivityReservation: null,
+				ongoingMatchReminderShown: false,
+				ongoingMatchReminderPending: false,
+				ongoingMatchReminderPendingKey: '',
+				ongoingMatchPromptVisible: false,
+				ongoingMatchReminderRetryCount: 0,
+				ongoingMatchReminderRetryTimer: null,
+				maxOngoingMatchReminderRetries: 5,
+				appIsForeground: false,
+				sessionRecoveryLifecycle: 0,
+				validatedAuthGeneration: -1,
+				pushTokenUploadPendingKey: '',
+				pushTokenUploadedKey: '',
+				networkStatusCallback: null
+			}
+		},
 		onLaunch: function() {
 			console.log('App Launch')
 			const themeStore = useThemeStore()
@@ -49,9 +55,11 @@
 			userWS.off(WS_MESSAGE_TYPES.RANK_INFO_UPDATED, this.handleRankInfoUpdated)
 			userWS.off(WS_MESSAGE_TYPES.USER_DATA_UPDATED, this.handleUserDataUpdated)
 			userWS.off(WS_MESSAGE_TYPES.NOTIFICATION_UPDATE, this.handleNotificationUpdate)
+			userWS.off(WS_MESSAGE_TYPES.MATCH_START, this.handleMatchStart)
 			userWS.on(WS_MESSAGE_TYPES.RANK_INFO_UPDATED, this.handleRankInfoUpdated)
 			userWS.on(WS_MESSAGE_TYPES.USER_DATA_UPDATED, this.handleUserDataUpdated)
 			userWS.on(WS_MESSAGE_TYPES.NOTIFICATION_UPDATE, this.handleNotificationUpdate)
+			userWS.on(WS_MESSAGE_TYPES.MATCH_START, this.handleMatchStart)
 			if (this.userSessionReadyCallback && typeof uni.$off === 'function') {
 				uni.$off('user-session-ready', this.userSessionReadyCallback)
 			}
@@ -219,7 +227,9 @@
 				sessionRecovery.validate(expectedGeneration)
 					.then((result) => {
 						if (!result?.valid) {
-							bootstrapReservation?.release()
+							const currentUserStore = useUserStore()
+							const canFallback = this.appIsForeground && currentUserStore.isLoggedIn && currentUserStore.authGeneration === expectedGeneration
+							bootstrapReservation?.release({ fallbackFetch: canFallback })
 							return
 						}
 						const currentUserStore = useUserStore()
@@ -243,8 +253,8 @@
 						if (bootstrapReservation?.matches(identity)) {
 							bootstrapReservation.apply(result.bootstrap)
 						} else {
-							bootstrapReservation?.release()
 							activityStore.applyBootstrap(identity, result.bootstrap, { startDirtySeq: bootstrapStartDirtySeq })
+							bootstrapReservation?.release()
 						}
 						// 应用后仍有未消费的失效标记（如请求期间的新写入）时，安排一次真正的补读：
 						// 旧批次仍在途中时 fetch 只会复用 inFlight，因此由 Store 等其结束后再读。
@@ -259,7 +269,9 @@
 						this.checkOngoingMatchReminder()
 					})
 					.catch(() => {
-						bootstrapReservation?.release()
+						const currentUserStore = useUserStore()
+						const canFallback = this.appIsForeground && currentUserStore.isLoggedIn && currentUserStore.authGeneration === expectedGeneration
+						bootstrapReservation?.release({ fallbackFetch: canFallback })
 						if (this.bootstrapActivityReservation === bootstrapReservation) {
 							this.bootstrapActivityReservation = null
 						}
@@ -362,6 +374,17 @@
 				if (data.category === 'season_rollover' || data.category === 'challenge') {
 					useActivityStore().markDirty()
 				}
+			},
+			handleMatchStart() {
+				const userStore = useUserStore()
+				if (!userStore.isLoggedIn || !userStore.userId) return
+				const identity = {
+					userId: userStore.userId,
+					authGeneration: userStore.authGeneration
+				}
+				const activityStore = useActivityStore()
+				activityStore.markDirty()
+				activityStore.refreshIfDirty(identity).catch(() => {})
 			},
 			getSystemThemeInfo() {
 				try {

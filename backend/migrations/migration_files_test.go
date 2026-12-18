@@ -589,3 +589,42 @@ func TestAddGearTablesMigrationCreatesTablesWithoutCharsetOverride(t *testing.T)
 		}
 	}
 }
+
+func TestVenueCheckinsRecentIndexMigrationGuardsIndexWithoutCharsetOverride(t *testing.T) {
+	content, err := os.ReadFile("20261214150000_add_venue_checkins_recent_index.sql")
+	if err != nil {
+		t.Fatalf("read venue checkins index migration: %v", err)
+	}
+
+	text := string(content)
+	upBlock, downBlock, found := strings.Cut(text, "-- +goose Down")
+	if !found {
+		t.Fatal("expected venue checkins index migration to contain a goose Down block")
+	}
+	for _, snippet := range []string{
+		"-- +goose Up",
+		"information_schema.STATISTICS",
+		"idx_venue_checkins_venue_created_id",
+		"ADD KEY `idx_venue_checkins_venue_created_id` (`venue_id`, `created_at`, `id`)",
+	} {
+		if !strings.Contains(upBlock, snippet) {
+			t.Fatalf("expected up block to contain %q", snippet)
+		}
+	}
+	for _, snippet := range []string{
+		"information_schema.STATISTICS",
+		"idx_venue_checkins_venue_created_id",
+		"DROP INDEX `idx_venue_checkins_venue_created_id`",
+	} {
+		if !strings.Contains(downBlock, snippet) {
+			t.Fatalf("expected down block to contain %q", snippet)
+		}
+	}
+
+	upper := strings.ToUpper(text)
+	for _, forbidden := range []string{"CHARSET", "CHARACTER SET", "COLLATE"} {
+		if strings.Contains(upper, forbidden) {
+			t.Fatalf("venue checkins index migration must not specify %s, keep the database default", forbidden)
+		}
+	}
+}

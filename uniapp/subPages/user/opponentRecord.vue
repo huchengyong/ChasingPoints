@@ -22,20 +22,15 @@
       </view>
 
       <view class="stats-card">
-        <view class="stats-copy">
-          <text class="stats-title">{{ statsSummary.title }}</text>
-          <text class="stats-subtitle">{{ statsSummary.subtitle }}</text>
-        </view>
-
         <view class="stats-content">
           <view class="stat-item">
             <text class="stat-label">总对手数</text>
-            <text class="stat-value">{{ statsData.totalOpponents }}</text>
+            <text class="stat-value">{{ totalOpponentsText }}</text>
           </view>
           <view class="stat-divider"></view>
           <view class="stat-item">
             <text class="stat-label">总胜场</text>
-            <text class="stat-value">{{ statsData.totalWins }}</text>
+            <text class="stat-value">{{ totalWinsText }}</text>
           </view>
         </view>
       </view>
@@ -100,7 +95,6 @@
                     <text>{{ opponent.relationshipBadge }}</text>
                   </view>
                 </view>
-                <text class="opponent-summary">{{ opponent.relationshipText }}</text>
                 <view class="meta-row">
                   <text class="meta-chip">{{ opponent.recordText }}</text>
                   <text class="meta-chip">{{ opponent.lastMatchText }}</text>
@@ -110,8 +104,7 @@
 
             <view class="opponent-right">
               <text class="win-rate" :class="opponent.toneClass">{{ opponent.winRateText }}</text>
-              <text class="win-loss">{{ opponent.sampleText }}</text>
-              <text class="detail-link">查看交锋</text>
+              <uni-icons type="right" size="20" :color="isDarkMode ? '#9F926E' : '#9A8C67'"></uni-icons>
             </view>
           </view>
         </view>
@@ -137,7 +130,7 @@ import {
   buildOpponentH2HUrl,
   buildOpponentRecordRequestParams,
   buildOpponentRecordViewModel,
-  buildOpponentStatsSummary,
+  formatOpponentStatValue,
   normalizeOpponentRecordOptions
 } from '@/utils/opponent-record.js'
 import {
@@ -200,18 +193,19 @@ const opponentRefreshError = computed(() => (
 ))
 
 const statsData = reactive({
-  totalOpponents: 0,
-  totalWins: 0
+  totalOpponents: null,
+  totalWins: null
 })
 
-const viewModel = computed(() => buildOpponentRecordViewModel({
-  targetName: targetName.value,
-  targetUserId: targetUserId.value
+const totalOpponentsText = computed(() => formatOpponentStatValue(statsData.totalOpponents, {
+  hasError: Boolean(opponentPageError.value)
 }))
 
-const statsSummary = computed(() => buildOpponentStatsSummary({
-  totalOpponents: statsData.totalOpponents,
-  totalWins: statsData.totalWins,
+const totalWinsText = computed(() => formatOpponentStatValue(statsData.totalWins, {
+  hasError: Boolean(opponentPageError.value)
+}))
+
+const viewModel = computed(() => buildOpponentRecordViewModel({
   targetName: targetName.value,
   targetUserId: targetUserId.value
 }))
@@ -263,8 +257,8 @@ onShow(() => {
     opponentList.value = []
     currentPage.value = 1
     total.value = 0
-    statsData.totalOpponents = 0
-    statsData.totalWins = 0
+    statsData.totalOpponents = null
+    statsData.totalWins = null
     isLoading.value = false
     isLoadingMore.value = false
     opponentState.value = createAsyncPageState({ authGeneration: userStore.authGeneration, data: [] })

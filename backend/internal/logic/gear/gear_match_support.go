@@ -107,7 +107,7 @@ func buildMatchGearResp(svcCtx *svc.ServiceContext, viewerId int64, match *model
 		Me:            side(viewerId),
 		HasOpponent:   opponentId > 0,
 		Editable:      now.Before(deadline),
-		EditDeadline:  deadline.Format(time.RFC3339),
+		EditDeadline:  logicx.FormatInstant(deadline),
 	}
 	if opponentId > 0 {
 		resp.Opponent = side(opponentId)

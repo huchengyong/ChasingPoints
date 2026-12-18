@@ -60,7 +60,7 @@ func TestH2HOverviewKeepsStatsWhenDateBlockIsInvalid(t *testing.T) {
 	resp, err := NewGetH2HOverviewLogic(matchLogicCtx(101), svcCtx).GetH2HOverview(&types.H2HOverviewReq{
 		TargetUserId: 202,
 		OpponentId:   404,
-		StartDate:    "not-a-date",
+		StartAt:      "not-a-date",
 	})
 	if err != nil || !resp.Success || !resp.Availability["stats"] || resp.Availability["history"] || resp.Stats == nil {
 		t.Fatalf("invalid optional history date must retain H2H stats: resp=%#v err=%v", resp, err)

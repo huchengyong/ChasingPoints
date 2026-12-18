@@ -181,6 +181,21 @@ func TestReputationModelConstructorsDoNotAutoMigrate(t *testing.T) {
 			tableName: "user_reputation_logs",
 			construct: func(db *gorm.DB) { NewUserReputationLogModel(db) },
 		},
+		{
+			name:      "vitality chase config model",
+			tableName: "vitality_chase_configs",
+			construct: func(db *gorm.DB) { NewVitalityChaseConfigModel(db) },
+		},
+		{
+			name:      "vitality model",
+			tableName: "user_vitality_profiles",
+			construct: func(db *gorm.DB) { NewVitalityModel(db) },
+		},
+		{
+			name:      "chase point model",
+			tableName: "user_chase_point_accounts",
+			construct: func(db *gorm.DB) { NewChasePointModel(db) },
+		},
 	}
 
 	for _, tc := range testCases {

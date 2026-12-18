@@ -57,6 +57,29 @@ enum AppTheme {
     static let danger = Color(red: 239.0 / 255, green: 68.0 / 255, blue: 68.0 / 255)
     static let warning = Color(hex: 0xF97316)
 
+    /// 榜单前三名次徽章背景色（DESIGN.md 3.2：金 / 冷银渐变 / 铜）。
+    static func rankMedalBackground(_ rank: Int, palette: AppPalette) -> AnyShapeStyle {
+        switch rank {
+        case 1: AnyShapeStyle(primary)
+        case 2: AnyShapeStyle(LinearGradient(
+            colors: [Color(hex: 0xE3E7EC), Color(hex: 0xA9B2BD)],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+        ))
+        case 3: AnyShapeStyle(Color(hex: 0xC2834B))
+        default: AnyShapeStyle(palette.subtle)
+        }
+    }
+
+    /// 榜单前三名次徽章文字色（DESIGN.md 3.2：金白字 / 银 #2F3640 / 铜白字）。
+    static func rankMedalForeground(_ rank: Int, palette: AppPalette) -> Color {
+        switch rank {
+        case 1, 3: .white
+        case 2: Color(hex: 0x2F3640)
+        default: palette.textSecondary
+        }
+    }
+
     static func palette(for scheme: ColorScheme) -> AppPalette {
         if scheme == .dark {
             return AppPalette(

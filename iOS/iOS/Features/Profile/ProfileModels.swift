@@ -56,6 +56,8 @@ struct UserOverview: Decodable, Equatable {
     let reputation: ReputationStatus?
     let memberStatus: MemberStatus?
     let favoriteVenueReward: FavoriteVenueRewardStatus?
+    var vitality: VitalityOverviewSummary? = nil
+    var chasePoints: ChasePointsOverviewSummary? = nil
 
     var availableStats: UserStats? { stats?.success == true ? stats : nil }
     var availableReputation: ReputationStatus? { reputation?.success == true ? reputation : nil }
@@ -79,6 +81,9 @@ struct RankInfo: Decodable, Equatable {
     let progress: Int
     /// 排位规则 V2 下的剩余定级赛场次；旧服务端不返回。
     let placementRemaining: Int?
+    var chaseLine: Int? = nil
+    var chaseGap: Int? = nil
+    var chasePointsEnabled: Bool? = nil
 }
 
 /// `GET /api/rank/infos` 归一化后的球种 → 段位映射，只保留支持的球种。

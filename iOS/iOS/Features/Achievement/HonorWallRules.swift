@@ -409,7 +409,7 @@ enum HonorWallRules {
     }
 
     static func formatDate(_ value: String) -> String {
-        String(value.prefix(10)).replacingOccurrences(of: "-", with: ".")
+        AppFormat.dateOnlyLiteral(value, separator: ".")
     }
 
     static func latestUnreadSeasonRollover(_ list: [NotificationInfo]) -> NotificationInfo? {

@@ -10,9 +10,16 @@
 			<text>加载球友中...</text>
 		</view>
 
+		<view v-else-if="loadFailed" class="selector-state">
+			<text class="selector-empty-title">加载球友失败</text>
+			<text>{{ errorMessage }}</text>
+			<button class="selector-action-btn" @tap="loadOpponents">重新加载</button>
+		</view>
+
 		<view v-else-if="opponents.length === 0" class="selector-state">
 			<text class="selector-empty-title">暂无可邀请的球友</text>
 			<text>先添加好友或完成一场平台注册对局后再试。</text>
+			<button class="selector-action-btn" @tap="goAddFriend">去添加好友</button>
 		</view>
 
 		<view v-else class="opponent-list">
@@ -34,36 +41,65 @@
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue'
-import { onLoad } from '@dcloudio/uni-app'
+import { onMounted, onUnmounted, ref } from 'vue'
+import { onLoad, onShow } from '@dcloudio/uni-app'
 import { getOpponentCandidates } from '@/api/opponent.js'
+import { useUserStore } from '@/store/user.js'
 import { usePageTheme } from '@/utils/page-theme.js'
 import { resolveAvatarUrl } from '@/utils/user-profile.js'
 
 const { isDarkMode } = usePageTheme()
+const userStore = useUserStore()
 const loading = ref(true)
+const loadFailed = ref(false)
+const errorMessage = ref('')
 const opponents = ref([])
 const fromContext = ref('')
 const gameTypePrefill = ref(0)
 // 发起页「更换」进入时带回的表单状态；其他入口为空数组。
 const formPrefill = ref([])
+let requestSeq = 0
+let disposed = false
+let shouldReloadOnShow = false
+
+const readIdentity = () => ({ userId: userStore.userId, authGeneration: userStore.authGeneration })
+const isSameIdentity = (identity) => userStore.userId === identity.userId && userStore.authGeneration === identity.authGeneration
 
 const loadOpponents = async () => {
+	const requestId = ++requestSeq
+	const identity = readIdentity()
 	loading.value = true
+	loadFailed.value = false
+	errorMessage.value = ''
 	try {
 		const response = await getOpponentCandidates({ limit: 30 })
-		opponents.value = response?.success
-			? (response.list || []).map((item) => ({
-				...item,
-				nickname: item.name || item.nickname || ''
-			}))
-			: []
+		if (disposed || requestId !== requestSeq || !isSameIdentity(identity)) return
+		if (!response?.success) {
+			opponents.value = []
+			loadFailed.value = true
+			errorMessage.value = response?.message || '请检查网络后重试'
+			return
+		}
+		opponents.value = (response.list || []).map((item) => ({
+			...item,
+			nickname: item.name || item.nickname || ''
+		}))
 	} catch (error) {
+		if (disposed || requestId !== requestSeq || !isSameIdentity(identity)) return
 		console.error('加载PK对手失败', error)
-		uni.showToast({ title: '加载球友失败', icon: 'none' })
+		opponents.value = []
+		loadFailed.value = true
+		errorMessage.value = error?.message || '请检查网络后重试'
 	} finally {
-		loading.value = false
+		if (!disposed && requestId === requestSeq && isSameIdentity(identity)) {
+			loading.value = false
+		}
 	}
+}
+
+const goAddFriend = () => {
+	shouldReloadOnShow = true
+	uni.navigateTo({ url: '/subPages/social/addFriend' })
 }
 
 const chooseOpponent = (item) => {
@@ -81,18 +117,25 @@ const chooseOpponent = (item) => {
 onLoad((query = {}) => {
 	if (query.from) fromContext.value = String(query.from)
 	if (Number(query.game_type) > 0) gameTypePrefill.value = Number(query.game_type)
-	if (query.from === 'challenge' && query.start_hour !== undefined) {
-		formPrefill.value = [
-			`match_mode=${query.match_mode || 'ranked'}`,
-			`start_hour=${Number(query.start_hour) || 0}`,
-			`end_hour=${Number(query.end_hour) || 1}`
-		]
-		if (query.scheduled_date) formPrefill.value.push(`scheduled_date=${query.scheduled_date}`)
+	if (query.from === 'challenge') {
+		formPrefill.value = [`match_mode=${query.match_mode || 'ranked'}`]
+		if (query.scheduled_start_at) formPrefill.value.push(`scheduled_start_at=${encodeURIComponent(String(query.scheduled_start_at))}`)
+		if (query.scheduled_end_at) formPrefill.value.push(`scheduled_end_at=${encodeURIComponent(String(query.scheduled_end_at))}`)
 		if (query.message) formPrefill.value.push(`message=${encodeURIComponent(String(query.message))}`)
 	}
 })
 
+onShow(() => {
+	if (!shouldReloadOnShow) return
+	shouldReloadOnShow = false
+	loadOpponents()
+})
+
 onMounted(loadOpponents)
+onUnmounted(() => {
+	disposed = true
+	requestSeq += 1
+})
 </script>
 
 <style lang="scss" scoped>

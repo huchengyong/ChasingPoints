@@ -43,8 +43,12 @@
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="match_time" label="比赛时间" width="150" />
-        <el-table-column prop="created_at" label="创建时间" width="150" />
+        <el-table-column prop="match_time" label="比赛时间" width="170">
+          <template #default="{ row }">{{ formatLocalDateTime(row.match_time) }}</template>
+        </el-table-column>
+        <el-table-column prop="created_at" label="创建时间" width="170">
+          <template #default="{ row }">{{ formatLocalDateTime(row.created_at) }}</template>
+        </el-table-column>
       </el-table>
 
       <div class="pagination">
@@ -67,6 +71,7 @@ import { ref, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { getMatchList } from '@/api/match'
 import type { Match, MatchListParams } from '@/api/match'
+import { formatLocalDateTime } from '@/utils/datetime'
 
 const loading = ref(false)
 const matchList = ref<Match[]>([])

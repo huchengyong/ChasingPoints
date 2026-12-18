@@ -12,7 +12,7 @@
 					confirm-type="search"
 					@confirm="doSearch"
 				/>
-				<view v-if="keyword" class="clear-btn" @tap="clearSearch">
+				<view v-if="keyword" class="clear-btn" aria-label="清空搜索" @tap="clearSearch">
 					<uni-icons type="clear" size="18" color="#9A8C67"></uni-icons>
 				</view>
 			</view>
@@ -81,7 +81,6 @@
 		<!-- 初始引导 -->
 		<view v-else class="guide-state">
 			<text class="guide-icon">🔍</text>
-			<text class="guide-text">输入昵称或手机号搜索用户</text>
 		</view>
 	</view>
 </template>
@@ -251,8 +250,8 @@ const handleAdd = async (item) => {
 
 	.search-btn {
 		padding: 14rpx 28rpx;
-		background: linear-gradient(135deg, #E0AE12 0%, #F59E0B 100%);
-		border-radius: 36rpx;
+		background: #E0AE12;
+		border-radius: 999rpx;
 		text {
 			font-size: 28rpx;
 			color: #ffffff;
@@ -321,13 +320,17 @@ const handleAdd = async (item) => {
 			padding: 0 28rpx;
 			height: 60rpx;
 			line-height: 60rpx;
-			border-radius: 30rpx;
+			border-radius: 999rpx;
 			font-size: 24rpx;
 			border: none;
 			margin: 0;
 
+			&::after {
+				display: none;
+			}
+
 			&.add {
-				background: linear-gradient(135deg, #E0AE12 0%, #F59E0B 100%);
+				background: #E0AE12;
 				color: #ffffff;
 
 				&[disabled] {
@@ -355,10 +358,6 @@ const handleAdd = async (item) => {
 	.guide-icon {
 		font-size: 80rpx;
 		margin-bottom: 24rpx;
-	}
-	.guide-text {
-		font-size: 28rpx;
-		color: #9A8C67;
 	}
 }
 
@@ -435,7 +434,6 @@ const handleAdd = async (item) => {
 	.loading-text,
 	.empty-text,
 	.user-id,
-	.guide-text,
 	.error-text {
 		color: #9f926e;
 	}

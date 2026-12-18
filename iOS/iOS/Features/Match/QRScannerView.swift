@@ -17,6 +17,7 @@ struct QRScannerView: View {
     @State private var state: QRScannerState
     @State private var manualCode = ""
     @State private var isTorchOn = false
+    @State private var showingManualEntry = false
 
     private let previewState: QRScannerState?
     private let onResult: (ScanOutcome) -> Void
@@ -36,24 +37,56 @@ struct QRScannerView: View {
                 ProgressView()
                     .tint(.white)
             case .scanning:
-                CameraPreview(session: scanner.session)
-                    .ignoresSafeArea()
-                ScannerOverlay()
-                VStack {
-                    topBar
-                    Spacer()
+                if showingManualEntry {
+                    stateBlock(
+                        title: "手动输入匹配码",
+                        detail: "无法扫码时，可输入对方 12 位匹配码或二维码内容。",
+                        actionTitle: "返回扫码",
+                        showsManualInput: true,
+                        action: {
+                            showingManualEntry = false
+                            scanner.start()
+                        }
+                    )
+                } else {
+                    CameraPreview(session: scanner.session)
+                        .ignoresSafeArea()
+                    ScannerOverlay()
+                    VStack {
+                        topBar
+                        Spacer()
+                        Button {
+                            scanner.stop()
+                            showingManualEntry = true
+                        } label: {
+                            Text("无法扫码？手动输入匹配码")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 18)
+                                .frame(height: 40)
+                                .background(.black.opacity(0.55), in: Capsule())
+                                .overlay {
+                                    Capsule().strokeBorder(.white.opacity(0.35), lineWidth: 1)
+                                }
+                        }
+                        .buttonStyle(.plain)
+                        .padding(.bottom, 36)
+                    }
                 }
             case .permissionDenied:
                 stateBlock(
                     title: "需要相机权限才能扫码",
-                    detail: "请到系统设置中开启相机权限后重试。",
+                    detail: "请到系统设置中开启相机权限，或直接输入匹配码。",
                     actionTitle: "去设置",
+                    showsManualInput: true,
+                    secondaryActionTitle: "关闭",
+                    secondaryAction: { onResult(.cancelled) },
                     action: openSettings
                 )
             case .unsupported:
                 stateBlock(
                     title: "当前端暂不支持扫码",
-                    detail: "请使用支持相机的设备扫码。",
+                    detail: "可直接输入对方的 12 位匹配码或二维码内容发起对局。",
                     actionTitle: "关闭",
                     showsManualInput: true,
                     action: { onResult(.cancelled) }
@@ -97,37 +130,63 @@ struct QRScannerView: View {
         .padding(.top, 12)
     }
 
-    #if DEBUG
-    /// 模拟器没有相机：允许手动粘贴二维码内容，便于联调。
+    /// 扫码兜底：无相机、未授权或无法识别时手动输入 12 位匹配码或二维码内容。
     private var manualInput: some View {
         VStack(spacing: 12) {
-            TextField("粘贴二维码内容", text: $manualCode)
-                .textFieldStyle(.plain)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .foregroundStyle(.white)
-                .padding(12)
-                .background(.white.opacity(0.14), in: RoundedRectangle(cornerRadius: 12))
-                .background {
-                    RoundedRectangle(cornerRadius: 12)
-                        .strokeBorder(.white.opacity(0.35), lineWidth: 1)
-                }
+            HStack(spacing: 8) {
+                TextField("输入12位匹配码或二维码内容", text: $manualCode)
+                    .textFieldStyle(.plain)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .submitLabel(.done)
+                    .onSubmit { submitManualCode() }
+                    .foregroundStyle(.white)
+                    .accessibilityLabel("输入匹配码或二维码内容")
+                    .accessibilityIdentifier("qr_manual_code_input")
 
-            Button("确认") {
-                let value = manualCode.trimmingCharacters(in: .whitespacesAndNewlines)
-                guard !value.isEmpty else { return }
-                onResult(.scanned(value))
+                Button("粘贴") {
+                    if let pasted = UIPasteboard.general.string?.trimmingCharacters(in: .whitespacesAndNewlines),
+                       !pasted.isEmpty {
+                        manualCode = pasted
+                    }
+                }
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(AppTheme.primary)
+                .padding(.horizontal, 10)
+                .frame(height: 30)
+                .background(.white.opacity(0.16), in: Capsule())
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("qr_manual_code_paste")
+            }
+            .padding(12)
+            .background(.white.opacity(0.14), in: RoundedRectangle(cornerRadius: 12))
+            .background {
+                RoundedRectangle(cornerRadius: 12)
+                    .strokeBorder(.white.opacity(0.35), lineWidth: 1)
+            }
+
+            Button("确认匹配") {
+                submitManualCode()
             }
             .buttonStyle(.appPill)
+            .disabled(manualCode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            .accessibilityIdentifier("qr_manual_code_submit")
         }
     }
-    #endif
+
+    private func submitManualCode() {
+        let value = manualCode.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !value.isEmpty else { return }
+        onResult(.scanned(value))
+    }
 
     private func stateBlock(
         title: String,
         detail: String,
         actionTitle: String,
         showsManualInput: Bool = false,
+        secondaryActionTitle: String? = nil,
+        secondaryAction: (() -> Void)? = nil,
         action: @escaping () -> Void
     ) -> some View {
         VStack(spacing: 14) {
@@ -145,14 +204,19 @@ struct QRScannerView: View {
                 .foregroundStyle(.white.opacity(0.72))
                 .multilineTextAlignment(.center)
 
-            #if DEBUG
             if showsManualInput {
                 manualInput
             }
-            #endif
 
             Button(actionTitle, action: action)
                 .buttonStyle(.appPill)
+
+            if let secondaryActionTitle, let secondaryAction {
+                Button(secondaryActionTitle, action: secondaryAction)
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.78))
+                    .padding(.top, 2)
+            }
         }
         .padding(24)
         .frame(maxWidth: .infinity)

@@ -10,10 +10,11 @@ import (
 )
 
 const (
-	ReputationRuntimeConfigCacheKey   = "runtime-config:reputation"
-	MemberRightsRuntimeConfigCacheKey = "runtime-config:member-rights"
-	FavoriteVenueRewardConfigCacheKey = "runtime-config:favorite-venue-reward"
-	runtimeConfigCacheTTL             = 5 * time.Minute
+	ReputationRuntimeConfigCacheKey    = "runtime-config:reputation"
+	MemberRightsRuntimeConfigCacheKey  = "runtime-config:member-rights"
+	FavoriteVenueRewardConfigCacheKey  = "runtime-config:favorite-venue-reward"
+	VitalityChaseRuntimeConfigCacheKey = "runtime-config:vitality-chase"
+	runtimeConfigCacheTTL              = 5 * time.Minute
 )
 
 func runtimeConfigContext(svcCtx *svc.ServiceContext) context.Context {

@@ -31,7 +31,7 @@ enum StatsFixtures {
     ) -> [String: Any] {
         var payload: [String: Any] = [
             "match_id": matchId,
-            "date": date,
+            "match_time": date,
             "win_rate": winRate,
             "result": result,
         ]
@@ -53,7 +53,7 @@ enum StatsFixtures {
             "game_type": gameType,
             "game_type_name": name,
             "opponent_name": opponent,
-            "date": date,
+            "match_time": date,
         ]
     }
 

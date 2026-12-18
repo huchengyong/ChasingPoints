@@ -44,7 +44,8 @@ export const resolveFinishConfirmView = ({
 	opponentScore,
 	canWithdrawFinish,
 	canConfirmFinish,
-	canDisputeFinish
+	canDisputeFinish,
+	viewerRole = ''
 } = {}) => {
 	const view = {
 		visible: false,
@@ -61,11 +62,15 @@ export const resolveFinishConfirmView = ({
 	const left = toWholeSeconds(secondsLeft)
 	const other = opponentName || '对方'
 	const score = `${Number(myScore) || 0} : ${Number(opponentScore) || 0}`
+	const isExplicitObserver = viewerRole === 'spectator' || viewerRole === 'referee'
 	view.visible = true
 	view.secondsLeft = left
-	view.role = isRequester ? 'requester' : (canConfirmFinish || canDisputeFinish) ? 'responder' : 'observer'
-	// 本地倒计时归零，或服务端已不再提供任何操作：只等服务端按冻结比分结束。
-	view.finishing = left <= 0 || !(canWithdrawFinish || canConfirmFinish || canDisputeFinish)
+	view.role = isExplicitObserver
+		? 'observer'
+		: isRequester ? 'requester' : (canConfirmFinish || canDisputeFinish) ? 'responder' : 'observer'
+	// 本地倒计时归零，或参赛双方已不再提供任何操作：只等服务端按冻结比分结束。
+	// 观赛/裁判视角本身无结束确认按钮，在倒计时归零前展示观赛倒计时提示。
+	view.finishing = left <= 0 || (!isExplicitObserver && !(canWithdrawFinish || canConfirmFinish || canDisputeFinish))
 	if (view.finishing) {
 		view.title = '正在结束…'
 		view.desc = `确认期已满，正在按 ${score} 结束对局。`

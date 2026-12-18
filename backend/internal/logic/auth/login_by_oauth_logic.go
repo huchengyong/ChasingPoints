@@ -6,6 +6,7 @@ import (
 	"strings"
 	"sync"
 
+	logicx "chasing_points/internal/logic"
 	"chasing_points/internal/model"
 	oauthverify "chasing_points/internal/pkg/oauth"
 	"chasing_points/internal/svc"
@@ -182,7 +183,7 @@ func (l *LoginByOauthLogic) LoginByOauth(req *types.LoginByOauthReq) (resp *type
 			Nickname:  user.Nickname,
 			Avatar:    user.Avatar,
 			Status:    user.Status,
-			CreatedAt: user.CreatedAt.Format("2006-01-02 15:04:05"),
+			CreatedAt: logicx.FormatInstant(user.CreatedAt),
 		},
 	}, nil
 }

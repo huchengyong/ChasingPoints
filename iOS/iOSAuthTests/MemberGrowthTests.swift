@@ -55,7 +55,7 @@ final class MemberGrowthTests: XCTestCase {
         XCTAssertEqual(card.growthPointsText, "成长值 0")
         XCTAssertEqual(card.todayProgressText, "今日已计入 0/8")
         XCTAssertEqual(card.nextLevelText, "开通VIP后，完成真实对局可累计成长")
-        XCTAssertEqual(card.description, "开通VIP后，完成真实对局可累计成长。")
+        XCTAssertEqual(card.description, "")
         XCTAssertFalse(card.frozen)
     }
 

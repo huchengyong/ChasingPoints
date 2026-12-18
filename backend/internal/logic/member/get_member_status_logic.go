@@ -67,7 +67,7 @@ func (l *GetMemberStatusLogic) GetMemberStatus() (resp *types.GetMemberStatusRes
 	resp.NextGrowthLevel = snapshot.NextLevel
 	resp.NextGrowthLevelPoints = snapshot.NextLevelPoints
 	resp.RemainingGrowthPoints = snapshot.RemainingPoints
-	resp.CurrentTime = logicx.FormatUTC8Time(logicx.NowUTC8())
+	resp.CurrentTime = logicx.NowInstant()
 
 	return resp, nil
 }

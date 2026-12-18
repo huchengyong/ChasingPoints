@@ -9,6 +9,8 @@ struct MyPage: View {
     @StateObject private var model: MyPageModel
     @StateObject private var rolloverPresenter: SeasonRolloverPresenter
     @State private var isQRCodePresented = false
+    @State private var isVisible = false
+    @State private var appearToken = 0
 
     init(session: SessionStore, model: MyPageModel? = nil) {
         _model = StateObject(wrappedValue: model ?? MyPageModel(session: session))
@@ -52,19 +54,32 @@ struct MyPage: View {
         }
         .background(palette.page.ignoresSafeArea())
         .navigationTitle("我的")
-        .task {
-            await model.onAppear()
+        .task(id: appearToken) {
+            guard appearToken > 0 else { return }
+            await model.onAppear(userDataRevision: activity.userDataRevision)
             await presentSeasonRollover()
         }
-        .refreshable { await model.refresh() }
+        .onAppear {
+            isVisible = true
+            appearToken += 1
+        }
+        .refreshable {
+            await Task { await model.refresh() }.value
+        }
         .onChange(of: session.identity) { _, _ in
             Task {
                 await model.onIdentityChanged()
                 await presentSeasonRollover()
             }
         }
+        .onChange(of: activity.userDataRevision) { _, revision in
+            Task { await model.handleUserDataRevisionChanged(revision, isVisible: isVisible) }
+        }
         .seasonRolloverAlert(rolloverPresenter)
-        .onDisappear { rolloverPresenter.respond(confirmed: false) }
+        .onDisappear {
+            isVisible = false
+            rolloverPresenter.respond(confirmed: false)
+        }
         .sheet(isPresented: $isQRCodePresented) {
             MatchQRCodeSheet(session: session)
         }
@@ -105,8 +120,10 @@ struct MyPage: View {
         VStack(spacing: 0) {
             MyProfileHeaderSection(model: model) { isQRCodePresented = true }
             MyRankCardSection(model: model)
+            MyVitalityChaseSection(model: model)
+                .padding(.top, 12)
             MyCareerSection(model: model)
-                .padding(.top, 20)
+                .padding(.top, 14)
             MyShortcutSection(model: model)
                 .padding(.top, 12)
             if model.compactRewardEntry.inline {

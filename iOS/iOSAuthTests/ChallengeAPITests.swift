@@ -48,9 +48,8 @@ final class ChallengeAPITests: XCTestCase {
             gameType: 2,
             matchMode: "practice",
             message: "今晚来一局",
-            scheduledDate: "2026-10-12",
-            startHour: 20,
-            endHour: 22
+            scheduledStartAt: "2026-10-12T20:00:00+08:00",
+            scheduledEndAt: "2026-10-12T22:00:00+08:00"
         ))
 
         let body = try XCTUnwrap(server.requests("/api/challenge/send").first?.bodyJSON)
@@ -58,9 +57,8 @@ final class ChallengeAPITests: XCTestCase {
         XCTAssertEqual(body["game_type"] as? Int, 2)
         XCTAssertEqual(body["match_mode"] as? String, "practice")
         XCTAssertEqual(body["message"] as? String, "今晚来一局")
-        XCTAssertEqual(body["scheduled_date"] as? String, "2026-10-12")
-        XCTAssertEqual(body["start_hour"] as? Int, 20)
-        XCTAssertEqual(body["end_hour"] as? Int, 22)
+        XCTAssertEqual(body["scheduled_start_at"] as? String, "2026-10-12T20:00:00+08:00")
+        XCTAssertEqual(body["scheduled_end_at"] as? String, "2026-10-12T22:00:00+08:00")
         XCTAssertEqual(response.challengeId, 77)
     }
 
@@ -135,9 +133,8 @@ final class ChallengeAPITests: XCTestCase {
                 gameType: 3,
                 matchMode: "ranked",
                 message: "",
-                scheduledDate: "2026-10-12",
-                startHour: 20,
-                endHour: 22
+                scheduledStartAt: "2026-10-12T20:00:00+08:00",
+                scheduledEndAt: "2026-10-12T22:00:00+08:00"
             ))
             XCTFail("业务失败应当抛错")
         } catch {

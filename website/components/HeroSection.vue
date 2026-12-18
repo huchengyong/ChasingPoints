@@ -90,7 +90,7 @@ defineProps<{
 .hero__description {
   max-width: 32rem;
   margin: 22px 0 0;
-  color: rgba(31, 26, 16, 0.75);
+  color: var(--ui-text-secondary);
   font-size: 1.08rem;
   line-height: 1.8;
 }
@@ -110,7 +110,7 @@ defineProps<{
   min-width: 148px;
   height: 52px;
   padding: 0 22px;
-  border-radius: 999px;
+  border-radius: var(--ui-radius-pill);
   font-weight: 600;
 }
 
@@ -121,8 +121,9 @@ defineProps<{
 }
 
 .hero__secondary {
-  border: 1px solid rgba(31, 26, 16, 0.1);
-  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid var(--ui-border-default);
+  background: var(--ui-surface-subtle);
+  color: var(--ui-text-secondary);
 }
 
 .hero__visual {

@@ -57,3 +57,18 @@ export const renderLocalQRCode = ({
   qr.drawCanvas()
   return plan
 }
+
+// 微信小程序下 Vue3 的 nextTickMP 可能因其他 pending 组件实例永久挂起，
+// 用短超时兜底确保二维码绘制和 loading 结束不会被永久阻塞。
+export const waitForQRCodeCanvasReady = (nextTickFn, timeoutMs = 80) => {
+  const tickPromise = typeof nextTickFn === 'function'
+    ? Promise.resolve().then(() => nextTickFn())
+    : Promise.resolve()
+  let timer = null
+  const fallback = new Promise((resolve) => {
+    timer = setTimeout(resolve, timeoutMs)
+  })
+  return Promise.race([tickPromise, fallback]).finally(() => {
+    if (timer !== null) clearTimeout(timer)
+  })
+}

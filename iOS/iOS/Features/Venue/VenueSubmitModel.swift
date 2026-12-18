@@ -1,7 +1,7 @@
 import Combine
 import Foundation
 
-/// 上传球馆表单状态。地区选项按 parent_id 懒加载并缓存，规则来自 VenueSubmitRules。
+/// 添加球馆表单状态。地区选项按 parent_id 懒加载并缓存，规则来自 VenueSubmitRules。
 @MainActor
 final class VenueSubmitModel: ObservableObject {
     @Published var form = VenueSubmitForm()
@@ -14,6 +14,8 @@ final class VenueSubmitModel: ObservableObject {
     @Published private(set) var notice: String?
     @Published private(set) var didSubmit = false
     @Published private(set) var rewardStatus: FavoriteVenueRewardStatus?
+    @Published private(set) var isResolvingLocationRegion = false
+    @Published private(set) var regionAutoFillSource = ""
 
     private static let initialColumns = [
         [VenueAreaOption.placeholder("地区加载中...")],
@@ -26,6 +28,9 @@ final class VenueSubmitModel: ObservableObject {
     private let rewardStatusLoader: @MainActor () async -> FavoriteVenueRewardStatus?
     private var areaCache: [Int64: [VenueAreaOption]] = [:]
     private var hydrateToken = 0
+    private var regionFillToken = 0
+    private var autoFilledName = ""
+    private var autoFilledAddress = ""
     private var didLoad = false
     private var owner: SessionIdentity?
 
@@ -58,6 +63,20 @@ final class VenueSubmitModel: ObservableObject {
     var isRegionValid: Bool { !trimmed(form.regionText).isEmpty }
     var isAddressValid: Bool { !trimmed(form.address).isEmpty }
 
+    var locationFieldHint: String {
+        if isResolvingLocationRegion {
+            return "正在识别所选位置的省市区..."
+        }
+        if form.location != nil && !isRegionValid {
+            return "已记录地图位置，未能自动匹配地区，请手动选择地区。"
+        }
+        return ""
+    }
+
+    var regionFieldHint: String {
+        ""
+    }
+
     var missingRequiredLabels: [String] {
         var labels: [String] = []
         if !isNameValid { labels.append("球馆名称") }
@@ -80,6 +99,11 @@ final class VenueSubmitModel: ObservableObject {
         owner = current
         didLoad = false
         // 切号或退出后丢弃上一位用户的草稿与结果。
+        regionFillToken += 1
+        isResolvingLocationRegion = false
+        regionAutoFillSource = ""
+        autoFilledName = ""
+        autoFilledAddress = ""
         form = VenueSubmitForm()
         showValidation = false
         notice = nil
@@ -111,6 +135,8 @@ final class VenueSubmitModel: ObservableObject {
     /// 确认地区选择；缺少城市时提示并保持原选择。
     @discardableResult
     func confirmAreaSelection() async -> Bool {
+        regionFillToken += 1
+        isResolvingLocationRegion = false
         await hydrateAreaColumns(indexes: columnIndexes)
         let selection = VenueSubmitRules.regionSelection(currentAreaPath)
         guard !selection.city.isEmpty else {
@@ -121,7 +147,113 @@ final class VenueSubmitModel: ObservableObject {
         form.areaIds = selection.areaIds
         form.city = selection.city
         form.district = selection.district
+        regionAutoFillSource = ""
+        if let location = form.location,
+           VenueSubmitRules.shouldAutoFillValue(current: form.address, lastAutoFilled: autoFilledAddress) {
+            let regionNames = selection.regionText.split(separator: " ").map(String.init)
+            let nextAddress = String(
+                VenueSubmitRules.resolvePickedDetailAddress(location, regionNames: regionNames)
+                    .prefix(100)
+            )
+            if !nextAddress.isEmpty {
+                form.address = nextAddress
+                autoFilledAddress = nextAddress
+            }
+        }
         return true
+    }
+
+    func applyPickedLocation(_ raw: PickedLocation) async {
+        guard let picked = VenueSubmitRules.normalizePickedLocation(
+            latitude: raw.latitude,
+            longitude: raw.longitude,
+            name: raw.name,
+            address: raw.address
+        ) else {
+            notice = "没有获取到位置，请重新选点"
+            return
+        }
+
+        regionFillToken += 1
+        let token = regionFillToken
+        let requestOwner = session.identity
+        func isCurrent() -> Bool {
+            token == regionFillToken && session.identity == requestOwner
+        }
+
+        form.location = picked
+
+        let nextName = String(picked.name.prefix(50))
+        if !nextName.isEmpty,
+           VenueSubmitRules.shouldAutoFillValue(current: form.name, lastAutoFilled: autoFilledName) {
+            form.name = nextName
+            autoFilledName = nextName
+        }
+
+        isResolvingLocationRegion = true
+        defer {
+            if token == regionFillToken {
+                isResolvingLocationRegion = false
+            }
+        }
+
+        var matchedPrefixes: [String] = []
+        let resolved = await VenueSubmitRules.resolveLocationRegion(
+            address: picked.address,
+            latitude: picked.latitude,
+            longitude: picked.longitude,
+            loadOptions: { [weak self] parentId in
+                guard let self else { return [] }
+                return try await self.areaOptions(parentId: parentId)
+            },
+            reverseGeocode: requestOwner == nil ? nil : { [weak self] coord in
+                guard let self else { return nil }
+                return try? await self.api.reverseRegion(coord)
+            }
+        )
+        guard isCurrent() else { return }
+
+        if let resolved {
+            matchedPrefixes = resolved.matchedPrefixes
+            await hydrateAreaColumns(indexes: resolved.indexes)
+            guard isCurrent() else { return }
+            if columnIndexes == resolved.indexes {
+                let selection = VenueSubmitRules.regionSelection(currentAreaPath)
+                if !selection.city.isEmpty {
+                    form.regionText = selection.regionText
+                    form.areaIds = selection.areaIds
+                    form.city = selection.city
+                    form.district = selection.district
+                    regionAutoFillSource = "picked-location"
+                }
+            }
+        }
+
+        if isCurrent() {
+            let regionNames = form.regionText.split(separator: " ").map(String.init)
+            let nextAddress = String(
+                VenueSubmitRules.resolvePickedDetailAddress(
+                    picked,
+                    regionNames: regionNames,
+                    extraPrefixes: matchedPrefixes
+                ).prefix(100)
+            )
+            if !nextAddress.isEmpty,
+               VenueSubmitRules.shouldAutoFillValue(current: form.address, lastAutoFilled: autoFilledAddress) {
+                form.address = nextAddress
+                autoFilledAddress = nextAddress
+            }
+        }
+    }
+
+    func clearLocation() {
+        guard !isSubmitting else { return }
+        regionFillToken += 1
+        isResolvingLocationRegion = false
+        form.location = nil
+        if regionAutoFillSource == "picked-location" {
+            regionAutoFillSource = ""
+        }
     }
 
     /// 按小程序顺序返回第一条校验错误；全部通过返回 nil。
@@ -136,6 +268,10 @@ final class VenueSubmitModel: ObservableObject {
 
     func submit() async {
         guard !isSubmitting else { return }
+        if isResolvingLocationRegion {
+            notice = "正在识别位置地区，请稍候"
+            return
+        }
         if let message = validate() {
             notice = message
             return
@@ -156,7 +292,11 @@ final class VenueSubmitModel: ObservableObject {
             notice = result.message.isEmpty ? "已提交，审核通过后会展示给附近球友" : result.message
         } catch {
             guard session.identity == requestOwner else { return }
-            notice = "提交失败"
+            if let apiError = error as? APIError, apiError.kind == .business, !apiError.message.isEmpty {
+                notice = apiError.message
+            } else {
+                notice = "提交失败，请稍后重试"
+            }
         }
     }
 

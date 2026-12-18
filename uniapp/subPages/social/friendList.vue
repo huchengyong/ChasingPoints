@@ -12,7 +12,11 @@
 				<text class="search-placeholder">搜索/添加好友</text>
 			</view>
 			<view class="header-actions">
-				<view class="action-btn" @tap="goToRequests">
+				<view
+					class="action-btn"
+					:aria-label="pendingCount > 0 ? `好友申请，${pendingCount} 条待处理` : '好友申请'"
+					@tap="goToRequests"
+				>
 					<uni-icons type="person-filled" size="22" color="#E0AE12"></uni-icons>
 					<view v-if="pendingCount > 0" class="action-badge">
 						<text class="badge-num">{{ pendingCount > 99 ? '99+' : pendingCount }}</text>
@@ -674,9 +678,10 @@ onPullDownRefresh(() => {
 	}
 
 	.add-btn {
-		background: linear-gradient(135deg, #E0AE12 0%, #F59E0B 100%);
+		margin: 0;
+		background: #E0AE12;
 		color: #ffffff;
-		border-radius: 40rpx;
+		border-radius: 999rpx;
 		padding: 0 60rpx;
 		height: 80rpx;
 		line-height: 80rpx;
@@ -684,7 +689,7 @@ onPullDownRefresh(() => {
 		border: none;
 
 		&::after {
-			border: none;
+			display: none;
 		}
 	}
 }
@@ -697,14 +702,14 @@ onPullDownRefresh(() => {
 	margin-bottom: 20rpx;
 	padding: 18rpx 22rpx;
 	border-radius: 14rpx;
-	background: rgba(224, 174, 18, 0.12);
-	color: #8a5b00;
+	background: rgba(239, 68, 68, 0.1);
+	color: #EF4444;
 	font-size: 24rpx;
 }
 
 .refresh-error-action {
 	flex-shrink: 0;
-	color: #a86f00;
+	color: #EF4444;
 	font-weight: 600;
 }
 

@@ -136,6 +136,7 @@ final class ActivityStore: ObservableObject {
         }
         if !response.serverTime.isEmpty {
             challengeServerTime = response.serverTime
+            ServerClock.sync(serverTime: response.serverTime)
         }
         if available("unread_count") {
             setUnreadCount(response.unreadCount)

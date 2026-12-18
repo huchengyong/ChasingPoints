@@ -131,7 +131,7 @@ func (l *GetMemberPerformanceLogic) buildNotableMatches(bestWin, worstLoss *perf
 			OpponentName:        "对手",
 			OpponentBeforeScore: sample.opponentRating,
 			ExpectedWinRate:     round(sample.expected*100, 1),
-			PlayedAt:            logicx.FormatUTC8Time(sample.playedAt),
+			PlayedAt:            logicx.FormatInstant(sample.playedAt),
 		}
 		if user, ok := users[sample.opponentUserID]; ok {
 			item.OpponentName, item.OpponentAvatar = user.Nickname, user.Avatar

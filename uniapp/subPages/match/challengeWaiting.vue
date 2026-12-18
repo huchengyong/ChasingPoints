@@ -70,7 +70,9 @@ import { useUserStore } from '@/store/user.js'
 import { useActivityStore } from '@/store/activity.js'
 import { usePageTheme } from '@/utils/page-theme.js'
 import memberAvatar from '@/components/memberAvatar.vue'
-import { formatChallengeExpiry, formatChallengeSchedule } from '@/utils/challenge-view.js'
+import { formatChallengeExpiry, formatChallengeSchedule, isChallengeExpired } from '@/utils/challenge-view.js'
+import { formatShortDateTime, syncServerTime } from '@/utils/format.js'
+import { resolveVitalityGatePrompt } from '@/utils/vitality-chase.js'
 
 const { isDarkMode } = usePageTheme()
 const userStore = useUserStore()
@@ -111,8 +113,7 @@ const expiredNow = computed(() => {
 	if (!challenge.value) return false
 	if (Number(challenge.value.status) === 3) return true
 	if (Number(challenge.value.status) !== 0 && Number(challenge.value.status) !== 1) return false
-	const expiry = String(challenge.value.expires_at || '')
-	return Boolean(expiry && serverTime.value && expiry <= serverTime.value)
+	return isChallengeExpired(challenge.value, serverTime.value)
 })
 const expiryHint = computed(() => (challenge.value ? formatChallengeExpiry(challenge.value, serverTime.value) : ''))
 
@@ -145,7 +146,10 @@ const loadDetail = async () => {
 			getChallengeSummary().catch(() => null)
 		])
 		if (!isCurrent()) return
-		if (summary?.success && summary.server_time) serverTime.value = summary.server_time
+		if (summary?.success && summary.server_time) {
+			serverTime.value = summary.server_time
+			syncServerTime(summary.server_time)
+		}
 		if (res?.success && res.challenge) {
 			applyDetail(res.challenge)
 		} else if (!challenge.value) {
@@ -193,6 +197,24 @@ const pausePage = () => {
 onHide(pausePage)
 onUnload(pausePage)
 
+const handleVitalityOrToast = (res, fallback, identity) => {
+	const gatePrompt = resolveVitalityGatePrompt(res)
+	if (gatePrompt?.type === 'self_empty') {
+		uni.showModal({
+			title: gatePrompt.title,
+			content: gatePrompt.message,
+			confirmText: gatePrompt.confirmText,
+			cancelText: '知道了',
+			success: ({ confirm }) => {
+				if (confirm && pageActive && isSameIdentity(identity)) uni.navigateTo({ url: '/subPages/user/vitalityCenter' })
+			}
+		})
+	} else {
+		const banTip = res?.ban_until ? `（${formatShortDateTime(res.ban_until)} 解禁）` : ''
+		uni.showToast({ title: `${gatePrompt?.message || res?.message || fallback}${banTip}`, icon: 'none' })
+	}
+}
+
 const acceptInvite = async (confirmed = false) => {
 	if (acting.value) return
 	acting.value = true
@@ -225,7 +247,7 @@ const acceptInvite = async (confirmed = false) => {
 			await loadDetail()
 		} else {
 			if (!pageActive) return
-			uni.showToast({ title: res?.message || '接受失败', icon: 'none' })
+			handleVitalityOrToast(res, '接受失败', identity)
 			loadDetail()
 		}
 	} catch (error) {
@@ -297,7 +319,7 @@ const enterChallengeNow = async (opponentWaiting) => {
 				return
 			}
 			if (!pageActive) return
-			uni.showToast({ title: res?.message || '进入失败', icon: 'none' })
+			handleVitalityOrToast(res, '进入失败', identity)
 			loadDetail()
 			return
 		}
@@ -350,7 +372,7 @@ const enterChallengeConfirmed = async () => {
 		if (!res?.success) {
 			// 提前确认后的失败（如约球已失效）必须给出原因并立即回源。
 			if (!pageActive) return
-			uni.showToast({ title: res?.message || '进入失败', icon: 'none' })
+			handleVitalityOrToast(res, '进入失败', identity)
 			loadDetail()
 		}
 	} catch (error) {
@@ -372,7 +394,7 @@ const leaveWaiting = async () => {
 		if (res?.success) {
 			activityStore.markDirty()
 			if (!pageActive) return
-			uni.showToast({ title: '已退出等待，约球保留', icon: 'success' })
+			uni.showToast({ title: '已退出等待', icon: 'success' })
 		} else if (res?.match_id > 0) {
 			activityStore.markDirty()
 			if (!pageActive) return

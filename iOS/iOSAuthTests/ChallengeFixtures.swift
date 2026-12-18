@@ -20,11 +20,10 @@ enum ChallengeFixtures {
         message: String = "",
         closeReason: String = "",
         waitingUserId: Int64? = nil,
-        scheduledDate: String? = "2026-08-25",
-        startHour: Int? = 16,
-        endHour: Int? = 17,
-        expiresAt: String = "2026-08-26 07:00:00",
-        createdAt: String = "2026-08-25 12:00:00"
+        scheduledStartAt: String? = "2026-08-25T16:00:00+08:00",
+        scheduledEndAt: String? = "2026-08-25T17:00:00+08:00",
+        expiresAt: String = "2026-08-26T05:00:00+08:00",
+        createdAt: String = "2026-08-25T12:00:00+08:00"
     ) -> [String: Any] {
         var value: [String: Any] = [
             "id": id,
@@ -46,9 +45,8 @@ enum ChallengeFixtures {
             "created_at": createdAt,
         ]
         if let waitingUserId { value["waiting_user_id"] = waitingUserId }
-        if let scheduledDate { value["scheduled_date"] = scheduledDate }
-        if let startHour { value["start_hour"] = startHour }
-        if let endHour { value["end_hour"] = endHour }
+        if let scheduledStartAt { value["scheduled_start_at"] = scheduledStartAt }
+        if let scheduledEndAt { value["scheduled_end_at"] = scheduledEndAt }
         return value
     }
 

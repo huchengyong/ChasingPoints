@@ -70,7 +70,9 @@ enum ShareResultRules {
     }
 
     static func matchTimeText(_ matchTime: String) -> String {
-        "对局时间 \(matchTime.isEmpty ? "--" : matchTime)"
+        guard !matchTime.isEmpty else { return "对局时间 --" }
+        let formatted = AppFormat.shortDateTime(matchTime)
+        return "对局时间 \(formatted.isEmpty ? matchTime : formatted)"
     }
 
     static func rankChangeLabel(matchMode: String?, rankChange: Int) -> String {

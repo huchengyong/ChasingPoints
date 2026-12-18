@@ -55,20 +55,19 @@ func seedChallengeUsers(t *testing.T, svcCtx *svc.ServiceContext, users ...model
 
 func seedAcceptedChallengeForEnter(t *testing.T, svcCtx *svc.ServiceContext, waitingUser int64) *model.Challenge {
 	t.Helper()
-	scheduled := time.Date(2026, 8, 25, 0, 0, 0, 0, time.UTC)
-	startHour, endHour := 16, 17
+	startAt := time.Now().Truncate(time.Hour).Add(-time.Hour)
+	endAt := startAt.Add(time.Hour)
 	challenge := &model.Challenge{
-		Id:            9201,
-		FromUserId:    1001,
-		ToUserId:      2002,
-		GameType:      3,
-		ScheduledDate: &scheduled,
-		StartHour:     &startHour,
-		EndHour:       &endHour,
-		MatchMode:     model.MatchModeRanked,
-		Status:        model.ChallengeStatusAccepted,
-		WaitingUserId: challengeInt64Ptr(waitingUser),
-		ExpiresAt:     time.Now().Add(12 * time.Hour),
+		Id:               9201,
+		FromUserId:       1001,
+		ToUserId:         2002,
+		GameType:         3,
+		ScheduledStartAt: &startAt,
+		ScheduledEndAt:   &endAt,
+		MatchMode:        model.MatchModeRanked,
+		Status:           model.ChallengeStatusAccepted,
+		WaitingUserId:    challengeInt64Ptr(waitingUser),
+		ExpiresAt:        time.Now().Add(12 * time.Hour),
 	}
 	if err := svcCtx.ChallengeModel.Create(challenge); err != nil {
 		t.Fatalf("seed accepted challenge: %v", err)
@@ -196,11 +195,13 @@ func TestEnterChallengeEarlyRequiresConfirmationUntilStart(t *testing.T) {
 	if _, err := svcCtx.ChallengeModel.ClearWaitingWithTx(nil, challenge.Id, 1001); err != nil {
 		t.Fatalf("clear seeded waiting: %v", err)
 	}
-	// 把预约日期改到明天，保证「未到开始时间」。
-	tomorrow := logicx.NowUTC8().AddDate(0, 0, 1)
-	tomorrow = time.Date(tomorrow.Year(), tomorrow.Month(), tomorrow.Day(), 0, 0, 0, 0, time.UTC)
-	challenge.ScheduledDate = &tomorrow
-	if err := svcCtx.DB.Model(&model.Challenge{}).Where("id = ?", challenge.Id).Update("scheduled_date", tomorrow).Error; err != nil {
+	// 把预约开始时刻改到明天，保证「未到开始时间」。
+	tomorrowStart := time.Now().Truncate(time.Hour).Add(24 * time.Hour)
+	tomorrowEnd := tomorrowStart.Add(time.Hour)
+	challenge.ScheduledStartAt = &tomorrowStart
+	challenge.ScheduledEndAt = &tomorrowEnd
+	if err := svcCtx.DB.Model(&model.Challenge{}).Where("id = ?", challenge.Id).
+		Updates(map[string]interface{}{"scheduled_start_at": tomorrowStart, "scheduled_end_at": tomorrowEnd}).Error; err != nil {
 		t.Fatalf("update schedule: %v", err)
 	}
 
@@ -345,8 +346,8 @@ func TestChallengeSummaryCarriesWaitingAndSchedule(t *testing.T) {
 		t.Fatalf("summary: resp=%#v err=%v", resp, err)
 	}
 	got := resp.CurrentChallenge
-	if got.WaitingUserId != 1001 || got.StartHour != *challenge.StartHour || got.EndHour != *challenge.EndHour {
-		t.Fatalf("summary lost waiting/schedule: waiting=%d start=%d end=%d", got.WaitingUserId, got.StartHour, got.EndHour)
+	if got.WaitingUserId != 1001 || got.ScheduledStartAt != logicx.FormatInstantPtr(challenge.ScheduledStartAt) || got.ScheduledEndAt != logicx.FormatInstantPtr(challenge.ScheduledEndAt) {
+		t.Fatalf("summary lost waiting/schedule: waiting=%d start=%s end=%s", got.WaitingUserId, got.ScheduledStartAt, got.ScheduledEndAt)
 	}
 }
 

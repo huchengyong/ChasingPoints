@@ -179,3 +179,67 @@ func TestRankedFinishKeepsLegacyRulesBeforeV2Start(t *testing.T) {
 		t.Fatalf("legacy match detail must report rules version 1: resp=%#v err=%v", detail, err)
 	}
 }
+
+func TestGetMatchDetailRankedDrawUnderRatingV2ReturnsVersion2(t *testing.T) {
+	svcCtx, matchID := newRatingV2FinishFixture(t, 0)
+	if err := svcCtx.DB.Model(&model.Match{}).Where("id = ?", matchID).Updates(map[string]any{
+		"game_type":      4,
+		"match_format":   model.MatchFormatFree,
+		"target_wins":    0,
+		"my_score":       1,
+		"opponent_score": 1,
+	}).Error; err != nil {
+		t.Fatalf("update match to draw: %v", err)
+	}
+
+	resp, err := NewFinishMatchLogic(finishReputationCtx(1001), svcCtx).FinishMatch(&types.FinishMatchReq{
+		MatchId:        matchID,
+		ClientActionId: "v2-draw-finish",
+	})
+	if err != nil || resp == nil || !resp.Success || resp.Result != 3 {
+		t.Fatalf("finish draw match: resp=%#v err=%v", resp, err)
+	}
+
+	detail, err := NewGetMatchDetailLogic(finishReputationCtx(1001), svcCtx).GetMatchDetail(&types.GetMatchDetailReq{MatchId: matchID})
+	if err != nil || detail == nil || !detail.Success {
+		t.Fatalf("get draw detail: resp=%#v err=%v", detail, err)
+	}
+	if detail.Match.MyRankChange != 0 || detail.Match.OpponentRankChange != 0 {
+		t.Fatalf("draw must produce zero rank delta: %+v", detail.Match)
+	}
+	if detail.Match.RankRulesVersion != ranking.RulesVersionV2 {
+		t.Fatalf("V2 ranked draw must report rank_rules_version=2 so clients do not fall back to V1 copy, got %d", detail.Match.RankRulesVersion)
+	}
+}
+
+func TestCountCompletedMatchesExcludesRankedDrawsFromSameOpponentAttenuation(t *testing.T) {
+	svcCtx := newFinishMatchReputationTestSvc(t)
+	opponentID := int64(2002)
+	shanghai, _ := time.LoadLocation("Asia/Shanghai")
+	base := time.Date(2026, 12, 7, 10, 0, 0, 0, shanghai)
+	dayStart := time.Date(2026, 12, 7, 0, 0, 0, 0, shanghai)
+	dayEnd := dayStart.Add(24 * time.Hour)
+
+	for idx, resVal := range []int{1, 2, 3, 3, 3} {
+		res := resVal
+		endAt := base.Add(time.Duration(idx) * 20 * time.Minute)
+		if err := svcCtx.MatchModel.Create(&model.Match{
+			Id: int64(8200 + idx), UserId: 1001, OpponentId: &opponentID, OpponentName: "选手乙",
+			GameType: 3, MatchMode: model.MatchModeRanked, Visibility: model.MatchVisibilityPublic,
+			MyScore: 1, OpponentScore: 1, Status: 2, Result: &res,
+			MatchTime: endAt.Add(-10 * time.Minute), EndTime: &endAt,
+		}); err != nil {
+			t.Fatalf("seed match %d: %v", idx, err)
+		}
+	}
+
+	count, err := svcCtx.MatchModel.CountCompletedMatchesBetweenUsersByGameTypeBetween(
+		nil, 1001, opponentID, 3, dayStart, dayEnd, 0,
+	)
+	if err != nil {
+		t.Fatalf("count same-opponent matches: %v", err)
+	}
+	if count != 2 {
+		t.Fatalf("same-opponent count must exclude ranked draws (result=3): got %d, want 2", count)
+	}
+}

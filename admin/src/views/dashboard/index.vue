@@ -21,7 +21,9 @@
           <el-table :data="recentUsers" stripe>
             <el-table-column prop="nickname" label="昵称" />
             <el-table-column prop="phone" label="手机号" />
-            <el-table-column prop="created_at" label="注册时间" />
+            <el-table-column prop="created_at" label="注册时间">
+              <template #default="{ row }">{{ formatLocalDateTime(row.created_at) }}</template>
+            </el-table-column>
           </el-table>
         </el-card>
       </el-col>
@@ -54,6 +56,7 @@ import { ElMessage } from 'element-plus'
 import { UserFilled, User, Trophy, VideoPlay } from '@element-plus/icons-vue'
 import { getDashboardStats, getRecentUsers, getRecentMatches } from '@/api/dashboard'
 import type { RecentUser, RecentMatch } from '@/api/dashboard'
+import { formatLocalDateTime } from '@/utils/datetime'
 
 const loadingUsers = ref(false)
 const loadingMatches = ref(false)

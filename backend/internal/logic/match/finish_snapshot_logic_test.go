@@ -58,7 +58,7 @@ func TestPendingFinishIsReturnedByCurrentAndDetailWithViewerCapabilities(t *test
 	if current.Match.ViewerRole != "player2" || !current.Match.CanConfirmFinish || !current.Match.CanDisputeFinish || current.Match.CanScore {
 		t.Fatalf("unexpected current capabilities: %+v", current.Match)
 	}
-	wantExpiresAt := requestedAt.Add(model.FinishRequestTTL).Format(time.RFC3339)
+	wantExpiresAt := requestedAt.Add(model.FinishRequestTTL).UTC().Format(time.RFC3339)
 	if current.Match.FinishRequestExpiresAt != wantExpiresAt || current.Match.FinishRequestRemainingSeconds < 24 || current.Match.FinishRequestRemainingSeconds > 25 {
 		t.Fatalf("current countdown = %q/%d, want %q and about 25s", current.Match.FinishRequestExpiresAt, current.Match.FinishRequestRemainingSeconds, wantExpiresAt)
 	}

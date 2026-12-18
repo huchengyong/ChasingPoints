@@ -64,6 +64,13 @@ func (l *AdminReviewVenueLogic) AdminReviewVenue(req *types.AdminVenueReviewReq)
 			Message: "球馆不存在",
 		}, nil
 	}
+	if venue.Status != model.VenueStatusPending {
+		return &types.AdminVenueReviewResp{
+			Code:    400,
+			Success: false,
+			Message: "仅待审核球馆可执行审核操作",
+		}, nil
+	}
 
 	if err := l.svcCtx.DB.Transaction(func(tx *gorm.DB) error {
 		rejectReason := ""

@@ -10,6 +10,9 @@
 			<text class="state-text state-text--error">{{ errorMessage }}</text>
 			<button class="primary-btn" @tap="handleRescan">重新扫码</button>
 			<button class="ghost-btn" @tap="handleBack">返回</button>
+			<view class="manual-entry-link" @tap="handleManualInput">
+				<text>无法扫码？手动输入匹配码</text>
+			</view>
 		</view>
 
 		<template v-else-if="mode === 'start'">
@@ -65,6 +68,9 @@
 			<text v-if="errorMessage" class="inline-error">{{ errorMessage }}</text>
 			<button class="primary-btn" :disabled="!gameType || submitting" @tap="handleStart">{{ submitting ? '创建中...' : '开始对局' }}</button>
 			<button class="ghost-btn" :disabled="submitting" @tap="handleRescan">重新扫码</button>
+			<view class="manual-entry-link" @tap="handleManualInput">
+				<text>无法扫码？手动输入匹配码</text>
+			</view>
 		</template>
 
 		<template v-else>
@@ -102,8 +108,9 @@ import { useUserStore } from '@/store/user.js'
 import { GAME_TYPE_OPTIONS } from '@/utils/game-types.js'
 import { readDefaultGameType, saveDefaultGameType } from '@/utils/game-type-preference.js'
 import { buildPlayingRoute, resolveStartMatchGuardAction } from '@/utils/ongoing-match-guard.js'
+import { resolveVitalityGatePrompt } from '@/utils/vitality-chase.js'
 import { usePageTheme } from '@/utils/page-theme.js'
-import { startQuickScan, takeScanHandoff } from '@/utils/quick-scan-entry.js'
+import { openManualMatchCode, startQuickScan, takeScanHandoff } from '@/utils/quick-scan-entry.js'
 import { START_MATCH_MODE_OPTIONS, buildStartMatchPayload } from '@/utils/start-match.js'
 import { resolveAvatarUrl } from '@/utils/user-profile.js'
 
@@ -236,7 +243,31 @@ const handleStartOutcome = (outcome) => {
 		})
 		return
 	}
-	if (outcome.type === 'toast_opponent_ongoing') {
+	if (outcome.type === 'prompt_self_vitality_empty') {
+		const prompt = resolveVitalityGatePrompt({
+			block_reason: 'self_vitality_empty',
+			message: outcome.message,
+			has_revive_card: outcome.hasReviveCard,
+			available_revive_cards: outcome.availableReviveCards,
+			is_member: outcome.isMember
+		})
+		uni.showModal({
+			title: prompt?.title || '活力值不足',
+			content: prompt?.message || outcome.message,
+			confirmText: prompt?.confirmText || '活力中心',
+			cancelText: prompt?.cancelText || '打练习赛',
+			success: ({ confirm }) => {
+				if (confirm) {
+					uni.navigateTo({ url: '/subPages/user/vitalityCenter' })
+				} else {
+					const practiceIdx = modeOptions.findIndex((item) => item.matchMode === 'practice')
+					if (practiceIdx >= 0) modeIndex.value = practiceIdx
+				}
+			}
+		})
+		return
+	}
+	if (outcome.type === 'toast_opponent_ongoing' || outcome.type === 'toast_opponent_vitality_empty') {
 		uni.showToast({ title: outcome.message, icon: 'none' })
 		return
 	}
@@ -275,7 +306,16 @@ const handleStart = async () => {
 		}))
 	} catch (error) {
 		console.error('扫码开局失败:', error)
-		if (pageIdentity === identity && isCurrentIdentity()) errorMessage.value = '匹配失败，请重试'
+		if (pageIdentity === identity && isCurrentIdentity()) {
+			const gatePrompt = resolveVitalityGatePrompt(error)
+			if (gatePrompt) {
+				handleStartOutcome(gatePrompt.type === 'self_empty'
+					? { type: 'prompt_self_vitality_empty', ...gatePrompt }
+					: { type: 'toast_opponent_vitality_empty', message: gatePrompt.message })
+			} else {
+				errorMessage.value = '匹配失败，请重试'
+			}
+		}
 	} finally {
 		submitting.value = false
 	}
@@ -318,6 +358,11 @@ const handleJoin = async () => {
 // 替换当前页而不是再压一页；取消扫码时停留在原状态。
 const handleRescan = () => {
 	startQuickScan({ rematch, replace: true })
+}
+
+const handleManualInput = () => {
+	if (submitting.value || joining.value) return
+	openManualMatchCode({ rematch, replace: true })
 }
 
 const handleBack = () => {

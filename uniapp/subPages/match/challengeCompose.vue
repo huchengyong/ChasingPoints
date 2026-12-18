@@ -11,8 +11,14 @@
 			</view>
 		</view>
 		<view class="opponent-card empty" v-else @tap="chooseOpponent">
-			<text class="opponent-name">选择球友</text>
-			<text class="opponent-sub">好友和最近对手都可以约</text>
+			<view class="opponent-avatar is-empty">
+				<uni-icons type="personadd" size="22" :color="isDarkMode ? '#F0C542' : '#C69200'"></uni-icons>
+			</view>
+			<view class="opponent-info">
+				<text class="opponent-name">选择球友</text>
+				<text class="opponent-sub">好友和最近对手都可以约</text>
+			</view>
+			<uni-icons class="opponent-arrow" type="right" size="16" :color="isDarkMode ? '#9F926E' : '#9A8C67'"></uni-icons>
 		</view>
 
 		<view class="form-card">
@@ -57,11 +63,11 @@
 					<view class="hour-value"><text>{{ hourLabel(startHour) }}</text></view>
 				</picker>
 				<text class="hour-sep">到</text>
-				<picker class="hour-picker" mode="selector" :range="endHourLabels" @change="onEndHourChange">
-					<view class="hour-value"><text>{{ hourLabel(endHour) }}</text></view>
+				<picker class="hour-picker" mode="selector" :range="endLabels" @change="onEndHourChange">
+					<view class="hour-value"><text>{{ endDisplayLabel }}</text></view>
 				</picker>
 			</view>
-			<text class="form-hint">预计时间仅作提醒，明天早晨7点失效</text>
+			<text class="form-hint">预计时间按本机时区显示，到期 12 小时后自动失效</text>
 
 			<text class="form-label">附言（选填）</text>
 			<input class="message-input" v-model="message" placeholder-style="color: #9A8C67" placeholder="给对方捎句话" maxlength="200" />
@@ -71,6 +77,15 @@
 		<button class="submit-btn" :disabled="submitting" @tap="submit">
 			<text>{{ submitting ? '发送中…' : '发送约球' }}</text>
 		</button>
+
+		<opponentPickerSheet
+			:visible="opponentPickerVisible"
+			:is-dark-mode="isDarkMode"
+			:selected-id="opponent.id"
+			@close="opponentPickerVisible = false"
+			@select="handleSelectOpponent"
+			@add-friend="handleAddFriend"
+		/>
 	</view>
 </template>
 
@@ -78,18 +93,22 @@
 import { onLoad, onShow, onHide, onUnload } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
 import { sendChallenge, getChallengeSummary } from '@/api/challenge.js'
+import opponentPickerSheet from '@/components/opponentPickerSheet.vue'
 import { useActivityStore } from '@/store/activity.js'
 import { useUserStore } from '@/store/user.js'
 import { GAME_TYPE_OPTIONS } from '@/utils/game-types.js'
 import { usePageTheme } from '@/utils/page-theme.js'
 import { resolveAvatarUrl } from '@/utils/user-profile.js'
+import { resolveVitalityGatePrompt } from '@/utils/vitality-chase.js'
+import { formatDate, formatShortDateTime, formatTime, getServerNow, parseDateTime, syncServerTime, toLocalRFC3339 } from '@/utils/format.js'
 import {
-	CHALLENGE_DAY_OFFSETS,
 	availableStartHours,
+	buildChallengeWindowFromSlot,
+	challengeDayOptions,
 	computeScheduledDate,
-	dayOffsetOfScheduledDate,
+	dayOffsetOfDateTime,
 	defaultChallengeSlot,
-	endHourOptions,
+	endDurationOptions,
 	hourLabel
 } from '@/utils/challenge-time.js'
 
@@ -98,10 +117,9 @@ const userStore = useUserStore()
 const gameTypes = GAME_TYPE_OPTIONS
 
 const opponent = ref({ id: 0, nickname: '', avatar: '' })
+const opponentPickerVisible = ref(false)
 const gameType = ref(3)
 const matchMode = ref('ranked')
-const startHour = ref(16)
-const endHour = ref(17)
 const message = ref('')
 const submitting = ref(false)
 const serverTime = ref('')
@@ -111,31 +129,47 @@ let pageActive = false
 let pageGeneration = 0
 const readIdentity = () => ({ userId: userStore.userId, authGeneration: userStore.authGeneration })
 const isSameIdentity = (identity) => userStore.userId === identity.userId && userStore.authGeneration === identity.authGeneration
-// 实际预约日是唯一日期状态：相对日高亮与提交都由它派生；更换对手后原样带回。
-const scheduledDate = ref('')
+// 绝对起止时刻是唯一预约状态：相对日高亮与提交都由它派生；更换对手后原样带回。
+const scheduledStartAt = ref('')
+const scheduledEndAt = ref('')
 // 更换对手回来时保留已选时段；空则按服务端时间取默认下一可用整点。
-const preservedSlot = ref(null)
+const preservedWindow = ref(null)
 
-const dayOptions = computed(() => {
-	// 服务端时间不可用时退化为固定三天标签。
-	if (!serverTime.value) return CHALLENGE_DAY_OFFSETS
-	return CHALLENGE_DAY_OFFSETS.filter((item) => availableStartHours(serverTime.value, item.value).length > 0 || item.value > 0)
+const computeDurationHours = (startAt, endAt) => {
+	const s = parseDateTime(startAt)
+	const e = parseDateTime(endAt)
+	if (!(s instanceof Date) || Number.isNaN(s.getTime()) || !(e instanceof Date) || Number.isNaN(e.getTime())) return 1
+	return Math.min(Math.max(Math.round((e.getTime() - s.getTime()) / 3600000) || 1, 1), 24)
+}
+
+const dayOptions = computed(() => challengeDayOptions(serverTime.value))
+
+const activeDayOffset = computed(() => dayOffsetOfDateTime(serverTime.value, scheduledStartAt.value))
+const startHour = computed(() => {
+	const d = parseDateTime(scheduledStartAt.value)
+	return d instanceof Date && !Number.isNaN(d.getTime()) ? d.getHours() : 16
 })
-
-const activeDayOffset = computed(() => dayOffsetOfScheduledDate(serverTime.value, scheduledDate.value))
-const startHourChoices = computed(() => availableStartHours(serverTime.value, Math.max(activeDayOffset.value, 0)))
+const startHourChoices = computed(() => availableStartHours(serverTime.value, activeDayOffset.value ?? 0))
 const startHourLabels = computed(() => startHourChoices.value.map(hourLabel))
-const endHourLabels = computed(() => endHourOptions(startHour.value).map(hourLabel))
+const endChoices = computed(() => endDurationOptions(scheduledStartAt.value))
+const endLabels = computed(() => endChoices.value.map((item) => item.label))
+const endDisplayLabel = computed(() => {
+	const endMs = parseDateTime(scheduledEndAt.value).getTime()
+	const matched = endChoices.value.find((item) => parseDateTime(item.endAt).getTime() === endMs)
+	if (matched) return matched.label
+	return formatTime(scheduledEndAt.value) || '17:00'
+})
 const matchModeHint = computed(() => (matchMode.value === 'ranked' ? '排位赛公开展示并计入段位，双方进入后单方滑动即可结束' : '练习赛不计段位，仅记录战绩'))
 
 const applyDefaultSlot = () => {
-	const slot = preservedSlot.value || defaultChallengeSlot(serverTime.value)
-	startHour.value = slot.startHour
-	endHour.value = slot.endHour
-	// 实际预约日只保留一份：未回填时按服务端今天 + 默认相对日计算。
-	if (!scheduledDate.value) {
-		scheduledDate.value = computeScheduledDate(serverTime.value, slot.dayOffset || 0)
+	if (preservedWindow.value?.scheduledStartAt && preservedWindow.value?.scheduledEndAt) {
+		if (!scheduledStartAt.value) scheduledStartAt.value = preservedWindow.value.scheduledStartAt
+		if (!scheduledEndAt.value) scheduledEndAt.value = preservedWindow.value.scheduledEndAt
+		return
 	}
+	const slot = defaultChallengeSlot(serverTime.value)
+	if (!scheduledStartAt.value) scheduledStartAt.value = slot.scheduledStartAt
+	if (!scheduledEndAt.value) scheduledEndAt.value = slot.scheduledEndAt
 }
 
 let serverTimeRequestSeq = 0
@@ -147,16 +181,16 @@ const fetchServerTime = async () => {
 		const res = await getChallengeSummary()
 		if (requestId === serverTimeRequestSeq && res?.success && res.server_time) {
 			serverTime.value = res.server_time
+			syncServerTime(res.server_time)
 			updated = true
 		}
 	} catch (error) {
-		// 保留旧基准；提交时由服务端校验兑底。
+		// 保留旧基准；提交时由服务端校验兜底。
 	}
 	// 被替换的旧响应不得做任何事（包括默认时段初始化）。
 	if (requestId !== serverTimeRequestSeq) return false
 	if (!updated && !serverTime.value) {
-		const now = new Date(Date.now() + 8 * 60 * 60 * 1000)
-		serverTime.value = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}-${String(now.getUTCDate()).padStart(2, '0')} ${String(now.getUTCHours()).padStart(2, '0')}:${String(now.getUTCMinutes()).padStart(2, '0')}:00`
+		serverTime.value = toLocalRFC3339(getServerNow())
 	}
 	return true
 }
@@ -188,68 +222,83 @@ onLoad((query = {}) => {
 	if (query.message) {
 		message.value = String(query.message)
 	}
-	const startHourValue = Number(query.start_hour)
-	const endHourValue = Number(query.end_hour)
-	if (Number.isInteger(startHourValue) && startHourValue >= 0 && startHourValue <= 23 &&
-		Number.isInteger(endHourValue) && endHourValue > startHourValue && endHourValue <= 24) {
-		preservedSlot.value = {
-			startHour: startHourValue,
-			endHour: endHourValue
+	if (query.scheduled_start_at && query.scheduled_end_at) {
+		const decodedStart = decodeURIComponent(String(query.scheduled_start_at))
+		const decodedEnd = decodeURIComponent(String(query.scheduled_end_at))
+		scheduledStartAt.value = decodedStart
+		scheduledEndAt.value = decodedEnd
+		preservedWindow.value = {
+			scheduledStartAt: decodedStart,
+			scheduledEndAt: decodedEnd
 		}
-	}
-	if (query.scheduled_date) {
-		scheduledDate.value = String(query.scheduled_date)
 	}
 })
 
 onShow(() => {
 	pageActive = true
-	// 回到前台刷新服务端时间：保留实际预约日与用户输入，只重算相对展示与有效性。
+	// 回到前台刷新服务端时间：保留实际预约起止时刻与用户输入，只重算相对展示与有效性。
 	loadServerTime()
 })
 onHide(() => {
 	pageActive = false
 	pageGeneration += 1
+	opponentPickerVisible.value = false
 })
 onUnload(() => {
 	pageActive = false
 	pageGeneration += 1
+	opponentPickerVisible.value = false
 })
 
 const chooseOpponent = () => {
-	// 选人后回填时保留已选比赛类型、实际预约日、时段与附言，只替换对手。
-	const query = [
-		'from=challenge',
-		`game_type=${gameType.value}`,
-		`match_mode=${matchMode.value}`,
-		`start_hour=${startHour.value}`,
-		`end_hour=${endHour.value}`,
-		`scheduled_date=${scheduledDate.value}`
-	]
-	if (message.value) query.push(`message=${encodeURIComponent(message.value)}`)
-	uni.navigateTo({ url: `/subPages/match/opponentSelector?${query.join('&')}` })
+	// 通过底部抽屉页内选人，直接保留已填表单、附言与导航栈。
+	opponentPickerVisible.value = true
+}
+
+const handleSelectOpponent = (picked) => {
+	if (!picked?.id) return
+	opponent.value = {
+		id: Number(picked.id) || 0,
+		nickname: picked.nickname || '',
+		avatar: picked.avatar || ''
+	}
+	opponentPickerVisible.value = false
+}
+
+const handleAddFriend = () => {
+	opponentPickerVisible.value = false
+	uni.navigateTo({ url: '/subPages/social/addFriend' })
 }
 
 const chooseDay = (value) => {
-	// 直接更新实际预约日：高亮与提交使用同一份，回填值不会覆盖用户新选择。
+	// 直接更新绝对预约起止时刻：跨午夜不滚日，高亮与提交使用同一份状态。
 	const date = computeScheduledDate(serverTime.value, value)
-	if (date) scheduledDate.value = date
 	const hours = availableStartHours(serverTime.value, value)
-	startHour.value = hours[0]
-	endHour.value = Math.min(startHour.value + 1, 24)
+	const hour = hours[0] ?? 0
+	const duration = computeDurationHours(scheduledStartAt.value, scheduledEndAt.value)
+	const window = buildChallengeWindowFromSlot(date, hour, duration)
+	if (window.scheduledStartAt && window.scheduledEndAt) {
+		scheduledStartAt.value = window.scheduledStartAt
+		scheduledEndAt.value = window.scheduledEndAt
+	}
 }
 
 const onStartHourChange = ({ detail }) => {
 	const hour = startHourChoices.value[Number(detail.value)] ?? startHour.value
-	startHour.value = hour
-	if (endHour.value <= hour) {
-		endHour.value = Math.min(hour + 1, 24)
+	const baseDate = formatDate(parseDateTime(scheduledStartAt.value), 'YYYY-MM-DD') || computeScheduledDate(serverTime.value, 0)
+	const duration = computeDurationHours(scheduledStartAt.value, scheduledEndAt.value)
+	const window = buildChallengeWindowFromSlot(baseDate, hour, duration)
+	if (window.scheduledStartAt && window.scheduledEndAt) {
+		scheduledStartAt.value = window.scheduledStartAt
+		scheduledEndAt.value = window.scheduledEndAt
 	}
 }
 
 const onEndHourChange = ({ detail }) => {
-	const choices = endHourOptions(startHour.value)
-	endHour.value = choices[Number(detail.value)] ?? endHour.value
+	const chosen = endChoices.value[Number(detail.value)]
+	if (chosen?.endAt) {
+		scheduledEndAt.value = chosen.endAt
+	}
 }
 
 const submit = async () => {
@@ -258,8 +307,7 @@ const submit = async () => {
 		uni.showToast({ title: '请先选择球友', icon: 'none' })
 		return
 	}
-	// 只提交实际预约日：跨午夜也不会静默滚日，日期范围与时段是否已过由服务端校验。
-	if (!scheduledDate.value) {
+	if (!scheduledStartAt.value || !scheduledEndAt.value) {
 		uni.showToast({ title: '时间选择无效，请重试', icon: 'none' })
 		return
 	}
@@ -274,9 +322,8 @@ const submit = async () => {
 			game_type: gameType.value,
 			match_mode: matchMode.value,
 			message: message.value,
-			scheduled_date: scheduledDate.value,
-			start_hour: startHour.value,
-			end_hour: endHour.value
+			scheduled_start_at: scheduledStartAt.value,
+			scheduled_end_at: scheduledEndAt.value
 		})
 		// 发送结果按发起时的身份与页面世代隔离：切号或离开后旧响应不弹窗、不标脏、不导航。
 		if (!isSameIdentity(identity) || generation !== pageGeneration) return
@@ -297,7 +344,27 @@ const submit = async () => {
 				})
 			} else {
 				if (!pageActive) return
-				uni.showToast({ title: res?.message || '发送失败', icon: 'none' })
+				const gatePrompt = resolveVitalityGatePrompt(res)
+				if (gatePrompt?.type === 'self_empty') {
+					uni.showModal({
+						title: gatePrompt.title,
+						content: gatePrompt.message,
+						confirmText: gatePrompt.confirmText,
+						cancelText: gatePrompt.cancelText,
+						success: ({ confirm }) => {
+							if (!pageActive || !isSameIdentity(identity)) return
+							if (confirm) {
+								uni.navigateTo({ url: '/subPages/user/vitalityCenter' })
+							} else {
+								matchMode.value = 'practice'
+							}
+						}
+					})
+				} else {
+					const banTip = res?.ban_until ? `（${formatShortDateTime(res.ban_until)} 解禁）` : ''
+					const fallbackMsg = `${gatePrompt?.message || res?.message || '发送失败'}${banTip}`
+					uni.showToast({ title: fallbackMsg, icon: 'none' })
+				}
 			}
 			return
 		}

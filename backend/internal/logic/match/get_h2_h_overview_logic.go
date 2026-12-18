@@ -3,6 +3,7 @@ package match
 import (
 	"context"
 
+	logicx "chasing_points/internal/logic"
 	"chasing_points/internal/model"
 	"chasing_points/internal/svc"
 	"chasing_points/internal/types"
@@ -69,9 +70,9 @@ func (l *GetH2HOverviewLogic) GetH2HOverview(req *types.H2HOverviewReq) (resp *t
 	if pageSize <= 0 || pageSize > 100 {
 		pageSize = 20
 	}
-	startTime, endTime, dateErr := parseH2HHistoryDateRange(req.StartDate, req.EndDate)
+	startTime, endTime, dateErr := parseH2HHistoryTimeRange(req.StartAt, req.EndAt)
 	if dateErr != nil {
-		appendH2HOverviewPartial(result, "history", "日期格式错误")
+		appendH2HOverviewPartial(result, "history", "时间格式错误")
 	} else if rows, total, historyErr := l.svcCtx.CompetitiveReadModel.ListParticipantH2HPage(target.subjectUserID, target.opponentUserID, target.opponentNameKey, gameType, 0, startTime, endTime, 0, pageSize); historyErr != nil {
 		appendH2HOverviewPartial(result, "history", "交锋历史读取失败")
 	} else {
@@ -117,8 +118,8 @@ func (l *GetH2HOverviewLogic) getLegacyH2HOverview(req *types.H2HOverviewReq) (*
 		TargetUserId: req.TargetUserId,
 		OpponentId:   req.OpponentId,
 		OpponentName: req.OpponentName,
-		StartDate:    req.StartDate,
-		EndDate:      req.EndDate,
+		StartAt:      req.StartAt,
+		EndAt:        req.EndAt,
 		Page:         1,
 		PageSize:     req.PageSize,
 	})
@@ -163,7 +164,7 @@ func h2hHistoryItems(matches []model.MatchParticipantResult) []types.MatchListIt
 			MyScore:        match.MyScore,
 			OpponentScore:  match.OpponentScore,
 			Result:         match.Result,
-			MatchTime:      match.CompletedAt.Format("2006-01-02T15:04:05+08:00"),
+			MatchTime:      logicx.FormatInstant(match.CompletedAt),
 		})
 	}
 	return list

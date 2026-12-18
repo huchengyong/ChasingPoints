@@ -38,7 +38,7 @@ export const WS_MESSAGE_TYPES = {
   PONG: 'pong'
 }
 
-const SOCKET_STATES = {
+export const SOCKET_STATES = {
   IDLE: 'idle',
   CONNECTING: 'connecting',
   OPEN: 'open',
@@ -95,6 +95,7 @@ class ManagedWebSocket {
     this.reconnectTimer = null
     this.heartbeatInterval = null
     this.messageHandlers = new Map()
+    this.stateListeners = new Set()
     this.isConnecting = false
     this.manualDisconnect = false
     this.connectionGeneration = 0
@@ -111,6 +112,32 @@ class ManagedWebSocket {
 
   setTicketIssuer(ticketIssuer) {
     this.ticketIssuer = typeof ticketIssuer === 'function' ? ticketIssuer : null
+  }
+
+  getState() {
+    return this.state
+  }
+
+  setState(nextState) {
+    if (this.state === nextState) return
+    this.state = nextState
+    this.stateListeners.forEach((listener) => {
+      try {
+        listener(nextState)
+      } catch (_) {}
+    })
+  }
+
+  onStateChange(listener) {
+    if (typeof listener !== 'function') return () => {}
+    this.stateListeners.add(listener)
+    return () => {
+      this.stateListeners.delete(listener)
+    }
+  }
+
+  offStateChange(listener) {
+    this.stateListeners.delete(listener)
   }
 
   isSameTarget(target) {
@@ -163,14 +190,14 @@ class ManagedWebSocket {
     this.targetActive = true
     const decision = this.reconnectDecision()
     if (!decision.allow) {
-      this.state = SOCKET_STATES.CLOSED
+      this.setState(SOCKET_STATES.CLOSED)
       return Promise.reject(new Error('实时连接暂不可恢复：' + decision.reason))
     }
 
     this.clearReconnectTimer()
     this.stopHeartbeat()
     this.isConnecting = true
-    this.state = this.reconnectAttempts > 0 ? SOCKET_STATES.RECONNECTING : SOCKET_STATES.CONNECTING
+    this.setState(this.reconnectAttempts > 0 ? SOCKET_STATES.RECONNECTING : SOCKET_STATES.CONNECTING)
     this.connectionGeneration = nextConnectionGeneration(this.connectionGeneration)
     const generation = this.connectionGeneration
     this.log('开始连接', {
@@ -230,7 +257,7 @@ class ManagedWebSocket {
             return
           }
           this.isConnecting = false
-          this.state = SOCKET_STATES.OPEN
+          this.setState(SOCKET_STATES.OPEN)
           this.reconnectAttempts = 0
           this.startHeartbeat()
           this.onConnected()
@@ -246,7 +273,7 @@ class ManagedWebSocket {
           this.stopHeartbeat()
           this.isConnecting = false
           this.socket = null
-          this.state = SOCKET_STATES.CLOSED
+          this.setState(SOCKET_STATES.CLOSED)
           rejectOnce(new Error('实时连接已关闭'))
           this.log('连接关闭', {
             ...this.describeTarget(target),
@@ -306,7 +333,7 @@ class ManagedWebSocket {
     this.stopHeartbeat()
     this.isConnecting = false
     this.socket = null
-    this.state = SOCKET_STATES.ERROR
+    this.setState(SOCKET_STATES.ERROR)
 
     const category = classifyWebSocketFailure(error)
     this.sessionInvalid = category === 'session-invalid'
@@ -327,7 +354,7 @@ class ManagedWebSocket {
     const target = this.target
     const generation = this.connectionGeneration
     this.reconnectAttempts += 1
-    this.state = SOCKET_STATES.RECONNECTING
+    this.setState(SOCKET_STATES.RECONNECTING)
     const delay = calculateReconnectDelay({
       attempt: this.reconnectAttempts,
       baseDelayMs: this.reconnectDelay
@@ -428,7 +455,7 @@ class ManagedWebSocket {
     this.clearReconnectTimer()
     this.stopHeartbeat()
     this.isConnecting = false
-    this.state = state
+    this.setState(state)
 
     if (clearTarget) {
       this.target = null
@@ -450,7 +477,9 @@ class ManagedWebSocket {
       return
     }
 
-    this.socket.send({
+    const activeSocket = this.socket
+    const generation = this.connectionGeneration
+    activeSocket.send({
       data: JSON.stringify(message),
       fail: (error) => {
         this.errorLog('发送消息失败', {
@@ -458,6 +487,11 @@ class ManagedWebSocket {
           type: message.type,
           ...summarizeSocketError(error)
         })
+        if (this.isCurrentSocket(activeSocket, generation)) {
+          this.socket = null
+          this.safeClose(activeSocket)
+          this.handleConnectionFailure(error, generation)
+        }
       }
     })
   }
@@ -473,7 +507,7 @@ class ManagedWebSocket {
         this.sessionInvalid = true
         this.clearReconnectTimer()
         this.stopHeartbeat()
-        this.state = SOCKET_STATES.CLOSED
+        this.setState(SOCKET_STATES.CLOSED)
         if (typeof uni.$emit === 'function') {
           uni.$emit('session-invalid', message.data)
         }

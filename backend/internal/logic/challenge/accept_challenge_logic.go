@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	logicx "chasing_points/internal/logic"
 	"chasing_points/internal/model"
 	"chasing_points/internal/svc"
 	"chasing_points/internal/types"
@@ -194,6 +195,20 @@ func (l *AcceptChallengeLogic) AcceptChallenge(req *types.AcceptChallengeReq) (r
 			if ok {
 				copied := *ownPending
 				switchedPending = &copied
+			}
+		}
+		if model.NormalizeMatchMode(locked.MatchMode) == model.MatchModeRanked {
+			gateRes, gateErr := logicx.CheckRankedVitalityGateWithTx(tx, l.svcCtx, userId, locked.FromUserId, now)
+			if gateErr != nil {
+				return gateErr
+			}
+			if gateRes.Blocked {
+				resp.Message = gateRes.Message
+				resp.BlockReason = gateRes.BlockReason
+				resp.HasReviveCard = gateRes.HasReviveCard
+				resp.AvailableReviveCards = gateRes.AvailableReviveCards
+				resp.IsMember = gateRes.IsMember
+				return nil
 			}
 		}
 

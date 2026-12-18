@@ -212,6 +212,24 @@
 					"style": {
 						"navigationBarTitleText": "表现分析"
 					}
+				},
+				{
+					"path": "vitalityCenter",
+					"style": {
+						"navigationBarTitleText": "活力中心"
+					}
+				},
+				{
+					"path": "chasePoints",
+					"style": {
+						"navigationBarTitleText": "追分值"
+					}
+				},
+				{
+					"path": "vitalityChaseRules",
+					"style": {
+						"navigationBarTitleText": "活力与追分说明"
+					}
 				}
 			]
 		},
@@ -276,6 +294,12 @@
 					"path": "linkEntry",
 					"style": {
 						"navigationBarTitleText": "追分邀请"
+					}
+				},
+				{
+					"path": "manualCode",
+					"style": {
+						"navigationBarTitleText": "输入匹配码"
 					}
 				}
 			]
@@ -406,19 +430,20 @@
 				{
 					"path": "index",
 					"style": {
-						"navigationBarTitleText": "附近球馆"
+						"navigationBarTitleText": "球馆"
 					}
 				},
 				{
 					"path": "detail",
 					"style": {
-						"navigationBarTitleText": "球馆详情"
+						"navigationBarTitleText": "球馆详情",
+						"enablePullDownRefresh": true
 					}
 				},
 				{
 					"path": "submit",
 					"style": {
-						"navigationBarTitleText": "上传球馆"
+						"navigationBarTitleText": "添加球馆"
 					}
 				}
 			]

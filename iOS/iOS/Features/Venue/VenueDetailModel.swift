@@ -1,7 +1,7 @@
 import Combine
 import Foundation
 
-/// 球馆详情：公开读取 + 需登录的签到。
+/// 球馆详情：公开读取（可选携带定位与登录态）+ 需登录的签到。
 @MainActor
 final class VenueDetailModel: ObservableObject {
     enum CheckinResult: Equatable {
@@ -12,9 +12,10 @@ final class VenueDetailModel: ObservableObject {
     }
 
     let venueId: Int64
-    let loader: ResourceLoader<VenueInfo>
+    let coordinate: Coordinate?
+    let loader: ResourceLoader<VenueDetailPayload>
 
-    @Published private(set) var hasCheckedIn = false
+    @Published private(set) var localCheckedIn = false
     @Published private(set) var isCheckingIn = false
     @Published private(set) var notice: String?
 
@@ -22,21 +23,29 @@ final class VenueDetailModel: ObservableObject {
     private let api: VenueAPI
     private var owner: SessionIdentity?
 
-    init(session: SessionStore, venueId: Int64, api: VenueAPI? = nil) {
+    init(session: SessionStore, venueId: Int64, coordinate: Coordinate? = nil, api: VenueAPI? = nil) {
         self.venueId = venueId
+        self.coordinate = coordinate
         let api = api ?? VenueAPI(session: session)
         self.api = api
         self.session = session
         loader = ResourceLoader(session: session, access: .anyone) {
-            try await api.detail(id: venueId)
+            try await api.detail(id: venueId, coordinate: coordinate)
         }
     }
 
-    var venue: VenueInfo? { loader.value }
+    var venue: VenueInfo? { loader.value?.venue }
+    var recentCheckins: [VenueRecentCheckin] { loader.value?.recentCheckins ?? [] }
+    var hasCheckedIn: Bool { localCheckedIn || (loader.value?.hasCheckedIn ?? false) }
 
     func loadIfNeeded() async {
         syncIdentity()
         await loader.loadIfNeeded()
+    }
+
+    func refresh() async {
+        syncIdentity()
+        await loader.refresh()
     }
 
     func retry() async {
@@ -48,7 +57,7 @@ final class VenueDetailModel: ObservableObject {
         let current = session.identity
         guard current != owner else { return }
         owner = current
-        hasCheckedIn = false
+        localCheckedIn = false
         loader.syncIdentity()
     }
 
@@ -67,13 +76,17 @@ final class VenueDetailModel: ObservableObject {
         do {
             _ = try await api.checkin(venueId: venueId)
             guard session.identity == requestOwner else { return .ignored }
-            hasCheckedIn = true
+            localCheckedIn = true
             notice = "签到成功！"
             await loader.refresh()
             return .success
         } catch {
             guard session.identity == requestOwner else { return .ignored }
-            notice = "签到失败"
+            if let apiError = error as? APIError, apiError.kind == .business, !apiError.message.isEmpty {
+                notice = apiError.message
+            } else {
+                notice = "签到失败"
+            }
             return .failed
         }
     }

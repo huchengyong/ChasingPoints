@@ -102,11 +102,11 @@ final class AvatarUploadModel: ObservableObject {
 
     init(
         session: SessionStore,
-        uploader: AvatarUploading = QiniuAvatarUploader(),
+        uploader: AvatarUploading? = nil,
         now: @escaping () -> Date = Date.init
     ) {
         self.session = session
-        self.uploader = uploader
+        self.uploader = uploader ?? QiniuAvatarUploader()
         self.now = now
     }
 

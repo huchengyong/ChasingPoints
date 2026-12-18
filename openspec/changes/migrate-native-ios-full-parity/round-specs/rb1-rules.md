@@ -123,15 +123,16 @@ struct RulesAPI {
 **规则百科首页 `RulesIndexView`**（对应 `index.vue`，导航标题「规则百科」）：
 
 - 顶部搜索框（占位「搜索规则、术语...」，键盘提交触发搜索）。
-- 没有在搜索时：标题「选择球种」+ 四张球种卡（emoji、名称、说明、右箭头）→ `.ruleDetail(category:)`；标题「更多」+ 术语词典入口（📚「术语词典」「台球专业术语大全」）→ `.glossary`。
+- 没有在搜索时：标题「选择球种」+ 四张球种卡（emoji、名称、说明、右箭头）→ `.ruleDetail(category:)`；术语词典入口（📚「术语词典」）→ `.glossary`。
 - 搜索时：标题行「搜索结果」+ 右侧「清除」；加载中、失败（用 `LoadFailure.feedback(resource: "规则搜索")`，按钮重试/返回）、结果列表、空结果「未找到相关内容」。
-- **与小程序的一处有意差异**：后端搜索接口只返回 `id / title / content / sort_order`，不返回球种和内容类型，小程序的结果行因此显示不出分类、点击也无法跳到正确的球种页。原生端的结果行改为：显示标题，点击后在行内展开 / 收起正文（同一时间只展开一条），不做跳转。
+- **双端一致**：后端搜索接口只返回 `id / title / content / sort_order`，不返回球种和内容类型，结果行只显示标题，点击后在行内展开 / 收起正文（同一时间只展开一条），不做跳转。
 - 搜索状态放进 `@MainActor final class RulesSearchModel: ObservableObject`（`keyword`、`phase: idle / loading / loaded([RuleContentItem]) / empty / failed(LoadFailure)`、`search()`、`clear()`），只采纳最新一次搜索的结果，`clear()` 后到达的结果丢弃。
 
 **规则详情 `RuleDetailView`**（对应 `detail.vue`）：
 
-- 导航标题为「{球种名} - 规则」（球种名查不到时用「规则」）。
-- 顶部球种标题（emoji + 名称），下面三个分段 Tab：规则 / 犯规 / 术语。
+- 导航标题为「{球种名}」（球种名查不到时用「规则」）。
+- 当前球种为 `american_nine` 时，在 Tab 上方注明「美式九球暂无单独规则，以下内容与九球追分相同」。
+- 下面三个分段 Tab：规则 / 犯规 / 术语。
 - 切换 Tab：收起已展开的条目并读取对应内容（请求里的 category 用 `RuleCategory.contentCategory`）。每个 Tab 的内容读过一次后在本页面内保留，切回来不重复请求。
 - 内容列表：每条一张卡——序号、标题、展开箭头；点击展开 / 收起正文（同一时间只展开一条）。正文保留换行。
 - 状态：加载中、失败（`LoadFailure.feedback(resource: "规则内容")`，重试 / 返回）、空「暂无内容」。

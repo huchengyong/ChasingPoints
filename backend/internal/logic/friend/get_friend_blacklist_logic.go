@@ -3,6 +3,7 @@ package friend
 import (
 	"context"
 
+	logicx "chasing_points/internal/logic"
 	"chasing_points/internal/svc"
 	"chasing_points/internal/types"
 	"chasing_points/internal/utils"
@@ -47,7 +48,7 @@ func (l *GetFriendBlacklistLogic) GetFriendBlacklist(req *types.GetFriendBlackli
 			UserId:    row.UserId,
 			Nickname:  row.Nickname,
 			Avatar:    row.Avatar,
-			CreatedAt: row.CreatedAt.Format("2006-01-02 15:04:05"),
+			CreatedAt: logicx.FormatInstant(row.CreatedAt),
 		})
 	}
 

@@ -335,14 +335,14 @@ const handleDelete = (item) => {
 	margin-bottom: 20rpx;
 	padding: 18rpx 22rpx;
 	border-radius: 14rpx;
-	background: rgba(224, 174, 18, 0.12);
-	color: #8a5b00;
+	background: rgba(239, 68, 68, 0.1);
+	color: #EF4444;
 	font-size: 24rpx;
 }
 
 .refresh-error-action {
 	flex-shrink: 0;
-	color: #a86f00;
+	color: #EF4444;
 	font-weight: 600;
 }
 
@@ -352,7 +352,7 @@ const handleDelete = (item) => {
 	line-height: 76rpx;
 	margin: 16rpx 0 0;
 	padding: 0 32rpx;
-	border-radius: 38rpx;
+	border-radius: 999rpx;
 	background: #E0AE12;
 	color: #ffffff;
 	font-size: 28rpx;
@@ -373,10 +373,15 @@ const handleDelete = (item) => {
 }
 
 .empty-btn {
-	width: 100%;
-	margin-top: 12rpx;
+	min-width: 220rpx;
+	height: 80rpx;
+	line-height: 80rpx;
+	margin: 12rpx 0 0;
+	padding: 0 40rpx;
 	background: #E0AE12;
 	color: #ffffff;
+	font-size: 28rpx;
+	font-weight: 600;
 	border-radius: 999rpx;
 
 	&::after {
@@ -433,18 +438,18 @@ const handleDelete = (item) => {
 }
 
 .status-pending {
-	background: rgba(224, 174, 18, 0.14);
-	color: #a16207;
+	background: rgba(249, 115, 22, 0.12);
+	color: #F97316;
 }
 
 .status-rejected {
-	background: rgba(244, 63, 94, 0.14);
-	color: #be123c;
+	background: rgba(239, 68, 68, 0.12);
+	color: #EF4444;
 }
 
 .status-published {
-	background: rgba(34, 197, 94, 0.12);
-	color: #15803d;
+	background: rgba(24, 176, 91, 0.12);
+	color: #18B05B;
 }
 
 .post-content {

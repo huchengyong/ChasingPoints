@@ -1,3 +1,4 @@
+import { formatDate, parseDateTime } from './format.js'
 import { formatRewardDuration, resolveFavoriteVenueRewardTaskCard } from './favorite-venue-reward.js'
 import { resolveCdnAssetUrl } from './cdn-asset.js'
 import { GAME_TYPE_TABS } from './game-types.js'
@@ -197,7 +198,7 @@ export const resolveRankCardView = (rankInfo = null) => {
   const score = toSafeNumber(rankInfo.rank_score)
   const nextScore = toSafeNumber(rankInfo.next_score)
   const progress = isMaxLevel ? 100 : Math.min(100, Math.max(0, toSafeNumber(rankInfo.progress)))
-  let hint = `晋级进度 ${progress}%`
+  let hint = ''
   if (isMaxLevel) {
     hint = '已达到最高段位'
   } else if (nextScore > 0) {
@@ -253,12 +254,8 @@ export const resolveReputationChip = (reputation = null, isLoading = false) => {
 const parseMemberExpiresAt = (value) => {
   const expiresAtText = toSafeText(value)
   if (!expiresAtText) return null
-
-  const normalized = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(expiresAtText)
-    ? `${expiresAtText.replace(' ', 'T')}+08:00`
-    : expiresAtText
-  const parsed = new Date(normalized)
-  return Number.isNaN(parsed.getTime()) ? null : parsed
+  const parsed = parseDateTime(expiresAtText)
+  return parsed instanceof Date && !Number.isNaN(parsed.getTime()) ? parsed : null
 }
 
 // 本人「我的」页的会员身份：会员有效且读到真实段位才显示头像框，段位加载中不沿用旧数据。
@@ -287,7 +284,7 @@ export const resolveMemberEntry = (memberStatus = {}, now = new Date()) => {
   const expiresAt = parseMemberExpiresAt(expiresAtText)
   const isActive = Boolean(memberStatus?.is_active) && (!expiresAt || expiresAt.getTime() > now.getTime())
   return isActive
-    ? { state: 'active', text: `${expiresAtText.slice(0, 10)} 到期` }
+    ? { state: 'active', text: `${formatDate(expiresAt || expiresAtText, 'YYYY-MM-DD') || expiresAtText.slice(0, 10)} 到期` }
     : { state: 'expired', text: '已到期' }
 }
 
@@ -299,8 +296,8 @@ export const resolveCompactRewardEntry = (rewardStatus = {}) => {
 
   let { title, description } = card
   if (status === 'not_started') {
-    title = '免费VIP赠送'
-    description = `绑定你常去的球馆，审核通过后可免费领取 ${formatRewardDuration(rewardStatus?.reward_days || 30)}`
+    title = `送 ${formatRewardDuration(rewardStatus?.reward_days || 30)}`
+    description = '添加常玩球馆，审核通过后自动到账'
   }
 
   return {

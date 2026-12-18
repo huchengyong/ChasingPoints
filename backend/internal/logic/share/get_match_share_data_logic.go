@@ -215,7 +215,7 @@ func (l *GetMatchShareDataLogic) GetMatchShareData(req *types.GetMatchShareDataR
 	}
 	endedAt := ""
 	if match.Status == 2 && match.EndTime != nil {
-		endedAt = match.EndTime.Format("2006-01-02 15:04:05")
+		endedAt = logicx.FormatInstantPtr(match.EndTime)
 	}
 	summaryHighlights, summaryStats := buildMatchSummary(
 		match.GameType,
@@ -227,7 +227,7 @@ func (l *GetMatchShareDataLogic) GetMatchShareData(req *types.GetMatchShareDataR
 		myMaxScore,
 		opponentMaxScore,
 		redBallCount,
-		match.CreatedAt.Format("2006-01-02 15:04:05"),
+		logicx.FormatInstant(match.CreatedAt),
 		endedAt,
 		completedRounds,
 		actionsForSummary,
@@ -251,7 +251,7 @@ func (l *GetMatchShareDataLogic) GetMatchShareData(req *types.GetMatchShareDataR
 			MyRankLevel:       myIdentity.RankLevel,
 			OpponentRankLevel: opponentIdentity.RankLevel,
 			Result:            result,
-			MatchTime:         match.CreatedAt.Format("2006-01-02 15:04:05"),
+			MatchTime:         logicx.FormatInstant(match.CreatedAt),
 			RankChange:        rankChange,
 			SummaryHighlights: summaryHighlights,
 			SummaryStats:      summaryStats,

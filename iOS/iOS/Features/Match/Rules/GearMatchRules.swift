@@ -103,9 +103,9 @@ enum GearMatchRules {
     }
 
     /// 「5月3日前可修改」；无法解析返回空串，由调用方决定是否展示。
-    static func formatEditDeadline(_ text: String?) -> String {
-        guard let date = AppFormat.parseDateTime(text) else { return "" }
-        let parts = AppFormat.beijingCalendar.dateComponents([.month, .day], from: date)
+    static func formatEditDeadline(_ text: String?, timeZone: TimeZone = AppFormat.currentTimeZone) -> String {
+        guard let date = AppFormat.parseDateTime(text, timeZone: timeZone) else { return "" }
+        let parts = AppFormat.calendar(in: timeZone).dateComponents([.month, .day], from: date)
         return "\(String(parts.month ?? 0))月\(String(parts.day ?? 0))日前可修改"
     }
 

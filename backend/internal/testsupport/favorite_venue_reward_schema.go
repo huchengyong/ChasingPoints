@@ -31,7 +31,7 @@ type favoriteVenueRewardVenueSchema struct {
 	Address            string  `gorm:"size:256;not null"`
 	City               string  `gorm:"size:64;not null;index"`
 	District           string  `gorm:"size:64;not null;default:''"`
-	FullAddress        string  `gorm:"size:512;not null;default:'';uniqueIndex:uniq_full_address"`
+	FullAddress        string  `gorm:"size:512;not null;default:'';index:idx_full_address"`
 	Latitude           float64 `gorm:"not null;default:0"`
 	Longitude          float64 `gorm:"not null;default:0"`
 	Phone              string  `gorm:"size:32;not null;default:''"`

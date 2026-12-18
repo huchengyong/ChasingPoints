@@ -14,7 +14,6 @@
 
 		<template v-else>
 			<view class="owner-line">
-				<text class="owner-name">{{ ownerTitle }}</text>
 				<text class="owner-caption">只展示在用的装备</text>
 			</view>
 
@@ -25,8 +24,14 @@
 				<view v-for="row in mainRows" :key="row.gameType" class="main-row">
 					<text class="main-game">{{ row.label }}</text>
 					<view class="main-values">
-						<text class="main-value">球杆：{{ row.cue ? itemTitle(row.cue) : '未设置' }}</text>
-						<text v-if="row.supportsBreak" class="main-value">冲杆：{{ row.breakCue ? itemTitle(row.breakCue) : '未设置' }}</text>
+						<view class="slot">
+							<text class="slot-label">球杆</text>
+							<text class="slot-value" :class="{ empty: !row.cue }">{{ row.cue ? itemTitle(row.cue) : '未设置' }}</text>
+						</view>
+						<view v-if="row.supportsBreak" class="slot">
+							<text class="slot-label">冲杆</text>
+							<text class="slot-value" :class="{ empty: !row.breakCue }">{{ row.breakCue ? itemTitle(row.breakCue) : '未设置' }}</text>
+						</view>
 					</view>
 				</view>
 			</view>
@@ -144,6 +149,7 @@ onLoad((options) => {
 			ownerName.value = 'TA'
 		}
 	}
+	uni.setNavigationBarTitle({ title: ownerTitle.value })
 	load()
 })
 </script>

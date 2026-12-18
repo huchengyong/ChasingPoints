@@ -72,7 +72,7 @@ struct NicknameEditView: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .background(palette.page.ignoresSafeArea())
-        .navigationTitle("修改昵称")
+        .navigationTitle("编辑昵称")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
             draft = session.user?.nickname ?? ""

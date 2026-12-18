@@ -60,7 +60,7 @@ func (l *GetFriendListLogic) GetFriendList(req *types.GetFriendListReq) (resp *t
 			RankLevel: item.RankLevel,
 			RankName:  item.RankName,
 			VipLevel:  vipLevels[item.UserId],
-			CreatedAt: item.CreatedAt.Format("2006-01-02 15:04:05"),
+			CreatedAt: logicx.FormatInstant(item.CreatedAt),
 		})
 	}
 

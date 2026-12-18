@@ -42,6 +42,21 @@ final class MatchResultSnapshotTests: XCTestCase {
         try await renderReport("match-result-referee", server: server)
     }
 
+    func testRefereeNineBallResultSnapshot() async throws {
+        let server = MockHTTPServer()
+        var detail = nineBallDetail()
+        if var match = detail["match"] as? [String: Any] {
+            match["viewer_role"] = "referee"
+            match["referee_bound"] = true
+            match["referee_user_id"] = 3
+            match["referee_name"] = "裁判丙"
+            match["completion_source"] = "referee"
+            detail["match"] = match
+        }
+        server.stub("GET", "/api/match/detail", .json(detail))
+        try await renderReport("match-result-referee-nine-ball", server: server)
+    }
+
     func testLoadErrorSnapshot() async throws {
         let server = MockHTTPServer()
         server.stub("GET", "/api/match/detail", .json(MatchHistoryFixtures.businessFailure))

@@ -10,12 +10,8 @@ struct GearImageView: View {
             AppTheme.palette(for: colorScheme).subtle
             let urls = GearDisplayRules.image(for: source)
             if let src = urls.src {
-                AsyncImage(url: src) { phase in
-                    if case .success(let image) = phase {
-                        image.resizable().aspectRatio(contentMode: .fit)
-                    } else {
-                        fallback(urls.fallback)
-                    }
+                RemoteImage(url: src, contentMode: .fit) {
+                    fallback(urls.fallback)
                 }
             } else {
                 fallback(urls.fallback)
@@ -26,10 +22,8 @@ struct GearImageView: View {
     @ViewBuilder
     private func fallback(_ url: URL?) -> some View {
         if let url {
-            AsyncImage(url: url) { phase in
-                if case .success(let image) = phase {
-                    image.resizable().aspectRatio(contentMode: .fit)
-                }
+            RemoteImage(url: url, contentMode: .fit) {
+                Color.clear
             }
         }
     }

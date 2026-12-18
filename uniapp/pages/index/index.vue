@@ -6,7 +6,7 @@
       <view class="header-content">
         <view class="header-copy">
           <text class="title">追分</text>
-          <text class="subtitle">{{ greetingText }}</text>
+          <text v-if="isLoggedIn" class="subtitle">{{ greetingText }}</text>
         </view>
       </view>
     </view>
@@ -66,8 +66,6 @@
           </view>
 
           <view v-else-if="isLoggedIn" class="play-card">
-            <text class="play-title">来一局</text>
-            <text class="play-desc">扫码或选择球友开局，比分实时同步给双方</text>
             <view class="play-actions">
               <button class="play-btn" @tap="handleStartMatch">发起对局</button>
               <button class="play-btn play-btn--ghost" @tap="goTo('/subPages/match/challengeCompose')">约球</button>
@@ -96,11 +94,12 @@
           </view>
 
           <!-- 约球状态读不到时不能当作「没有约球」，给出重试入口 -->
-          <view v-if="isLoggedIn && !activityStore.challengeAvailable" class="challenge-unavailable" @tap="retryChallengeActivity">
-            <text class="challenge-unavailable__text">约球状态读取失败，点击重试</text>
+          <view v-if="isLoggedIn && !activityStore.challengeAvailable" class="challenge-unavailable">
+            <text class="challenge-unavailable__text">约球状态读取失败</text>
+            <text class="challenge-unavailable__action" @tap="retryChallengeActivity">重试</text>
           </view>
 
-          <view v-if="homeRefreshError || homePageError" class="home-refresh-error">
+          <view v-if="(homeRefreshError || homePageError) && !leaderboardError && !eventNewsError" class="home-refresh-error">
             <text>{{ (homeRefreshError || homePageError).description }}</text>
             <text class="home-refresh-error__action" @tap="retryHomeData">重试</text>
           </view>
@@ -137,9 +136,9 @@
               </view>
             </view>
             <view v-else-if="homeLoading" class="skeleton-card skeleton-card--live"></view>
-            <view v-else class="section-empty">
-              <text class="empty-title">暂无正在进行的对局</text>
-              <text class="empty-desc">公开对局开打后会出现在这里。</text>
+            <!-- 空态压成一行，把首屏让给赛事与排行榜；观赛大厅入口在区块标题右侧 -->
+            <view v-else class="section-empty section-empty--inline">
+              <text class="empty-inline-text">暂无公开对局</text>
             </view>
           </view>
 
@@ -178,9 +177,8 @@
               </view>
             </view>
             <view v-else-if="homeLoading" class="skeleton-card skeleton-card--event"></view>
-            <view v-else class="section-empty">
-              <text class="empty-title">暂时没有赛讯</text>
-              <text class="empty-desc">新的职业赛事公布后会出现在这里。</text>
+            <view v-else class="section-empty section-empty--inline">
+              <text class="empty-inline-text">暂时没有赛讯</text>
             </view>
           </view>
 
@@ -208,7 +206,7 @@
                 <memberAvatar class="ranking-avatar" :avatar="item.avatar" :user-id="item.user_id" :vip-level="item.vip_level" :rank-level="item.rank_level" :size="68" reserve-frame />
                 <view class="ranking-copy">
                   <text class="ranking-name">{{ item.nickname || '球手' }}</text>
-                  <text class="ranking-meta">{{ item.rank_name || '冲榜中' }}</text>
+                  <text v-if="item.rank_name" class="ranking-meta">{{ item.rank_name }}</text>
                 </view>
                 <text class="ranking-score">{{ item.rank_score || 0 }}<text class="ranking-score-unit">分</text></text>
               </view>
@@ -219,29 +217,28 @@
               </view>
             </view>
             <view v-else-if="homeLoading" class="skeleton-card skeleton-card--ranking"></view>
-            <view v-else class="section-empty">
-              <text class="empty-title">排行榜还在准备中</text>
-              <text class="empty-desc">打一场排位赛，你的成绩也会出现在这里。</text>
+            <view v-else class="section-empty section-empty--inline">
+              <text class="empty-inline-text">暂无排名，打一场排位赛即可上榜</text>
             </view>
           </view>
 
-          <!-- 附近球房 -->
+          <!-- 附近球馆 -->
           <view class="home-section nearby-venue-section">
             <view class="section-header">
-              <text class="section-title">附近球房</text>
+              <text class="section-title">附近球馆</text>
               <view class="section-more" @tap="goTo('/subPages/venue/index')">
-                <text>查看球房</text>
+                <text>全部球馆</text>
                 <uni-icons type="right" size="14" :color="mutedIconColor"></uni-icons>
               </view>
             </view>
 
             <view v-if="nearbyVenueFeedback" class="section-empty">
               <text class="empty-title">{{ nearbyVenueFeedback.title }}</text>
-              <text class="empty-desc">{{ nearbyVenueFeedback.description }}</text>
-              <text class="section-error__action" @tap="retryNearbyVenues">重试</text>
+              <text v-if="nearbyVenueFeedback.description" class="empty-desc">{{ nearbyVenueFeedback.description }}</text>
+              <text class="section-error__action" @tap="handleNearbyVenueFeedbackAction">{{ nearbyVenueFeedback.actionText || '重试' }}</text>
             </view>
 
-            <view v-else-if="nearbyVenueLoading && nearbyVenues.length === 0" class="skeleton-card skeleton-card--venue"></view>
+            <view v-else-if="(!nearbyVenueActivated || nearbyVenueLoading) && nearbyVenues.length === 0" class="skeleton-card skeleton-card--venue"></view>
 
             <view v-else-if="nearbyVenues.length > 0" class="venue-card">
               <view
@@ -251,12 +248,12 @@
                 @tap="goToVenueDetail(item.id)"
               >
                 <view class="venue-main">
-                  <text class="venue-name">{{ item.name || '球房' }}</text>
-                  <text class="venue-address">{{ item.address || item.city || '地址待补充' }}</text>
+                  <text class="venue-name">{{ item.name || '球馆' }}</text>
+                  <text v-if="item.address || item.city" class="venue-address">{{ item.address || item.city }}</text>
                   <view class="venue-tags">
                     <text v-if="item.table_count" class="venue-tag">{{ item.table_count }}台</text>
                     <text v-if="item.price_range" class="venue-tag">{{ item.price_range }}</text>
-                    <text v-if="item.checkin_count" class="venue-tag">{{ item.checkin_count }}人签到</text>
+                    <text v-if="item.checkin_count" class="venue-tag">{{ item.checkin_count }} 人次签到</text>
                   </view>
                 </view>
                 <text v-if="item.distance" class="venue-distance">{{ formatVenueDistance(item.distance) }}</text>
@@ -264,7 +261,10 @@
             </view>
 
             <view v-else class="section-empty venue-empty-card">
-              <text class="empty-title">附近暂无球房</text>
+              <view class="empty-icon">
+                <uni-icons type="map-pin-ellipse" size="20" :color="mutedIconColor"></uni-icons>
+              </view>
+              <text class="empty-title">附近暂无球馆</text>
               <text class="empty-desc">{{ homeVenueEmptyAction.desc }}</text>
               <view class="empty-action" @tap="goTo(homeVenueEmptyAction.url)">
                 <text>{{ homeVenueEmptyAction.text }}</text>
@@ -308,15 +308,21 @@
             :height="240"
           />
         </view>
-        <button class="qr-done" @tap="closeMatchQrModal">关闭</button>
+        <view v-if="!matchQrLoading && !matchQrFailed && matchQrCopyText" class="qr-code-bar">
+          <view class="qr-code-copy">
+            <text class="qr-code-label">{{ matchQrInviteCode ? '匹配码' : '二维码内容' }}</text>
+            <text class="qr-code-value" selectable>{{ matchQrCopyText }}</text>
+          </view>
+          <button class="qr-copy-btn" @tap="copyMyMatchCode">复制</button>
+        </view>
       </view>
     </view>
   </view>
 </template>
 
 <script setup>
-import { computed, nextTick, onUnmounted, ref } from 'vue'
-import { onShareAppMessage, onShow } from '@dcloudio/uni-app'
+import { computed, getCurrentInstance, nextTick, onUnmounted, ref } from 'vue'
+import { onReady, onShareAppMessage, onShow } from '@dcloudio/uni-app'
 import { useActivityStore } from '@/store/activity.js'
 import { usePublicReadStore } from '@/store/publicRead.js'
 import { useUserOverviewStore } from '@/store/userOverview.js'
@@ -327,7 +333,8 @@ import memberAvatar from '@/components/memberAvatar.vue'
 import { normalizeSaiXunCard } from '@/utils/saixun.js'
 import { usePageTheme } from '@/utils/page-theme.js'
 import { useMainTabBar, setMainTabBarVisible } from '@/utils/use-main-tab-bar.js'
-import { startQuickScan } from '@/utils/quick-scan-entry.js'
+import { openManualMatchCode, startQuickScan } from '@/utils/quick-scan-entry.js'
+import { parseEntryLink } from '@/utils/entry-link.js'
 import {
   buildHomeNearbyVenueParams,
   formatHomeMyRanking,
@@ -341,7 +348,7 @@ import { resolveChallengeQuickCard } from '@/utils/challenge-view.js'
 import { buildPlayingRoute } from '@/utils/ongoing-match-guard.js'
 import { buildHomeLiveMatches, shouldOpenPlayingForSpectatorMatch } from '@/utils/spectator-lobby.js'
 import { getCurrentLocation } from '@/utils/permission-helper.js'
-import { renderLocalQRCode } from '@/utils/local-qrcode.js'
+import { renderLocalQRCode, waitForQRCodeCanvasReady } from '@/utils/local-qrcode.js'
 import { resolveAvatarUrl } from '@/utils/user-profile.js'
 import {
   ASYNC_PAGE_STATUS,
@@ -360,6 +367,7 @@ const publicReadStore = usePublicReadStore()
 const userOverviewStore = useUserOverviewStore()
 const { isDarkMode } = usePageTheme()
 useMainTabBar('index')
+const instanceProxy = getCurrentInstance()?.proxy || null
 
 const statusBarHeight = ref(uni.getSystemInfoSync().statusBarHeight || 0)
 const isLoggedIn = computed(() => userStore.isLoggedIn)
@@ -386,15 +394,23 @@ const showMatchQrModal = ref(false)
 const matchQrLoading = ref(false)
 const matchQrFailed = ref(false)
 const matchQrContent = ref('')
+const matchQrInviteCode = computed(() => {
+  const entry = parseEntryLink(matchQrContent.value)
+  return entry.type === 'invite' ? entry.inviteCode : ''
+})
+const matchQrCopyText = computed(() => matchQrInviteCode.value || String(matchQrContent.value || '').trim())
 const currentMatch = computed(() => (isLoggedIn.value ? activityStore.currentMatch : null))
 const leaderboardTopThree = ref([])
 const myRanking = ref(null)
 const topEventNews = ref(null)
 const liveMatchList = ref([])
 const nearbyVenues = ref([])
+const nearbyVenueCoords = ref(null)
 const nearbyVenueLoading = ref(false)
 const nearbyVenueError = ref(null)
 const nearbyVenueAttemptAt = ref(0)
+const nearbyVenueActivated = ref(false)
+let nearbyVenueObserver = null
 const favoriteVenueRewardStatus = ref(null)
 const homeSectionErrors = ref({ leaderboard: null, eventNews: null, liveMatches: null })
 const leaderboardError = computed(() => (
@@ -415,13 +431,13 @@ const liveMatchError = computed(() => (
 const nearbyVenueLocationIssue = ref('')
 const nearbyVenueFeedback = computed(() => {
   if (nearbyVenueLocationIssue.value === 'denied') {
-    return { title: '未开启定位权限', description: '开启定位权限后可查看附近球房' }
+    return { title: '未开启定位权限', description: '', actionText: '去开启' }
   }
   if (nearbyVenueLocationIssue.value === 'unavailable') {
     return { title: '暂时无法获取位置', description: '请检查定位服务后重试' }
   }
   return nearbyVenueError.value
-    ? resolveAsyncPageErrorFeedback(nearbyVenueError.value, { resource: '附近球房' })
+    ? resolveAsyncPageErrorFeedback(nearbyVenueError.value, { resource: '附近球馆' })
     : null
 })
 
@@ -435,7 +451,7 @@ const homeVenueEmptyAction = computed(() => resolveHomeVenueEmptyAction(favorite
 const mutedIconColor = computed(() => (isDarkMode.value ? '#9F926E' : '#9A8C67'))
 
 const greetingText = computed(() => (
-  isLoggedIn.value ? `${resolveHomeGreeting(greetingHour.value)}，${userName.value}` : '记录每一局真实比分'
+  isLoggedIn.value ? `${resolveHomeGreeting(greetingHour.value)}，${userName.value}` : ''
 ))
 
 // 活动状态首次返回前不确定是否有进行中的对局，先占位，避免「来一局」闪成「继续对局」
@@ -492,7 +508,8 @@ const loadData = async ({ force = false } = {}) => {
   homeSectionErrors.value = { leaderboard: null, eventNews: null, liveMatches: null }
 
   try {
-    const nearbyVenueRequest = loadNearbyVenues({ force, passive: !force })
+    // 附近球房进入可视区域后再激活，避免刚打开首页就触发小程序定位提示
+    const nearbyVenueRequest = nearbyVenueActivated.value ? loadNearbyVenues({ force, passive: !force }) : Promise.resolve()
     const requests = [
       publicReadStore.loadLeaderboardSummary({ game_type: 3 }, {
         force,
@@ -564,7 +581,33 @@ const loadData = async ({ force = false } = {}) => {
     await nearbyVenueRequest
   } catch (error) {
     homeState.value = rejectAsyncPageLoad(homeState.value, request, error)
+  } finally {
+    if (!nearbyVenueActivated.value) {
+      await nextTick()
+      observeNearbyVenueSection()
+    }
   }
+}
+
+const activateNearbyVenues = () => {
+  if (nearbyVenueActivated.value) return
+  nearbyVenueActivated.value = true
+  nearbyVenueObserver?.disconnect()
+  nearbyVenueObserver = null
+  loadNearbyVenues({ passive: true })
+}
+
+const observeNearbyVenueSection = () => {
+  if (nearbyVenueActivated.value) return
+  if (typeof uni.createIntersectionObserver !== 'function') {
+    activateNearbyVenues()
+    return
+  }
+  nearbyVenueObserver?.disconnect()
+  nearbyVenueObserver = uni.createIntersectionObserver(instanceProxy).relativeToViewport({ bottom: 100 })
+  nearbyVenueObserver.observe('.nearby-venue-section', (res) => {
+    if (res?.intersectionRatio > 0) activateNearbyVenues()
+  })
 }
 
 // passive：页面自动加载时不弹定位提示，结果只体现在区块内；用户点「重试」或下拉刷新才提示
@@ -580,7 +623,7 @@ const loadNearbyVenues = async ({ force = false, passive = false } = {}) => {
     // 定位接口在部分平台不可用时会直接抛错，统一按「无法获取位置」展示，不暴露原始报错
     const locationResult = await getCurrentLocation({
       uniApi: uni,
-      action: '查看附近球房',
+      action: '查看附近球馆',
       onPermissionDenied: (permission) => {
         if (passive) return
         uni.showToast({
@@ -598,9 +641,10 @@ const loadNearbyVenues = async ({ force = false, passive = false } = {}) => {
       nearbyVenueLocationIssue.value = 'unavailable'
       return
     }
+    nearbyVenueCoords.value = { latitude: params.latitude, longitude: params.longitude }
 
     const res = await publicReadStore.loadNearbyVenues(params, { force })
-    if (!res?.success) throw createRequestError({ message: res?.message || '加载附近球房失败', category: 'business' })
+    if (!res?.success) throw createRequestError({ message: res?.message || '加载附近球馆失败', category: 'business' })
     nearbyVenues.value = Array.isArray(res.list) ? res.list.slice(0, params.limit) : []
   } catch (error) {
     nearbyVenueError.value = error
@@ -615,7 +659,30 @@ const retryChallengeActivity = () => {
   activityStore.fetch(getActivityIdentity(), { force: true, silent: true })
 }
 
-const retryNearbyVenues = () => loadNearbyVenues({ force: true })
+const retryNearbyVenues = () => {
+  nearbyVenueActivated.value = true
+  nearbyVenueObserver?.disconnect()
+  nearbyVenueObserver = null
+  loadNearbyVenues({ force: true })
+}
+
+const handleNearbyVenueFeedbackAction = () => {
+  if (nearbyVenueLocationIssue.value === 'denied') {
+    if (typeof uni.openSetting !== 'function') {
+      uni.showToast({ title: '请在系统设置中开启定位', icon: 'none' })
+      return
+    }
+    uni.openSetting({
+      success: ({ authSetting = {} } = {}) => {
+        if (authSetting['scope.userLocation']) {
+          retryNearbyVenues()
+        }
+      }
+    })
+    return
+  }
+  retryNearbyVenues()
+}
 
 const handleHomeErrorAction = () => {
   if (homeState.value.error?.category === 'permission' || homeState.value.error?.category === 'not-found') {
@@ -659,7 +726,9 @@ const goLogin = () => {
 
 const goToVenueDetail = (id) => {
   if (!id) return
-  goTo(`/subPages/venue/detail?id=${id}`)
+  const coords = nearbyVenueCoords.value
+  const query = coords?.latitude && coords?.longitude ? `&lat=${coords.latitude}&lng=${coords.longitude}` : ''
+  goTo(`/subPages/venue/detail?id=${id}${query}`)
 }
 
 const formatVenueDistance = (meters) => formatHomeVenueDistance(meters)
@@ -668,14 +737,14 @@ const handleContinueCurrentMatch = () => {
   if (currentMatch.value) handleContinueMatch(currentMatch.value)
 }
 
-// 三种开局方式：扫描对手二维码走统一扫码流程（先扫后选球种与类型）
+// 开局方式：扫描对手二维码走统一扫码流程（先扫后选球种与类型），并支持手动输入匹配码兜底
 const handleStartMatch = () => {
   if (!isLoggedIn.value) {
     goLogin()
     return
   }
   uni.showActionSheet({
-    itemList: ['扫描对手二维码', '出示我的二维码', '选择好友或最近对手'],
+    itemList: ['扫描对手二维码', '出示我的二维码', '选择好友或最近对手', '输入匹配码'],
     success: ({ tapIndex }) => {
       if (tapIndex === 0) {
         startQuickScan()
@@ -685,7 +754,21 @@ const handleStartMatch = () => {
         showMyMatchQRCode()
         return
       }
-      goTo('/subPages/match/opponentSelector')
+      if (tapIndex === 2) {
+        goTo('/subPages/match/opponentSelector')
+        return
+      }
+      openManualMatchCode()
+    }
+  })
+}
+
+const copyMyMatchCode = () => {
+  if (!matchQrCopyText.value) return
+  uni.setClipboardData({
+    data: matchQrCopyText.value,
+    success: () => {
+      uni.showToast({ title: '已复制匹配码', icon: 'none' })
     }
   })
 }
@@ -708,7 +791,8 @@ const loadMyMatchQRCode = async () => {
       return
     }
     matchQrContent.value = res.qrcode_data
-    await nextTick()
+    await waitForQRCodeCanvasReady(nextTick)
+    if (!showMatchQrModal.value) return
     renderLocalQRCode({
       canvasId: 'home-match-invite-qrcode',
       content: matchQrContent.value,
@@ -758,12 +842,18 @@ const handleLiveMatchTap = (match) => {
 onShareAppMessage(() => buildHomeShareCard())
 // #endif
 
+onReady(() => {
+  observeNearbyVenueSection()
+})
+
 onShow(() => {
   greetingHour.value = new Date().getHours()
   loadData()
 })
 
 onUnmounted(() => {
+  nearbyVenueObserver?.disconnect()
+  nearbyVenueObserver = null
   if (showMatchQrModal.value) setMainTabBarVisible(true)
 })
 </script>

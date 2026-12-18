@@ -8,6 +8,8 @@ const emptyOverview = () => ({
   reputation: null,
   memberStatus: null,
   favoriteVenueRewardStatus: null,
+  vitality: null,
+  chasePoints: null,
   availability: {
     stats: false,
     reputation: false,
@@ -105,6 +107,8 @@ export const useUserOverviewStore = defineStore('userOverview', {
           apply('member', 'memberStatus', 'member_status'),
           apply('favorite_venue_reward', 'favoriteVenueRewardStatus', 'favorite_venue_reward')
         ].some(Boolean)
+        this.vitality = response.vitality || null
+        this.chasePoints = response.chase_points || null
         this.loaded = true
         this.dirty = partial
         this.lastError = partial ? '用户概览部分加载失败' : ''
@@ -132,6 +136,8 @@ export const useUserOverviewStore = defineStore('userOverview', {
         reputation: this.reputation,
         memberStatus: this.memberStatus,
         favoriteVenueRewardStatus: this.favoriteVenueRewardStatus,
+        vitality: this.vitality,
+        chasePoints: this.chasePoints,
         availability: { ...this.availability }
       }
     },

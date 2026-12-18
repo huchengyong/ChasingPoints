@@ -36,6 +36,7 @@
 import { ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { getMatchShareData } from '@/api/share.js'
+import { formatShortDateTime } from '@/utils/format.js'
 import { usePageTheme } from '@/utils/page-theme.js'
 import { generateMatchPoster, savePosterToAlbum } from '@/utils/posterGenerator.js'
 
@@ -80,7 +81,7 @@ const generateFallbackPoster = () => {
 		opponent_name: '对手',
 		my_score: 0,
 		opponent_score: 0,
-		match_time: new Date().toLocaleDateString(),
+		match_time: formatShortDateTime(new Date()),
 		summary_highlights: [],
 		summary_stats: []
 	})
@@ -179,7 +180,7 @@ onLoad((options) => {
 		align-items: center;
 		justify-content: center;
 		gap: 12rpx;
-		background: linear-gradient(135deg, #E0AE12 0%, #F59E0B 100%);
+		background: #E0AE12;
 		border-radius: 18rpx;
 		padding: 24rpx;
 		.save-text { font-size: 30rpx; color: #fff; font-weight: 500; }

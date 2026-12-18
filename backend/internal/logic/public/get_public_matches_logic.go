@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	logicx "chasing_points/internal/logic"
 	"chasing_points/internal/model"
 	"chasing_points/internal/svc"
 	"chasing_points/internal/types"
@@ -93,10 +94,7 @@ func (l *GetPublicMatchesLogic) GetPublicMatches(req *types.PublicMatchListReq) 
 			result = *row.Result
 		}
 
-		endTime := ""
-		if row.EndTime != nil {
-			endTime = row.EndTime.Format("2006-01-02T15:04:05+08:00")
-		}
+		endTime := logicx.FormatInstantPtr(row.EndTime)
 
 		list = append(list, types.PublicMatchListItem{
 			Id:              row.Id,
@@ -117,7 +115,7 @@ func (l *GetPublicMatchesLogic) GetPublicMatches(req *types.PublicMatchListReq) 
 			Player2Score:    row.OpponentScore,
 			CurrentRound:    resolvePublicMatchCurrentRound(row.Status, row.RoundCount),
 			Result:          result,
-			MatchTime:       row.MatchTime.Format("2006-01-02T15:04:05+08:00"),
+			MatchTime:       logicx.FormatInstant(row.MatchTime),
 			EndTime:         endTime,
 			DurationSeconds: resolvePublicMatchDurationSeconds(row.MatchTime, row.EndTime),
 		})

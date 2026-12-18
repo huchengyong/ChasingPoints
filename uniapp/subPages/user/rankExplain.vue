@@ -25,7 +25,7 @@
 			<!-- 首次加载失败 -->
 			<view class="error-state" v-else-if="isInitialError">
 				<view class="error-icon">
-					<uni-icons type="info-filled" size="28" color="#b77908"></uni-icons>
+					<uni-icons type="info-filled" size="28" color="#EF4444"></uni-icons>
 				</view>
 				<text class="error-title">段位数据加载失败</text>
 				<text class="error-desc">请检查网络连接后重新加载</text>
@@ -45,6 +45,7 @@
 								<text class="hero-score-unit">排位分</text>
 							</view>
 							<text v-if="heroModel.placementRemaining > 0" class="placement-pill">定级赛 · 还剩 {{ heroModel.placementRemaining }} 场</text>
+							<text v-if="heroModel.chaseGapHint" class="chase-gap-pill">{{ heroModel.chaseGapHint }}</text>
 						</view>
 						<image class="hero-badge" :src="heroModel.icon" mode="aspectFit"></image>
 					</view>
@@ -59,22 +60,17 @@
 							<view class="progress-fill" :style="{ width: heroModel.progressPercent + '%' }"></view>
 						</view>
 						<view class="progress-footer">
-							<text class="progress-hint">本段位进度 {{ heroModel.progressPercent }}%</text>
 							<text class="next-pill">还差 {{ heroModel.remaining }} 分</text>
 						</view>
 					</view>
 					<!-- 王者满级（等级 6） -->
 					<view class="hero-progress" v-else>
 						<view class="progress-copy">
-							<text class="progress-title">最高段位成就</text>
 							<text class="progress-value">MAX</text>
+							<text class="next-pill">已达最高段位</text>
 						</view>
 						<view class="progress-track">
 							<view class="progress-fill" style="width: 100%"></view>
-						</view>
-						<view class="progress-footer">
-							<text class="progress-hint">已解锁全部段位成长节点</text>
-							<text class="next-pill">已达最高段位</text>
 						</view>
 					</view>
 				</view>
@@ -85,10 +81,6 @@
 						<view class="section-heading-copy">
 							<text class="section-title">段位之路</text>
 							<text class="section-subtitle">达到对应排位分即可晋级</text>
-						</view>
-						<view class="current-legend">
-							<text class="current-legend-dot"></text>
-							<text class="current-legend-text">我的段位</text>
 						</view>
 					</view>
 					<view class="rank-path">
@@ -116,7 +108,6 @@
 					<view class="section-heading">
 						<view class="section-heading-copy">
 							<text class="section-title">段位分怎么算？</text>
-							<text class="section-subtitle">先看关键规则，再按需查看细节</text>
 						</view>
 					</view>
 					<view v-if="rankRules.notice" class="rule-notice">
@@ -150,6 +141,13 @@
 							<text class="example-formula">{{ ruleExample.formula }}</text>
 						</view>
 					</view>
+					<button
+						class="vitality-chase-link"
+						hover-class="none"
+						@tap="openVitalityChaseRules"
+					>
+						<text class="vitality-chase-link-text">查看活力值与追分值说明</text>
+					</button>
 				</view>
 			</template>
 		</scroll-view>
@@ -318,6 +316,10 @@ const handleGameTypeChange = (gameType) => {
 	if (currentGameType.value === gameType) return
 	currentGameType.value = gameType
 	fetchData()
+}
+
+const openVitalityChaseRules = () => {
+	uni.navigateTo({ url: '/subPages/user/vitalityChaseRules' })
 }
 </script>
 

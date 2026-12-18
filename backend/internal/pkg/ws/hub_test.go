@@ -306,3 +306,61 @@ func TestSendMatchSyncIncludesRefereeIdentityAndCompletionAttribution(t *testing
 		t.Fatalf("missing completion attribution in sync: %#v", data)
 	}
 }
+
+func TestNineBallZeroZeroSyncDisablesFinishCapabilities(t *testing.T) {
+	opponentID := int64(2002)
+	match := &model.Match{
+		Id:                         202,
+		UserId:                     1001,
+		OpponentId:                 &opponentID,
+		GameType:                   2,
+		MatchMode:                  model.MatchModeRanked,
+		FinishConfirmationRequired: true,
+		Status:                     1,
+		MyScore:                    0,
+		OpponentScore:              0,
+	}
+	zeroSync := buildMatchSyncDataForViewer(match, 1001, 0, model.SnookerRoundState{}, nil)
+	if zeroSync.CanFinish || zeroSync.CanRequestFinish {
+		t.Fatalf("0:0 nine-ball sync must disallow finish and finish request: %+v", zeroSync)
+	}
+
+	match.MyScore = 1
+	scoredSync := buildMatchSyncDataForViewer(match, 1001, 0, model.SnookerRoundState{}, nil)
+	if !scoredSync.CanRequestFinish {
+		t.Fatalf("scored nine-ball sync must allow finish request: %+v", scoredSync)
+	}
+}
+
+func TestBroadcastToMatchForUsersFallsBackToSpectatorKeyZero(t *testing.T) {
+	hub := NewHub()
+	go hub.Run()
+
+	player := &Client{Hub: hub, MatchId: 303, UserId: 1001, Send: make(chan []byte, 1)}
+	spectator := &Client{Hub: hub, MatchId: 303, UserId: 9999, Send: make(chan []byte, 1)}
+	hub.Register <- player
+	hub.Register <- spectator
+	defer func() {
+		hub.Unregister <- player
+		hub.Unregister <- spectator
+	}()
+	time.Sleep(20 * time.Millisecond)
+
+	hub.BroadcastToMatchForUsers(303, map[int64]*Message{
+		0:    {Type: "score_update", Data: map[string]interface{}{"role": "spectator"}},
+		1001: {Type: "score_update", Data: map[string]interface{}{"role": "player1"}},
+	})
+
+	select {
+	case raw := <-spectator.Send:
+		var decoded Message
+		if err := json.Unmarshal(raw, &decoded); err != nil {
+			t.Fatalf("decode spectator payload: %v", err)
+		}
+		if decoded.Data.(map[string]interface{})["role"] != "spectator" {
+			t.Fatalf("expected spectator fallback payload, got %#v", decoded.Data)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("spectator did not receive key-0 fallback broadcast")
+	}
+}

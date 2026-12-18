@@ -55,6 +55,11 @@ enum RuleCategory {
     static func contentCategory(for category: String) -> String {
         category == "american_nine" ? "nine_ball" : category
     }
+
+    /// 美式九球复用九球追分规则时在详情页展示说明文案。
+    static func sharedContentNotice(for category: String) -> String? {
+        category == "american_nine" ? "美式九球暂无单独规则，以下内容与九球追分相同" : nil
+    }
 }
 
 /// 术语词典的本地过滤：标题或内容包含关键词，不区分大小写并去掉首尾空白。
@@ -140,6 +145,10 @@ final class RuleDetailModel: ObservableObject {
         glossaries = ResourceLoader(session: session, access: .anyone) {
             try await api.content(category: contentCategory, type: .glossary)
         }
+    }
+
+    var categoryNotice: String? {
+        RuleCategory.sharedContentNotice(for: category)
     }
 
     func loader(for type: RuleContentType) -> ResourceLoader<[RuleContentItem]> {

@@ -60,7 +60,7 @@
 
 			<view v-if="historyRefreshError" class="load-error">
 				<text>{{ historyRefreshError.description }}</text>
-				<text class="load-error-action" @tap="loadMore">重试</text>
+				<text class="load-error-action" @tap="retryHistoryRefresh">重试</text>
 			</view>
 			<view v-else-if="hasMore" class="load-more" @tap="loadMore">
 				<text>{{ loadingMore ? '加载中...' : '加载更多' }}</text>
@@ -102,6 +102,7 @@ const page = ref(1)
 const lastPageCount = ref(0)
 const loading = ref(false)
 const loadingMore = ref(false)
+const lastFailedAppend = ref(false)
 const gameTypeSwitching = ref(false)
 const loadedIdentityKey = ref('')
 const historyState = ref(createAsyncPageState({ authGeneration: userStore.authGeneration, data: [] }))
@@ -152,9 +153,11 @@ const loadSeasonHistory = async ({ append = false } = {}) => {
 		page.value = requestPage
 		lastPageCount.value = nextItems.length
 		loadedIdentityKey.value = requestIdentityKey
+		lastFailedAppend.value = false
 		historyState.value = resolveAsyncPageLoad(historyState.value, pageRequest, { data: historyItems.value })
 	} catch (e) {
 		if (!isCurrentRequest()) return
+		lastFailedAppend.value = append
 		historyState.value = rejectAsyncPageLoad(historyState.value, pageRequest, e)
 	} finally {
 		if (isCurrentRequest()) {
@@ -172,6 +175,7 @@ const resetHistory = () => {
 	lastPageCount.value = 0
 	loading.value = false
 	loadingMore.value = false
+	lastFailedAppend.value = false
 	historyState.value = {
 		...createAsyncPageState({ authGeneration: userStore.authGeneration, data: [] }),
 		requestId: historyState.value.requestId + 1
@@ -179,8 +183,12 @@ const resetHistory = () => {
 }
 
 const loadMore = () => {
-	if (!historyRefreshError.value && !hasMore.value) return
+	if (!(historyRefreshError.value && lastFailedAppend.value) && !hasMore.value) return
 	loadSeasonHistory({ append: true })
+}
+
+const retryHistoryRefresh = () => {
+	loadSeasonHistory({ append: lastFailedAppend.value })
 }
 
 const handleGameTypeChange = (gameType) => {
@@ -238,7 +246,7 @@ onShow(() => {
 	padding: 14rpx 24rpx;
 	border-radius: 999rpx;
 	background: rgba(255, 255, 255, 0.86);
-	border: 1rpx solid rgba(148, 163, 184, 0.24);
+	border: 1rpx solid #E9E2CF;
 	box-sizing: border-box;
 	text-align: center;
 	text { font-size: 24rpx; font-weight: 600; color: #6E6242; }
@@ -261,7 +269,7 @@ onShow(() => {
 .page-error-state { min-height: 60vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16rpx; padding: 0 48rpx; text-align: center; }
 .page-error-title { font-size: 32rpx; font-weight: 600; color: #231C0B; }
 .page-error-text { font-size: 24rpx; line-height: 1.7; color: #6E6242; }
-.retry-btn { min-width: 200rpx; height: 76rpx; line-height: 76rpx; margin: 12rpx 0 0; padding: 0 32rpx; border-radius: 38rpx; background: #E0AE12; color: #ffffff; font-size: 28rpx; font-weight: 600; }
+.retry-btn { min-width: 200rpx; height: 76rpx; line-height: 76rpx; margin: 12rpx 0 0; padding: 0 32rpx; border-radius: 999rpx; background: #E0AE12; color: #ffffff; font-size: 28rpx; font-weight: 600; }
 .retry-btn::after { display: none; }
 .empty-state {
 	display: flex;
@@ -340,7 +348,7 @@ onShow(() => {
 		color: #d7c89b;
 	}
 
-	.history-rank { color: #fbbf24; }
+	.history-rank { color: #F0C542; }
 
 	.load-error {
 		background: rgba(239, 68, 68, 0.12);

@@ -38,7 +38,7 @@ final class AppNavigatorTests: XCTestCase {
         let navigator = AppNavigator()
         navigator.select(.home, isSignedIn: true)
         navigator.open(.settings)
-        navigator.open(.feedback)
+        navigator.open(.feedback(prefill: nil))
         XCTAssertEqual(navigator.path(for: .home).count, 2)
 
         navigator.open(.ranking, in: .me)
@@ -88,5 +88,20 @@ final class AppNavigatorTests: XCTestCase {
 
         XCTAssertEqual(navigator.selectedTab, .me)
         XCTAssertEqual(navigator.path(for: .me).count, 1)
+    }
+
+    func testReplaceTopReplacesScanConfirmWithoutLeavingIntermediateRoute() {
+        let navigator = AppNavigator()
+        navigator.select(.home, isSignedIn: true)
+        navigator.open(.scanConfirm)
+        XCTAssertEqual(navigator.path(for: .home).count, 1)
+
+        navigator.replaceTop(with: .liveMatch(matchId: 88))
+        XCTAssertEqual(navigator.path(for: .home).count, 1, "从扫码确认进入直播页应替换栈顶，避免返回时退回确认页")
+
+        // 空栈调用 replaceTop 也应安全压入。
+        let emptyNav = AppNavigator()
+        emptyNav.replaceTop(with: .liveMatch(matchId: 99))
+        XCTAssertEqual(emptyNav.path(for: .home).count, 1)
     }
 }

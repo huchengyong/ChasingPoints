@@ -96,10 +96,6 @@ func rankLogToDetails(log *model.RankChangeLog) []types.RankDetail {
 	return logic.RankLogToDetails(log)
 }
 
-func findOpponentRankLog(logs []model.RankChangeLog, userId int64) *model.RankChangeLog {
-	return logic.FindOpponentRankLog(logs, userId)
-}
-
 func GetGameTypeName(gameType int) string {
 	return logic.GetGameTypeName(gameType)
 }

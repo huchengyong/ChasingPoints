@@ -20,7 +20,7 @@ final class SeasonReportModelTests: XCTestCase {
         XCTAssertEqual(model.typeWinRows.map(\.type), [1, 3])
         XCTAssertEqual(model.typeWinRows.map(\.label), ["斯诺克", "中式八球"])
         XCTAssertEqual(model.typeWinRows.map(\.wins), [2, 6])
-        XCTAssertEqual(model.trendText, "趋势记录：1250 / 1280 / 1310")
+        XCTAssertEqual(model.trendText, "段位趋势 1250 → 1280 → 1310")
         XCTAssertEqual(model.report?.topAchievements?.first?.name, "赛季十胜")
 
         let request = server.requests(path).first
@@ -76,6 +76,17 @@ final class SeasonReportModelTests: XCTestCase {
         XCTAssertEqual(server.requests(path).last?.query["game_type"], "2")
     }
 
+    func testEmptyRankTrendHidesTrendText() async {
+        let server = MockHTTPServer()
+        let session = await makeRestoredAccountSession(server)
+        server.stub("GET", path, .json(SeasonFixtures.report(rankTrend: [])))
+        let model = SeasonReportModel(session: session, seasonId: 2, gameType: 3)
+
+        await model.loadIfNeeded()
+
+        XCTAssertNil(model.trendText)
+    }
+
     func testFailureThenRetry() async {
         let server = MockHTTPServer()
         let session = await makeRestoredAccountSession(server)
@@ -126,5 +137,34 @@ final class SeasonReportModelTests: XCTestCase {
 
         XCTAssertEqual(model.phase, .idle)
         XCTAssertNil(model.report)
+    }
+
+    func testTypeWinBarRatioNormalizesByMaxWinsAndHandlesZeroMax() async {
+        let server = MockHTTPServer()
+        let session = await makeRestoredAccountSession(server)
+        server.stub("GET", path, .json(SeasonFixtures.report(
+            winRateByType: ["1": 2, "3": 6]
+        )))
+        let model = SeasonReportModel(session: session, seasonId: 2, gameType: 3)
+        await model.loadIfNeeded()
+
+        XCTAssertEqual(model.maxTypeWins, 6)
+        XCTAssertEqual(model.typeWinBarRatio(wins: 6), 1.0, accuracy: 0.0001)
+        XCTAssertEqual(model.typeWinBarRatio(wins: 2), 2.0 / 6.0, accuracy: 0.0001)
+
+        server.stub("GET", path, .json(SeasonFixtures.report(
+            winRateByType: ["1": 15, "3": 20]
+        )))
+        await model.selectGameType(1)
+        XCTAssertEqual(model.maxTypeWins, 20)
+        XCTAssertEqual(model.typeWinBarRatio(wins: 15), 0.75, accuracy: 0.0001)
+        XCTAssertEqual(model.typeWinBarRatio(wins: 20), 1.0, accuracy: 0.0001)
+
+        server.stub("GET", path, .json(SeasonFixtures.report(
+            winRateByType: ["1": 0, "3": 0]
+        )))
+        await model.selectGameType(2)
+        XCTAssertEqual(model.maxTypeWins, 0)
+        XCTAssertEqual(model.typeWinBarRatio(wins: 0), 0.0, accuracy: 0.0001)
     }
 }

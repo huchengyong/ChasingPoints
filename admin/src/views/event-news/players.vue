@@ -56,7 +56,9 @@
             </el-button>
           </template>
         </el-table-column>
-        <el-table-column prop="updated_at" label="最近同步" width="170" align="center" />
+        <el-table-column prop="updated_at" label="最近同步" width="170" align="center">
+          <template #default="{ row }">{{ formatLocalDateTime(row.updated_at) }}</template>
+        </el-table-column>
       </el-table>
 
       <div class="pagination">
@@ -79,6 +81,7 @@ import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { getEventNewsPlayers, updateEventNewsPlayer, type EventNewsPlayerItem } from '@/api/event-news'
 import { PLAYER_NAME_ZH_MAX_LENGTH, isPlayerNameZhChanged, normalizePlayerNameZh } from '@/utils/player-name-zh'
+import { formatLocalDateTime } from '@/utils/datetime'
 
 const keyword = ref('')
 const missingOnly = ref(false)

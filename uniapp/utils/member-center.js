@@ -1,3 +1,4 @@
+import { formatFullDateTime, parseDateTime } from './format.js'
 import { MEMBER_IDENTITY_TIERS, resolveMemberIdentity } from './member-identity.js'
 
 const MONTHLY_PRICE_FEN = 1900
@@ -19,36 +20,18 @@ const toSafeInteger = (value) => {
   return Math.floor(parsed)
 }
 
-const parseUtc8Time = (rawValue) => {
+const parseMemberExpiresAt = (rawValue) => {
   if (typeof rawValue !== 'string') return null
   const normalized = rawValue.trim()
   if (!normalized) return null
-
-  const match = normalized.match(/^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})$/)
-  if (!match) {
-    return null
-  }
-
-  const [, year, month, day, hour, minute, second] = match
-  const parsed = new Date(Date.UTC(
-    Number(year),
-    Number(month) - 1,
-    Number(day),
-    Number(hour) - 8,
-    Number(minute),
-    Number(second)
-  ))
-
-  if (Number.isNaN(parsed.getTime())) {
-    return null
-  }
-
-  return parsed
+  const parsed = parseDateTime(normalized)
+  return parsed instanceof Date && !Number.isNaN(parsed.getTime()) ? parsed : null
 }
 
 const resolveMemberActivity = (memberStatus = {}, now = new Date()) => {
-  const expiresAtText = typeof memberStatus.member_expires_at === 'string' ? memberStatus.member_expires_at.trim() : ''
-  const expiresAt = parseUtc8Time(expiresAtText)
+  const rawExpiresAt = typeof memberStatus.member_expires_at === 'string' ? memberStatus.member_expires_at.trim() : ''
+  const expiresAt = parseMemberExpiresAt(rawExpiresAt)
+  const expiresAtText = expiresAt ? formatFullDateTime(expiresAt) : rawExpiresAt
   const isActive = Boolean(memberStatus.is_active) && expiresAt && expiresAt.getTime() > now.getTime()
 
   return {
@@ -345,7 +328,7 @@ export const resolveMemberGrowthCard = (memberStatus = {}, now = new Date()) => 
   const hasGrowthProfile = frozen || growthPoints > 0 || todayGrowthCount > 0
 
   let statusText = '待开启'
-  let description = '开通VIP后，完成真实对局可累计成长。'
+  let description = ''
   let nextLevelText = '开通VIP后，完成真实对局可累计成长'
 
   if (isActive) {

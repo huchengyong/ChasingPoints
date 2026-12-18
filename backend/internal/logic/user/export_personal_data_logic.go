@@ -111,7 +111,7 @@ func (l *ExportPersonalDataLogic) ExportPersonalData(req *types.PersonalDataExpo
 	return &types.PersonalDataExportResp{
 		Success:       true,
 		FormatVersion: personalDataExportFormatVersion,
-		SnapshotAt:    snapshotAt.Format(time.RFC3339),
+		SnapshotAt:    snapshotAt.UTC().Format(time.RFC3339),
 		Items:         items,
 		Complete:      true,
 		ItemCount:     len(items),
@@ -140,7 +140,7 @@ func (l *ExportPersonalDataLogic) personalDataExportPage(userID int64, signer *e
 	return &types.PersonalDataExportResp{
 		Success:       true,
 		FormatVersion: personalDataExportFormatVersion,
-		SnapshotAt:    snapshotAt.Format(time.RFC3339),
+		SnapshotAt:    snapshotAt.UTC().Format(time.RFC3339),
 		Items:         items,
 		NextCursor:    cursor,
 		Complete:      false,

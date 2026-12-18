@@ -30,13 +30,22 @@
 			</view>
 			<view v-else-if="searchResults.length > 0">
 				<view
-					v-for="item in searchResults"
-					:key="item.id"
+					v-for="(item, index) in searchResults"
+					:key="item.id ?? index"
 					class="result-item"
-					@tap="goToDetail(item.category)"
+					@tap="toggleResult(item.id ?? index)"
 				>
-					<text class="result-title">{{ item.title }}</text>
-					<text class="result-category">{{ getRuleCategoryLabel(item.category) }} · {{ getTypeLabel(item.content_type) }}</text>
+					<view class="result-header">
+						<text class="result-title">{{ item.title }}</text>
+						<uni-icons
+							:type="expandedResultId === (item.id ?? index) ? 'up' : 'down'"
+							size="14"
+							:color="isDarkMode ? '#9f926e' : '#9A8C67'"
+						></uni-icons>
+					</view>
+					<view v-if="expandedResultId === (item.id ?? index)" class="result-content">
+						<text>{{ item.content }}</text>
+					</view>
 				</view>
 			</view>
 			<view v-else-if="searchState.status === ASYNC_PAGE_STATUS.EMPTY" class="empty-hint">
@@ -83,13 +92,11 @@
 			</view>
 
 			<!-- 术语词典入口 -->
-			<view class="section-title"><text>更多</text></view>
 			<view class="glossary-entry" @tap="goToGlossary">
 				<view class="glossary-left">
 					<text class="glossary-emoji">📚</text>
 					<view class="glossary-info">
 						<text class="glossary-name">术语词典</text>
-						<text class="glossary-desc">台球专业术语大全</text>
 					</view>
 				</view>
 				<uni-icons type="right" size="18" color="#9A8C67"></uni-icons>
@@ -101,7 +108,6 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { searchRules } from '@/api/rules.js'
-import { getRuleCategoryLabel } from '@/utils/game-types.js'
 import { usePageTheme } from '@/utils/page-theme.js'
 import {
 	ASYNC_PAGE_STATUS,
@@ -127,13 +133,15 @@ const searchPageError = computed(() => (
 		: null
 ))
 
-const getTypeLabel = (type) => {
-	const map = { rule: '规则', foul: '犯规', glossary: '术语' }
-	return map[type] || type
+const expandedResultId = ref(null)
+
+const toggleResult = (id) => {
+	expandedResultId.value = expandedResultId.value === id ? null : id
 }
 
 const handleSearch = async () => {
 	if (!searchKeyword.value.trim()) return
+	expandedResultId.value = null
 	showSearchResults.value = true
 	const nextState = beginAsyncPageLoad(searchState.value, { emptyData: [] })
 	const pageRequest = getAsyncPageRequest(nextState)
@@ -155,6 +163,7 @@ const handleSearch = async () => {
 }
 
 const clearSearch = () => {
+	expandedResultId.value = null
 	searchKeyword.value = ''
 	searchResults.value = []
 	showSearchResults.value = false
@@ -265,6 +274,7 @@ const goToGlossary = () => {
 	background: #fff;
 	border-radius: 16rpx;
 	padding: 32rpx 28rpx;
+	margin-top: 16rpx;
 
 	.glossary-left {
 		display: flex;
@@ -280,11 +290,6 @@ const goToGlossary = () => {
 				font-weight: 600;
 				color: #231C0B;
 				display: block;
-				margin-bottom: 6rpx;
-			}
-			.glossary-desc {
-				font-size: 24rpx;
-				color: #9A8C67;
 			}
 		}
 	}
@@ -297,15 +302,25 @@ const goToGlossary = () => {
 		padding: 24rpx 28rpx;
 		margin-bottom: 12rpx;
 
+		.result-header {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 16rpx;
+		}
+
 		.result-title {
+			flex: 1;
 			font-size: 28rpx;
 			color: #231C0B;
-			display: block;
-			margin-bottom: 8rpx;
+			line-height: 1.5;
 		}
-		.result-category {
-			font-size: 22rpx;
-			color: #9A8C67;
+
+		.result-content {
+			margin-top: 16rpx;
+			font-size: 26rpx;
+			color: #6E6242;
+			line-height: 1.8;
 		}
 	}
 }
@@ -380,11 +395,13 @@ const goToGlossary = () => {
 
 	.section-title,
 	.game-cards .game-card .card-info .card-desc,
-	.glossary-entry .glossary-info .glossary-desc,
-	.search-results .result-category,
 	.empty-hint,
 	.error-text {
 		color: #9f926e;
+	}
+
+	.search-results .result-content {
+		color: #d7c89b;
 	}
 
 	.error-title {

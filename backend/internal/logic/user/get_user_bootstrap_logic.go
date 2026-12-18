@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	logicx "chasing_points/internal/logic"
 	challengeLogic "chasing_points/internal/logic/challenge"
 	matchlogic "chasing_points/internal/logic/match"
 	"chasing_points/internal/model"
@@ -151,6 +152,6 @@ func notificationInfoPayload(notification *model.Notification) *types.Notificati
 		Content:   notification.Content,
 		Data:      data,
 		IsRead:    notification.IsRead == 1,
-		CreatedAt: notification.CreatedAt.Format("2006-01-02 15:04:05"),
+		CreatedAt: logicx.FormatInstant(notification.CreatedAt),
 	}
 }

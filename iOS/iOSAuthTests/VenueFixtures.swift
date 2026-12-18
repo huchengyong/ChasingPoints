@@ -51,6 +51,38 @@ enum VenueFixtures {
         ]
     }
 
+    static func recentCheckinJSON(
+        userId: Int64 = 101,
+        nickname: String = "阿伟",
+        avatar: String = "",
+        vipLevel: Int? = nil,
+        checkedInAt: String = "2026-12-10T12:00:00Z"
+    ) -> [String: Any] {
+        var payload: [String: Any] = [
+            "user_id": userId,
+            "nickname": nickname,
+            "avatar": avatar,
+            "checked_in_at": checkedInAt,
+        ]
+        if let vipLevel {
+            payload["vip_level"] = vipLevel
+        }
+        return payload
+    }
+
+    static func detailResponse(
+        _ venue: [String: Any],
+        hasCheckedIn: Bool = false,
+        recentCheckins: [[String: Any]] = []
+    ) -> [String: Any] {
+        [
+            "success": true,
+            "venue": venue,
+            "has_checked_in": hasCheckedIn,
+            "recent_checkins": recentCheckins,
+        ]
+    }
+
     static func areaJSON(_ areas: [(id: Int64, parentId: Int64, name: String)]) -> [String: Any] {
         [
             "success": true,

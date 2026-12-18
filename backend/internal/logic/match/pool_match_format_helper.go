@@ -29,7 +29,7 @@ func canChangeMatchFormatWithTx(svcCtx *svc.ServiceContext, tx *gorm.DB, userID 
 	if userID <= 0 || match.UserId != userID || match.Status != 1 || model.NormalizeFinishState(match.FinishState) != model.FinishStateNone || match.RefereeUserId != nil {
 		return false
 	}
-	actionCount, err := svcCtx.MatchModel.CountActionsWithTx(tx, match.Id)
+	actionCount, err := svcCtx.MatchModel.CountActiveActionsWithTx(tx, match.Id)
 	if err != nil || actionCount > 0 {
 		return false
 	}

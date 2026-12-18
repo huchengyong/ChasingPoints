@@ -5,9 +5,8 @@ import { describe, expect, it } from 'vitest'
 const websiteRoot = resolve(import.meta.dirname, '..')
 const stylesSource = readFileSync(join(websiteRoot, 'assets/styles/main.css'), 'utf8')
 
-// Core brand and foundational neutral literals that must be centralized as tokens
-// once a shared component has been migrated to the public UI standard.
-const CORE_LITERALS = ['#d9a617', '#bb8400', '#9f6c00', '#1f1a10', '#fff7e1']
+// Core brand, off-token semantic, and cool slate literals that must not be hardcoded in components or pages.
+const CORE_LITERALS = ['#d9a617', '#bb8400', '#9f6c00', '#1f1a10', '#fff7e1', '#16794c', '#b42318', '#0f172a', '#f8fafc', '#2563eb']
 
 const SHARED_COMPONENTS = [
   'SiteHeader.vue',
@@ -21,11 +20,22 @@ const SHARED_COMPONENTS = [
   'LegalArticle.vue'
 ]
 
+const PUBLIC_PAGES = [
+  'index.vue',
+  'download.vue',
+  'coming-soon.vue',
+  'contact.vue',
+  'agreement.vue',
+  'privacy.vue',
+  'go/index.vue'
+]
+
 const REQUIRED_TOKENS = [
   '--ui-brand-primary',
   '--ui-brand-strong',
   '--ui-brand-gradient-start',
   '--ui-brand-gradient-end',
+  '--ui-brand-tint',
   '--ui-surface-page',
   '--ui-surface-card',
   '--ui-surface-subtle',
@@ -39,9 +49,14 @@ const REQUIRED_TOKENS = [
   '--ui-warning',
   '--ui-danger',
   '--ui-info',
+  '--ui-radius-sm',
+  '--ui-radius-md',
   '--ui-radius-lg',
+  '--ui-radius-xl',
   '--ui-radius-pill',
-  '--ui-shadow-primary'
+  '--ui-shadow-soft',
+  '--ui-shadow-primary',
+  '--ui-shadow-card'
 ]
 
 describe('website UI token contract', () => {
@@ -56,17 +71,35 @@ describe('website UI token contract', () => {
     expect(stylesSource).toMatch(/color:\s*var\(--ui-text-primary\)/)
   })
 
-  it('migrated shared components do not hardcode core brand or neutral literals', () => {
+  it('migrated components and pages do not hardcode core brand, cool slate, or off-token semantic literals', () => {
     const offenders: string[] = []
-    for (const component of SHARED_COMPONENTS) {
-      const source = readFileSync(join(websiteRoot, 'components', component), 'utf8')
+    const targets = [
+      ...SHARED_COMPONENTS.map((file) => `components/${file}`),
+      ...PUBLIC_PAGES.map((file) => `pages/${file}`)
+    ]
+    for (const relPath of targets) {
+      const source = readFileSync(join(websiteRoot, relPath), 'utf8')
       for (const literal of CORE_LITERALS) {
         if (source.toLowerCase().includes(literal.toLowerCase())) {
-          offenders.push(`${component} -> ${literal}`)
+          offenders.push(`${relPath} -> ${literal}`)
         }
       }
     }
     expect(offenders).toEqual([])
+  })
+
+  it('keeps public pages aligned on 1120px content width and contact submit CTA on brand primary', () => {
+    for (const page of PUBLIC_PAGES) {
+      const source = readFileSync(join(websiteRoot, 'pages', page), 'utf8')
+      if (source.includes('.page-shell')) {
+        expect(source, `pages/${page} should use 1120px page shell`).toContain('min(1120px, calc(100vw - 32px))')
+      }
+    }
+
+    const contactSource = readFileSync(join(websiteRoot, 'pages/contact.vue'), 'utf8')
+    expect(contactSource).toMatch(/\.feedback-form button\s*\{[\s\S]*background:\s*var\(--ui-brand-primary\)/)
+    expect(stylesSource).toMatch(/:focus-visible\s*\{/)
+    expect(stylesSource).toMatch(/overflow-x:\s*clip/)
   })
 
   it('exposes a reusable primary CTA primitive', () => {

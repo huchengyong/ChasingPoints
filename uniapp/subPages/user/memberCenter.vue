@@ -1,11 +1,12 @@
 <template>
 	<view class="member-center-page" :class="{ 'dark-mode': isDarkMode }">
-		<view class="member-center-scroll">
-			<view class="member-hero">
-				<view class="member-hero-head">
-					<text class="member-hero-eyebrow">{{ isComplianceMode ? 'VIP权益' : 'VIP中心' }}</text>
-					<text class="member-hero-status">{{ summary.statusText }}</text>
-				</view>
+		<view class="member-center-scroll" :class="{ 'has-action-bar': !isComplianceMode }">
+			<view v-if="statusLoadFailed && !memberStatus" class="member-error-banner">
+				<text class="member-error-text">{{ statusLoadError || '加载VIP中心失败' }}</text>
+				<text class="member-error-retry" @click="loadData({ force: true })">重试</text>
+			</view>
+
+			<view v-if="memberStatus" class="member-hero">
 				<text class="member-hero-title">{{ summary.title }}</text>
 				<text class="member-hero-desc">{{ summary.description }}</text>
 			</view>
@@ -45,13 +46,11 @@
 						<text v-if="item.current" class="member-tier-current">当前</text>
 					</view>
 				</view>
-				<text class="member-identity-note">成长等级解锁更高阶外观。外观只是展示身份，不影响排位分，也不影响对局功能。</text>
 			</view>
 
 			<view class="member-section member-analysis-section">
 				<view class="member-section-head">
 					<text class="member-section-title">深度分析</text>
-					<text class="member-section-tip">会员权益</text>
 				</view>
 				<view class="member-analysis-row" @click="openPerformance">
 					<view class="member-analysis-copy">
@@ -69,7 +68,7 @@
 				</view>
 			</view>
 
-			<view class="member-section member-growth-section">
+			<view v-if="memberStatus" class="member-section member-growth-section">
 				<view class="member-section-head member-growth-head">
 					<view class="member-growth-head-copy">
 						<text class="member-section-title">VIP成长</text>
@@ -93,10 +92,10 @@
 					<view class="member-growth-progress-track">
 						<view class="member-growth-progress-fill" :style="{ width: `${growthCard.progressPercent}%` }"></view>
 					</view>
-					<text class="member-growth-next">{{ growthCard.nextLevelText }}</text>
+					<text v-if="growthCard.nextLevelText" class="member-growth-next">{{ growthCard.nextLevelText }}</text>
 				</view>
 
-				<text class="member-growth-desc">{{ growthCard.description }}</text>
+				<text v-if="growthCard.description" class="member-growth-desc">{{ growthCard.description }}</text>
 			</view>
 
 			<view v-if="!isComplianceMode" class="member-section">
@@ -154,22 +153,21 @@
 				</view>
 				<view class="tips-card">
 					<text v-if="isComplianceMode" class="tips-item">VIP权益由活动发放，到账后会自动同步到这里，无需订阅或支付。</text>
-					<text v-if="isComplianceMode && venueRewardClaimable" class="tips-item">补充常玩球馆并审核通过后，可获得 {{ venueRewardText }}，无需订阅或支付。</text>
+					<text v-if="isComplianceMode && venueRewardClaimable" class="tips-item">添加常玩球馆并审核通过后，可获得 {{ venueRewardText }}。</text>
 					<text v-if="!isComplianceMode" class="tips-item">支付成功后会自动更新VIP状态。</text>
 					<text v-if="!isComplianceMode" class="tips-item">如果你当前VIP仍在有效期内，续费会在现有到期时间基础上顺延。</text>
 					<text class="tips-item">VIP成长只统计真实完赛对局，每天最多计入 {{ growthCard.dailyCap }} 场。</text>
 					<text class="tips-item">VIP到期后成长会冻结但保留，续开VIP后会从原进度继续成长。</text>
 					<text class="tips-item">VIP不影响排位分：排位分只看胜负、对手实力与赛制长度，会员与普通用户规则相同；高光仍会记录在战报和成就里。</text>
 					<text class="tips-item">对局的基本流程对所有用户完整开放，VIP只提供身份展示与深度分析。</text>
-					<text class="tips-item">所有展示时间统一按 UTC+8 显示。</text>
 				</view>
 			</view>
 		</view>
 
-		<view class="member-action-bar">
+		<view v-if="!isComplianceMode" class="member-action-bar">
 			<button
 				class="member-submit-btn"
-				:disabled="isComplianceMode || submitting || loading || !plans.length"
+				:disabled="submitting || loading || !plans.length"
 				@click="handleSubmit"
 			>
 				<text>{{ submitting ? '拉起支付中...' : summary.primaryActionText }}</text>
@@ -212,9 +210,12 @@ const userStore = useUserStore()
 const loading = ref(false)
 const submitting = ref(false)
 const memberStatus = ref(null)
+const statusLoadFailed = ref(false)
+const statusLoadError = ref('')
 const plans = ref([])
 const selectedPlanCode = ref('member_monthly')
 const selectedPayChannel = ref('alipay')
+let lastIdentityKey = ''
 
 const isComplianceMode = APP_COMPLIANCE_MODE
 const payChannelOptions = getMemberPayChannelOptions()
@@ -245,21 +246,40 @@ const getReadIdentity = () => ({
 	authGeneration: userStore.authGeneration
 })
 
+const getReadIdentityKey = (identity = getReadIdentity()) => `${identity.userId}:${identity.authGeneration}`
+
 const loadData = async ({ force = false } = {}) => {
-	if (loading.value) return
+	const identity = getReadIdentity()
+	const identityKey = getReadIdentityKey(identity)
+	if (lastIdentityKey && lastIdentityKey !== identityKey) {
+		memberStatus.value = null
+		statusLoadFailed.value = false
+		statusLoadError.value = ''
+	}
+	lastIdentityKey = identityKey
+
+	if (loading.value && !force) return
 
 	loading.value = true
+	statusLoadFailed.value = false
+	statusLoadError.value = ''
 	try {
 		const [overview, plansRes] = await Promise.all([
-			userOverviewStore.fetch(getReadIdentity(), { force, silent: true }),
+			userOverviewStore.fetch(identity, { force, silent: true }),
 			isComplianceMode
 				? Promise.resolve(null)
 				: publicReadStore.loadStatic('member-plans', getMemberPlans),
 			// 段位只用于选择头像框，读取失败不影响会员中心
-			rankStore.ensureFresh(getReadIdentity()).catch(() => null)
+			rankStore.ensureFresh(identity).catch(() => null)
 		])
+		if (getReadIdentityKey() !== identityKey) return
 		if (overview?.memberStatus?.success) {
 			memberStatus.value = overview.memberStatus
+			statusLoadFailed.value = false
+			statusLoadError.value = ''
+		} else if (!memberStatus.value) {
+			statusLoadFailed.value = true
+			statusLoadError.value = userOverviewStore.lastError || '加载VIP中心失败'
 		}
 		if (plansRes?.success) {
 			plans.value = plansRes.plans || []
@@ -269,12 +289,11 @@ const loadData = async ({ force = false } = {}) => {
 			selectedPlanCode.value = plans.value[0].plan_code
 		}
 	} catch (error) {
+		if (getReadIdentityKey() !== identityKey) return
 		console.error('加载VIP中心失败:', error)
-		if (!memberStatus.value && !plans.value.length) {
-			uni.showToast({
-				title: '加载VIP中心失败',
-				icon: 'none'
-			})
+		if (!memberStatus.value) {
+			statusLoadFailed.value = true
+			statusLoadError.value = error?.message || '加载VIP中心失败'
 		}
 	} finally {
 		loading.value = false

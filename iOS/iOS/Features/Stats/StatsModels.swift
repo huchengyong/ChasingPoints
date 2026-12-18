@@ -16,7 +16,7 @@ struct StatsGameTypeStats: Decodable, Equatable {
 
 struct StatsTrendPoint: Decodable, Equatable {
     let matchId: Int64
-    let date: String
+    let matchTime: String
     let winRate: Double
     /// 段位分趋势才有；`omitempty` 时缺省。
     let rankScore: Int?
@@ -29,7 +29,7 @@ struct StatsHighScoreRecord: Decodable, Equatable {
     let gameType: Int
     let gameTypeName: String
     let opponentName: String
-    let date: String
+    let matchTime: String
 }
 
 struct StatsDurationStats: Decodable, Equatable {

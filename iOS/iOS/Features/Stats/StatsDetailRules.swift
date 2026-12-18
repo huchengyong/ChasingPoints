@@ -26,8 +26,8 @@ struct StatsOpponentStrengthRow: Equatable, Identifiable {
 }
 
 struct StatsHighScoreSummary: Equatable {
-    let personalBest: Int
-    let monthBest: Int
+    let personalBest: Int?
+    let monthBest: Int?
 }
 
 struct StatsTrendCell: Equatable, Identifiable {
@@ -90,8 +90,8 @@ struct StatsRankDeltaChart: Equatable {
 }
 
 struct StatsRankTrend: Equatable {
-    let currentScore: Int
-    let peakScore: Int
+    let currentScore: Int?
+    let peakScore: Int?
 }
 
 enum StatsDetailRules {
@@ -136,32 +136,42 @@ enum StatsDetailRules {
     }
 
     /// 个人最佳取列表首项（服务端按分数倒序返回），本月最佳按当前自然月前缀筛选。
-    static func normalizeHighScoreStats(_ list: [StatsHighScoreRecord]?, now: Date) -> StatsHighScoreSummary {
+    static func normalizeHighScoreStats(
+        _ list: [StatsHighScoreRecord]?,
+        now: Date,
+        timeZone: TimeZone = AppFormat.currentTimeZone
+    ) -> StatsHighScoreSummary {
         let records = list ?? []
-        let monthKey = AppFormat.monthKey(now)
-        let monthBest = records.reduce(0) { best, item in
-            guard !item.date.isEmpty, item.date.hasPrefix(monthKey) else { return best }
-            return max(best, item.score)
+        let monthKey = AppFormat.monthKey(now, timeZone: timeZone)
+        let monthBest = records.reduce(into: Int?.none) { best, item in
+            guard !item.matchTime.isEmpty, AppFormat.monthKey(item.matchTime, timeZone: timeZone) == monthKey else { return }
+            best = max(best ?? item.score, item.score)
         }
-        return StatsHighScoreSummary(personalBest: records.first?.score ?? 0, monthBest: monthBest)
+        return StatsHighScoreSummary(personalBest: records.first?.score, monthBest: monthBest)
     }
 
-    static func shiftMonthKey(_ monthKey: String, offset: Int, now: Date = Date()) -> String {
-        let calendar = AppFormat.beijingCalendar
-        let parts = monthComponents(monthKey) ?? monthComponents(AppFormat.monthKey(now))!
+    static func shiftMonthKey(
+        _ monthKey: String,
+        offset: Int,
+        now: Date = Date(),
+        timeZone: TimeZone = AppFormat.currentTimeZone
+    ) -> String {
+        let calendar = AppFormat.calendar(in: timeZone)
+        let parts = monthComponents(monthKey) ?? monthComponents(AppFormat.monthKey(now, timeZone: timeZone))!
         guard let date = calendar.date(from: DateComponents(year: parts.year, month: parts.month, day: 1)),
               let shifted = calendar.date(byAdding: .month, value: offset, to: date) else {
-            return AppFormat.monthKey(now)
+            return AppFormat.monthKey(now, timeZone: timeZone)
         }
-        return AppFormat.monthKey(shifted)
+        return AppFormat.monthKey(shifted, timeZone: timeZone)
     }
 
     static func trendCalendar(
         matches: [StatsTrendPoint],
         monthKey: String,
-        now: Date = Date()
+        now: Date = Date(),
+        timeZone: TimeZone = AppFormat.currentTimeZone
     ) -> StatsTrendCalendar {
-        let resolved = resolveMonth(matches.map(\.date), monthKey: monthKey, now: now)
+        let resolved = resolveMonth(matches.map(\.matchTime), monthKey: monthKey, now: now, timeZone: timeZone)
         let currentKey = String(format: "%04d-%02d", resolved.year, resolved.month)
 
         var byDay: [String: (wins: Int, losses: Int, draws: Int, count: Int)] = [:]
@@ -170,9 +180,9 @@ enum StatsDetailRules {
         var drawCount = 0
 
         for item in matches {
-            guard let date = AppFormat.parseDateTime(item.date),
-                  AppFormat.monthKey(date) == currentKey else { continue }
-            let key = AppFormat.dayKey(date)
+            guard let date = AppFormat.parseDateTime(item.matchTime, timeZone: timeZone),
+                  AppFormat.monthKey(date, timeZone: timeZone) == currentKey else { continue }
+            let key = AppFormat.dayKey(date, timeZone: timeZone)
             var stats = byDay[key] ?? (0, 0, 0, 0)
             switch item.result {
             case 1:
@@ -198,7 +208,7 @@ enum StatsDetailRules {
             winRate: matchCount > 0 ? Int((Double(winCount) / Double(matchCount) * 100).rounded()) : 0
         )
 
-        let calendar = AppFormat.beijingCalendar
+        let calendar = AppFormat.calendar(in: timeZone)
         let firstDay = calendar.date(from: DateComponents(year: resolved.year, month: resolved.month, day: 1))!
         // 周首为周日（Calendar 的 weekday 1 = 周日），与小程序 `getDay()` 一致。
         let weekday = calendar.component(.weekday, from: firstDay)
@@ -206,12 +216,12 @@ enum StatsDetailRules {
 
         let cells = (0..<42).map { index -> StatsTrendCell in
             let date = calendar.date(byAdding: .day, value: index, to: startDate)!
-            let key = AppFormat.dayKey(date)
+            let key = AppFormat.dayKey(date, timeZone: timeZone)
             let stats = byDay[key] ?? (0, 0, 0, 0)
             return StatsTrendCell(
                 dateKey: key,
                 day: calendar.component(.day, from: date),
-                isCurrentMonth: AppFormat.monthKey(date) == currentKey,
+                isCurrentMonth: AppFormat.monthKey(date, timeZone: timeZone) == currentKey,
                 winCount: stats.wins,
                 lossCount: stats.losses,
                 drawCount: stats.draws,
@@ -231,20 +241,21 @@ enum StatsDetailRules {
     static func rankDeltaChart(
         points: [StatsTrendPoint],
         monthKey: String,
-        now: Date = Date()
+        now: Date = Date(),
+        timeZone: TimeZone = AppFormat.currentTimeZone
     ) -> StatsRankDeltaChart {
         let changes = normalizeRankChanges(points)
-        let resolved = resolveMonth(changes.map(\.date), monthKey: monthKey, now: now)
+        let resolved = resolveMonth(changes.map(\.date), monthKey: monthKey, now: now, timeZone: timeZone)
         let currentKey = String(format: "%04d-%02d", resolved.year, resolved.month)
-        let calendar = AppFormat.beijingCalendar
+        let calendar = AppFormat.calendar(in: timeZone)
         let firstDay = calendar.date(from: DateComponents(year: resolved.year, month: resolved.month, day: 1))!
         let daysInMonth = calendar.range(of: .day, in: .month, for: firstDay)?.count ?? 0
 
         var byDate: [String: Int] = [:]
         for item in changes {
-            guard let date = AppFormat.parseDateTime(item.date),
-                  AppFormat.monthKey(date) == currentKey else { continue }
-            let key = AppFormat.dayKey(date)
+            guard let date = AppFormat.parseDateTime(item.date, timeZone: timeZone),
+                  AppFormat.monthKey(date, timeZone: timeZone) == currentKey else { continue }
+            let key = AppFormat.dayKey(date, timeZone: timeZone)
             byDate[key, default: 0] += item.delta
         }
 
@@ -285,12 +296,12 @@ enum StatsDetailRules {
     }
 
     static func rankTrend(points: [StatsTrendPoint]) -> StatsRankTrend {
-        let scores = points.map { $0.rankScore ?? 0 }
-        return StatsRankTrend(currentScore: scores.first ?? 0, peakScore: scores.max() ?? 0)
+        let scores = points.compactMap(\.rankScore)
+        return StatsRankTrend(currentScore: scores.first, peakScore: scores.max())
     }
 
     static func formatDuration(seconds: Int) -> String {
-        guard seconds > 0 else { return "0分" }
+        guard seconds > 0 else { return "—" }
         let totalMinutes = seconds / 60
         if totalMinutes < 1 { return "\(String(seconds))秒" }
         if totalMinutes < 60 { return "\(String(totalMinutes))分" }
@@ -330,20 +341,21 @@ enum StatsDetailRules {
             let previous = index + 1 < points.count ? points[index + 1] : nil
             let previousScore = previous?.rankScore ?? item.rankScore ?? 0
             let score = item.rankScore ?? 0
-            return (item.date, score - previousScore)
+            return (item.matchTime, score - previousScore)
         }
     }
 
     private static func resolveMonth(
         _ dates: [String],
         monthKey: String,
-        now: Date
+        now: Date,
+        timeZone: TimeZone = AppFormat.currentTimeZone
     ) -> (year: Int, month: Int) {
         if let parts = monthComponents(monthKey) { return parts }
 
-        let parsed = dates.lazy.compactMap { AppFormat.parseDateTime($0) }.first
+        let parsed = dates.lazy.compactMap { AppFormat.parseDateTime($0, timeZone: timeZone) }.first
         let date = parsed ?? now
-        let parts = AppFormat.beijingCalendar.dateComponents([.year, .month], from: date)
+        let parts = AppFormat.calendar(in: timeZone).dateComponents([.year, .month], from: date)
         return (parts.year ?? 0, parts.month ?? 0)
     }
 

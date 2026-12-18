@@ -138,11 +138,13 @@ struct AchievementDetailView: View {
 
     private func infoCard(_ achievement: AchievementDef) -> some View {
         VStack(spacing: 0) {
-            infoRow(
-                "解锁条件",
-                achievement.description.isEmpty ? "完成指定目标解锁此成就" : achievement.description,
-                isLast: false
-            )
+            if !achievement.description.isEmpty {
+                infoRow(
+                    "解锁条件",
+                    achievement.description,
+                    isLast: false
+                )
+            }
             infoRow("分类", model.categoryLabel, isLast: false)
             infoRow("球种", model.gameTypeLabel, isLast: achievement.rewardTitleName?.isEmpty ?? true)
             if let reward = achievement.rewardTitleName, !reward.isEmpty {

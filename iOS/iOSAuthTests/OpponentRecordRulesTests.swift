@@ -80,19 +80,11 @@ final class OpponentRecordRulesTests: XCTestCase {
         )
     }
 
-    func testStatsSummaryExplainsHowToUseTheList() {
-        XCTAssertEqual(
-            OpponentRecordRules.statsSummary(
-                totalOpponents: 6,
-                totalWins: 14,
-                targetName: "",
-                targetUserId: 0
-            ),
-            OpponentStatsSummary(
-                title: "你的对手档案",
-                subtitle: "已经形成 6 个对手样本，累计拿下 14 场胜利"
-            )
-        )
+    func testStatDisplayTextShowsEmDashWhenNilOrFailed() {
+        XCTAssertEqual(OpponentRecordRules.statDisplayText(nil), "—")
+        XCTAssertEqual(OpponentRecordRules.statDisplayText(4, isFailed: true), "—")
+        XCTAssertEqual(OpponentRecordRules.statDisplayText(0), "0")
+        XCTAssertEqual(OpponentRecordRules.statDisplayText(14), "14")
     }
 
     func testCardConvertsRecordIntoReplayFriendlyCopy() {
@@ -128,6 +120,21 @@ final class OpponentRecordRulesTests: XCTestCase {
 
         XCTAssertEqual(card.sampleText, "6 场交锋")
         XCTAssertEqual(card.relationshipText, "你明显占优")
+    }
+
+    func testCardShowsEmDashWinRateWhenNoMatchesPlayed() {
+        let defaultCard = OpponentRecordRules.card(
+            for: record(id: 21, name: "新球友", totalMatches: 0, wins: 0, losses: 0, winRate: 0, lastMatchAt: ""),
+            subjectName: "你"
+        )
+        let labeledCard = OpponentRecordRules.card(
+            for: record(id: 21, name: "新球友", totalMatches: 0, wins: 0, losses: 0, winRate: 0, lastMatchAt: ""),
+            subjectName: "球友 B",
+            showWinRateLabel: true
+        )
+
+        XCTAssertEqual(defaultCard.winRateText, "—")
+        XCTAssertEqual(labeledCard.winRateText, "—")
     }
 
     // MARK: - 辅助

@@ -1,25 +1,21 @@
 <template>
 	<view class="challenges-page" :class="{ 'dark-mode': isDarkMode }">
 		<view class="page-tip">
-			<uni-icons type="info" size="16" color="#E0AE12"></uni-icons>
-			<text>约好后双方各点一次进入即正式开局；未打成的约球不会产生比赛。</text>
+			<uni-icons type="info" size="16" :color="accentIconColor"></uni-icons>
+			<text>双方各点一次「进入」即正式开局，未达成的约球不产生比赛。</text>
 		</view>
 
 		<view class="tab-bar">
 			<view class="tab-item" :class="{ active: tab === 'received' }" @tap="switchTab('received')">
-				<text>收到</text>
+				<text class="tab-label">收到</text>
 				<view v-if="receivedCount > 0" class="tab-badge"><text>{{ receivedCount }}</text></view>
 			</view>
 			<view class="tab-item" :class="{ active: tab === 'sent' }" @tap="switchTab('sent')">
-				<text>发出</text>
+				<text class="tab-label">发出</text>
 			</view>
 			<view class="tab-item" :class="{ active: tab === 'history' }" @tap="switchTab('history')">
-				<text>约球记录</text>
+				<text class="tab-label">约球记录</text>
 			</view>
-		</view>
-
-		<view v-if="tab === 'history' && activeFailureBanner" class="history-refresh-error" @tap="refresh">
-			<text>{{ activeFailureBanner.title }}，点击重试</text>
 		</view>
 
 		<view v-if="loading" class="loading-state">
@@ -75,14 +71,25 @@
 					<view class="action-btn ghost-btn" @tap.stop="rematch(item)"><text>再约一场</text></view>
 				</view>
 			</view>
-			<view v-if="tab === 'history' && nextBeforeId > 0" class="load-more" @tap="loadMoreHistory">
+			<view v-if="tab === 'history' && loadingMoreHistory" class="load-more">
+				<text>加载中...</text>
+			</view>
+			<view v-else-if="tab === 'history' && historyLoadMoreError" class="load-more load-more-error" @tap="loadMoreHistory">
+				<text>{{ historyLoadMoreError.title }}，点击重试</text>
+			</view>
+			<view v-else-if="tab === 'history' && nextBeforeId > 0" class="load-more" @tap="loadMoreHistory">
 				<text>加载更多</text>
 			</view>
 		</view>
 
 		<view v-else class="empty-state">
-			<text class="empty-icon">🎱</text>
+			<view class="empty-vs-row">
+				<view class="vs-slot is-me"><text>我</text></view>
+				<text class="vs-badge">VS</text>
+				<view class="vs-slot is-pending"><text>?</text></view>
+			</view>
 			<text class="empty-text">{{ emptyText }}</text>
+			<button v-if="tab !== 'history'" class="empty-cta-btn" @tap="openCompose">发起约球</button>
 		</view>
 	</view>
 </template>
@@ -105,6 +112,8 @@ import { useActivityStore } from '@/store/activity.js'
 import { usePageTheme } from '@/utils/page-theme.js'
 import memberAvatar from '@/components/memberAvatar.vue'
 import { formatChallengeExpiry, formatChallengeSchedule } from '@/utils/challenge-view.js'
+import { formatShortDateTime, syncServerTime } from '@/utils/format.js'
+import { resolveVitalityGatePrompt } from '@/utils/vitality-chase.js'
 import {
 	ASYNC_PAGE_STATUS,
 	beginAsyncPageLoad,
@@ -112,11 +121,13 @@ import {
 	getAsyncPageRequest,
 	rejectAsyncPageLoad,
 	resolveAsyncPageErrorFeedback,
-	resolveAsyncPageLoad
+	resolveAsyncPageLoad,
+	shouldIgnoreAsyncPageError
 } from '@/utils/async-page-state.js'
 import { createRequestError } from '@/utils/request-errors.js'
 
 const { isDarkMode } = usePageTheme()
+const accentIconColor = computed(() => (isDarkMode.value ? '#F0C542' : '#C69200'))
 const userStore = useUserStore()
 const activityStore = useActivityStore()
 
@@ -124,6 +135,9 @@ const tab = ref('received')
 const activeItems = ref([])
 const historyItems = ref([])
 const nextBeforeId = ref(0)
+const loadingMoreHistory = ref(false)
+const historyLoadMoreError = ref(null)
+const historyLoadMoreSeq = ref(0)
 const loading = ref(true)
 const serverTime = ref('')
 const focusId = ref(0)
@@ -167,11 +181,6 @@ const historyRefreshError = computed(() => (
 const pageError = computed(() => (
 	tab.value === 'history' ? historyPageError.value : challengePageError.value
 ))
-const activeFailureBanner = computed(() => (
-	challengeState.value.status === ASYNC_PAGE_STATUS.ERROR
-		? resolveAsyncPageErrorFeedback(challengeState.value.error, { resource: '约球状态' })
-		: null
-))
 
 const receivedCount = computed(() => activeItems.value.filter((item) => isMineReceivedPending(item)).length)
 const list = computed(() => {
@@ -182,7 +191,7 @@ const list = computed(() => {
 	return historyItems.value
 })
 const emptyText = computed(() => {
-	if (tab.value === 'received') return '暂无待回应的约球'
+	if (tab.value === 'received') return '还没有人约你'
 	if (tab.value === 'sent') return '暂无进行中的约球'
 	return '暂无约球记录'
 })
@@ -226,6 +235,9 @@ const switchTab = (value) => {
 	if (historyState.value.authGeneration !== userStore.authGeneration) {
 		historyItems.value = []
 		nextBeforeId.value = 0
+		historyLoadMoreError.value = null
+		loadingMoreHistory.value = false
+		historyLoadMoreSeq.value += 1
 	}
 	syncLoading()
 	if (value === 'history' && (historyState.value.status === ASYNC_PAGE_STATUS.IDLE || historyState.value.authGeneration !== userStore.authGeneration || historyDirty.value)) {
@@ -247,15 +259,31 @@ const loadHistory = async () => {
 }
 
 const loadMoreHistory = async () => {
+	if (loadingMoreHistory.value) return
 	const cursor = nextBeforeId.value
 	if (cursor <= 0) return
 	const userId = userStore.userId
 	const generation = userStore.authGeneration
-	const res = await getChallengeHistory({ page_size: 20, before_id: cursor })
-	if (userStore.userId !== userId || userStore.authGeneration !== generation || tab.value !== 'history' || nextBeforeId.value !== cursor) return
-	if (res?.success) {
+	const seq = historyLoadMoreSeq.value + 1
+	historyLoadMoreSeq.value = seq
+	loadingMoreHistory.value = true
+	historyLoadMoreError.value = null
+	try {
+		const res = await getChallengeHistory({ page_size: 20, before_id: cursor })
+		if (userStore.userId !== userId || userStore.authGeneration !== generation || tab.value !== 'history' || nextBeforeId.value !== cursor || historyLoadMoreSeq.value !== seq) return
+		if (!res?.success) {
+			throw createRequestError({ message: res?.message || '加载约球记录失败', category: 'business' })
+		}
 		historyItems.value = historyItems.value.concat(res.list || [])
 		nextBeforeId.value = res.next_before_id || 0
+	} catch (e) {
+		if (userStore.userId !== userId || userStore.authGeneration !== generation || tab.value !== 'history' || nextBeforeId.value !== cursor || historyLoadMoreSeq.value !== seq) return
+		if (shouldIgnoreAsyncPageError(e)) return
+		historyLoadMoreError.value = resolveAsyncPageErrorFeedback(e, { resource: '约球记录' })
+	} finally {
+		if (historyLoadMoreSeq.value === seq) {
+			loadingMoreHistory.value = false
+		}
 	}
 }
 
@@ -280,6 +308,9 @@ const fetchActiveList = async ({ force = false } = {}) => {
 		activeItems.value = []
 		historyItems.value = []
 		nextBeforeId.value = 0
+		historyLoadMoreError.value = null
+		loadingMoreHistory.value = false
+		historyLoadMoreSeq.value += 1
 	}
 	challengeState.value = nextState
 	syncLoading()
@@ -287,7 +318,10 @@ const fetchActiveList = async ({ force = false } = {}) => {
 		const active = await fetchActive()
 		if (!isCurrent()) return
 		activeItems.value = active.items
-		if (active.serverTime) serverTime.value = active.serverTime
+		if (active.serverTime) {
+			serverTime.value = active.serverTime
+			syncServerTime(active.serverTime)
+		}
 		challengesDirty.value = false
 		challengeState.value = resolveAsyncPageLoad(challengeState.value, pageRequest, { data: activeItems.value })
 	} catch (e) {
@@ -310,6 +344,9 @@ const fetchHistory = async ({ force = false } = {}) => {
 	if (historyState.value.authGeneration !== userStore.authGeneration) {
 		historyItems.value = []
 		nextBeforeId.value = 0
+		historyLoadMoreError.value = null
+		loadingMoreHistory.value = false
+		historyLoadMoreSeq.value += 1
 	}
 	historyState.value = nextState
 	syncLoading()
@@ -320,6 +357,7 @@ const fetchHistory = async ({ force = false } = {}) => {
 		if (res?.success) {
 			historyItems.value = res.list || []
 			nextBeforeId.value = res.next_before_id || 0
+			historyLoadMoreError.value = null
 			// 读取期间发生的新写入不得被这份响应覆盖。
 			historyDirty.value = historyDirtySeq.value > startDirtySeq
 		} else {
@@ -464,7 +502,21 @@ const handleAccept = (item) => {
 			return
 		}
 		if (!pageActive) return
-		uni.showToast({ title: res?.message || '接受失败', icon: 'none' })
+		const gatePrompt = resolveVitalityGatePrompt(res)
+		if (gatePrompt?.type === 'self_empty') {
+			uni.showModal({
+				title: gatePrompt.title,
+				content: gatePrompt.message,
+				confirmText: gatePrompt.confirmText,
+				cancelText: '知道了',
+				success: ({ confirm }) => {
+					if (confirm && pageActive && isSameIdentity(identity)) uni.navigateTo({ url: '/subPages/user/vitalityCenter' })
+				}
+			})
+		} else {
+			const banTip = res?.ban_until ? `（${formatShortDateTime(res.ban_until)} 解禁）` : ''
+			uni.showToast({ title: `${gatePrompt?.message || res?.message || '接受失败'}${banTip}`, icon: 'none' })
+		}
 	}).catch(() => {
 		if (pageActive && isSameIdentity(identity)) uni.showToast({ title: '操作失败', icon: 'none' })
 	})
@@ -538,6 +590,10 @@ const rematch = (item) => {
 	]
 	uni.navigateTo({ url: `/subPages/match/challengeCompose?${query.join('&')}` })
 }
+
+const openCompose = () => {
+	uni.navigateTo({ url: '/subPages/match/challengeCompose' })
+}
 </script>
 
 <style lang="scss" scoped>
@@ -551,9 +607,10 @@ const rematch = (item) => {
 }
 .page-tip {
 	margin: 0 24rpx;
-	padding: 18rpx 20rpx;
-	border-radius: 20rpx;
-	background: rgba(224, 174, 18, 0.12);
+	padding: 18rpx 22rpx;
+	border-radius: 22rpx;
+	border: 1rpx solid rgba(224, 174, 18, 0.24);
+	background: #FCF8EA;
 	display: flex;
 	align-items: flex-start;
 	gap: 12rpx;
@@ -562,50 +619,60 @@ const rematch = (item) => {
 	text {
 		font-size: 24rpx;
 		line-height: 1.6;
-		color: #8A7340;
+		color: #6E6242;
 	}
 }
 .tab-bar {
 	display: flex;
-	margin: 20rpx 24rpx 0;
-	background: #ffffff;
-	border-radius: 20rpx;
+	gap: 8rpx;
+	margin: 22rpx 24rpx 0;
+	background: #EFEAE0;
+	border-radius: 22rpx;
 	padding: 8rpx;
+	box-sizing: border-box;
 
 	.tab-item {
 		flex: 1;
-		text-align: center;
-		padding: 16rpx 0;
-		border-radius: 14rpx;
-		position: relative;
+		height: 64rpx;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 8rpx;
+		border-radius: 16rpx;
+		box-sizing: border-box;
 
-		text {
+		.tab-label {
 			font-size: 26rpx;
+			font-weight: 500;
 			color: #9A8C67;
 		}
 
 		&.active {
-			background: rgba(224, 174, 18, 0.14);
+			background: #FFFFFF;
+			box-shadow: 0 4rpx 14rpx rgba(35, 28, 11, 0.07);
 
-			text {
-				color: #B8860B;
+			.tab-label {
+				color: #231C0B;
 				font-weight: 600;
 			}
 		}
 
 		.tab-badge {
-			position: absolute;
-			top: 4rpx;
-			right: 20rpx;
-			min-width: 30rpx;
-			height: 30rpx;
-			line-height: 30rpx;
-			border-radius: 15rpx;
-			background: #E05B4C;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			min-width: 32rpx;
+			height: 32rpx;
+			padding: 0 10rpx;
+			border-radius: 999rpx;
+			box-sizing: border-box;
+			background: #EF4444;
 
 			text {
 				color: #ffffff;
 				font-size: 20rpx;
+				font-weight: 700;
+				line-height: 1;
 			}
 		}
 	}
@@ -639,6 +706,7 @@ const rematch = (item) => {
 }
 .challenge-card {
 	background: #ffffff;
+	border: 1rpx solid #ECE5D5;
 	border-radius: 24rpx;
 	padding: 26rpx;
 	box-sizing: border-box;
@@ -692,7 +760,7 @@ const rematch = (item) => {
 		background: rgba(59, 130, 246, 0.12);
 
 		text {
-			color: #2563EB;
+			color: #3B82F6;
 		}
 	}
 }
@@ -716,7 +784,7 @@ const rematch = (item) => {
 		flex: 1;
 		height: 76rpx;
 		line-height: 76rpx;
-		border-radius: 999rpx;
+		border-radius: 18rpx;
 		text-align: center;
 
 		text {
@@ -752,33 +820,91 @@ const rematch = (item) => {
 	display: flex;
 	flex-direction: column;
 	align-items: center;
-	gap: 16rpx;
-	padding: 120rpx 48rpx 0;
+	padding: 96rpx 48rpx 48rpx;
 	box-sizing: border-box;
+	text-align: center;
 
-	.empty-icon {
-		font-size: 60rpx;
+	.empty-vs-row {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 24rpx;
+		margin-bottom: 36rpx;
 	}
-	.empty-text {
+
+	.vs-slot {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 104rpx;
+		height: 104rpx;
+		border-radius: 50%;
+		box-sizing: border-box;
+
+		&.is-me {
+			background: rgba(224, 174, 18, 0.12);
+			border: 1rpx solid rgba(224, 174, 18, 0.24);
+
+			text {
+				font-size: 30rpx;
+				font-weight: 700;
+				color: #C69200;
+			}
+		}
+
+		&.is-pending {
+			border: 3rpx dashed #9A8C67;
+			opacity: 0.7;
+
+			text {
+				font-size: 36rpx;
+				font-weight: 600;
+				color: #9A8C67;
+			}
+		}
+	}
+
+	.vs-badge {
 		font-size: 26rpx;
-		color: #9A8C67;
-		text-align: center;
+		font-weight: 800;
+		letter-spacing: 2rpx;
+		color: #C69200;
 	}
+
+	.empty-text {
+		font-size: 30rpx;
+		font-weight: 600;
+		color: #231C0B;
+	}
+
+	.empty-cta-btn {
+		height: 72rpx;
+		line-height: 72rpx;
+		margin: 40rpx 0 0;
+		padding: 0 40rpx;
+		border-radius: 999rpx;
+		background: #E0AE12;
+		color: #FFFFFF;
+		font-size: 26rpx;
+		font-weight: 600;
+
+		&::after {
+			display: none;
+		}
+	}
+
 	.retry-btn {
-		margin-top: 10rpx;
+		margin: 16rpx 0 0;
 		height: 76rpx;
 		line-height: 76rpx;
 		padding: 0 60rpx;
 		border-radius: 999rpx;
 		background: #E0AE12;
+		color: #ffffff;
+		font-size: 26rpx;
 
 		&::after {
-			border: none;
-		}
-
-		text {
-			color: #ffffff;
-			font-size: 26rpx;
+			display: none;
 		}
 	}
 }
@@ -786,25 +912,32 @@ const rematch = (item) => {
 	background: #141109;
 
 	.page-tip {
-		background: rgba(224, 174, 18, 0.1);
+		background: rgba(224, 174, 18, 0.08);
+		border-color: rgba(240, 197, 66, 0.16);
 
 		text {
 			color: #D7C89B;
 		}
 	}
-	.tab-bar,
+	.tab-bar {
+		background: #1A150B;
+		border: 1rpx solid rgba(255, 247, 225, 0.06);
+	}
 	.challenge-card {
 		background: #1E180D;
+		border-color: rgba(240, 197, 66, 0.10);
 	}
 	.tab-bar .tab-item {
-		text {
+		.tab-label {
 			color: #9F926E;
 		}
 
 		&.active {
-			background: rgba(224, 174, 18, 0.20);
+			background: #2B2314;
+			border: 1rpx solid rgba(240, 197, 66, 0.22);
+			box-shadow: 0 4rpx 18rpx rgba(0, 0, 0, 0.32);
 
-			text {
+			.tab-label {
 				color: #F0C542;
 			}
 		}
@@ -854,9 +987,34 @@ const rematch = (item) => {
 			color: #D7C89B;
 		}
 	}
+	.empty-state {
+		.vs-slot.is-me {
+			background: rgba(224, 174, 18, 0.16);
+			border-color: rgba(240, 197, 66, 0.22);
+
+			text {
+				color: #F0C542;
+			}
+		}
+
+		.vs-slot.is-pending {
+			border-color: #9F926E;
+
+			text {
+				color: #9F926E;
+			}
+		}
+
+		.vs-badge {
+			color: #F0C542;
+		}
+
+		.empty-text {
+			color: #FFF7E1;
+		}
+	}
 	.loading-text,
-	.load-more text,
-	.empty-state .empty-text {
+	.load-more text {
 		color: #9F926E;
 	}
 }

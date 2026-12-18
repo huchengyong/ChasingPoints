@@ -22,9 +22,6 @@
 			<view class="season-card" v-if="hasActiveSeason">
 				<view class="season-header">
 					<text class="season-name">{{ season.name }}</text>
-					<view class="season-status" :class="'status-' + season.status">
-						<text>{{ statusMap[season.status] || '未知' }}</text>
-					</view>
 				</view>
 				<view class="season-dates">
 					<text>{{ season.start_date }} ~ {{ season.end_date }}</text>
@@ -46,7 +43,6 @@
 			<view class="history-entry" @tap="goHistory">
 				<text class="history-entry-title">历届赛季</text>
 				<view class="history-entry-action">
-					<text>回顾往届排名与报告</text>
 					<uni-icons type="right" size="14" :color="isDarkMode ? '#9f926e' : '#9A8C67'"></uni-icons>
 				</view>
 			</view>
@@ -211,7 +207,6 @@ const { isDarkMode } = usePageTheme()
 const userDataInvalidationStore = useUserDataInvalidationStore()
 const userStore = useUserStore()
 
-const statusMap = { 0: '未开始', 1: '进行中', 2: '已结束' }
 const gameTypeTabs = GAME_TYPE_TABS
 
 const season = ref(null)
@@ -447,10 +442,10 @@ onShow(() => {
 .page-error-state { min-height: 60vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16rpx; padding: 0 48rpx; text-align: center; }
 .page-error-title { font-size: 32rpx; font-weight: 600; color: #231C0B; }
 .page-error-text { font-size: 24rpx; line-height: 1.7; color: #6E6242; }
-.retry-btn { min-width: 200rpx; height: 76rpx; line-height: 76rpx; margin: 12rpx 0 0; padding: 0 32rpx; border-radius: 38rpx; background: #E0AE12; color: #ffffff; font-size: 28rpx; font-weight: 600; }
+.retry-btn { min-width: 200rpx; height: 76rpx; line-height: 76rpx; margin: 12rpx 0 0; padding: 0 32rpx; border-radius: 999rpx; background: #E0AE12; color: #ffffff; font-size: 28rpx; font-weight: 600; }
 .retry-btn::after { display: none; }
-.refresh-error-banner { display: flex; align-items: center; justify-content: space-between; gap: 20rpx; margin-bottom: 20rpx; padding: 18rpx 22rpx; border-radius: 14rpx; background: rgba(224, 174, 18, 0.12); color: #8a5b00; font-size: 24rpx; }
-.refresh-error-action { flex-shrink: 0; color: #a86f00; font-weight: 600; }
+.refresh-error-banner { display: flex; align-items: center; justify-content: space-between; gap: 20rpx; margin-bottom: 20rpx; padding: 18rpx 22rpx; border-radius: 14rpx; background: rgba(239, 68, 68, 0.1); color: #EF4444; font-size: 24rpx; }
+.refresh-error-action { flex-shrink: 0; color: #EF4444; font-weight: 600; }
 .notice-card { margin-bottom: 20rpx; padding: 32rpx; border-radius: 20rpx; background: #fff; }
 .switching-card { padding: 48rpx 32rpx; text-align: center; }
 .switching-text { font-size: 26rpx; color: #9A8C67; }
@@ -473,7 +468,7 @@ onShow(() => {
 	padding: 14rpx 24rpx;
 	border-radius: 999rpx;
 	background: rgba(255, 255, 255, 0.86);
-	border: 1rpx solid rgba(148, 163, 184, 0.24);
+	border: 1rpx solid #E9E2CF;
 	box-sizing: border-box;
 	text-align: center;
 	text {
@@ -500,15 +495,6 @@ onShow(() => {
 		align-items: center;
 		margin-bottom: 12rpx;
 		.season-name { font-size: 36rpx; font-weight: 700; color: #fff; }
-		.season-status {
-			padding: 6rpx 16rpx;
-			border-radius: 8rpx;
-			font-size: 22rpx;
-			background: rgba(255,255,255,0.2);
-			color: #fff;
-			&.status-1 { background: rgba(34,197,94,0.3); }
-			&.status-2 { background: rgba(148,163,184,0.3); }
-		}
 	}
 	.season-dates { font-size: 24rpx; color: rgba(255,255,255,0.7); margin-bottom: 16rpx; }
 	.season-progress {
@@ -635,9 +621,9 @@ onShow(() => {
 		color: #9A8C67;
 		background: #FAF8F2;
 		margin-right: 16rpx;
-		&.top-1 { background: #fef3c7; color: #d97706; }
-		&.top-2 { background: #FAF8F2; color: #6E6242; }
-		&.top-3 { background: #fed7aa; color: #c2410c; }
+		&.top-1 { background: #E0AE12; color: #FFFFFF; }
+		&.top-2 { background: linear-gradient(135deg, #E3E7EC 0%, #A9B2BD 100%); color: #2F3640; }
+		&.top-3 { background: #C2834B; color: #FFFFFF; }
 	}
 	.rank-avatar {
 		width: 72rpx;
@@ -741,20 +727,24 @@ onShow(() => {
 		border-bottom-color: #3a2e16;
 
 		.rank-num,
-		.rank-num.top-2,
 		.rank-avatar {
 			background: #3a2e16;
 			color: #d7c89b;
 		}
 
 		.rank-num.top-1 {
-			background: rgba(224, 174, 18, 0.2);
-			color: #fbbf24;
+			background: #E0AE12;
+			color: #FFFFFF;
+		}
+
+		.rank-num.top-2 {
+			background: linear-gradient(135deg, #E3E7EC 0%, #A9B2BD 100%);
+			color: #2F3640;
 		}
 
 		.rank-num.top-3 {
-			background: rgba(249, 115, 22, 0.18);
-			color: #fdba74;
+			background: #C2834B;
+			color: #FFFFFF;
 		}
 	}
 }

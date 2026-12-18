@@ -29,7 +29,7 @@
         <el-table-column prop="reputation_score" label="信誉分" width="90" />
         <el-table-column prop="ban_until" label="禁赛至" width="170">
           <template #default="{ row }">
-            {{ row.ban_until || '-' }}
+            {{ formatLocalDateTime(row.ban_until) }}
           </template>
         </el-table-column>
         <el-table-column prop="member_status" label="VIP状态" width="110">
@@ -41,10 +41,14 @@
         </el-table-column>
         <el-table-column prop="member_expires_at" label="VIP到期时间" width="170">
           <template #default="{ row }">
-            {{ row.member_expires_at || '-' }}
+            {{ formatLocalDateTime(row.member_expires_at) }}
           </template>
         </el-table-column>
-        <el-table-column prop="created_at" label="注册时间" width="160" />
+        <el-table-column prop="created_at" label="注册时间" width="160">
+          <template #default="{ row }">
+            {{ formatLocalDateTime(row.created_at) }}
+          </template>
+        </el-table-column>
         <el-table-column label="操作" width="120" fixed="right">
           <template #default="{ row }">
             <el-button 
@@ -86,6 +90,7 @@
 import { ref, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { getUserList, updateUserStatus, type User } from '@/api/user'
+import { formatLocalDateTime } from '@/utils/datetime'
 
 const loading = ref(false)
 const userList = ref<User[]>([])

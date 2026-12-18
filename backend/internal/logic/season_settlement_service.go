@@ -23,6 +23,7 @@ const (
 	seasonSettlementPhaseRecords       = "records"
 	seasonSettlementPhaseChallenges    = "challenges"
 	seasonSettlementPhaseTitles        = "titles"
+	seasonSettlementPhaseChasePoints   = "chase_points"
 	seasonSettlementPhaseNotifications = "notifications"
 	seasonSettlementPhasePublish       = "publish"
 )
@@ -32,6 +33,7 @@ type SeasonSettlementSummary struct {
 	NextSeasonId       *int64
 	SeasonRecords      int
 	SeasonTitles       int
+	ChasePointsGranted int
 	ChallengeSnapshots int
 	Notifications      int
 	Skipped            bool
@@ -127,6 +129,13 @@ func (s *SeasonSettlementService) SettleSeasonWithOptionsAt(ctx context.Context,
 	if err := s.runPhaseHook(seasonSettlementPhaseTitles); err != nil {
 		return fail(err)
 	}
+	chasePointsGranted, err := s.grantSeasonChasePoints(seasonId, now)
+	if err != nil {
+		return fail(err)
+	}
+	if err := s.runPhaseHook(seasonSettlementPhaseChasePoints); err != nil {
+		return fail(err)
+	}
 	notificationCount, realtimeNotices, err := s.persistRolloverNotificationPhase(seasonId, now, options.Notify)
 	if err != nil {
 		return fail(err)
@@ -143,6 +152,7 @@ func (s *SeasonSettlementService) SettleSeasonWithOptionsAt(ctx context.Context,
 	summary.NextSeasonId = nextSeasonID
 	summary.SeasonRecords = len(records)
 	summary.SeasonTitles = seasonTitles
+	summary.ChasePointsGranted = chasePointsGranted
 	summary.ChallengeSnapshots = len(snapshots)
 	summary.Notifications = notificationCount
 	for _, notice := range realtimeNotices {
@@ -283,6 +293,39 @@ func (s *SeasonSettlementService) grantSeasonTitles(seasonID int64, now time.Tim
 	return count, err
 }
 
+func (s *SeasonSettlementService) grantSeasonChasePoints(seasonID int64, now time.Time) (int, error) {
+	count := 0
+	err := s.svcCtx.DB.Transaction(func(tx *gorm.DB) error {
+		settlement, err := s.svcCtx.SeasonSettlementModel.FindBySeasonIdWithTx(tx, seasonID, true)
+		if err != nil || settlement == nil {
+			return err
+		}
+		if settlement.ChasePointsCompletedAt != nil {
+			return nil
+		}
+		if s.svcCtx.ChasePointModel != nil {
+			season, err := s.svcCtx.SeasonModel.FindByIdWithTx(tx, seasonID, false)
+			if err != nil {
+				return err
+			}
+			if season == nil {
+				return fmt.Errorf("season %d not found", seasonID)
+			}
+			records, err := s.buildSeasonRecordsWithTx(tx, season)
+			if err != nil {
+				return err
+			}
+			count, err = GrantSeasonChasePointsWithTx(tx, s.svcCtx, season, records, now)
+			if err != nil {
+				return err
+			}
+		}
+		settlement.ChasePointsCompletedAt = &now
+		return s.svcCtx.SeasonSettlementModel.SaveWithTx(tx, settlement)
+	})
+	return count, err
+}
+
 func (s *SeasonSettlementService) persistRolloverNotificationPhase(seasonID int64, now time.Time, notify bool) (int, []seasonRolloverRealtimeNotice, error) {
 	count := 0
 	var notices []seasonRolloverRealtimeNotice
@@ -380,7 +423,7 @@ func (s *SeasonSettlementService) publishSeasonSettlement(seasonID int64, now ti
 			nextSeasonID = settlement.NextSeasonId
 			return nil
 		}
-		if settlement.RecordsCompletedAt == nil || settlement.ChallengesCompletedAt == nil || settlement.TitlesCompletedAt == nil || settlement.NotificationsCompletedAt == nil {
+		if settlement.RecordsCompletedAt == nil || settlement.ChallengesCompletedAt == nil || settlement.TitlesCompletedAt == nil || settlement.ChasePointsCompletedAt == nil || settlement.NotificationsCompletedAt == nil {
 			return fmt.Errorf("season %d settlement phases are incomplete", seasonID)
 		}
 		season, err := s.svcCtx.SeasonModel.FindByIdWithTx(tx, seasonID, true)

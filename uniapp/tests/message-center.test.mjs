@@ -5,7 +5,9 @@ import {
   NOTIFICATION_REFRESH_DEBOUNCE_MS,
   buildMessageEntries,
   formatEntryCount,
+  formatNotificationTime,
   ownedCount,
+  resolveNotificationIcon,
   resolveNotificationReload
 } from '../utils/message-center.js'
 
@@ -87,4 +89,22 @@ test('a count only counts for the identity its store belongs to', () => {
 
 test('live refreshes are debounced so a burst of notifications triggers one reload', () => {
   assert.equal(NOTIFICATION_REFRESH_DEBOUNCE_MS, 500)
+})
+
+test('notification time formats same-day, yesterday, same-year and cross-year timestamps cleanly', () => {
+  const now = new Date('2026-12-09T15:30:00')
+  assert.equal(formatNotificationTime('2026-12-09 10:49:48', now), '10:49')
+  assert.equal(formatNotificationTime('2026-12-08 09:25:10', now), '昨天 09:25')
+  assert.equal(formatNotificationTime('2026-12-07 21:04:00', now), '12-07')
+  assert.equal(formatNotificationTime('2025-12-31 23:59:59', now), '2025-12-31')
+  assert.equal(formatNotificationTime('', now), '')
+  assert.equal(formatNotificationTime('not-a-date', now), 'not-a-date')
+})
+
+test('notification icon mapping returns linear uni-icons names and semantic tones with a safe fallback', () => {
+  assert.deepEqual(resolveNotificationIcon('match_result'), { icon: 'flag', tone: 'info' })
+  assert.deepEqual(resolveNotificationIcon('challenge'), { icon: 'fire', tone: 'success' })
+  assert.deepEqual(resolveNotificationIcon('friend_request'), { icon: 'personadd', tone: 'brand' })
+  assert.deepEqual(resolveNotificationIcon('system'), { icon: 'sound', tone: 'neutral' })
+  assert.deepEqual(resolveNotificationIcon('match_end_request'), { icon: 'notification', tone: 'brand' })
 })

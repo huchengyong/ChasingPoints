@@ -1,75 +1,87 @@
 /**
- * 约球展示纯逻辑：以服务端时间为基准生成「今天/昨天/月日」与失效文案。
+ * 约球展示纯逻辑：消费 RFC3339 绝对时刻，按服务端时钟偏移校准并在设备本地时区生成「今天/明天/昨天/月日」与失效文案。
  */
 
+import { formatTime, getServerNow, parseDateTime } from './format.js'
 import { GAME_TYPE_LABEL_MAP } from './game-types.js'
 
-const pad = (value) => String(value).padStart(2, '0')
-
-const parseServerTime = (serverTime = '') => {
-  const match = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?$/.exec(String(serverTime || '').trim())
-  if (!match) return null
-  return {
-    year: Number(match[1]),
-    month: Number(match[2]),
-    day: Number(match[3]),
-    hour: Number(match[4]),
-    minute: Number(match[5])
+const resolveNowDate = (serverTime) => {
+  if (serverTime) {
+    const parsed = parseDateTime(serverTime)
+    if (parsed instanceof Date && !Number.isNaN(parsed.getTime())) {
+      return parsed
+    }
   }
+  return getServerNow()
 }
 
-const dateKeyOf = (parts) => `${parts.year}-${pad(parts.month)}-${pad(parts.day)}`
-
 /**
- * 相对日期文案：今天/明天/昨天/月日（跨年带年份）。
- * @param {string} scheduledDate YYYY-MM-DD 实际预约日期
- * @param {string} serverTime 服务端当前时间
+ * 相对日期文案：今天/明天/昨天/月日（跨年带年份），按设备本地日历计算。
+ * @param {string|Date|number} targetDateTime 目标时刻或纯日期
+ * @param {string|Date|number} [serverTime] 服务端当前时间
  */
-export const formatChallengeDayLabel = (scheduledDate, serverTime) => {
-  const target = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(scheduledDate || '').trim())
-  const now = parseServerTime(serverTime)
-  if (!target || !now) {
-    return String(scheduledDate || '').slice(0, 10)
+export const formatChallengeDayLabel = (targetDateTime, serverTime = '') => {
+  const target = parseDateTime(targetDateTime)
+  const now = resolveNowDate(serverTime)
+  if (!(target instanceof Date) || Number.isNaN(target.getTime())) {
+    return ''
   }
-  const sameYear = Number(target[1]) === now.year
+  const sameYear = target.getFullYear() === now.getFullYear()
   const dayDiff = Math.round(
-    (Date.UTC(Number(target[1]), Number(target[2]) - 1, Number(target[3])) -
-      Date.UTC(now.year, now.month - 1, now.day)) / 86400000
+    (Date.UTC(target.getFullYear(), target.getMonth(), target.getDate()) -
+      Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000
   )
   if (dayDiff === 0) return '今天'
   if (dayDiff === 1) return '明天'
   if (dayDiff === -1) return '昨天'
-  if (sameYear) return `${Number(target[2])}月${Number(target[3])}日`
-  return `${target[1]}年${Number(target[2])}月${Number(target[3])}日`
+  if (sameYear) return `${target.getMonth() + 1}月${target.getDate()}日`
+  return `${target.getFullYear()}年${target.getMonth() + 1}月${target.getDate()}日`
 }
 
 /**
- * 卡片/详情的预约时间行：`今天16点—17点`。
+ * 卡片/详情的本地预约时间行：`今天 16:00—17:00` 或 `今天 23:00—次日 00:00`。
  */
 export const formatChallengeSchedule = (challenge = {}, serverTime = '') => {
-  if (!challenge.scheduled_date) return ''
-  const day = formatChallengeDayLabel(challenge.scheduled_date, serverTime)
-  return `${day}${challenge.start_hour}点—${challenge.end_hour}点`
+  const start = parseDateTime(challenge?.scheduled_start_at)
+  const end = parseDateTime(challenge?.scheduled_end_at)
+  if (!(start instanceof Date) || Number.isNaN(start.getTime())) return ''
+  const day = formatChallengeDayLabel(start, serverTime)
+  const startTime = formatTime(start)
+  if (!(end instanceof Date) || Number.isNaN(end.getTime())) {
+    return `${day} ${startTime}`
+  }
+  const sameLocalDay =
+    start.getFullYear() === end.getFullYear() &&
+    start.getMonth() === end.getMonth() &&
+    start.getDate() === end.getDate()
+  if (sameLocalDay) {
+    return `${day} ${startTime}—${formatTime(end)}`
+  }
+  const daySpan = Math.round(
+    (Date.UTC(end.getFullYear(), end.getMonth(), end.getDate()) -
+      Date.UTC(start.getFullYear(), start.getMonth(), start.getDate())) / 86400000
+  )
+  const endSuffix = daySpan === 1 ? `次日 ${formatTime(end)}` : `${formatChallengeDayLabel(end, serverTime)} ${formatTime(end)}`
+  return `${day} ${startTime}—${endSuffix}`
+}
+
+export const isChallengeExpired = (challenge = {}, serverTime = '') => {
+  const expiry = parseDateTime(challenge?.expires_at)
+  if (!(expiry instanceof Date) || Number.isNaN(expiry.getTime())) return false
+  const now = resolveNowDate(serverTime)
+  return now.getTime() >= expiry.getTime()
 }
 
 /**
- * 失效提示：未开局且未过期 → 「明天早晨7点失效」；过期 → 「已失效」。
+ * 失效提示：未开局且未过期 → 「明天 05:00 失效」（设备本地时区）；过期 → 「已失效」。
  */
 export const formatChallengeExpiry = (challenge = {}, serverTime = '') => {
-  if (!challenge.expires_at) return ''
-  const now = parseServerTime(serverTime)
-  const expiry = parseServerTime(challenge.expires_at)
-  if (!now || !expiry) return '已失效'
-  const dayDiff = Math.round(
-    (Date.UTC(expiry.year, expiry.month - 1, expiry.day) -
-      Date.UTC(now.year, now.month - 1, now.day)) / 86400000
-  )
-  const nowMinutes = now.hour * 60 + now.minute
-  const expiryMinutes = expiry.hour * 60 + expiry.minute
-  if (dayDiff < 0 || (dayDiff === 0 && nowMinutes >= expiryMinutes)) return '已失效'
-  if (dayDiff === 0 && expiryMinutes === 420) return '今天早晨7点失效'
-  if (dayDiff === 1 && expiryMinutes === 420) return '明天早晨7点失效'
-  return '已失效'
+  if (!challenge?.expires_at) return ''
+  const now = resolveNowDate(serverTime)
+  const expiry = parseDateTime(challenge.expires_at)
+  if (!(expiry instanceof Date) || Number.isNaN(expiry.getTime())) return '已失效'
+  if (now.getTime() >= expiry.getTime()) return '已失效'
+  return `${formatChallengeDayLabel(expiry, now)} ${formatTime(expiry)} 失效`
 }
 
 /**

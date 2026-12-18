@@ -1,9 +1,24 @@
 .submit-page {
-	min-height: 100vh;
-	padding: 24rpx 24rpx 220rpx;
+	height: 100vh;
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
 	box-sizing: border-box;
 	background:
 		linear-gradient(180deg, #ffffff 0%, #FAF8F2 46%, #FAF8F2 100%);
+}
+
+.submit-scroll {
+	flex: 1;
+	height: 0;
+	min-height: 0;
+	width: 100%;
+	box-sizing: border-box;
+}
+
+.submit-content {
+	padding: 24rpx 24rpx 40rpx;
+	box-sizing: border-box;
 }
 
 .page-intro,
@@ -74,12 +89,6 @@
 	color: rgba(255, 255, 255, 0.8);
 }
 
-.intro-eyebrow {
-	font-size: 22rpx;
-	letter-spacing: 4rpx;
-	color: rgba(255, 255, 255, 0.72);
-}
-
 .intro-title {
 	font-size: 40rpx;
 	line-height: 1.35;
@@ -128,7 +137,7 @@
 	padding: 10rpx 28rpx;
 	border-radius: 28rpx;
 	background: rgba(255, 255, 255, 0.94);
-	box-shadow: 0 10rpx 28rpx rgba(15, 23, 42, 0.05);
+	box-shadow: 0 10rpx 28rpx rgba(31, 26, 16, 0.05);
 }
 
 .section-head {
@@ -140,14 +149,6 @@
 	font-size: 32rpx;
 	font-weight: 700;
 	color: #231C0B;
-}
-
-.section-tip {
-	display: block;
-	margin-top: 10rpx;
-	font-size: 22rpx;
-	line-height: 1.5;
-	color: #6E6242;
 }
 
 .form-group {
@@ -267,6 +268,7 @@
 
 .field-count {
 	flex-shrink: 0;
+	margin-left: auto;
 	font-size: 22rpx;
 	color: #9A8C67;
 }
@@ -363,17 +365,15 @@
 }
 
 .submit-bar {
-	position: fixed;
-	left: 0;
-	right: 0;
-	bottom: 0;
+	position: relative;
+	z-index: 20;
+	flex-shrink: 0;
 	display: flex;
 	align-items: center;
 	gap: 20rpx;
 	padding: 22rpx 24rpx calc(22rpx + env(safe-area-inset-bottom));
-	background: rgba(248, 250, 252, 0.96);
-	backdrop-filter: blur(14rpx);
-	border-top: 1rpx solid rgba(148, 163, 184, 0.16);
+	background: #FFFFFF;
+	border-top: 1rpx solid #E9E2CF;
 }
 
 .submit-copy {
@@ -401,8 +401,8 @@
 	min-width: 240rpx;
 	padding: 24rpx 32rpx;
 	border-radius: 18rpx;
-	background: linear-gradient(135deg, #E0AE12 0%, #F59E0B 100%);
-	box-shadow: 0 12rpx 24rpx rgba(224, 174, 18, 0.22);
+	background: #E0AE12;
+	box-shadow: 0 8rpx 32rpx rgba(224, 174, 18, 0.22);
 	text-align: center;
 
 		text {
@@ -416,8 +416,9 @@
 	}
 
 	&.pending {
-		background: linear-gradient(135deg, #f97316 0%, #ea580c 100%);
-		box-shadow: 0 12rpx 24rpx rgba(249, 115, 22, 0.2);
+		background: #E0AE12;
+		opacity: 0.72;
+		box-shadow: none;
 	}
 }
 
@@ -437,7 +438,6 @@
 		color: #fff7e1;
 	}
 
-	.section-tip,
 	.field-hint,
 	.field-count,
 	.location-subtitle,
@@ -491,7 +491,7 @@
 	}
 
 	.submit-bar {
-		background: rgba(20, 17, 9, 0.96);
+		background: #141109;
 		border-top-color: #3a2e16;
 	}
 }

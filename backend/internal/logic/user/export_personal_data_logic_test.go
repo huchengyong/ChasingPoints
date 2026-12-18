@@ -33,6 +33,8 @@ func newPersonalDataExportTestSvc(t *testing.T) *svc.ServiceContext {
 		&model.FavoriteVenueRewardRecord{}, &model.FeedbackTicket{}, &model.TournamentParticipant{},
 		&model.SeasonRecord{}, &model.SeasonChallengeSnapshot{},
 		&model.UserGearItem{}, &model.UserGearDefault{}, &model.MatchGearSnapshot{},
+		&model.UserVitalityLog{}, &model.UserReviveCard{}, &model.UserDailyCheckin{},
+		&model.UserChasePointLog{}, &model.ChasePointRedemption{},
 	); err != nil {
 		t.Fatalf("prepare export schema: %v", err)
 	}
@@ -180,20 +182,19 @@ func TestExportPersonalDataChallengeReportsLinkedMatchFromMatchesTable(t *testin
 	if err := svcCtx.UserModel.Create(&model.User{Id: 202, Nickname: "对手", Status: 1}); err != nil {
 		t.Fatalf("create opponent user: %v", err)
 	}
-	scheduled := time.Date(2026, 8, 25, 0, 0, 0, 0, time.UTC)
-	startHour, endHour := 16, 17
+	startAt := time.Date(2026, 8, 25, 8, 0, 0, 0, time.UTC)
+	endAt := startAt.Add(time.Hour)
 	for _, id := range []int64{9301, 9302} {
 		if err := svcCtx.DB.Create(&model.Challenge{
-			Id:            id,
-			FromUserId:    101,
-			ToUserId:      202,
-			GameType:      3,
-			ScheduledDate: &scheduled,
-			StartHour:     &startHour,
-			EndHour:       &endHour,
-			MatchMode:     model.MatchModePractice,
-			Status:        model.ChallengeStatusStarted,
-			ExpiresAt:     time.Now().Add(time.Hour),
+			Id:               id,
+			FromUserId:       101,
+			ToUserId:         202,
+			GameType:         3,
+			ScheduledStartAt: &startAt,
+			ScheduledEndAt:   &endAt,
+			MatchMode:        model.MatchModePractice,
+			Status:           model.ChallengeStatusStarted,
+			ExpiresAt:        time.Now().Add(time.Hour),
 		}).Error; err != nil {
 			t.Fatalf("create challenge %d: %v", id, err)
 		}

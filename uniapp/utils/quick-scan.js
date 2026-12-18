@@ -2,10 +2,11 @@
 // 先扫码，再按码类型进入确认页（subPages/match/scanConfirm）：对手匹配码确认球种与对局类型后开局，裁判码预览后确认执裁。
 // 纯逻辑（只用相对路径引用）：会话、预览接口和 uni API 都由调用方注入，接线见 quick-scan-entry.js。
 import { buildSpectateRoute } from './entry-link.js'
-import { scanAndResolveMatchCode } from './match-scan.js'
+import { resolveMatchScanPayload, scanAndResolveMatchCode } from './match-scan.js'
 import { normalizeStartMatchOptions } from './start-match.js'
 
 export const SCAN_CONFIRM_ROUTE = '/subPages/match/scanConfirm'
+export const MANUAL_CODE_ROUTE = '/subPages/match/manualCode'
 
 const LOGIN_ROUTE = '/pages/login/login'
 
@@ -32,6 +33,7 @@ export const createQuickScan = ({
   let scanning = false
   // 凭证只在内存里交给确认页使用一次，不进路由、本地存储或日志。
   let handoff = null
+  let manualRematch = null
 
   const readIdentity = () => {
     const session = getSession()
@@ -59,6 +61,46 @@ export const createQuickScan = ({
     else uniApi.navigateTo(options)
   }
 
+  const completeResolvedResult = ({ result, identity, rematch, replace, silentError = false }) => {
+    if (!isCurrent(identity)) return { type: 'stale' }
+    if (result.type === 'cancelled') return result
+    if (result.type === 'error') {
+      if (!silentError) toast(result.message || '扫码失败')
+      return result
+    }
+
+    if (result.type === 'open_match') {
+      const target = { url: buildSpectateRoute(result.matchId) }
+      if (replace && typeof uniApi.redirectTo === 'function') uniApi.redirectTo(target)
+      else uniApi.navigateTo(target)
+      return { type: 'spectate' }
+    }
+
+    if (result.type === 'join_referee') {
+      handoff = { identity, mode: 'referee', refereeJoin: result.refereeJoin, preset: null, rematch: null }
+      openConfirmPage(replace)
+      return { type: 'confirm', mode: 'referee' }
+    }
+
+    const expectedOpponentId = Number(rematch?.opponent_id) || 0
+    const scannedOpponentId = Number(result.opponent?.id) || 0
+    if (expectedOpponentId > 0 && scannedOpponentId > 0 && scannedOpponentId !== expectedOpponentId) {
+      if (!silentError) toast('请扫描指定对手的匹配码')
+      return { type: 'mismatch', message: '请扫描指定对手的匹配码' }
+    }
+
+    handoff = {
+      identity,
+      mode: 'start',
+      inviteToken: result.inviteToken,
+      opponent: result.opponent,
+      preset: rematch ? buildRematchPreset(rematch) : null,
+      rematch
+    }
+    openConfirmPage(replace)
+    return { type: 'confirm', mode: 'start' }
+  }
+
   // rematch：赛果页「再来一局」传入上一场的上下文，只接受原对手的匹配码；replace：确认页重新扫码时替换自身。
   const start = async ({ rematch = null, replace = false } = {}) => {
     if (scanning) return { type: 'busy' }
@@ -71,44 +113,60 @@ export const createQuickScan = ({
     scanning = true
     try {
       const result = await scan({ uniApi, previewMatchInvite, resolveMatchInviteCode })
-      if (!isCurrent(identity)) return { type: 'stale' }
-      if (result.type === 'cancelled') return result
-      if (result.type === 'error') {
-        toast(result.message || '扫码失败')
-        return result
-      }
-
-      if (result.type === 'open_match') {
-        uniApi.navigateTo({ url: buildSpectateRoute(result.matchId) })
-        return { type: 'spectate' }
-      }
-
-      if (result.type === 'join_referee') {
-        handoff = { identity, mode: 'referee', refereeJoin: result.refereeJoin, preset: null, rematch: null }
-        openConfirmPage(replace)
-        return { type: 'confirm', mode: 'referee' }
-      }
-
-      const expectedOpponentId = Number(rematch?.opponent_id) || 0
-      const scannedOpponentId = Number(result.opponent?.id) || 0
-      if (expectedOpponentId > 0 && scannedOpponentId > 0 && scannedOpponentId !== expectedOpponentId) {
-        toast('请扫描指定对手的匹配码')
-        return { type: 'mismatch' }
-      }
-
-      handoff = {
-        identity,
-        mode: 'start',
-        inviteToken: result.inviteToken,
-        opponent: result.opponent,
-        preset: rematch ? buildRematchPreset(rematch) : null,
-        rematch
-      }
-      openConfirmPage(replace)
-      return { type: 'confirm', mode: 'start' }
+      return completeResolvedResult({ result, identity, rematch, replace })
     } finally {
       scanning = false
     }
+  }
+
+  // 手动输入匹配码/二维码内容兜底：复用同一套解析、身份隔离与内存交接。
+  const submitCode = async (rawValue, { rematch = null, replace = false, silentError = false } = {}) => {
+    if (scanning) return { type: 'busy' }
+    const identity = readIdentity()
+    if (!identity) {
+      uniApi.navigateTo({ url: LOGIN_ROUTE })
+      return { type: 'login' }
+    }
+
+    scanning = true
+    try {
+      const result = await resolveMatchScanPayload({
+        rawValue,
+        previewMatchInvite,
+        resolveMatchInviteCode
+      })
+      return completeResolvedResult({ result, identity, rematch, replace, silentError })
+    } finally {
+      scanning = false
+    }
+  }
+
+  // 打开手动输入匹配码页面；若有「再来一局」上下文，仅经内存交接。
+  const openManualInput = ({ rematch = null, replace = false } = {}) => {
+    const identity = readIdentity()
+    if (!identity) {
+      uniApi.navigateTo({ url: LOGIN_ROUTE })
+      return { type: 'login' }
+    }
+    manualRematch = rematch ? { identity, rematch } : null
+    const options = {
+      url: MANUAL_CODE_ROUTE,
+      fail: () => {
+        manualRematch = null
+        toast('打开输入页失败，请重试')
+      }
+    }
+    if (replace) uniApi.redirectTo(options)
+    else uniApi.navigateTo(options)
+    return { type: 'manual' }
+  }
+
+  const takeManualRematch = (identity) => {
+    const pending = manualRematch
+    manualRematch = null
+    if (!pending || !identity) return null
+    const current = { userId: Number(identity.userId) || 0, authGeneration: Number(identity.authGeneration) }
+    return sameIdentity(pending.identity, current) ? pending.rematch : null
   }
 
   // 只交给扫码时的身份；取走或身份不符都会清掉，凭证不会滞留。
@@ -134,5 +192,5 @@ export const createQuickScan = ({
     return true
   }
 
-  return { start, takeHandoff, handoffResolved }
+  return { start, submitCode, openManualInput, takeManualRematch, takeHandoff, handoffResolved }
 }

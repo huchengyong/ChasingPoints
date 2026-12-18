@@ -1,8 +1,18 @@
 import { scanQrCode } from './permission-helper.js'
 import { parseEntryLink } from './entry-link.js'
 
+const inviteCodePattern = /^[0-9A-Za-z]{12}$/
 const inviteTokenPattern = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/
 const urlPattern = /^https?:\/\//i
+
+// 从入口链接或 12 位短码中提取可供手动输入的匹配码。
+export const extractMatchInviteCode = (rawValue = '') => {
+  const value = String(rawValue || '').trim()
+  if (!value) return ''
+  const entry = parseEntryLink(value)
+  if (entry.type === 'invite') return entry.inviteCode
+  return inviteCodePattern.test(value) ? value : ''
+}
 
 export const parseMatchScanPayload = (rawValue = '') => {
   const value = String(rawValue || '').trim()
@@ -38,6 +48,12 @@ export const parseMatchScanPayload = (rawValue = '') => {
       message: '该二维码已不再支持，请让对方刷新匹配二维码'
     }
   } catch {
+    if (inviteCodePattern.test(value)) {
+      return {
+        type: 'resolve_invite_code',
+        inviteCode: value
+      }
+    }
     if (!inviteTokenPattern.test(value)) {
       return { type: 'error', message: '无效的二维码' }
     }
@@ -78,7 +94,10 @@ export const resolveMatchScanPayload = async ({
         }
       }
       return buildStartMatch(response.invite_token, response.preview)
-    } catch {
+    } catch (error) {
+      if (error?.category === 'business' && error?.message) {
+        return { type: 'error', message: error.message }
+      }
       return { type: 'error', message: '匹配二维码服务暂不可用，请稍后重试' }
     }
   }
@@ -97,7 +116,10 @@ export const resolveMatchScanPayload = async ({
       }
     }
     return buildStartMatch(parsed.inviteToken, response.preview)
-  } catch {
+  } catch (error) {
+    if (error?.category === 'business' && error?.message) {
+      return { type: 'error', message: error.message }
+    }
     return { type: 'error', message: '匹配二维码服务暂不可用，请稍后重试' }
   }
 }

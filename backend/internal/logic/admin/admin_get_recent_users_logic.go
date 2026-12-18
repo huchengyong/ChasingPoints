@@ -3,6 +3,7 @@ package admin
 import (
 	"context"
 
+	logicx "chasing_points/internal/logic"
 	"chasing_points/internal/svc"
 	"chasing_points/internal/types"
 
@@ -51,7 +52,7 @@ func (l *AdminGetRecentUsersLogic) AdminGetRecentUsers() (resp *types.AdminRecen
 			Id:        user.Id,
 			Nickname:  user.Nickname,
 			Phone:     phone,
-			CreatedAt: user.CreatedAt.Format("2006-01-02 15:04"),
+			CreatedAt: logicx.FormatInstant(user.CreatedAt),
 		})
 	}
 

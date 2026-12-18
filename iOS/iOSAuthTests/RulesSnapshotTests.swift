@@ -90,6 +90,35 @@ final class RulesSnapshotTests: XCTestCase {
         }
     }
 
+    func testAmericanNineRuleDetailSnapshot() async throws {
+        let server = MockHTTPServer()
+        let session = makeGuestSession(server)
+        let navigator = AppNavigator()
+        let toast = ToastCenter()
+        server.stub("GET", "/api/rules/content", .json([
+            "success": true,
+            "list": [
+                ["id": 1, "title": "开球", "content": "开球时必须击中 1 号球。", "sort_order": 1],
+            ],
+        ]))
+        let model = RuleDetailModel(session: session, category: "american_nine")
+        XCTAssertEqual(model.categoryNotice, "美式九球暂无单独规则，以下内容与九球追分相同")
+        await model.select(.rule)
+
+        for scheme in [ColorScheme.light, .dark] {
+            let image = try renderSnapshot("rule-detail-american-nine", colorScheme: scheme, size: size) {
+                NavigationStack {
+                    RuleDetailView(session: session, category: "american_nine", model: model)
+                        .navigationDestination(for: AppRoute.self) { AppRouteDestination(route: $0) }
+                }
+                .environmentObject(session)
+                .environmentObject(navigator)
+                .environmentObject(toast)
+            }
+            XCTAssertEqual(image.size, size)
+        }
+    }
+
     func testRuleDetailErrorSnapshot() async throws {
         let server = MockHTTPServer()
         let session = makeGuestSession(server)

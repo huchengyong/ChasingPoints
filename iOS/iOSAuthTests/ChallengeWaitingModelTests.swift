@@ -38,20 +38,26 @@ final class ChallengeWaitingModelTests: XCTestCase {
     }
 
     func testLoadReadsDetailAndServerTime() async {
+        let now = AppFormat.calendar().date(from: DateComponents(year: 2026, month: 8, day: 25, hour: 12, minute: 0, second: 0))!
+        let start = AppFormat.calendar().date(from: DateComponents(year: 2026, month: 8, day: 25, hour: 16, minute: 0, second: 0))!
+        let end = AppFormat.calendar().date(from: DateComponents(year: 2026, month: 8, day: 25, hour: 17, minute: 0, second: 0))!
+        let nowIso = AppFormat.formatISO8601(now)
         let server = MockHTTPServer()
         server.stub("GET", "/api/challenge/detail", .json(ChallengeFixtures.detail(ChallengeFixtures.challenge(
-            id: 7, status: 1, fromUserId: 1, fromNickname: "测试用户", toUserId: 29, toNickname: "球友A"
+            id: 7, status: 1, fromUserId: 1, fromNickname: "测试用户", toUserId: 29, toNickname: "球友A",
+            scheduledStartAt: AppFormat.formatISO8601(start),
+            scheduledEndAt: AppFormat.formatISO8601(end)
         ))))
-        server.stub("GET", "/api/challenge/summary", .json(ChallengeFixtures.summary(serverTime: "2026-08-25 12:00:00")))
+        server.stub("GET", "/api/challenge/summary", .json(ChallengeFixtures.summary(serverTime: nowIso)))
         let (model, _, _) = await makeModel(server)
 
         await model.load()
 
         XCTAssertEqual(model.phase, .loaded)
         XCTAssertEqual(model.challenge?.id, 7)
-        XCTAssertEqual(model.serverTime, "2026-08-25 12:00:00")
+        XCTAssertEqual(model.serverTime, nowIso)
         XCTAssertEqual(model.opponentUserId, 29)
-        XCTAssertEqual(model.scheduleLabel, "今天16点—17点")
+        XCTAssertEqual(model.scheduleLabel, "今天 16:00—17:00")
     }
 
     func testFirstLoadFailureShowsFailureInsteadOfEmpty() async {
@@ -66,10 +72,14 @@ final class ChallengeWaitingModelTests: XCTestCase {
     }
 
     func testMetaHintFollowsStatusAndExpiry() async {
+        let now1 = AppFormat.calendar().date(from: DateComponents(year: 2026, month: 8, day: 25, hour: 21, minute: 0, second: 0))!
+        let expTomorrow = AppFormat.calendar().date(from: DateComponents(year: 2026, month: 8, day: 26, hour: 5, minute: 0, second: 0))!
+        let expiredNow = AppFormat.calendar().date(from: DateComponents(year: 2026, month: 8, day: 26, hour: 6, minute: 0, second: 0))!
+
         let server = MockHTTPServer()
-        server.stub("GET", "/api/challenge/summary", .json(ChallengeFixtures.summary(serverTime: "2026-08-25 21:00:00")))
+        server.stub("GET", "/api/challenge/summary", .json(ChallengeFixtures.summary(serverTime: AppFormat.formatISO8601(now1))))
         server.stub("GET", "/api/challenge/detail", .json(ChallengeFixtures.detail(ChallengeFixtures.challenge(
-            id: 7, status: 1, expiresAt: "2026-08-26 07:00:00"
+            id: 7, status: 1, expiresAt: AppFormat.formatISO8601(expTomorrow)
         ))))
         let (waiting, _, _) = await makeModel(server)
         await waiting.load()
@@ -78,9 +88,9 @@ final class ChallengeWaitingModelTests: XCTestCase {
         XCTAssertEqual(waiting.metaHint, "返回或锁屏后仍会等待；暂时不打，可以退出等待")
 
         let expiredServer = MockHTTPServer()
-        expiredServer.stub("GET", "/api/challenge/summary", .json(ChallengeFixtures.summary(serverTime: "2026-08-26 08:00:00")))
+        expiredServer.stub("GET", "/api/challenge/summary", .json(ChallengeFixtures.summary(serverTime: AppFormat.formatISO8601(expiredNow))))
         expiredServer.stub("GET", "/api/challenge/detail", .json(ChallengeFixtures.detail(ChallengeFixtures.challenge(
-            id: 8, status: 1, expiresAt: "2026-08-26 07:00:00"
+            id: 8, status: 1, expiresAt: AppFormat.formatISO8601(expTomorrow)
         ))))
         let (expired, _, _) = await makeModel(expiredServer)
         await expired.load()
@@ -89,14 +99,14 @@ final class ChallengeWaitingModelTests: XCTestCase {
         XCTAssertEqual(expired.metaHint, "已失效")
 
         let pendingServer = MockHTTPServer()
-        pendingServer.stub("GET", "/api/challenge/summary", .json(ChallengeFixtures.summary(serverTime: "2026-08-25 21:00:00")))
+        pendingServer.stub("GET", "/api/challenge/summary", .json(ChallengeFixtures.summary(serverTime: AppFormat.formatISO8601(now1))))
         pendingServer.stub("GET", "/api/challenge/detail", .json(ChallengeFixtures.detail(ChallengeFixtures.challenge(
-            id: 9, status: 0, expiresAt: "2026-08-26 07:00:00"
+            id: 9, status: 0, expiresAt: AppFormat.formatISO8601(expTomorrow)
         ))))
         let (pending, _, _) = await makeModel(pendingServer)
         await pending.load()
 
-        XCTAssertEqual(pending.metaHint, "明天早晨7点失效")
+        XCTAssertEqual(pending.metaHint, "明天 05:00 失效")
     }
 
     func testTerminalStatusCopies() async {
@@ -167,9 +177,17 @@ final class ChallengeWaitingModelTests: XCTestCase {
     }
 
     func testEnterConfirmEarlyUsesScheduleCopy() async {
+        let now = AppFormat.calendar().date(from: DateComponents(year: 2026, month: 8, day: 25, hour: 12, minute: 0, second: 0))!
+        let start = AppFormat.calendar().date(from: DateComponents(year: 2026, month: 8, day: 25, hour: 16, minute: 0, second: 0))!
+        let end = AppFormat.calendar().date(from: DateComponents(year: 2026, month: 8, day: 25, hour: 17, minute: 0, second: 0))!
         let server = MockHTTPServer()
-        server.stub("GET", "/api/challenge/summary", .json(ChallengeFixtures.summary(serverTime: "2026-08-25 12:00:00")))
-        server.stub("GET", "/api/challenge/detail", .json(ChallengeFixtures.detail(ChallengeFixtures.challenge(id: 7, status: 1))))
+        server.stub("GET", "/api/challenge/summary", .json(ChallengeFixtures.summary(serverTime: AppFormat.formatISO8601(now))))
+        server.stub("GET", "/api/challenge/detail", .json(ChallengeFixtures.detail(ChallengeFixtures.challenge(
+            id: 7,
+            status: 1,
+            scheduledStartAt: AppFormat.formatISO8601(start),
+            scheduledEndAt: AppFormat.formatISO8601(end)
+        ))))
         server.stub("POST", "/api/challenge/enter", .json(ChallengeFixtures.businessFailure(
             "尚未到预约开始时间，确认提前进入？",
             action: "confirm_early"
@@ -179,7 +197,7 @@ final class ChallengeWaitingModelTests: XCTestCase {
 
         await model.enter()
 
-        XCTAssertEqual(model.prompt, .confirmEarly(schedule: "今天16点—17点"))
+        XCTAssertEqual(model.prompt, .confirmEarly(schedule: "今天 16:00—17:00"))
         XCTAssertNil(model.navigation)
     }
 

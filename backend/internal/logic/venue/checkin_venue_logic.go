@@ -2,7 +2,9 @@ package venue
 
 import (
 	"context"
+	"time"
 
+	logicx "chasing_points/internal/logic"
 	"chasing_points/internal/model"
 	"chasing_points/internal/svc"
 	"chasing_points/internal/types"
@@ -38,11 +40,14 @@ func (l *CheckinVenueLogic) CheckinVenue(req *types.VenueIdReq) (resp *types.Com
 		l.Logger.Errorf("查询球馆失败: venueId=%d err=%v", req.VenueId, err)
 		return &types.CommonResp{Success: false, Message: "签到失败"}, nil
 	}
-	if venue == nil {
-		return &types.CommonResp{Success: false, Message: "球馆不存在"}, nil
+	if venue == nil || venue.Status != model.VenueStatusPublished || venue.DuplicateOfVenueId != nil {
+		return &types.CommonResp{Success: false, Message: "球馆不存在或暂未开放"}, nil
 	}
 
-	hasCheckedIn, err := l.svcCtx.VenueCheckinModel.HasCheckedInToday(req.VenueId, userIdInt)
+	loc := logicx.BizLocation(l.svcCtx)
+	now := time.Now().In(loc)
+	dayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, loc)
+	hasCheckedIn, err := l.svcCtx.VenueCheckinModel.HasCheckedInBetween(req.VenueId, userIdInt, dayStart, dayStart.Add(24*time.Hour))
 	if err != nil {
 		l.Logger.Errorf("检查签到状态失败: venueId=%d userId=%d err=%v", req.VenueId, userIdInt, err)
 		return &types.CommonResp{Success: false, Message: "签到失败"}, nil
@@ -55,6 +60,9 @@ func (l *CheckinVenueLogic) CheckinVenue(req *types.VenueIdReq) (resp *types.Com
 	if err = l.svcCtx.VenueCheckinModel.Create(checkin); err != nil {
 		l.Logger.Errorf("创建签到记录失败: venueId=%d userId=%d err=%v", req.VenueId, userIdInt, err)
 		return &types.CommonResp{Success: false, Message: "签到失败"}, nil
+	}
+	if cacheErr := BumpVenueCacheVersion(l.ctx, l.svcCtx); cacheErr != nil {
+		l.Logger.Errorf("失效球馆缓存失败: venueId=%d err=%v", req.VenueId, cacheErr)
 	}
 
 	return &types.CommonResp{Success: true, Message: "签到成功"}, nil

@@ -13,10 +13,6 @@ import (
 	"github.com/zeromicro/go-zero/core/logx"
 )
 
-const adminRewardTimeLayout = "2006-01-02 15:04:05"
-
-var adminRewardTimeLocation = time.FixedZone("Asia/Shanghai", 8*60*60)
-
 type AdminUpdateVenueRewardConfigLogic struct {
 	logx.Logger
 	ctx    context.Context
@@ -153,7 +149,7 @@ func parseAdminRewardOptionalTime(raw string) (*time.Time, error) {
 		return nil, nil
 	}
 
-	parsed, err := time.ParseInLocation(adminRewardTimeLayout, trimmed, adminRewardTimeLocation)
+	parsed, err := logicx.ParseInstant(trimmed)
 	if err != nil {
 		return nil, err
 	}

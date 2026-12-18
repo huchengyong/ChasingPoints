@@ -1,9 +1,7 @@
 <template>
 	<view class="detail-page" :class="{ 'dark-mode': isDarkMode }">
-		<!-- 球种标题 -->
-		<view class="category-header">
-			<text class="category-emoji">{{ getCategoryEmoji() }}</text>
-			<text class="category-name">{{ getCategoryLabel() }}</text>
+		<view v-if="showAmericanNineNotice" class="category-notice">
+			<text>美式九球暂无单独规则，以下内容与九球追分相同</text>
 		</view>
 
 		<!-- 内容类型 Tab -->
@@ -103,10 +101,7 @@ const resolveRuleCategory = (value) => {
 	return value === 'american_nine' ? 'nine_ball' : value
 }
 
-const getCategoryEmoji = () => {
-	const map = { snooker: '🔴', nine_ball: '🟡', chinese_eight: '⚫', american_nine: '🟠' }
-	return map[category.value] || '🎱'
-}
+const showAmericanNineNotice = computed(() => category.value === 'american_nine')
 
 const getCategoryLabel = () => {
 	return getRuleCategoryLabel(category.value, '规则')
@@ -172,7 +167,7 @@ onLoad((options) => {
 		category.value = options.category
 	}
 	// 动态设置导航栏标题
-	uni.setNavigationBarTitle({ title: getCategoryLabel() + ' - 规则' })
+	uni.setNavigationBarTitle({ title: getCategoryLabel() })
 	loadContent()
 })
 </script>
@@ -183,25 +178,16 @@ onLoad((options) => {
 	background: #F7F4EC;
 }
 
-.category-header {
-	display: flex;
-	align-items: center;
-	gap: 16rpx;
-	padding: 32rpx 32rpx 16rpx;
-
-	.category-emoji {
-		font-size: 48rpx;
-	}
-	.category-name {
-		font-size: 36rpx;
-		font-weight: 700;
-		color: #231C0B;
-	}
+.category-notice {
+	padding: 20rpx 24rpx 0;
+	font-size: 24rpx;
+	line-height: 1.5;
+	color: #6E6242;
 }
 
 .content-tabs {
 	display: flex;
-	padding: 8rpx 24rpx 24rpx;
+	padding: 24rpx;
 	gap: 16rpx;
 
 	.tab-item {
@@ -215,7 +201,7 @@ onLoad((options) => {
 
 		&.active {
 			background: #E0AE12;
-			color: #231C0B;
+			color: #FFFFFF;
 		}
 	}
 }
@@ -302,7 +288,7 @@ onLoad((options) => {
 	line-height: 76rpx;
 	margin: 12rpx 0 0;
 	padding: 0 32rpx;
-	border-radius: 38rpx;
+	border-radius: 999rpx;
 	background: #E0AE12;
 	color: #ffffff;
 	font-size: 28rpx;
@@ -316,7 +302,6 @@ onLoad((options) => {
 .detail-page.dark-mode {
 	background: #141109;
 
-	.category-name,
 	.content-list .content-item .item-header .item-title {
 		color: #fff7e1;
 	}
@@ -331,8 +316,12 @@ onLoad((options) => {
 
 		&.active {
 			background: #E0AE12;
-			color: #231c0b;
+			color: #FFFFFF;
 		}
+	}
+
+	.category-notice {
+		color: #d7c89b;
 	}
 
 	.content-list .content-item .item-content,

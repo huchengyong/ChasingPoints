@@ -28,6 +28,8 @@ test('App performs a silent Bootstrap validation', () => {
   assert.match(appSource, /createSessionRecovery/)
   assert.match(appSource, /getUserBootstrap\(\{ silent: true \}\)/)
   assert.doesNotMatch(appSource, /applyUserInfo:/)
+  // Vue 3 Options API 必须将 sessionRecoveryLifecycle 等实例字段放进 data()，避免运行时为 undefined -> NaN。
+  assert.match(appSource, /data\(\)\s*\{\s*return\s*\{[\s\S]*appIsForeground:\s*false[\s\S]*sessionRecoveryLifecycle:\s*0/)
 })
 
 test('App applies recovery data only after auth-generation and foreground checks', () => {
@@ -87,4 +89,10 @@ test('App delegates session invalid navigation to the token-scoped request layer
   assert.match(requestSource, /export const handleCurrentSessionInvalid/)
   assert.match(requestSource, /sessionKey:\s*requestToken/)
   assert.match(requestSource, /uni\.reLaunch\(\{\s*url\s*\}\)/)
+})
+
+test('App subscribes to match_start and refreshes activity store for passive home updates', () => {
+  assert.match(appSource, /userWS\.off\(WS_MESSAGE_TYPES\.MATCH_START, this\.handleMatchStart\)/)
+  assert.match(appSource, /userWS\.on\(WS_MESSAGE_TYPES\.MATCH_START, this\.handleMatchStart\)/)
+  assert.match(appSource, /handleMatchStart\(\)\s*\{[\s\S]*?activityStore\.markDirty\(\)[\s\S]*?activityStore\.refreshIfDirty\(identity\)/)
 })

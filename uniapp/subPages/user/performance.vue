@@ -33,7 +33,6 @@
 			<!-- 锁定态：只有服务端给出的样本数与本月预览 -->
 			<template v-if="lockedView">
 				<view class="card hero-card">
-					<text class="hero-kicker">会员权益</text>
 					<text class="hero-title">看清你真实打出的水平</text>
 					<text class="hero-desc">表现分按你每场的对手实力与赛制长度，反推出这段时间的实际水平。</text>
 					<text v-if="lockedView.hasSamples" class="hero-meta">近 90 天已有 {{ lockedView.sampleText }} 场可分析的排位</text>
@@ -92,7 +91,7 @@
 				</view>
 
 				<view v-if="notableViews.length" class="card">
-					<text class="card-title">值得回看的两场</text>
+					<text class="card-title">值得回看</text>
 					<view
 						v-for="item in notableViews"
 						:key="item.kind"

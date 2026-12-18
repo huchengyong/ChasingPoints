@@ -70,9 +70,7 @@ func (l *GetUserAchievementsLogic) GetUserAchievements() (resp *types.GetUserAch
 			Progress:        unlocked.Progress,
 			Unlocked:        true,
 		}
-		if unlocked.UnlockedAt != nil {
-			item.UnlockedAt = unlocked.UnlockedAt.Format("2006-01-02 15:04:05")
-		}
+		item.UnlockedAt = utils.FormatInstantPtr(unlocked.UnlockedAt)
 		list = append(list, item)
 	}
 

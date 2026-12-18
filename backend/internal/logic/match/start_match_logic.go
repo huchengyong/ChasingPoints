@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"chasing_points/internal/config"
+	logicx "chasing_points/internal/logic"
 	"chasing_points/internal/model"
 	"chasing_points/internal/pkg/ws"
 	"chasing_points/internal/svc"
@@ -30,6 +31,7 @@ type startMatchDecision struct {
 	Action      string
 	BlockReason string
 	Message     string
+	BanUntil    string
 	Match       *model.Match
 }
 
@@ -58,6 +60,7 @@ func (l *StartMatchLogic) StartMatch(req *types.StartMatchReq) (resp *types.Star
 	if message := l.applyInviteOpponent(userId, req); message != "" {
 		return &types.StartMatchResp{Success: false, Message: message}, nil
 	}
+	// 兼容旧客户端：仅显式传 ranked 时开启双方结束确认，省略 match_mode 的旧请求沿用直接结束。
 	finishConfirmationRequired := req.MatchMode == model.MatchModeRanked
 	if message := normalizeStartMatchOptions(req); message != "" {
 		return &types.StartMatchResp{Success: false, Message: message}, nil
@@ -71,6 +74,7 @@ func (l *StartMatchLogic) StartMatch(req *types.StartMatchReq) (resp *types.Star
 			Action:      decision.Action,
 			BlockReason: decision.BlockReason,
 			Message:     decision.Message,
+			BanUntil:    decision.BanUntil,
 		}, nil
 	}
 	opponentUser, err := l.svcCtx.UserModel.FindById(req.OpponentId)
@@ -81,9 +85,19 @@ func (l *StartMatchLogic) StartMatch(req *types.StartMatchReq) (resp *types.Star
 	if opponentUser == nil {
 		return &types.StartMatchResp{Success: false, Message: "请选择有效的平台对手"}, nil
 	}
+	if decision := l.loadStartMatchReputationBlockForOpponent(req.OpponentId); decision != nil {
+		return &types.StartMatchResp{
+			Success:     true,
+			Action:      decision.Action,
+			BlockReason: decision.BlockReason,
+			Message:     decision.Message,
+			BanUntil:    decision.BanUntil,
+		}, nil
+	}
 
 	var (
 		decision     startMatchDecision
+		vitalityGate logicx.VitalityGateResult
 		createdMatch *model.Match
 	)
 
@@ -108,6 +122,21 @@ func (l *StartMatchLogic) StartMatch(req *types.StartMatchReq) (resp *types.Star
 		decision = evaluateStartMatchDecision(userId, req, existing, opponentCurrent)
 		if decision.Action != startMatchActionCreated {
 			return nil
+		}
+		if req.MatchMode == model.MatchModeRanked {
+			gateRes, gateErr := logicx.CheckRankedVitalityGateWithTx(tx, l.svcCtx, userId, req.OpponentId, time.Now())
+			if gateErr != nil {
+				return gateErr
+			}
+			if gateRes.Blocked {
+				vitalityGate = gateRes
+				decision = startMatchDecision{
+					Action:      startMatchActionBlocked,
+					BlockReason: gateRes.BlockReason,
+					Message:     gateRes.Message,
+				}
+				return nil
+			}
 		}
 
 		var opponentId *int64
@@ -180,10 +209,13 @@ func (l *StartMatchLogic) StartMatch(req *types.StartMatchReq) (resp *types.Star
 		}, nil
 	case startMatchActionBlocked:
 		resp := &types.StartMatchResp{
-			Success:     true,
-			Action:      decision.Action,
-			BlockReason: decision.BlockReason,
-			Message:     decision.Message,
+			Success:              true,
+			Action:               decision.Action,
+			BlockReason:          decision.BlockReason,
+			Message:              decision.Message,
+			HasReviveCard:        vitalityGate.HasReviveCard,
+			AvailableReviveCards: vitalityGate.AvailableReviveCards,
+			IsMember:             vitalityGate.IsMember,
 		}
 		if decision.BlockReason == startMatchBlockReasonSelfOngoing && decision.Match != nil {
 			resp.MatchId = decision.Match.Id
@@ -336,6 +368,9 @@ func validateStartMatchReq(userId int64, req *types.StartMatchReq) string {
 	}
 	if req.OpponentId == userId {
 		return "不能和自己发起 PK"
+	}
+	if req.GameType < 1 || req.GameType > 4 {
+		return "请选择有效的球种"
 	}
 	if req.GameType == 1 {
 		if req.SnookerRulesVersion == 0 {

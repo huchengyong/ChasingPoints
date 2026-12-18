@@ -78,7 +78,7 @@ func buildSeasonInfo(svcCtx *svc.ServiceContext, season *model.Season) *types.Se
 	}
 	info.StartDate = startAt.Format(time.DateOnly)
 	info.EndDate = endExclusive.AddDate(0, 0, -1).Format(time.DateOnly)
-	info.StartAt = startAt.Format(time.RFC3339)
-	info.EndAtExclusive = endExclusive.Format(time.RFC3339)
+	info.StartAt = startAt.UTC().Format(time.RFC3339)
+	info.EndAtExclusive = endExclusive.UTC().Format(time.RFC3339)
 	return info
 }

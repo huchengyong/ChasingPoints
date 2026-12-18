@@ -42,7 +42,7 @@ func (l *GetQiniuUploadTokenLogic) GetQiniuUploadToken(req *types.GetQiniuUpload
 		}, nil
 	}
 
-	credential, err := l.svcCtx.QiniuUploadService.IssueAvatarUpload(userID, req.FileExt, logicx.NowUTC8())
+	credential, err := l.svcCtx.QiniuUploadService.IssueUpload(userID, req.Scene, req.FileExt, logicx.NowUTC8())
 	if err != nil {
 		l.Logger.Errorf("签发七牛上传凭证失败: %v", err)
 		return &types.GetQiniuUploadTokenResp{

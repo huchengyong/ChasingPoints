@@ -4,6 +4,7 @@ import SwiftUI
 struct NewsHomeView: View {
     @EnvironmentObject private var session: SessionStore
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.timeZoneRevision) private var timeZoneRevision
     @StateObject private var model: SaiXunListModel
 
     init(session: SessionStore, model: SaiXunListModel? = nil) {
@@ -13,6 +14,7 @@ struct NewsHomeView: View {
     private var palette: AppPalette { AppTheme.palette(for: colorScheme) }
 
     var body: some View {
+        let _ = timeZoneRevision
         VStack(spacing: 0) {
             header
             content
@@ -24,12 +26,13 @@ struct NewsHomeView: View {
         .onChange(of: session.identity) { _, _ in
             Task { await model.reloadForIdentityChange() }
         }
+        .onChange(of: timeZoneRevision) { _, _ in }
     }
 
     // MARK: - 顶部筛选
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 6) {
                 ForEach(SaiXunListModel.statusTabs) { tab in
                     statusTab(tab)
@@ -66,7 +69,7 @@ struct NewsHomeView: View {
     }
 
     private var filterRow: some View {
-        HStack(spacing: 16) {
+        HStack(spacing: 12) {
             Menu {
                 ForEach(model.yearOptions, id: \.self) { year in
                     Button("\(String(year))年") {
@@ -76,13 +79,19 @@ struct NewsHomeView: View {
             } label: {
                 HStack(spacing: 3) {
                     Text(verbatim: "\(String(model.filter.year ?? 0))年")
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(palette.textSecondary)
+                        .font(.system(size: 12, weight: model.isCustomYear ? .semibold : .medium))
+                        .foregroundStyle(model.isCustomYear ? palette.brandStrong : palette.textSecondary)
                     Image(systemName: "chevron.down")
                         .font(.system(size: 8, weight: .semibold))
                         .foregroundStyle(palette.textMuted)
+                        .accessibilityHidden(true)
                 }
+                .padding(.vertical, 8)
+                .padding(.horizontal, 4)
+                .frame(minHeight: 36)
+                .contentShape(Rectangle())
             }
+            .accessibilityLabel("年份筛选，\(String(model.filter.year ?? 0))年")
 
             Menu {
                 ForEach(SaiXunListModel.gameTypeOptions) { option in
@@ -98,8 +107,14 @@ struct NewsHomeView: View {
                     Image(systemName: "chevron.down")
                         .font(.system(size: 8, weight: .semibold))
                         .foregroundStyle(palette.textMuted)
+                        .accessibilityHidden(true)
                 }
+                .padding(.vertical, 8)
+                .padding(.horizontal, 4)
+                .frame(minHeight: 36)
+                .contentShape(Rectangle())
             }
+            .accessibilityLabel("球种筛选，\(model.selectedGameTypeLabel)")
 
             Spacer(minLength: 8)
 
@@ -109,7 +124,7 @@ struct NewsHomeView: View {
                     .foregroundStyle(palette.textMuted)
             }
         }
-        .frame(minHeight: 22)
+        .frame(minHeight: 36)
     }
 
     // MARK: - 列表
@@ -139,12 +154,14 @@ struct NewsHomeView: View {
                     .padding(.horizontal, 12)
             }
 
-            ForEach(model.sections, id: \.key) { section in
-                sectionHeader(section)
-                ForEach(section.items) { item in
-                    cardView(item)
+            ForEach(Array(model.displaySections.enumerated()), id: \.element.key) { sectionIndex, section in
+                if section.showHeader {
+                    sectionHeader(section)
+                }
+                ForEach(Array(section.items.enumerated()), id: \.element.id) { itemIndex, item in
+                    cardView(item, showCanceledBadge: section.showCanceledCardBadge)
                         .padding(.horizontal, 12)
-                        .padding(.top, 8)
+                        .padding(.top, (!section.showHeader && sectionIndex == 0 && itemIndex == 0) ? 10 : 8)
                 }
             }
 
@@ -153,13 +170,13 @@ struct NewsHomeView: View {
         .padding(.bottom, 12)
     }
 
-    private func sectionHeader(_ section: SaiXunListSection) -> some View {
+    private func sectionHeader(_ section: SaiXunDisplaySection) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
             Text(section.title)
                 .font(.system(size: 15, weight: .bold))
                 .foregroundStyle(palette.textPrimary)
-            if !section.caption.isEmpty {
-                Text(section.caption)
+            if !section.displayCaption.isEmpty {
+                Text(section.displayCaption)
                     .font(.system(size: 11))
                     .foregroundStyle(palette.textMuted)
             }
@@ -170,7 +187,7 @@ struct NewsHomeView: View {
         .padding(.bottom, 2)
     }
 
-    private func cardView(_ item: EventNewsInfo) -> some View {
+    private func cardView(_ item: EventNewsInfo, showCanceledBadge: Bool) -> some View {
         let card = model.card(for: item)
         let isLast = model.sections.last?.items.last?.id == item.id
 
@@ -178,7 +195,7 @@ struct NewsHomeView: View {
             if card.isFeatured {
                 featuredCard(card)
             } else {
-                eventCard(card)
+                eventCard(card, showCanceledBadge: showCanceledBadge)
             }
         }
         .buttonStyle(.plain)
@@ -190,7 +207,13 @@ struct NewsHomeView: View {
     }
 
     private func featuredCard(_ card: SaiXunCard) -> some View {
-        VStack(spacing: 0) {
+        let metaText = SaiXunRules.listCardMetaText(
+            card,
+            showGameType: model.filter.gameType == 0,
+            includeMatchCount: true
+        )
+
+        return VStack(spacing: 0) {
             ZStack(alignment: .topLeading) {
                 LinearGradient(
                     colors: palette.heroColors,
@@ -217,7 +240,7 @@ struct NewsHomeView: View {
                         .font(.system(size: 18, weight: .bold))
                         .foregroundStyle(.white)
                         .lineLimit(2)
-                    Text(card.metaText)
+                    Text(metaText)
                         .font(.system(size: 11))
                         .foregroundStyle(.white.opacity(0.82))
                         .lineLimit(1)
@@ -229,31 +252,33 @@ struct NewsHomeView: View {
             .frame(height: 150)
             .clipped()
 
-            HStack(spacing: 7) {
-                if let highlight = card.highlight, !highlight.label.isEmpty {
-                    Text(highlight.label)
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(palette.brandStrong)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(palette.brandTint, in: RoundedRectangle(cornerRadius: 6))
+            if let highlight = card.highlight {
+                HStack(spacing: 7) {
+                    if !highlight.label.isEmpty {
+                        Text(highlight.label)
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(palette.brandStrong)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(palette.brandTint, in: RoundedRectangle(cornerRadius: 6))
+                    }
+                    Text(highlight.primary)
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(palette.textPrimary)
+                        .lineLimit(1)
+                    Spacer(minLength: 4)
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(palette.textMuted)
                 }
-                Text(card.highlight?.primary ?? card.matchCountText)
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(palette.textPrimary)
-                    .lineLimit(1)
-                Spacer(minLength: 4)
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(palette.textMuted)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 11)
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 11)
         }
         .background(palette.card)
-        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .clipShape(RoundedRectangle(cornerRadius: 16))
         .overlay {
-            RoundedRectangle(cornerRadius: 12).stroke(palette.border)
+            RoundedRectangle(cornerRadius: 16).stroke(palette.border)
         }
     }
 
@@ -274,8 +299,14 @@ struct NewsHomeView: View {
         .padding(10)
     }
 
-    private func eventCard(_ card: SaiXunCard) -> some View {
-        VStack(alignment: .leading, spacing: 9) {
+    private func eventCard(_ card: SaiXunCard, showCanceledBadge: Bool) -> some View {
+        let metaText = SaiXunRules.listCardMetaText(
+            card,
+            showGameType: model.filter.gameType == 0,
+            includeMatchCount: false
+        )
+
+        return VStack(alignment: .leading, spacing: 9) {
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(card.title)
@@ -283,14 +314,14 @@ struct NewsHomeView: View {
                         .foregroundStyle(palette.textPrimary)
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)
-                    Text(card.metaText)
+                    Text(metaText)
                         .font(.system(size: 11))
                         .foregroundStyle(palette.textMuted)
                         .lineLimit(1)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-                if card.statusTone == .canceled {
+                if card.statusTone == .canceled && showCanceledBadge {
                     SaiXunStatusBadge(tone: card.statusTone, label: card.statusLabel)
                 } else {
                     Image(systemName: "chevron.right")
@@ -315,6 +346,7 @@ struct NewsHomeView: View {
                         .lineLimit(1)
                     Text(highlight.secondary)
                         .font(.system(size: 11))
+                        .monospacedDigit()
                         .foregroundStyle(palette.textSecondary)
                         .lineLimit(1)
                     Spacer(minLength: 0)
@@ -334,27 +366,33 @@ struct NewsHomeView: View {
 
     // MARK: - 底部与状态
 
+    @ViewBuilder
     private var loadMoreFooter: some View {
-        Group {
-            if model.hasMore {
-                Text(model.isLoadingMore ? "正在加载..." : "上拉加载更多")
-                    .font(.system(size: 11))
-                    .foregroundStyle(palette.textMuted)
-            } else {
-                HStack(spacing: 8) {
-                    Rectangle()
-                        .fill(palette.border)
-                        .frame(width: 24, height: 1)
-                    Text("已展示全部赛事")
+        if model.hasMore {
+            if model.isLoadingMore {
+                HStack(spacing: 6) {
+                    ProgressView()
+                        .controlSize(.small)
+                    Text("正在加载...")
                         .font(.system(size: 11))
                         .foregroundStyle(palette.textMuted)
-                    Rectangle()
-                        .fill(palette.border)
-                        .frame(width: 24, height: 1)
                 }
+                .padding(.top, 18)
             }
+        } else if model.items.count > SaiXunListModel.pageSize {
+            HStack(spacing: 8) {
+                Rectangle()
+                    .fill(palette.border)
+                    .frame(width: 24, height: 1)
+                Text("已展示全部赛事")
+                    .font(.system(size: 11))
+                    .foregroundStyle(palette.textMuted)
+                Rectangle()
+                    .fill(palette.border)
+                    .frame(width: 24, height: 1)
+            }
+            .padding(.top, 18)
         }
-        .padding(.top, 18)
     }
 
     private var skeletonList: some View {

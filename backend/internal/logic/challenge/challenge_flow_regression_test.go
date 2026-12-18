@@ -216,8 +216,9 @@ func TestExpiredChallengeCannotBeCancelledOrAbandoned(t *testing.T) {
 
 func TestSendChallengeRejectsSlotEndedDuringLockWait(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		now := logicx.NowUTC8()
-		slotEnd := time.Date(now.Year(), now.Month(), now.Day(), now.Hour()+1, 0, 0, 0, logicx.UTC8Location)
+		now := time.Now().UTC()
+		slotStart := now.Truncate(time.Hour)
+		slotEnd := slotStart.Add(time.Hour)
 		// 推进虚拟时间到区间结束前 100ms，用户行锁等待 200ms 跨过区间结束。
 		time.Sleep(slotEnd.Sub(now) - 100*time.Millisecond)
 		svcCtx := newChallengeLogicTestSvc(t)
@@ -241,10 +242,10 @@ func TestSendChallengeRejectsSlotEndedDuringLockWait(t *testing.T) {
 		}
 		resp, err := NewSendChallengeLogic(challengeSendCtx(1001), svcCtx).SendChallenge(&types.SendChallengeReq{
 			ToUserId: 2002, GameType: 3, MatchMode: model.MatchModePractice,
-			ScheduledDate: now.Format(time.DateOnly), StartHour: now.Hour(), EndHour: now.Hour() + 1,
+			ScheduledStartAt: logicx.FormatInstant(slotStart), ScheduledEndAt: logicx.FormatInstant(slotEnd),
 		})
-		if !delayed || !logicx.NowUTC8().After(slotEnd) {
-			t.Fatalf("测试必须跨过区间结束时刻: delayed=%v now=%s end=%s", delayed, logicx.NowUTC8(), slotEnd)
+		if !delayed || !time.Now().UTC().After(slotEnd) {
+			t.Fatalf("测试必须跨过区间结束时刻: delayed=%v now=%s end=%s", delayed, time.Now().UTC(), slotEnd)
 		}
 		if err != nil || resp.Success {
 			t.Fatalf("锁等待跨过区间结束后不得发送: resp=%+v err=%v", resp, err)

@@ -48,22 +48,16 @@ export const buildH2HTitle = ({
 }
 
 export const buildH2HSubtitle = ({
-  myWins = 0,
-  opponentWins = 0,
   recentHistory = []
 } = {}) => {
+  if (recentHistory.length === 0) return ''
+
   const recent = countHistoryResults(recentHistory.slice(0, 5))
-  const parts = [`总交锋 ${myWins} 胜 ${opponentWins} 负`]
-
-  if (recentHistory.length > 0) {
-    const recentParts = [`近 ${Math.min(recentHistory.length, 5)} 场 ${recent.wins} 胜 ${recent.losses} 负`]
-    if (recent.draws > 0) {
-      recentParts.push(`${recent.draws} 平`)
-    }
-    parts.push(recentParts.join(' '))
+  const recentParts = [`近 ${Math.min(recentHistory.length, 5)} 场 ${recent.wins} 胜 ${recent.losses} 负`]
+  if (recent.draws > 0) {
+    recentParts.push(`${recent.draws} 平`)
   }
-
-  return parts.join('，')
+  return recentParts.join(' ')
 }
 
 export const buildPrimaryActionText = (advantageLevel = 'no_sample') => {

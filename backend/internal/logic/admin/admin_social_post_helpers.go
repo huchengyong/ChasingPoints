@@ -3,6 +3,7 @@ package admin
 import (
 	"encoding/json"
 
+	logicx "chasing_points/internal/logic"
 	"chasing_points/internal/model"
 	"chasing_points/internal/svc"
 	"chasing_points/internal/types"
@@ -53,13 +54,13 @@ func buildAdminSocialPostInfo(svcCtx *svc.ServiceContext, post model.SocialPost)
 		Status:        post.Status,
 		StatusText:    adminSocialPostStatusText(post.Status),
 		RejectReason:  post.RejectReason,
-		CreatedAt:     post.CreatedAt.Format("2006-01-02 15:04:05"),
+		CreatedAt:     logicx.FormatInstant(post.CreatedAt),
 	}
 	if post.MatchId != nil {
 		item.MatchId = *post.MatchId
 	}
 	if post.ReviewedAt != nil {
-		item.ReviewedAt = post.ReviewedAt.Format("2006-01-02 15:04:05")
+		item.ReviewedAt = logicx.FormatInstantPtr(post.ReviewedAt)
 	}
 	if post.ReviewedBy != nil {
 		item.ReviewedBy = *post.ReviewedBy

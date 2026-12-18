@@ -3,6 +3,7 @@ import SwiftUI
 /// 赛季报告，对应小程序 `subPages/season/report.vue`。
 struct SeasonReportView: View {
     @EnvironmentObject private var session: SessionStore
+    @EnvironmentObject private var navigator: AppNavigator
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dismiss) private var dismiss
     @StateObject private var model: SeasonReportModel
@@ -25,7 +26,7 @@ struct SeasonReportView: View {
                     title: "登录后查看赛季报告",
                     actionTitle: "去登录"
                 ) {
-                    dismiss()
+                    navigator.openLogin()
                 }
             } else {
                 switch model.phase {
@@ -79,8 +80,8 @@ struct SeasonReportView: View {
         ScrollView {
             VStack(spacing: 12) {
                 gameTypeTabs
-                summaryCard
                 if model.report?.record != nil {
+                    summaryCard
                     rankCard
                 }
                 if !model.typeWinRows.isEmpty {
@@ -105,17 +106,13 @@ struct SeasonReportView: View {
                 } label: {
                     Text(option.label)
                         .font(.system(size: 12, weight: isActive ? .semibold : .regular))
-                        .foregroundStyle(isActive ? palette.textPrimary : palette.textSecondary)
+                        .foregroundStyle(isActive ? .white : palette.textSecondary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                         .frame(maxWidth: .infinity)
                         .frame(height: 34)
                         .background(
-                            isActive ? AnyShapeStyle(LinearGradient(
-                                colors: [palette.gradientStart, palette.gradientEnd],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )) : AnyShapeStyle(palette.card),
+                            isActive ? AppTheme.primary : palette.card,
                             in: Capsule()
                         )
                         .overlay {
@@ -174,10 +171,12 @@ struct SeasonReportView: View {
                         .foregroundStyle(palette.textSecondary)
                         .frame(maxWidth: .infinity)
                 }
-                Text(model.trendText)
-                    .font(.system(size: 13))
-                    .foregroundStyle(palette.textSecondary)
-                    .frame(maxWidth: .infinity)
+                if let trendText = model.trendText {
+                    Text(trendText)
+                        .font(.system(size: 13))
+                        .foregroundStyle(palette.textSecondary)
+                        .frame(maxWidth: .infinity)
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -199,7 +198,7 @@ struct SeasonReportView: View {
                             Capsule().fill(palette.border)
                             Capsule()
                                 .fill(AppTheme.primary)
-                                .frame(width: proxy.size.width * CGFloat(min(100, row.wins * 10)) / 100)
+                                .frame(width: proxy.size.width * model.typeWinBarRatio(wins: row.wins))
                         }
                     }
                     .frame(height: 8)
@@ -231,10 +230,12 @@ struct SeasonReportView: View {
                             .font(.system(size: 13, weight: .semibold))
                             .foregroundStyle(palette.textPrimary)
                             .lineLimit(1)
-                        Text(achievement.description.isEmpty ? "本赛季达成的关键里程碑" : achievement.description)
-                            .font(.system(size: 11))
-                            .foregroundStyle(palette.textSecondary)
-                            .lineLimit(2)
+                        if !achievement.description.isEmpty {
+                            Text(achievement.description)
+                                .font(.system(size: 11))
+                                .foregroundStyle(palette.textSecondary)
+                                .lineLimit(2)
+                        }
                     }
                     Spacer(minLength: 4)
                     Text(unlockTime(achievement.unlockedAt))
@@ -279,6 +280,7 @@ struct SeasonReportView: View {
 
     private func unlockTime(_ value: String?) -> String {
         guard let value, !value.isEmpty else { return "已解锁" }
-        return String(value.prefix(10))
+        let formatted = AppFormat.dateOnly(value)
+        return formatted.isEmpty ? String(value.prefix(10)) : formatted
     }
 }

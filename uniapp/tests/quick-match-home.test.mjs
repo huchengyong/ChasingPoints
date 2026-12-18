@@ -21,26 +21,36 @@ test('首页回源必须经过活动 Store 的 dirty 与 TTL 判断，观赛大�
 
 test('约球区块读取失败时首页提供重试入口，不把未知状态当作「没有约球」', () => {
   const home = readAppFile('pages/index/index.vue')
-  assert.match(home, /v-if="isLoggedIn && !activityStore\.challengeAvailable" class="challenge-unavailable" @tap="retryChallengeActivity"/)
+  assert.match(home, /v-if="isLoggedIn && !activityStore\.challengeAvailable" class="challenge-unavailable"[\s\S]*?@tap="retryChallengeActivity"/)
   assert.match(home, /const retryChallengeActivity = \(\) => \{\s*activityStore\.fetch\(getActivityIdentity\(\), \{ force: true, silent: true \}\)/)
   assert.match(readAppFile('store/activity.js'), /challengeAvailable/)
 })
 
-test('实际预约日是唯一日期状态，改选日期立即生效', () => {
+test('实际预约起止时刻是唯一时间状态，发起页通过底部抽屉页内选人并保留外部预填', () => {
   const compose = readAppFile('subPages/match/challengeCompose.vue')
-  assert.match(compose, /from=challenge/)
-  assert.match(compose, /`match_mode=\$\{matchMode\.value\}`/)
-  assert.match(compose, /`scheduled_date=\$\{scheduledDate\.value\}`/)
-  assert.match(compose, /const scheduledDate = ref\(''\)/)
-  assert.match(compose, /const activeDayOffset = computed\(\(\) => dayOffsetOfScheduledDate\(serverTime\.value, scheduledDate\.value\)\)/)
+  assert.match(compose, /import opponentPickerSheet from '@\/components\/opponentPickerSheet\.vue'/)
+  assert.match(compose, /<opponentPickerSheet[\s\S]*?:visible="opponentPickerVisible"[\s\S]*?@select="handleSelectOpponent"[\s\S]*?@add-friend="handleAddFriend"/)
+  assert.doesNotMatch(compose, /\/subPages\/match\/opponentSelector/)
+  assert.match(compose, /if \(query\.scheduled_start_at && query\.scheduled_end_at\)/)
+  assert.match(compose, /const scheduledStartAt = ref\(''\)/)
+  assert.match(compose, /const activeDayOffset = computed\(\(\) => dayOffsetOfDateTime\(serverTime\.value, scheduledStartAt\.value\)\)/)
   assert.match(compose, /active: activeDayOffset === item\.value/)
-  assert.match(compose, /chooseDay = \(value\) => \{[\s\S]*?computeScheduledDate\(serverTime\.value, value\)[\s\S]*?scheduledDate\.value = date/)
-  assert.match(compose, /dayOffsetOfScheduledDate\(serverTime\.value, scheduledDate\.value\)/)
+  assert.match(compose, /chooseDay = \(value\) => \{[\s\S]*?computeScheduledDate\(serverTime\.value, value\)[\s\S]*?scheduledStartAt\.value = window\.scheduledStartAt/)
+  assert.match(compose, /dayOffsetOfDateTime\(serverTime\.value, scheduledStartAt\.value\)/)
   assert.doesNotMatch(compose, /preservedDate/)
+  const sheet = readAppFile('components/opponentPickerSheet.vue')
+  assert.match(sheet, /getOpponentCandidates\(\{ limit: 30 \}\)/)
+  assert.match(sheet, /authGeneration/)
+  assert.match(sheet, /重新加载/)
+  assert.match(sheet, /去添加好友/)
   const selector = readAppFile('subPages/match/opponentSelector.vue')
   assert.match(selector, /formPrefill\.value/)
   assert.match(selector, /`match_mode=\$\{query\.match_mode \|\| 'ranked'\}`/)
-  assert.match(selector, /scheduled_date=\$\{query\.scheduled_date\}/)
+  assert.match(selector, /scheduled_start_at=/)
+  assert.match(selector, /scheduled_end_at=/)
+  assert.match(selector, /重新加载/)
+  assert.match(selector, /去添加好友/)
+  assert.match(selector, /\/subPages\/social\/addFriend/)
 })
 
 test('「查看并取消」直达约球详情，「我的」与消息 Tab 的入口明确指定 Tab', () => {
@@ -63,7 +73,7 @@ test('历史状态按账号隔离，活动失败不遮蔽历史', () => {
   const source = readAppFile('subPages/social/challenges.vue')
   assert.match(source, /tab\.value === 'history' \? historyPageError\.value : challengePageError\.value/)
   assert.match(source, /historyState\.value\.authGeneration !== userStore\.authGeneration/)
-  assert.match(source, /activeFailureBanner/)
+  assert.doesNotMatch(source, /activeFailureBanner/)
   assert.match(source, /tab\.value === 'history'\s*\n\s*\? historyState\.value\.status === ASYNC_PAGE_STATUS\.LOADING/)
 })
 
@@ -121,4 +131,16 @@ test('列表页写响应与前台恢复都受页面生命周期约束', () => {
   assert.match(source, /onShow\(\(\) => \{\s*\n\s*pageActive = true/)
   assert.match(source, /onShow\(\(\) => \{[\s\S]{0,420}markHistoryDirty\(\)/)
   assert.match(source, /if \(confirm && pageActive\) action\(\)/)
+})
+
+test('发起页「选择球友」空态复用 .opponent-info 且保留提交按钮上边距', () => {
+  const compose = readAppFile('subPages/match/challengeCompose.vue')
+  const style = readAppFile('subPages/match/challengeCompose.scss')
+  assert.match(
+    compose,
+    /class="opponent-card empty"[\s\S]*?opponent-avatar is-empty[\s\S]*?class="opponent-info"[\s\S]*?class="opponent-name"[\s\S]*?class="opponent-sub"[\s\S]*?type="right"/
+  )
+  const submitBlock = style.match(/\.submit-btn\s*\{[\s\S]*?^\t\}/m)?.[0] || ''
+  assert.match(submitBlock, /margin:\s*40rpx 0 0;/)
+  assert.doesNotMatch(submitBlock, /margin:\s*0;/)
 })

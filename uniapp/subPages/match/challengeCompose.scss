@@ -9,25 +9,33 @@
 		align-items: center;
 		gap: 20rpx;
 		background: #ffffff;
+		border: 1rpx solid #E9E2CF;
 		border-radius: 24rpx;
 		padding: 28rpx;
 		box-sizing: border-box;
 
-		&.empty {
-			flex-direction: column;
-			align-items: flex-start;
-			gap: 8rpx;
+		&.empty:active {
+			background: #FAF8F2;
 		}
 
 		.opponent-avatar {
+			flex-shrink: 0;
 			width: 88rpx;
 			height: 88rpx;
 			border-radius: 50%;
-			background: #F1EADC;
+			background: #FAF8F2;
+
+			&.is-empty {
+				display: flex;
+				align-items: center;
+				justify-content: center;
+				background: rgba(224, 174, 18, 0.14);
+			}
 		}
 
 		.opponent-info {
 			flex: 1;
+			min-width: 0;
 			display: flex;
 			flex-direction: column;
 			gap: 6rpx;
@@ -44,14 +52,20 @@
 			}
 		}
 
+		.opponent-arrow {
+			flex-shrink: 0;
+		}
+
 		.opponent-change {
+			flex-shrink: 0;
 			padding: 10rpx 24rpx;
 			border-radius: 999rpx;
 			background: rgba(224, 174, 18, 0.14);
 
 			text {
 				font-size: 24rpx;
-				color: #B8860B;
+				font-weight: 600;
+				color: #C69200;
 			}
 		}
 	}
@@ -59,6 +73,7 @@
 	.form-card {
 		margin-top: 24rpx;
 		background: #ffffff;
+		border: 1rpx solid #E9E2CF;
 		border-radius: 24rpx;
 		padding: 28rpx;
 		box-sizing: border-box;
@@ -157,13 +172,12 @@
 		line-height: 92rpx;
 		border-radius: 18rpx;
 		background: #E0AE12;
-		margin: 0;
 		padding: 0;
 		width: 100%;
 		box-sizing: border-box;
 
 		&::after {
-			border: none;
+			display: none;
 		}
 
 		text {
@@ -184,6 +198,27 @@
 	.opponent-card,
 	.form-card {
 		background: #1E180D;
+		border-color: #3A2E16;
+
+		&.empty:active {
+			background: #241D10;
+		}
+
+		.opponent-avatar {
+			background: #241D10;
+
+			&.is-empty {
+				background: rgba(224, 174, 18, 0.2);
+			}
+		}
+
+		.opponent-change {
+			background: rgba(224, 174, 18, 0.2);
+
+			text {
+				color: #F0C542;
+			}
+		}
 
 		.opponent-name,
 		.form-label,

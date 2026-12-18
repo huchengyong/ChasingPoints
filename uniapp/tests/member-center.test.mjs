@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
+import { createPageHarness, createUniRecorder } from './helpers/page-harness.mjs'
+import { formatFullDateTime } from '../utils/format.js'
 import {
   createMemberPaymentRequest,
   formatMemberPrice,
@@ -11,6 +13,40 @@ import {
   resolveMemberPlanCards,
   shouldTreatMemberOrderAsPaid
 } from '../utils/member-center.js'
+
+const GLOBAL_KEY = '__MEMBER_CENTER_PAGE__'
+
+const memberHarness = createPageHarness({
+  pageFile: 'subPages/user/memberCenter.vue',
+  globalKey: GLOBAL_KEY,
+  stubSources: {
+    '@dcloudio/uni-app': `export const onShow = (cb) => globalThis.${GLOBAL_KEY}.onShow.push(cb)`,
+    '@/api/member.js': `
+export const getMemberPlans = async () => ({ success: true, plans: [] })
+export const createMemberSubscriptionOrder = async () => ({ success: false })
+export const getMemberSubscriptionOrderStatus = async () => ({ success: false })
+`,
+    '@/components/memberAvatar.vue': `export default { template: '<view />' }`,
+    '@/store/publicRead.js': `export const usePublicReadStore = () => ({ loadStatic: async () => null })`,
+    '@/store/rank.js': `export const useRankStore = () => globalThis.${GLOBAL_KEY}.rank`,
+    '@/store/userOverview.js': `export const useUserOverviewStore = () => globalThis.${GLOBAL_KEY}.overview`,
+    '@/store/user.js': `export const useUserStore = () => globalThis.${GLOBAL_KEY}.user`,
+    '@/utils/compliance-mode.js': `export const APP_COMPLIANCE_MODE = true`,
+    '@/utils/favorite-venue-reward.js': `
+export const formatRewardDuration = (days) => days + '天'
+export const isFavoriteVenueRewardClaimable = () => false
+`,
+    '@/utils/page-theme.js': `
+import { ref } from 'vue'
+export const usePageTheme = () => ({ isDarkMode: ref(false) })
+`,
+    '@/utils/game-type-preference.js': `export const readDefaultGameType = () => 3`,
+    '@/utils/user-profile.js': `export const resolveAvatarUrl = (avatar) => avatar || ''`
+  },
+  realModules: [
+    '@/utils/member-center.js'
+  ]
+})
 
 test('resolveMemberCenterSummary keeps compliance copy neutral before any reward is granted', () => {
   const summary = resolveMemberCenterSummary({ is_active: false }, new Date('2026-10-19T10:00:00+08:00'), {
@@ -30,20 +66,21 @@ test('resolveMemberEntryCard returns unopened copy when user has never subscribe
 })
 
 test('resolveMemberEntryCard returns active copy when membership is still valid', () => {
+  const expiresAt = '2026-04-30T02:00:00Z'
   const card = resolveMemberEntryCard({
     is_active: true,
-    member_expires_at: '2026-04-30 10:00:00'
+    member_expires_at: expiresAt
   }, new Date('2026-03-31T10:00:00+08:00'))
 
   assert.equal(card.statusText, 'VIP中')
-  assert.equal(card.title, 'VIP有效期至 2026-04-30 10:00:00')
+  assert.equal(card.title, `VIP有效期至 ${formatFullDateTime(expiresAt)}`)
   assert.equal(card.actionText, '立即续费')
 })
 
-test('resolveMemberCenterSummary treats member_expires_at as UTC+8 instead of local device time', () => {
+test('resolveMemberCenterSummary parses RFC3339 member_expires_at as absolute instant across timezones', () => {
   const summary = resolveMemberCenterSummary({
     is_active: true,
-    member_expires_at: '2026-03-31 00:30:00',
+    member_expires_at: '2026-03-30T16:30:00Z',
     growth_level: 2
   }, new Date('2026-03-30T16:20:00Z'))
 
@@ -53,15 +90,16 @@ test('resolveMemberCenterSummary treats member_expires_at as UTC+8 instead of lo
 })
 
 test('resolveMemberCenterSummary returns expired copy after member expires', () => {
+  const expiresAt = '2026-03-20T02:00:00Z'
   const summary = resolveMemberCenterSummary({
     is_active: false,
-    member_expires_at: '2026-03-20 10:00:00',
+    member_expires_at: expiresAt,
     growth_level: 3
   }, new Date('2026-03-31T10:00:00+08:00'))
 
   assert.equal(summary.statusText, '已到期')
   assert.equal(summary.title, 'VIP已到期')
-  assert.match(summary.description, /2026-03-20 10:00:00/)
+  assert.ok(summary.description.includes(formatFullDateTime(expiresAt)))
   assert.match(summary.description, /「进阶」外观/)
   assert.doesNotMatch(summary.description, /倍率|120%|高光/)
 })
@@ -212,4 +250,64 @@ test('resolveMemberIdentityPreview avoids purchase wording in compliance mode', 
     assert.doesNotMatch(text, /开通|订阅|续开|续费|支付/)
   }
   assert.match(texts[0], /获得VIP权益后/)
+})
+
+test('memberCenter shows error banner with retry and hides fake empty/unopened copy when memberStatus fails', async () => {
+  const { reactive } = await memberHarness.vueRuntimePromise
+  const recorder = createUniRecorder()
+  let mode = 'unavailable'
+  const context = {
+    onShow: [],
+    user: reactive({ userId: 1, authGeneration: 1, userInfo: { id: 1, nickname: '小王', avatar: '' } }),
+    rank: reactive({ rankInfoMap: {} }),
+    overview: reactive({
+      lastError: '用户概览部分加载失败',
+      favoriteVenueRewardStatus: null,
+      async fetch() {
+        if (mode === 'reject') throw new Error('网络异常')
+        if (mode === 'unavailable') return { memberStatus: null }
+        return {
+          memberStatus: {
+            success: true,
+            is_active: true,
+            member_expires_at: '2026-12-31 10:00:00',
+            growth_points: 12,
+            today_growth_count: 1
+          }
+        }
+      }
+    })
+  }
+  context.rank.ensureFresh = async () => null
+
+  const page = await memberHarness.mountPage({ context, uni: recorder.uni })
+  try {
+    for (const cb of context.onShow) await cb()
+    await page.flushPromises()
+
+    // 不可用失败态：有失败横幅+重试，不出现「暂无权益」「暂未获得VIP权益」「待开启」
+    assert.match(page.wrapper.find('.member-error-banner').text(), /重试/)
+    assert.doesNotMatch(page.wrapper.text(), /暂无权益|暂未获得VIP权益|待开启/)
+
+    // 抛异常分支也显示失败横幅，且可点击重试恢复
+    mode = 'reject'
+    await page.wrapper.find('.member-error-retry').trigger('click')
+    await page.flushPromises()
+    assert.match(page.wrapper.find('.member-error-banner').text(), /网络异常/)
+    assert.doesNotMatch(page.wrapper.text(), /暂无权益|暂未获得VIP权益|待开启/)
+
+    // 恢复成功后显示真实英雄卡与成长卡，且合规模式下不渲染底栏、眉标与冗余副标题
+    mode = 'success'
+    await page.wrapper.find('.member-error-retry').trigger('click')
+    await page.flushPromises()
+    assert.equal(page.wrapper.find('.member-error-banner').exists(), false)
+    assert.match(page.wrapper.find('.member-hero').text(), /获赠VIP权益已生效/)
+    assert.equal(page.wrapper.find('.member-hero-eyebrow').exists(), false)
+    assert.equal(page.wrapper.find('.member-hero-status').exists(), false)
+    assert.equal(page.wrapper.find('.member-action-bar').exists(), false)
+    assert.doesNotMatch(page.wrapper.find('.member-analysis-section').text(), /会员权益/)
+    assert.match(page.wrapper.find('.member-growth-section').text(), /成长中/)
+  } finally {
+    await page.cleanup()
+  }
 })

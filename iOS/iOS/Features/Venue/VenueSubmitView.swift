@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 上传球馆：表单、省市区选择、地图选点与提交后的返回。
+/// 添加球馆：表单、省市区选择、地图选点与提交后的返回。
 struct VenueSubmitView: View {
     @EnvironmentObject private var session: SessionStore
     @EnvironmentObject private var navigator: AppNavigator
@@ -20,7 +20,7 @@ struct VenueSubmitView: View {
     var body: some View {
         Group {
             if session.identity == nil {
-                StateMessageView(icon: "lock.fill", title: "登录后上传球馆", actionTitle: "去登录") {
+                StateMessageView(icon: "lock.fill", title: "登录后添加球馆", actionTitle: "去登录") {
                     navigator.openLogin()
                 }
             } else {
@@ -28,7 +28,7 @@ struct VenueSubmitView: View {
             }
         }
         .background(palette.page.ignoresSafeArea())
-        .navigationTitle("上传球馆")
+        .navigationTitle("添加球馆")
         .navigationBarTitleDisplayMode(.inline)
         .task { await model.loadIfNeeded() }
         .onChange(of: session.identity) { _, _ in
@@ -51,13 +51,11 @@ struct VenueSubmitView: View {
             VenueAreaPicker(model: model)
         }
         .sheet(isPresented: $isLocationPickerPresented) {
-            VenueLocationPicker(initial: model.form.location.map { Coordinate(latitude: $0.latitude, longitude: $0.longitude) }) { coordinate in
-                model.form.location = PickedLocation(
-                    latitude: coordinate.latitude,
-                    longitude: coordinate.longitude,
-                    name: "",
-                    address: ""
-                )
+            VenueLocationPicker(
+                initial: model.form.location,
+                regionHint: model.form.regionText
+            ) { picked in
+                Task { await model.applyPickedLocation(picked) }
             }
         }
     }
@@ -78,12 +76,11 @@ struct VenueSubmitView: View {
 
     private var intro: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("绑定常玩球馆")
-                .font(.system(size: 12))
-                .foregroundStyle(.white.opacity(0.72))
-            Text(model.intro.title)
-                .font(.system(size: 22, weight: .bold))
-                .foregroundStyle(.white)
+            if !model.intro.title.isEmpty {
+                Text(model.intro.title)
+                    .font(.system(size: 22, weight: .bold))
+                    .foregroundStyle(.white)
+            }
             Text(model.intro.desc)
                 .font(.system(size: 13))
                 .foregroundStyle(.white.opacity(0.82))
@@ -99,18 +96,9 @@ struct VenueSubmitView: View {
 
     private var formSection: some View {
         VStack(alignment: .leading, spacing: 16) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("常玩球馆资料")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(palette.textPrimary)
-                Text(model.intro.sectionTip)
-                    .font(.system(size: 12))
-                    .foregroundStyle(palette.textMuted)
-            }
-
+            locationField
             nameField
             regionField
-            locationField
             addressField
         }
         .appCard()
@@ -122,6 +110,7 @@ struct VenueSubmitView: View {
             TextField("例如：星轨台球俱乐部", text: $model.form.name)
                 .font(.system(size: 14))
                 .foregroundStyle(palette.textPrimary)
+                .accessibilityLabel("球馆名称")
                 .padding(.horizontal, 12)
                 .frame(height: 40)
                 .background(palette.subtle, in: RoundedRectangle(cornerRadius: 8))
@@ -134,7 +123,7 @@ struct VenueSubmitView: View {
                         model.form.name = String(value.prefix(50))
                     }
                 }
-            fieldMeta(hint: "建议填写门店常用名称，方便大家识别。", count: "\(model.form.name.count)/50")
+            fieldMeta(count: "\(String(model.form.name.count))/50")
         }
     }
 
@@ -153,6 +142,7 @@ struct VenueSubmitView: View {
                     Text("›")
                         .font(.system(size: 16))
                         .foregroundStyle(palette.textMuted)
+                        .accessibilityHidden(true)
                 }
                 .padding(.horizontal, 12)
                 .frame(height: 40)
@@ -165,21 +155,25 @@ struct VenueSubmitView: View {
             .buttonStyle(.plain)
             .disabled(model.isSubmitting || (model.isLoadingAreas && !model.isAreaReady))
 
-            Text("选择省、市、区后，审核和定位都会更准确。")
-                .font(.system(size: 11))
-                .foregroundStyle(palette.textMuted)
+            if !model.regionFieldHint.isEmpty {
+                Text(model.regionFieldHint)
+                    .font(.system(size: 11))
+                    .foregroundStyle(palette.textMuted)
+            }
         }
     }
 
     private var locationField: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
-                Text("地图位置")
+                Text("地图选点")
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(palette.textPrimary)
-                Text("可选")
-                    .font(.system(size: 11))
-                    .foregroundStyle(palette.textMuted)
+                if model.form.location == nil {
+                    Text("推荐")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(palette.textSecondary)
+                }
                 Spacer(minLength: 0)
             }
 
@@ -200,9 +194,11 @@ struct VenueSubmitView: View {
                     Button("重新选择") { isLocationPickerPresented = true }
                         .font(.system(size: 12))
                         .foregroundStyle(palette.brandStrong)
-                    Button("清除") { model.form.location = nil }
+                        .disabled(model.isSubmitting)
+                    Button("清除") { model.clearLocation() }
                         .font(.system(size: 12))
                         .foregroundStyle(palette.textMuted)
+                        .disabled(model.isSubmitting)
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 10)
@@ -212,24 +208,28 @@ struct VenueSubmitView: View {
                     isLocationPickerPresented = true
                 } label: {
                     HStack(spacing: 8) {
-                        Text("在地图上选点")
+                        Text("选点后自动填充名称、地区和地址")
                             .font(.system(size: 14))
                             .foregroundStyle(palette.textMuted)
                         Spacer(minLength: 0)
                         Text("›")
                             .font(.system(size: 16))
                             .foregroundStyle(palette.textMuted)
+                            .accessibilityHidden(true)
                     }
                     .padding(.horizontal, 12)
                     .frame(height: 40)
                     .background(palette.subtle, in: RoundedRectangle(cornerRadius: 8))
                 }
                 .buttonStyle(.plain)
+                .disabled(model.isSubmitting)
             }
 
-            Text("选点后位置更准确，附近球友能更快找到。")
-                .font(.system(size: 11))
-                .foregroundStyle(palette.textMuted)
+            if !model.locationFieldHint.isEmpty {
+                Text(model.locationFieldHint)
+                    .font(.system(size: 11))
+                    .foregroundStyle(model.isResolvingLocationRegion ? palette.brandStrong : palette.textMuted)
+            }
         }
     }
 
@@ -239,6 +239,7 @@ struct VenueSubmitView: View {
             TextField("请输入门牌号、楼层等详细地址", text: $model.form.address)
                 .font(.system(size: 14))
                 .foregroundStyle(palette.textPrimary)
+                .accessibilityLabel("详细地址")
                 .padding(.horizontal, 12)
                 .frame(height: 40)
                 .background(palette.subtle, in: RoundedRectangle(cornerRadius: 8))
@@ -251,25 +252,31 @@ struct VenueSubmitView: View {
                         model.form.address = String(value.prefix(100))
                     }
                 }
-            fieldMeta(hint: "建议包含楼层或门牌，首次到店更容易找到。", count: "\(model.form.address.count)/100")
+            fieldMeta(count: "\(model.form.address.count)/100")
         }
     }
 
     private var submitBar: some View {
         HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(model.barCopy.title)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(palette.textPrimary)
-                Text(model.barCopy.tip)
-                    .font(.system(size: 11))
-                    .foregroundStyle(palette.textMuted)
+            if !model.barCopy.title.isEmpty || !model.barCopy.tip.isEmpty {
+                VStack(alignment: .leading, spacing: 2) {
+                    if !model.barCopy.title.isEmpty {
+                        Text(model.barCopy.title)
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(palette.textPrimary)
+                    }
+                    if !model.barCopy.tip.isEmpty {
+                        Text(model.barCopy.tip)
+                            .font(.system(size: 11))
+                            .foregroundStyle(palette.textMuted)
+                    }
+                }
             }
             Spacer(minLength: 8)
             Button {
                 Task { await model.submit() }
             } label: {
-                Text(model.isSubmitting ? "提交中..." : "提交常玩球馆")
+                Text(model.isSubmitting ? "提交中..." : "添加球馆")
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(.white)
                     .padding(.horizontal, 16)
@@ -295,18 +302,22 @@ struct VenueSubmitView: View {
             Text(title)
                 .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(palette.textPrimary)
-            Text(isComplete ? "已完成" : "必填")
-                .font(.system(size: 11))
-                .foregroundStyle(isComplete ? palette.success : palette.brandStrong)
+            if !isComplete {
+                Text("必填")
+                    .font(.system(size: 11))
+                    .foregroundStyle(palette.brandStrong)
+            }
             Spacer(minLength: 0)
         }
     }
 
-    private func fieldMeta(hint: String, count: String) -> some View {
+    private func fieldMeta(hint: String = "", count: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(hint)
-                .font(.system(size: 11))
-                .foregroundStyle(palette.textMuted)
+            if !hint.isEmpty {
+                Text(hint)
+                    .font(.system(size: 11))
+                    .foregroundStyle(palette.textMuted)
+            }
             Spacer(minLength: 0)
             Text(count)
                 .font(.system(size: 11))
@@ -321,6 +332,7 @@ struct VenueSubmitView: View {
 
 /// 省 / 市 / 区三列滚轮，切换上级后重新加载下级。
 private struct VenueAreaPicker: View {
+    private static let columnLabels = ["省份", "城市", "区县"]
     @ObservedObject var model: VenueSubmitModel
     @Environment(\.dismiss) private var dismiss
 
@@ -328,11 +340,12 @@ private struct VenueAreaPicker: View {
         NavigationStack {
             HStack(spacing: 0) {
                 ForEach(0..<3, id: \.self) { column in
-                    Picker("", selection: selection(column)) {
+                    Picker(Self.columnLabels[column], selection: selection(column)) {
                         ForEach(Array(options(column).enumerated()), id: \.offset) { index, option in
                             Text(option.name).tag(index)
                         }
                     }
+                    .accessibilityLabel(Self.columnLabels[column])
                     .pickerStyle(.wheel)
                     .clipped()
                 }

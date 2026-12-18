@@ -132,6 +132,75 @@ final class MatchResultPageRulesTests: XCTestCase {
         XCTAssertEqual(MatchResultPage.outcome(result: 0, myScore: 1, opponentScore: 3), .loss)
     }
 
+    func testScoreSummaryTextHandlesMatchConcessionWithoutInvertedLeadCopy() {
+        // 自由局数斯诺克领先方整场认输（2:1 判负）与落后方获胜（1:2 判胜）不得展示相反的“领先/落后 N 局”。
+        XCTAssertEqual(
+            MatchResultPage.scoreSummaryText(
+                isReferee: false, outcome: .loss, gameType: 1, myScore: 2, opponentScore: 1, isMatchConcession: true
+            ),
+            "整场认输，本场告负"
+        )
+        XCTAssertEqual(
+            MatchResultPage.scoreSummaryText(
+                isReferee: false, outcome: .win, gameType: 1, myScore: 1, opponentScore: 2, isMatchConcession: true
+            ),
+            "对手整场认输，本场获胜"
+        )
+        // 常规胜负、平局与裁判视角保持原有语义。
+        XCTAssertEqual(
+            MatchResultPage.scoreSummaryText(
+                isReferee: false, outcome: .win, gameType: 3, myScore: 5, opponentScore: 2, isMatchConcession: false
+            ),
+            "领先 3 局收下对局"
+        )
+        XCTAssertEqual(
+            MatchResultPage.scoreSummaryText(
+                isReferee: false, outcome: .loss, gameType: 2, myScore: 10, opponentScore: 16, isMatchConcession: false
+            ),
+            "落后 6 分结束对局"
+        )
+        XCTAssertEqual(
+            MatchResultPage.scoreSummaryText(
+                isReferee: false, outcome: .draw, gameType: 3, myScore: 2, opponentScore: 2, isMatchConcession: false
+            ),
+            "双方局数持平"
+        )
+        XCTAssertEqual(
+            MatchResultPage.scoreSummaryText(
+                isReferee: true, outcome: .win, gameType: 2, myScore: 16, opponentScore: 13, isMatchConcession: false
+            ),
+            "本场最终比分"
+        )
+    }
+
+    func testRefereeNineBallReportResolvesNeutralChasingScoreView() throws {
+        var response = MatchHistoryFixtures.refereeDetail()
+        var match = try XCTUnwrap(response["match"] as? [String: Any])
+        match["game_type"] = 2
+        match["score_breakdown"] = [
+            "available": true,
+            "player1": [
+                "score": 16, "normal_wins": 2, "small_golds": 1, "big_golds": 0,
+                "foul_count": 1, "foul_points_given": 1, "other_points": 0,
+            ],
+            "player2": [
+                "score": 13, "normal_wins": 0, "small_golds": 0, "big_golds": 1,
+                "foul_count": 0, "foul_points_given": 0, "other_points": 0,
+            ],
+            "events": [],
+            "events_truncated": false,
+        ]
+        let data = try JSONSerialization.data(withJSONObject: match)
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        let report = try decoder.decode(MatchReport.self, from: data)
+
+        let view = MatchResultPage.chasingScoreView(for: report)
+        XCTAssertNotNil(view, "裁判视角九球追分赛果页应保留得分构成")
+        XCTAssertEqual(view?.leftLabel, "选手1")
+        XCTAssertEqual(view?.rightLabel, "选手2")
+    }
+
     func testRewardIconsStoredAsStaticPathsResolveToTheCDN() throws {
         let summary = try decodeRewardSummary([
             "success": true,

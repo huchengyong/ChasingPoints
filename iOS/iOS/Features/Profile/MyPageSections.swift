@@ -250,10 +250,12 @@ struct MyRankCardSection: View {
                     .padding(.top, 13)
                 }
 
-                Text(card.hint)
-                    .font(.system(size: 11))
-                    .foregroundStyle(Color.white.opacity(0.8))
-                    .padding(.top, 6)
+                if !card.hint.isEmpty {
+                    Text(card.hint)
+                        .font(.system(size: 11))
+                        .foregroundStyle(Color.white.opacity(0.8))
+                        .padding(.top, 6)
+                }
             }
         }
         .buttonStyle(.plain)
@@ -292,6 +294,70 @@ struct MyRankCardSection: View {
 
 // MARK: - 生涯数据
 
+struct MyVitalityChaseSection: View {
+    @EnvironmentObject private var navigator: AppNavigator
+    @Environment(\.colorScheme) private var colorScheme
+    @ObservedObject var model: MyPageModel
+
+    private var palette: AppPalette { AppTheme.palette(for: colorScheme) }
+
+    var body: some View {
+        HStack(spacing: 10) {
+            entryCard(
+                label: "排位活力",
+                value: model.vitalitySummaryText,
+                sub: model.vitalitySummarySub,
+                accentValue: false
+            ) {
+                navigator.open(.vitalityCenter)
+            }
+
+            entryCard(
+                label: "追分值",
+                value: model.chaseSummaryText,
+                sub: model.chaseSummarySub,
+                accentValue: true
+            ) {
+                navigator.open(.chasePoints)
+            }
+        }
+    }
+
+    private func entryCard(
+        label: String,
+        value: String,
+        sub: String,
+        accentValue: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text(label)
+                        .font(.system(size: 12))
+                        .foregroundStyle(palette.textSecondary)
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(palette.textMuted)
+                }
+                Text(value)
+                    .font(.system(size: 20, weight: .bold))
+                    .foregroundStyle(accentValue ? palette.brandStrong : palette.textPrimary)
+                    .lineLimit(1)
+                Text(sub.isEmpty ? " " : sub)
+                    .font(.system(size: 11))
+                    .foregroundStyle(palette.textMuted)
+                    .lineLimit(1)
+                    .accessibilityHidden(sub.isEmpty)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .appCard(padding: 12)
+        }
+        .buttonStyle(.plain)
+    }
+}
+
 struct MyCareerSection: View {
     @EnvironmentObject private var navigator: AppNavigator
     @Environment(\.colorScheme) private var colorScheme
@@ -311,9 +377,6 @@ struct MyCareerSection: View {
                     Text("还没有对局记录")
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(palette.textPrimary)
-                    Text("打完第一场，场次、胜率和连胜都会记在这里")
-                        .font(.system(size: 12))
-                        .foregroundStyle(palette.textSecondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .appCard(padding: 12)
@@ -500,9 +563,6 @@ struct MyGuestCard: View {
                     Text("未登录")
                         .font(.system(size: 19, weight: .heavy))
                         .foregroundStyle(palette.textPrimary)
-                    Text("登录后同步你的段位、战绩和好友")
-                        .font(.system(size: 12))
-                        .foregroundStyle(palette.textSecondary)
                 }
                 Spacer(minLength: 0)
             }
@@ -546,20 +606,18 @@ struct MyGuestLinksCard: View {
             MyListRowItem(
                 symbol: "medal",
                 title: "排行榜",
-                detail: "各球种高手的段位与积分",
                 route: .ranking
             ),
             MyListRowItem(
                 symbol: "questionmark.circle",
                 title: "规则百科",
-                detail: "常见台球规则与术语",
                 route: .rulesIndex
             ),
             MyListRowItem(
                 symbol: "bubble.left.and.bubble.right",
                 title: "帮助、投诉与举报",
                 detail: "无需登录即可提交问题与反馈",
-                route: .feedback
+                route: .feedback(prefill: nil)
             ),
         ])
     }

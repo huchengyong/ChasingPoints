@@ -304,36 +304,33 @@ func (l *MatchUndoLogic) MatchUndo(req *types.MatchUndoReq) (resp *types.MatchUn
 
 	// 推送 WebSocket 消息通知双方
 	if isSnookerV2Match(match) {
-		broadcastSnookerAction(match, snookerState, "undo", false)
+		broadcastSnookerAction(l.svcCtx, match, snookerState, "undo", false)
 	} else if ws.GlobalHub != nil {
 		l.Logger.Infof("广播撤销结果: matchId=%d, action=%s, player1=%d, player2=%d, currentRound=%d",
 			match.Id, lastAction.ActionType, match.MyScore, match.OpponentScore, int(roundCount)+1)
-		ws.GlobalHub.BroadcastToMatch(match.Id, &ws.Message{
-			Type: "score_update",
-			Data: ws.ScoreUpdateData{
-				MatchId:                       match.Id,
-				ServerRevision:                view.Snapshot.ServerRevision,
-				MyScore:                       match.MyScore,
-				OpponentScore:                 match.OpponentScore,
-				Player1Score:                  match.MyScore,
-				Player2Score:                  match.OpponentScore,
-				CurrentFramePlayer1Score:      match.CurrentFrameMyScore,
-				CurrentFramePlayer2Score:      match.CurrentFrameOpponentScore,
-				CurrentFrameStarted:           match.CurrentFrameStarted,
-				CurrentRound:                  int(roundCount) + 1,
-				TotalRounds:                   int(roundCount),
-				ActionType:                    "undo",
-				Actor:                         "",
-				RedBallCount:                  redBallCount,
-				SnookerClearanceStarted:       snookerState.ClearanceStarted,
-				SnookerClearedColors:          snookerState.ClearedColors,
-				SnookerExpectedClearanceScore: snookerState.ExpectedClearanceScore,
-				SnookerClearanceCompleted:     snookerState.ClearanceCompleted,
-				MatchFormat:                   view.Snapshot.MatchFormat,
-				TargetWins:                    view.Snapshot.TargetWins,
-				CanChangeMatchFormat:          view.Snapshot.CanChangeMatchFormat,
-				Status:                        match.Status,
-			},
+		broadcastMatchScoreUpdate(l.svcCtx, match, "score_update", ws.ScoreUpdateData{
+			MatchId:                       match.Id,
+			ServerRevision:                view.Snapshot.ServerRevision,
+			MyScore:                       match.MyScore,
+			OpponentScore:                 match.OpponentScore,
+			Player1Score:                  match.MyScore,
+			Player2Score:                  match.OpponentScore,
+			CurrentFramePlayer1Score:      match.CurrentFrameMyScore,
+			CurrentFramePlayer2Score:      match.CurrentFrameOpponentScore,
+			CurrentFrameStarted:           match.CurrentFrameStarted,
+			CurrentRound:                  int(roundCount) + 1,
+			TotalRounds:                   int(roundCount),
+			ActionType:                    "undo",
+			Actor:                         "",
+			RedBallCount:                  redBallCount,
+			SnookerClearanceStarted:       snookerState.ClearanceStarted,
+			SnookerClearedColors:          snookerState.ClearedColors,
+			SnookerExpectedClearanceScore: snookerState.ExpectedClearanceScore,
+			SnookerClearanceCompleted:     snookerState.ClearanceCompleted,
+			MatchFormat:                   view.Snapshot.MatchFormat,
+			TargetWins:                    view.Snapshot.TargetWins,
+			CanChangeMatchFormat:          view.Snapshot.CanChangeMatchFormat,
+			Status:                        match.Status,
 		})
 	}
 

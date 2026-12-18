@@ -35,8 +35,8 @@ func TestBuildTrendPointsFromRankChanges(t *testing.T) {
 	if points[0].MatchId != 11 || points[0].RankScore != 540 || points[0].Result != 1 {
 		t.Fatalf("unexpected first point: %+v", points[0])
 	}
-	if points[0].Date != "2026-03-10" {
-		t.Fatalf("expected effective date 2026-03-10, got %s", points[0].Date)
+	if points[0].MatchTime != "2026-03-10T10:00:00Z" {
+		t.Fatalf("expected effective match_time 2026-03-10T10:00:00Z, got %s", points[0].MatchTime)
 	}
 	if points[1].MatchId != 10 || points[1].RankScore != 515 || points[1].Result != 2 {
 		t.Fatalf("unexpected second point: %+v", points[1])

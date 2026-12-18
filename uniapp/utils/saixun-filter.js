@@ -1,3 +1,5 @@
+import { parseDateTime } from './format.js'
+
 const DEFAULT_PRESET = 'full_year'
 
 const pad = (value) => String(value).padStart(2, '0')
@@ -21,7 +23,7 @@ export const buildYearDateRange = (year) => {
 }
 
 export const buildCurrentYearFilter = (now = Date.now()) => {
-  const date = typeof now === 'string' ? new Date(now) : new Date(now)
+  const date = parseDateTime(now)
   const year = Number.isNaN(date.getTime()) ? new Date().getFullYear() : date.getFullYear()
   const range = buildYearDateRange(year)
 
@@ -65,7 +67,8 @@ export const buildYearOptions = (centerYear, span = 2, now = Date.now()) => {
   const year = Number(centerYear)
   if (!Number.isInteger(year) || year <= 0) return []
 
-  const currentYear = new Date(now).getFullYear()
+  const parsedNow = parseDateTime(now)
+  const currentYear = Number.isNaN(parsedNow.getTime()) ? new Date().getFullYear() : parsedNow.getFullYear()
   const maxYear = Math.min(year + span, currentYear)
   const minYear = Math.max(year - span, MIN_YEAR)
   const options = []

@@ -5,7 +5,9 @@ struct NewsDetailView: View {
     @EnvironmentObject private var session: SessionStore
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.timeZoneRevision) private var timeZoneRevision
     @StateObject private var model: SaiXunDetailModel
+    @State private var isScheduleTabsPinned = false
 
     init(session: SessionStore, eventId: Int64, model: SaiXunDetailModel? = nil) {
         _model = StateObject(wrappedValue: model ?? SaiXunDetailModel(session: session, eventId: eventId))
@@ -14,68 +16,86 @@ struct NewsDetailView: View {
     private var palette: AppPalette { AppTheme.palette(for: colorScheme) }
 
     var body: some View {
-        ScrollView {
-            LazyVStack(spacing: 0) {
-                switch model.phase {
-                case .idle, .loading:
-                    skeleton
-                case .failed(let failure):
-                    failureState(failure)
-                case .loaded:
-                    if let detail = model.detail {
-                        detailContent(detail)
-                    } else {
+        ScrollViewReader { scrollProxy in
+            ScrollView {
+                LazyVStack(spacing: 0, pinnedViews: [.sectionHeaders]) {
+                    switch model.phase {
+                    case .idle, .loading:
                         skeleton
+                    case .failed(let failure):
+                        failureState(failure)
+                    case .loaded:
+                        if let detail = model.detail {
+                            detailContent(detail, scrollProxy: scrollProxy)
+                        } else {
+                            skeleton
+                        }
                     }
                 }
+                .padding(.horizontal, 12)
+                .padding(.top, 12)
+                .padding(.bottom, 24)
             }
-            .padding(.horizontal, 12)
-            .padding(.top, 12)
-            .padding(.bottom, 24)
-        }
-        .background(palette.page.ignoresSafeArea())
-        .refreshable { await model.refresh() }
-        .navigationTitle("赛事详情")
-        .navigationBarTitleDisplayMode(.inline)
-        .task {
-            await model.loadIfNeeded()
-            model.refreshDisplay()
-            // 页面离开时任务取消，定时刷新随之停止。
-            await model.runAutoRefresh()
-        }
-        .onChange(of: session.identity) { _, _ in
-            Task { await model.reloadForIdentityChange() }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange)) { _ in
-            model.refreshDisplay()
+            .coordinateSpace(name: "newsDetailScroll")
+            .background(palette.page.ignoresSafeArea())
+            .refreshable { await model.refresh() }
+            .navigationTitle("赛事详情")
+            .navigationBarTitleDisplayMode(.inline)
+            .task {
+                await model.loadIfNeeded()
+                model.refreshDisplay()
+                // 页面离开时任务取消，定时刷新随之停止。
+                await model.runAutoRefresh()
+            }
+            .onChange(of: session.identity) { _, _ in
+                Task { await model.reloadForIdentityChange() }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange)) { _ in
+                model.refreshDisplay()
+            }
+            .onChange(of: timeZoneRevision) { _, _ in
+                model.refreshDisplay()
+            }
         }
     }
 
     // MARK: - 内容
 
-    private func detailContent(_ detail: SaiXunDetail) -> some View {
-        VStack(spacing: 0) {
-            if let refreshError = model.refreshError {
-                refreshBanner(refreshError)
-                    .padding(.bottom, 10)
+    @ViewBuilder
+    private func detailContent(_ detail: SaiXunDetail, scrollProxy: ScrollViewProxy) -> some View {
+        if let refreshError = model.refreshError {
+            refreshBanner(refreshError)
+                .padding(.bottom, 10)
+        }
+
+        headerCard(detail)
+
+        if let champion = detail.champion {
+            championCard(champion)
+                .padding(.top, 10)
+        }
+
+        scheduleHeaderRow(detail)
+
+        if detail.rounds.isEmpty {
+            scheduleEmptyCard("赛程公布后将在此更新")
+        } else if model.showScheduleTabs {
+            scheduleAnchorTracker
+            Section {
+                scheduleMatches(detail)
+            } header: {
+                scheduleTabsHeader(detail.scheduleTabs, scrollProxy: scrollProxy)
             }
+        } else {
+            scheduleMatches(detail)
+        }
 
-            headerCard(detail)
-
-            if let champion = detail.champion {
-                championCard(champion)
-                    .padding(.top, 10)
-            }
-
-            scheduleSection(detail)
-
-            if !detail.card.sourceText.isEmpty {
-                Text(verbatim: "数据来源：\(detail.card.sourceText)")
-                    .font(.system(size: 10))
-                    .foregroundStyle(palette.textMuted)
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, 16)
-            }
+        if !detail.card.sourceText.isEmpty {
+            Text(verbatim: "数据来源：\(detail.card.sourceText)")
+                .font(.system(size: 10))
+                .foregroundStyle(palette.textMuted)
+                .frame(maxWidth: .infinity)
+                .padding(.top, 16)
         }
     }
 
@@ -83,11 +103,20 @@ struct NewsDetailView: View {
         let card = detail.card
 
         return VStack(alignment: .leading, spacing: 0) {
-            RemoteImage(url: coverURL(card.coverImage)) {
-                palette.subtle
+            if card.hasCustomCover {
+                RemoteImage(url: coverURL(card.coverImage)) {
+                    palette.subtle
+                }
+                .frame(height: 120)
+                .clipped()
+            } else {
+                LinearGradient(
+                    colors: [palette.gradientStart, palette.gradientEnd],
+                    startPoint: .leading,
+                    endPoint: .trailing
+                )
+                .frame(height: 3)
             }
-            .frame(height: 160)
-            .clipped()
 
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 6) {
@@ -97,9 +126,6 @@ struct NewsDetailView: View {
                         showDot: card.statusTone == .live
                     )
                     tag(card.gameTypeText)
-                    if !card.sourceText.isEmpty {
-                        tag(card.sourceText)
-                    }
                     Spacer(minLength: 0)
                 }
 
@@ -128,9 +154,9 @@ struct NewsDetailView: View {
             .padding(.bottom, 14)
         }
         .background(palette.card)
-        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .clipShape(RoundedRectangle(cornerRadius: 16))
         .overlay {
-            RoundedRectangle(cornerRadius: 12).stroke(palette.border)
+            RoundedRectangle(cornerRadius: 16).stroke(palette.border)
         }
     }
 
@@ -201,106 +227,146 @@ struct NewsDetailView: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
-        .background(
-            LinearGradient(
-                colors: palette.heroColors,
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            ),
-            in: RoundedRectangle(cornerRadius: 12)
-        )
-    }
-
-    // MARK: - 赛程
-
-    private func scheduleSection(_ detail: SaiXunDetail) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("赛程赛果")
-                    .font(.system(size: 16, weight: .bold))
-                    .foregroundStyle(palette.textPrimary)
-                Spacer(minLength: 8)
-                Text(detail.card.matchCountText)
-                    .font(.system(size: 11))
-                    .foregroundStyle(palette.textMuted)
-            }
-            .padding(.horizontal, 2)
-            .padding(.top, 16)
-
-            if detail.rounds.isEmpty {
-                VStack(spacing: 5) {
-                    Text("赛程待更新")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(palette.textPrimary)
-                    Text("当前赛事还没有录入逐场赛程与赛果。")
-                        .font(.system(size: 12))
-                        .foregroundStyle(palette.textSecondary)
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 20)
-                .padding(.horizontal, 16)
-                .background(palette.card, in: RoundedRectangle(cornerRadius: 12))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 12).stroke(palette.border)
-                }
-                .padding(.top, 10)
+        .background {
+            if isDark {
+                RoundedRectangle(cornerRadius: 16)
+                    .fill(palette.subtle)
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 16)
+                            .fill(
+                                LinearGradient(
+                                    colors: [
+                                        AppTheme.primary.opacity(0.22),
+                                        AppTheme.primary.opacity(0.04),
+                                    ],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                )
+                            )
+                    }
             } else {
-                scheduleTabs(detail.scheduleTabs)
-                    .padding(.top, 6)
-
-                let active = model.activeScheduleTab
-                if active.matches.isEmpty {
-                    Text(active.key == "ended" ? "还没有已结束的比赛" : "本赛事的比赛已全部结束")
-                        .font(.system(size: 12))
-                        .foregroundStyle(palette.textSecondary)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 20)
-                        .background(palette.card, in: RoundedRectangle(cornerRadius: 12))
-                        .overlay {
-                            RoundedRectangle(cornerRadius: 12).stroke(palette.border)
-                        }
-                        .padding(.top, 10)
-                } else {
-                    ForEach(model.visibleDays, id: \.key) { day in
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text(day.label)
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(palette.textSecondary)
-                                .padding(.horizontal, 2)
-
-                            ForEach(day.matches) { match in
-                                matchCard(match)
-                                    .task {
-                                        guard match.id == active.matches.prefix(model.scheduleRenderLimit).last?.id else {
-                                            return
-                                        }
-                                        model.showMoreScheduleMatches()
-                                    }
-                            }
-                        }
-                        .padding(.top, 12)
-                    }
-
-                    if model.hasMoreScheduleMatches {
-                        Text("上拉加载更多")
-                            .font(.system(size: 11))
-                            .foregroundStyle(palette.textMuted)
-                            .frame(maxWidth: .infinity)
-                            .padding(.top, 12)
-                            .padding(.bottom, 4)
-                    }
-                }
+                RoundedRectangle(cornerRadius: 16)
+                    .fill(
+                        LinearGradient(
+                            colors: palette.heroColors,
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+            }
+        }
+        .overlay {
+            if isDark {
+                RoundedRectangle(cornerRadius: 16)
+                    .stroke(palette.border, lineWidth: 1)
             }
         }
     }
 
-    private func scheduleTabs(_ tabs: [SaiXunScheduleTab]) -> some View {
+    // MARK: - 赛程
+
+    private func scheduleHeaderRow(_ detail: SaiXunDetail) -> some View {
+        let heading = (model.showScheduleTabs || detail.rounds.isEmpty)
+            ? "赛程赛果"
+            : model.activeScheduleTab.label
+
+        return HStack(alignment: .firstTextBaseline) {
+            Text(heading)
+                .font(.system(size: 16, weight: .bold))
+                .foregroundStyle(palette.textPrimary)
+            Spacer(minLength: 8)
+            if !detail.rounds.isEmpty && !model.showScheduleTabs {
+                Text(verbatim: "\(String(detail.visibleMatchCount)) 场")
+                    .font(.system(size: 11))
+                    .monospacedDigit()
+                    .foregroundStyle(palette.textMuted)
+            }
+        }
+        .padding(.horizontal, 2)
+        .padding(.top, 16)
+    }
+
+    private var scheduleAnchorTracker: some View {
+        Color.clear
+            .frame(height: 0)
+            .id("schedule-tabs-anchor")
+            .background(
+                GeometryReader { proxy in
+                    Color.clear.preference(
+                        key: ScheduleAnchorOffsetKey.self,
+                        value: proxy.frame(in: .named("newsDetailScroll")).minY
+                    )
+                }
+            )
+            .onPreferenceChange(ScheduleAnchorOffsetKey.self) { minY in
+                isScheduleTabsPinned = minY <= 0
+            }
+    }
+
+    private func scheduleTabsHeader(
+        _ tabs: [SaiXunScheduleTab],
+        scrollProxy: ScrollViewProxy
+    ) -> some View {
+        scheduleTabs(tabs, scrollProxy: scrollProxy)
+            .padding(.vertical, 6)
+            .background(palette.page)
+    }
+
+    private func scheduleEmptyCard(_ message: String) -> some View {
+        Text(message)
+            .font(.system(size: 12))
+            .foregroundStyle(palette.textSecondary)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 18)
+            .padding(.horizontal, 16)
+            .background(palette.card, in: RoundedRectangle(cornerRadius: 16))
+            .overlay {
+                RoundedRectangle(cornerRadius: 16).stroke(palette.border)
+            }
+            .padding(.top, 10)
+    }
+
+    @ViewBuilder
+    private func scheduleMatches(_ detail: SaiXunDetail) -> some View {
+        let active = model.activeScheduleTab
+        if active.matches.isEmpty {
+            scheduleEmptyCard(active.key == "ended" ? "还没有已结束的比赛" : "本赛事的比赛已全部结束")
+        } else {
+            ForEach(model.visibleDays, id: \.key) { day in
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(day.label)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(palette.textSecondary)
+                        .padding(.horizontal, 2)
+
+                    ForEach(day.matches) { match in
+                        matchCard(match)
+                            .task {
+                                guard match.id == active.matches.prefix(model.scheduleRenderLimit).last?.id else {
+                                    return
+                                }
+                                model.showMoreScheduleMatches()
+                            }
+                    }
+                }
+                .padding(.top, 12)
+            }
+        }
+    }
+
+    private func scheduleTabs(
+        _ tabs: [SaiXunScheduleTab],
+        scrollProxy: ScrollViewProxy
+    ) -> some View {
         let activeKey = model.activeScheduleTab.key
 
         return HStack(spacing: 0) {
             ForEach(tabs, id: \.key) { tab in
                 let isActive = tab.key == activeKey
                 Button {
+                    if isScheduleTabsPinned && tab.key != activeKey {
+                        scrollProxy.scrollTo("schedule-tabs-anchor", anchor: .top)
+                    }
                     model.selectScheduleTab(tab.key)
                 } label: {
                     HStack(spacing: 4) {
@@ -308,6 +374,7 @@ struct NewsDetailView: View {
                             .font(.system(size: 13, weight: isActive ? .semibold : .medium))
                         Text(verbatim: String(tab.matches.count))
                             .font(.system(size: 11, weight: isActive ? .semibold : .regular))
+                            .monospacedDigit()
                     }
                     .foregroundStyle(isActive ? .white : palette.textSecondary)
                     .frame(maxWidth: .infinity)
@@ -331,21 +398,26 @@ struct NewsDetailView: View {
 
     private func matchCard(_ match: SaiXunMatch) -> some View {
         VStack(alignment: .leading, spacing: 5) {
-            HStack(spacing: 6) {
+            HStack(spacing: 4) {
                 Text(match.clockText)
                     .font(.system(size: 11, weight: .semibold))
+                    .monospacedDigit()
                     .foregroundStyle(palette.textSecondary)
+                Text("·")
+                    .font(.system(size: 11))
+                    .foregroundStyle(palette.textMuted)
                 Text(match.roundName)
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(palette.textPrimary)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(palette.textSecondary)
                     .lineLimit(1)
-                    .padding(.horizontal, 6)
-                    .frame(height: 18)
-                    .background(palette.brandTint, in: RoundedRectangle(cornerRadius: 4))
                 if !match.metaText.isEmpty {
-                    Text(match.metaText)
-                        .font(.system(size: 10))
+                    Text("·")
+                        .font(.system(size: 11))
                         .foregroundStyle(palette.textMuted)
+                    Text(match.metaText)
+                        .font(.system(size: 11))
+                        .foregroundStyle(palette.textMuted)
+                        .lineLimit(1)
                 }
                 Spacer(minLength: 4)
                 if match.isLive {
@@ -424,6 +496,8 @@ struct NewsDetailView: View {
             if showScore {
                 Text(verbatim: String(score))
                     .font(.system(size: 17, weight: .bold))
+                    .monospacedDigit()
+                    .frame(minWidth: 24, alignment: .trailing)
                     .foregroundStyle(state == .winner ? palette.brandStrong : nameColor(state))
             }
         }
@@ -446,9 +520,9 @@ struct NewsDetailView: View {
 
     private var skeleton: some View {
         VStack(alignment: .leading, spacing: 8) {
-            RoundedRectangle(cornerRadius: 12)
+            RoundedRectangle(cornerRadius: 16)
                 .fill(palette.border)
-                .frame(height: 160)
+                .frame(height: 120)
             skeletonLine(width: 0.56, height: 20)
             skeletonLine(width: 0.72, height: 12)
             skeletonLine(width: 0.4, height: 12)
@@ -485,29 +559,14 @@ struct NewsDetailView: View {
                 .foregroundStyle(palette.textSecondary)
                 .multilineTextAlignment(.center)
 
-            HStack(spacing: 10) {
-                Button(feedback.actionText) {
-                    if feedback.retryable {
-                        Task { await model.retry() }
-                    } else {
-                        dismiss()
-                    }
-                }
-                .buttonStyle(.appPill)
-
-                Button("返回上一页") {
+            Button(feedback.actionText) {
+                if feedback.retryable {
+                    Task { await model.retry() }
+                } else {
                     dismiss()
                 }
-                .buttonStyle(.plain)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(palette.textSecondary)
-                .padding(.horizontal, 16)
-                .frame(height: 38)
-                .background(palette.subtle, in: Capsule())
-                .overlay {
-                    Capsule().stroke(palette.border)
-                }
             }
+            .buttonStyle(.appPill)
             .padding(.top, 4)
         }
         .padding(.horizontal, 24)
@@ -534,5 +593,13 @@ struct NewsDetailView: View {
         .overlay {
             RoundedRectangle(cornerRadius: 9).stroke(palette.border)
         }
+    }
+}
+
+private struct ScheduleAnchorOffsetKey: PreferenceKey {
+    static let defaultValue: CGFloat = .greatestFiniteMagnitude
+
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = nextValue()
     }
 }

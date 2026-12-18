@@ -47,6 +47,7 @@ import { previewPublicMatchInvite, resolveMatchInviteCode } from '@/api/match.js
 import { useUserStore } from '@/store/user.js'
 import { buildSpectateRoute, decodeLaunchQuery, parseEntryLink } from '@/utils/entry-link.js'
 import { createLinkEntryFlow } from '@/utils/link-entry-flow.js'
+import { parseDateTime } from '@/utils/format.js'
 import { usePageTheme } from '@/utils/page-theme.js'
 import { handoffResolvedScan } from '@/utils/quick-scan-entry.js'
 import { resolveAvatarUrl } from '@/utils/user-profile.js'
@@ -69,7 +70,7 @@ let started = false
 
 const remainingText = computed(() => {
 	if (!expiresAt.value) return ''
-	const remaining = new Date(expiresAt.value).getTime() - now.value
+	const remaining = parseDateTime(expiresAt.value).getTime() - now.value
 	if (!Number.isFinite(remaining) || remaining <= 0) return ''
 	const minutes = Math.ceil(remaining / 60000)
 	return `${minutes} 分钟内有效`
@@ -272,23 +273,30 @@ onUnload(stopTimer)
 	width: 100%;
 	height: 96rpx;
 	line-height: 96rpx;
+	margin: 0;
 	border-radius: 18rpx;
-	background: #e0ae12;
+	background: #E0AE12;
 	color: #ffffff;
 	font-size: 32rpx;
 	font-weight: 600;
 	border: none;
+
+	&::after {
+		display: none;
+	}
 }
 
 .text-btn {
-	margin-top: 24rpx;
+	height: 72rpx;
+	line-height: 72rpx;
+	margin: 24rpx 0 0;
 	background: transparent;
-	color: #6e6242;
+	color: #6E6242;
 	font-size: 28rpx;
 	border: none;
 
 	&::after {
-		border: none;
+		display: none;
 	}
 
 	.dark-mode & {

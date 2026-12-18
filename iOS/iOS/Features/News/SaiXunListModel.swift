@@ -17,7 +17,7 @@ final class SaiXunListModel: ObservableObject {
     }
 
     /// 与页面常驻时的重读新鲜度一致。
-    static let freshness: TimeInterval = 60
+    nonisolated static let freshness: TimeInterval = 60
     static let pageSize = 10
 
     struct StatusTab: Equatable, Identifiable {
@@ -68,6 +68,7 @@ final class SaiXunListModel: ObservableObject {
     private let api: EventNewsAPI
     private let now: () -> Date
     private let calendar: () -> Calendar
+    private let defaultYear: Int
     private var page = 0
     private var owner: SessionIdentity?
     private var requestToken = 0
@@ -83,6 +84,7 @@ final class SaiXunListModel: ObservableObject {
         self.api = EventNewsAPI(session: session)
         self.now = now
         self.calendar = calendar
+        self.defaultYear = current.year
         self.filter = EventNewsFilter(
             year: current.year,
             from: current.from,
@@ -97,6 +99,10 @@ final class SaiXunListModel: ObservableObject {
         SaiXunRules.buildSaiXunListSections(items, calendar: calendar())
     }
 
+    var displaySections: [SaiXunDisplaySection] {
+        SaiXunRules.resolveDisplaySections(sections, statusFilter: filter.status ?? -1)
+    }
+
     func card(for item: EventNewsInfo) -> SaiXunCard {
         SaiXunRules.normalizeSaiXunCard(item, now: now(), calendar: calendar())
     }
@@ -109,8 +115,12 @@ final class SaiXunListModel: ObservableObject {
         Self.gameTypeOptions.first { $0.value == filter.gameType }?.label ?? Self.gameTypeOptions[0].label
     }
 
+    var isCustomYear: Bool {
+        filter.year != defaultYear
+    }
+
     var hasNarrowFilter: Bool {
-        filter.status != -1 || filter.gameType != 0
+        filter.status != -1 || filter.gameType != 0 || isCustomYear
     }
 
     var emptyTitle: String {
@@ -198,7 +208,11 @@ final class SaiXunListModel: ObservableObject {
 
     func resetNarrowFilter() async {
         guard hasNarrowFilter else { return }
+        let range = SaiXunFilter.buildYearDateRange(defaultYear)
         await applyFilter {
+            $0.year = self.defaultYear
+            $0.from = range.from
+            $0.to = range.to
             $0.status = -1
             $0.gameType = 0
         }

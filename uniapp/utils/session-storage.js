@@ -38,6 +38,7 @@ export const clearUserScopedRuntimeState = ({
   publicReadStore,
   memberPerformanceStore,
   gearStore,
+  vitalityChaseStore,
   userSocket,
   matchSocket
 } = {}) => {
@@ -58,6 +59,7 @@ export const clearUserScopedRuntimeState = ({
   publicReadStore?.clearLeaderboard()
   memberPerformanceStore?.clear()
   gearStore?.clear()
+  vitalityChaseStore?.clear()
   userSocket?.disconnect()
   matchSocket?.disconnect()
 }

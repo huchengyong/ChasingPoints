@@ -82,7 +82,7 @@ func (l *GetPublicMatchDetailLogic) GetPublicMatchDetail(req *types.GetPublicMat
 			refereeAvatar = referee.Avatar
 		}
 		if match.RefereeJoinedAt != nil {
-			refereeJoinedAt = match.RefereeJoinedAt.Format("2006-01-02T15:04:05+08:00")
+			refereeJoinedAt = logicx.FormatInstantPtr(match.RefereeJoinedAt)
 		}
 	}
 	completedByUserId, completionSource := resolvePublicCompletionAttribution(match)
@@ -238,7 +238,7 @@ func (l *GetPublicMatchDetailLogic) GetPublicMatchDetail(req *types.GetPublicMat
 			DurationSeconds:               durationSeconds,
 			Rounds:                        rounds,
 			ScoreBreakdown:                scoreBreakdown,
-			CreatedAt:                     match.CreatedAt.Format("2006-01-02 15:04:05"),
+			CreatedAt:                     logicx.FormatInstant(match.CreatedAt),
 		},
 	}, nil
 }

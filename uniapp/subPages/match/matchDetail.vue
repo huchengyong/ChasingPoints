@@ -104,6 +104,9 @@
 			<!-- 本场用杆：只对已完成对局的选手展示，读取失败只影响这张卡片 -->
 			<matchGearCard :match-id="matchId" :enabled="showMatchGear" />
 
+			<!-- 活力值变化与追分值核验卡片 -->
+			<matchVitalityChaseCard :match-id="matchId" :match-data="matchData" :spectating="isSpectateMode" @submitted="loadMatchData" />
+
 			<!-- 九球追分：按总分与得分明细展示，不按局 -->
 			<matchChasingScoreCard v-if="isChasingScore && scoreBreakdown" :view="scoreBreakdown" />
 
@@ -155,6 +158,7 @@ import { getMatchDetail, getPublicMatchDetail } from '@/api/match.js'
 import memberAvatar from '@/components/memberAvatar.vue'
 import matchGearCard from '@/components/matchGearCard.vue'
 import matchChasingScoreCard from '@/components/matchChasingScoreCard.vue'
+import matchVitalityChaseCard from '@/components/matchVitalityChaseCard.vue'
 import { shouldShowMatchGear } from '@/utils/gear-match.js'
 import { buildMatchShareCard } from '@/utils/share-card.js'
 import { useUserStore } from '@/store/user.js'

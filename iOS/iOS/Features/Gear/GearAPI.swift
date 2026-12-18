@@ -13,7 +13,7 @@ struct GearWriteOutcome {
 /// 装备接口门面，全部经由 `SessionStore` 的认证请求。
 @MainActor
 struct GearAPI {
-    static let pageSize = 20
+    nonisolated static let pageSize = 20
 
     let session: SessionStore
 

@@ -159,10 +159,6 @@ struct PerformanceView: View {
     @ViewBuilder
     private func lockedContent(_ locked: PerformanceLockedView) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("会员权益")
-                .font(.system(size: 11, weight: .semibold))
-                .tracking(1)
-                .foregroundStyle(palette.brandStrong)
             Text("看清你真实打出的水平")
                 .font(.system(size: 20, weight: .bold))
                 .foregroundStyle(palette.textPrimary)
@@ -302,7 +298,7 @@ struct PerformanceView: View {
 
     private var notableCard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            cardTitle("值得回看的两场")
+            cardTitle("值得回看")
             VStack(spacing: 10) {
                 ForEach(model.notableViews) { item in
                     Button {
@@ -389,17 +385,7 @@ struct PerformanceView: View {
                 }
             }
             .chartYScale(domain: chart.scaleMin...chart.scaleMax)
-            .chartXAxis {
-                AxisMarks { value in
-                    AxisValueLabel {
-                        if let label = value.as(String.self) {
-                            Text(label)
-                                .font(.system(size: 10))
-                                .foregroundStyle(palette.textMuted)
-                        }
-                    }
-                }
-            }
+            .chartXAxis(.hidden)
             .chartYAxis(.hidden)
             .chartLegend(.hidden)
             .frame(height: 170)

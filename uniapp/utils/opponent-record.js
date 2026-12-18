@@ -106,19 +106,9 @@ const buildToneClass = (advantageLevel = 'no_sample') => {
   return 'waiting'
 }
 
-export const buildOpponentStatsSummary = ({
-  totalOpponents = 0,
-  totalWins = 0,
-  targetName = '',
-  targetUserId = 0
-} = {}) => {
-  const isTargetMode = Number(targetUserId) > 0
-  const title = isTargetMode ? `${targetName || '这位球友'}的对手档案` : '你的对手档案'
-  const subtitle = totalOpponents > 0
-    ? `已经形成 ${totalOpponents} 个对手样本，累计拿下 ${totalWins} 场胜利`
-    : '先找到最值得点进复盘的那个对手'
-
-  return { title, subtitle }
+export const formatOpponentStatValue = (value, { hasError = false } = {}) => {
+  if (hasError || value === null || value === undefined) return '—'
+  return String(value)
 }
 
 export const buildOpponentCardViewModels = ({
@@ -137,12 +127,17 @@ export const buildOpponentCardViewModels = ({
     opponentWins: losses
   })
 
+  const hasMatches = totalMatches > 0
+
   return {
     ...opponent,
     totalMatches,
     isMeOpponent,
-    winRateText: `${Math.round(Number(opponent.win_rate || 0))}%${showWinRateLabel ? ' 胜率' : ''}`,
+    winRateText: hasMatches
+      ? `${Math.round(Number(opponent.win_rate || 0))}%${showWinRateLabel ? ' 胜率' : ''}`
+      : '—',
     recordText: `总交锋 ${wins} 胜 ${losses} 负`,
+    // 仍供 friendHomepage.vue 复用；过往对手页已不展示以下两项。
     sampleText: totalMatches > 0 ? `${totalMatches} 场交锋` : '等待首场交锋',
     lastMatchText: opponent.last_match_at ? `上次对局 ${formatRelativeTime(opponent.last_match_at)}` : '还没交过手',
     relationshipText: buildRelationshipCopy({ advantageLevel, subjectName }),

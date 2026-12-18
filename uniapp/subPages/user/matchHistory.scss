@@ -253,14 +253,14 @@ $border-color-dark: #3A2E16;
     margin: 20rpx 24rpx;
     padding: 18rpx 22rpx;
     border-radius: 14rpx;
-    background: rgba(224, 174, 18, 0.12);
-    color: #8a5b00;
+    background: rgba(239, 68, 68, 0.1);
+    color: #EF4444;
     font-size: 24rpx;
 }
 
 .refresh-error-action {
     flex-shrink: 0;
-    color: #a86f00;
+    color: #EF4444;
     font-weight: 600;
 }
 
@@ -295,15 +295,15 @@ $border-color-dark: #3A2E16;
     }
 
     .login-btn {
-        margin-top: 32rpx;
+        margin: 32rpx 0 0;
         width: 280rpx;
         height: 88rpx;
         line-height: 88rpx;
-        background: linear-gradient(135deg, $primary-color 0%, darken($primary-color, 10%) 100%);
+        background: $primary-color;
         color: #ffffff;
         font-size: 32rpx;
         font-weight: 600;
-        border-radius: 44rpx;
+        border-radius: 999rpx;
         border: none;
         transition: transform 0.2s ease, box-shadow 0.2s ease;
 
@@ -438,11 +438,6 @@ $border-color-dark: #3A2E16;
     align-items: center;
     gap: 4rpx;
 
-    .vs-label {
-        font-size: 22rpx;
-        color: $text-tertiary-light;
-    }
-
     .vs-score {
         font-size: 36rpx;
         font-weight: 700;
@@ -472,7 +467,7 @@ $border-color-dark: #3A2E16;
         }
 
         &.cancelled {
-            background-color: rgba(148, 163, 184, 0.15);
+            background-color: rgba(154, 140, 103, 0.15);
             color: #9A8C67;
         }
     }
@@ -484,15 +479,15 @@ $border-color-dark: #3A2E16;
 }
 
 .go-match-btn {
-    margin-top: 32rpx;
+    margin: 32rpx 0 0;
     width: 280rpx;
     height: 88rpx;
     line-height: 88rpx;
-    background: linear-gradient(135deg, $primary-color 0%, darken($primary-color, 10%) 100%);
+    background: $primary-color;
     color: #ffffff;
     font-size: 30rpx;
     font-weight: 600;
-    border-radius: 44rpx;
+    border-radius: 999rpx;
     border: none;
     transition: transform 0.2s ease;
 
@@ -537,13 +532,12 @@ $border-color-dark: #3A2E16;
     }
 
     .referee-vs {
-        .vs-label { color: $text-tertiary-dark; }
         .vs-score { color: $text-primary-dark; }
     }
 
     .referee-meta {
         .status-tag.cancelled {
-            background-color: rgba(148, 163, 184, 0.2);
+            background-color: rgba(255, 247, 225, 0.1);
         }
         .referee-duration {
             color: $text-tertiary-dark;

@@ -46,7 +46,7 @@ func adminTestTime(year int, month time.Month, day, hour, minute, second int) ti
 }
 
 func adminTestTimeString(t time.Time) string {
-	return t.Format(adminEventNewsTimeLayout)
+	return t.UTC().Format(time.RFC3339)
 }
 
 func createSeedEvent(t *testing.T, svcCtx *svc.ServiceContext, item *model.EventNews) *model.EventNews {
@@ -542,7 +542,7 @@ func TestAdminEventNewsDisplayTimePreservesInstantAcrossDriverLocations(t *testi
 	cst := time.FixedZone("CST", 8*60*60)
 	pst := time.FixedZone("PST", -8*60*60)
 
-	const wantDisplay = "2026-11-28 21:00:00"
+	const wantDisplay = "2026-11-28T13:00:00Z"
 
 	for _, tc := range []struct {
 		name string

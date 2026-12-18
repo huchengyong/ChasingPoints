@@ -61,28 +61,12 @@ struct MemberCenterView: View {
             .padding(.bottom, 12)
         }
         .refreshable { await model.refresh() }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            actionBar
-        }
     }
 
     // MARK: - 头部
 
     private var heroCard: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(AppFlags.complianceMode ? "VIP权益" : "VIP中心")
-                    .font(.system(size: 11, weight: .semibold))
-                    .tracking(1)
-                    .foregroundStyle(palette.brandStrong)
-                Spacer(minLength: 8)
-                Text(model.summary.statusText)
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(palette.brandStrong)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 3)
-                    .background(palette.brandTint, in: Capsule())
-            }
             Text(model.summary.title)
                 .font(.system(size: 24, weight: .bold))
                 .foregroundStyle(palette.textPrimary)
@@ -145,11 +129,6 @@ struct MemberCenterView: View {
                     tierRow(tier, active: preview.active)
                 }
             }
-
-            Text("成长等级解锁更高阶外观。外观只是展示身份，不影响排位分，也不影响对局功能。")
-                .font(.system(size: 11))
-                .foregroundStyle(palette.textMuted)
-                .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .appCard()
@@ -191,7 +170,7 @@ struct MemberCenterView: View {
 
     private var analysisCard: some View {
         VStack(alignment: .leading, spacing: 10) {
-            sectionHead("深度分析", tip: "会员权益")
+            sectionHead("深度分析", tip: nil)
             analysisRow(
                 title: "表现分析",
                 description: "按对手实力反推近 90 天真实水平，附 6 个月实力曲线"
@@ -269,15 +248,19 @@ struct MemberCenterView: View {
                 }
                 .frame(height: 6)
                 .accessibilityHidden(true)
-                Text(card.nextLevelText)
-                    .font(.system(size: 12))
-                    .foregroundStyle(palette.textSecondary)
+                if !card.nextLevelText.isEmpty {
+                    Text(card.nextLevelText)
+                        .font(.system(size: 12))
+                        .foregroundStyle(palette.textSecondary)
+                }
             }
 
-            Text(card.description)
-                .font(.system(size: 12))
-                .foregroundStyle(palette.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
+            if !card.description.isEmpty {
+                Text(card.description)
+                    .font(.system(size: 12))
+                    .foregroundStyle(palette.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .appCard()
@@ -318,7 +301,7 @@ struct MemberCenterView: View {
         if AppFlags.complianceMode {
             list.append("VIP权益由活动发放，到账后会自动同步到这里，无需订阅或支付。")
             if model.venueRewardClaimable {
-                list.append("补充常玩球馆并审核通过后，可获得 \(model.venueRewardText)，无需订阅或支付。")
+                list.append("添加常玩球馆并审核通过后，可获得 \(model.venueRewardText)。")
             }
         } else {
             list.append("支付成功后会自动更新VIP状态。")
@@ -328,22 +311,7 @@ struct MemberCenterView: View {
         list.append("VIP到期后成长会冻结但保留，续开VIP后会从原进度继续成长。")
         list.append("VIP不影响排位分：排位分只看胜负、对手实力与赛制长度，会员与普通用户规则相同；高光仍会记录在战报和成就里。")
         list.append("对局的基本流程对所有用户完整开放，VIP只提供身份展示与深度分析。")
-        list.append("所有展示时间统一按 UTC+8 显示。")
         return list
-    }
-
-    @ViewBuilder
-    private var actionBar: some View {
-        if AppFlags.complianceMode {
-            Button {} label: {
-                Text(model.summary.primaryActionText)
-            }
-            .buttonStyle(.appPrimary)
-            .disabled(true)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 10)
-            .background(palette.page)
-        }
     }
 
     private func sectionHead(_ title: String, tip: String?) -> some View {

@@ -32,7 +32,17 @@ struct SettingsView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 16) {
-                menuCard
+                preferenceCard
+
+                if isSignedIn {
+                    privacyCard
+                }
+
+                aboutCard
+
+                if isSignedIn {
+                    accountCard
+                }
 
                 if isSignedIn {
                     Button(role: .destructive) {
@@ -78,39 +88,49 @@ struct SettingsView: View {
         }
     }
 
-    private var menuCard: some View {
+    private var preferenceCard: some View {
         VStack(spacing: 0) {
             themeRow
 
             if isSignedIn {
                 SettingsDivider()
+                gameTypeRow
+                SettingsDivider()
                 navigationRow("通知管理", symbol: "bell", route: .notificationSettings)
-                SettingsDivider()
-                privacyToggleRow(
-                    title: "隐藏战绩",
-                    subtitle: "控制是否在公开场景展示你的战绩",
-                    symbol: "lock",
-                    isOn: privacy.hideMatchRecord,
-                    action: { await privacy.toggleHideMatch() }
-                )
-                SettingsDivider()
-                navigationRow(
-                    "黑名单",
-                    subtitle: "查看并移出已拉黑的用户",
-                    symbol: "person.crop.circle.badge.xmark",
-                    route: .blacklist
-                )
-                SettingsDivider()
-                privacyToggleRow(
-                    title: "仅允许好友约球",
-                    subtitle: "开启后，非好友无法向你发送约球邀请",
-                    symbol: "person.2",
-                    isOn: privacy.friendsOnlyChallenges,
-                    action: { await privacy.toggleFriendsOnlyChallenges() }
-                )
             }
+        }
+        .appCard(padding: 0)
+    }
 
+    private var privacyCard: some View {
+        VStack(spacing: 0) {
+            privacyToggleRow(
+                title: "隐藏战绩",
+                subtitle: "开启后，他人在公开场景看不到你的战绩",
+                symbol: "lock",
+                isOn: privacy.hideMatchRecord,
+                action: { await privacy.toggleHideMatch() }
+            )
             SettingsDivider()
+            privacyToggleRow(
+                title: "仅允许好友约球",
+                subtitle: "开启后，非好友无法向你发送约球邀请",
+                symbol: "person.2",
+                isOn: privacy.friendsOnlyChallenges,
+                action: { await privacy.toggleFriendsOnlyChallenges() }
+            )
+            SettingsDivider()
+            navigationRow(
+                "黑名单",
+                symbol: "person.crop.circle.badge.xmark",
+                route: .blacklist
+            )
+        }
+        .appCard(padding: 0)
+    }
+
+    private var aboutCard: some View {
+        VStack(spacing: 0) {
             navigationRow(
                 "隐私政策",
                 symbol: "hand.raised",
@@ -125,17 +145,16 @@ struct SettingsView: View {
             SettingsDivider()
             navigationRow(
                 "帮助、投诉与举报",
-                subtitle: "提交问题建议、投诉举报或获取帮助",
                 symbol: "bubble.left.and.bubble.right",
-                route: .feedback
+                route: .feedback(prefill: nil)
             )
+        }
+        .appCard(padding: 0)
+    }
 
-            if isSignedIn {
-                SettingsDivider()
-                gameTypeRow
-                SettingsDivider()
-                deleteAccountRow
-            }
+    private var accountCard: some View {
+        VStack(spacing: 0) {
+            deleteAccountRow
         }
         .appCard(padding: 0)
     }
@@ -197,7 +216,18 @@ struct SettingsView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityValue(isOn ? "已开启" : "已关闭")
+        .accessibilityValue(Self.privacyAccessibilityValue(phase: privacy.phase, isOn: isOn))
+    }
+
+    static func privacyAccessibilityValue(phase: PrivacySettingsModel.Phase, isOn: Bool) -> String {
+        switch phase {
+        case .ready:
+            return isOn ? "已开启" : "已关闭"
+        case .idle, .loading:
+            return "读取中"
+        case .failed:
+            return "读取失败"
+        }
     }
 
     @ViewBuilder

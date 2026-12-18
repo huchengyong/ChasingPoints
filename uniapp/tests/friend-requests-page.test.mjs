@@ -40,3 +40,14 @@ test('friend requests page keeps request time on one line and gives actions a po
   assert.match(friendRequestsSource, /\.action-button\s*\{[\s\S]*font-weight:\s*600;/)
   assert.match(friendRequestsSource, /\.action-accept\s*\{[\s\S]*color:\s*#ffffff;/)
 })
+
+test('friend requests empty state uses linear icon, unified copy, and add-friend guidance', () => {
+  assert.doesNotMatch(friendRequestsSource, /📬/)
+  assert.match(friendRequestsSource, /暂无好友申请/)
+  assert.match(friendRequestsSource, /去添加球友/)
+  assert.match(friendRequestsSource, /\/subPages\/social\/addFriend/)
+})
+
+test('friend requests more button exposes an accessibility label', () => {
+  assert.match(friendRequestsSource, /class="request-more"[^>]*aria-label="更多操作"/)
+})

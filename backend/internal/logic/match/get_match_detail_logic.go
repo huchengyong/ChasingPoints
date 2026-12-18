@@ -2,10 +2,12 @@ package match
 
 import (
 	"context"
+	"encoding/json"
 	"time"
 
 	logicx "chasing_points/internal/logic"
 	"chasing_points/internal/model"
+	"chasing_points/internal/ranking"
 	"chasing_points/internal/svc"
 	"chasing_points/internal/types"
 	"chasing_points/internal/utils"
@@ -96,7 +98,7 @@ func (l *GetMatchDetailLogic) GetMatchDetail(req *types.GetMatchDetailReq) (resp
 	}
 
 	if match.RefereeJoinedAt != nil {
-		refereeJoinedAt = match.RefereeJoinedAt.Format("2006-01-02T15:04:05+08:00")
+		refereeJoinedAt = logicx.FormatInstantPtr(match.RefereeJoinedAt)
 	}
 
 	refereeDurationSeconds := int64(0)
@@ -204,25 +206,34 @@ func (l *GetMatchDetailLogic) GetMatchDetail(req *types.GetMatchDetailReq) (resp
 	myRankDetails := []types.RankDetail{}
 	rankRulesVersion := 0
 
+	primaryRankUserId := match.UserId
+	secondaryRankUserId := player2Id
+	if !resultFromPlayer1View {
+		primaryRankUserId = player2Id
+		secondaryRankUserId = match.UserId
+	}
+
 	if match.Status == 2 {
 		if completedCore != nil {
 			rankRulesVersion = logicx.RankRulesVersionOfLogs(completedCore.RankChanges)
 			for index := range completedCore.RankChanges {
 				rankLog := &completedCore.RankChanges[index]
-				if rankLog.UserId == userId {
+				if primaryRankUserId > 0 && rankLog.UserId == primaryRankUserId {
 					myRankChange = rankLog.FinalChange
 					myRankDetails = rankLogToDetails(rankLog)
-				} else {
+				} else if secondaryRankUserId > 0 && rankLog.UserId == secondaryRankUserId {
 					opponentRankChange = rankLog.FinalChange
 				}
 			}
 		} else {
-			myRankLog, logErr := l.svcCtx.RankingModel.FindMatchRankChangeByUserAndGameType(match.Id, userId, match.GameType)
-			if logErr != nil {
-				l.Logger.Errorf("获取我的段位明细失败: matchId=%d userId=%d err=%v", match.Id, userId, logErr)
-			} else if myRankLog != nil {
-				myRankChange = myRankLog.FinalChange
-				myRankDetails = rankLogToDetails(myRankLog)
+			if primaryRankUserId > 0 {
+				myRankLog, logErr := l.svcCtx.RankingModel.FindMatchRankChangeByUserAndGameType(match.Id, primaryRankUserId, match.GameType)
+				if logErr != nil {
+					l.Logger.Errorf("获取我的段位明细失败: matchId=%d userId=%d err=%v", match.Id, primaryRankUserId, logErr)
+				} else if myRankLog != nil {
+					myRankChange = myRankLog.FinalChange
+					myRankDetails = rankLogToDetails(myRankLog)
+				}
 			}
 
 			allLogs, logsErr := l.svcCtx.RankingModel.ListRankChangesByMatchAndGameType(match.Id, match.GameType)
@@ -230,10 +241,20 @@ func (l *GetMatchDetailLogic) GetMatchDetail(req *types.GetMatchDetailReq) (resp
 				l.Logger.Errorf("获取对局段位明细失败: matchId=%d err=%v", match.Id, logsErr)
 			} else {
 				rankRulesVersion = logicx.RankRulesVersionOfLogs(allLogs)
-				if opponentLog := findOpponentRankLog(allLogs, userId); opponentLog != nil {
-					opponentRankChange = opponentLog.FinalChange
+				if secondaryRankUserId > 0 {
+					for index := range allLogs {
+						if allLogs[index].UserId == secondaryRankUserId {
+							opponentRankChange = allLogs[index].FinalChange
+							break
+						}
+					}
 				}
 			}
+		}
+		// 排位平局等未写入 rank_change_log 的已完成排位赛，仍按完成时间推导生效规则版本，避免客户端回退旧版 V1 文案。
+		if rankRulesVersion == 0 && model.NormalizeMatchMode(match.MatchMode) == model.MatchModeRanked &&
+			ranking.RulesFor(l.svcCtx.Config).V2ActiveAt(resolveRankChangeEffectiveAt(match)) {
+			rankRulesVersion = ranking.RulesVersionV2
 		}
 	}
 
@@ -328,7 +349,7 @@ func (l *GetMatchDetailLogic) GetMatchDetail(req *types.GetMatchDetailReq) (resp
 	}
 	endedAt := ""
 	if match.Status == 2 && match.EndTime != nil {
-		endedAt = match.EndTime.Format("2006-01-02 15:04:05")
+		endedAt = logicx.FormatInstantPtr(match.EndTime)
 	}
 	summaryHighlights, summaryStats := buildMatchSummary(
 		match.GameType,
@@ -340,7 +361,7 @@ func (l *GetMatchDetailLogic) GetMatchDetail(req *types.GetMatchDetailReq) (resp
 		myMaxScore,
 		opponentMaxScore,
 		redBallCount,
-		match.CreatedAt.Format("2006-01-02 15:04:05"),
+		logicx.FormatInstant(match.CreatedAt),
 		endedAt,
 		completedRounds,
 		actionsForSummary,
@@ -351,6 +372,8 @@ func (l *GetMatchDetailLogic) GetMatchDetail(req *types.GetMatchDetailReq) (resp
 	snookerFormat, snookerTargetWins := normalizedSnookerFormat(match)
 	matchFormat, targetWins := normalizedPoolMatchFormat(match)
 	finishRequestExpiresAt, finishRequestRemainingSeconds := match.FinishRequestCountdown(time.Now())
+
+	vitalityChange, vitalityReason, chaseInfo := loadViewerMatchVitalityAndChase(l.svcCtx, match, userId, capabilities.ViewerRole, rankRulesVersion, time.Now())
 
 	return &types.GetMatchDetailResp{
 		Success: true,
@@ -445,7 +468,66 @@ func (l *GetMatchDetailLogic) GetMatchDetail(req *types.GetMatchDetailReq) (resp
 			Rounds:                        rounds,
 			Achievements:                  achievements,
 			OpponentAchievements:          opponentAchievements,
-			CreatedAt:                     match.CreatedAt.Format("2006-01-02 15:04:05"),
+			VitalityChange:                vitalityChange,
+			VitalityReason:                vitalityReason,
+			ChasePoints:                   chaseInfo,
+			CreatedAt:                     logicx.FormatInstant(match.CreatedAt),
 		},
 	}, nil
+}
+
+func loadViewerMatchVitalityAndChase(
+	svcCtx *svc.ServiceContext,
+	match *model.Match,
+	viewerID int64,
+	viewerRole string,
+	rankRulesVersion int,
+	now time.Time,
+) (int, string, *types.MatchChasePointsInfo) {
+	if svcCtx == nil || match == nil || match.Status != 2 || svcCtx.ChasePointModel == nil {
+		return 0, "", nil
+	}
+	if viewerRole != matchViewerRolePlayer1 && viewerRole != matchViewerRolePlayer2 {
+		return 0, "", nil
+	}
+	if model.NormalizeMatchMode(match.MatchMode) != model.MatchModeRanked {
+		return 0, "", nil
+	}
+	grant, err := svcCtx.ChasePointModel.FindMatchGrantByUserAndMatch(viewerID, match.Id)
+	if err != nil {
+		return 0, "", nil
+	}
+	if grant == nil {
+		if rankRulesVersion == ranking.RulesVersionLegacy && (match.Result == nil || *match.Result != 3) {
+			return 0, "", &types.MatchChasePointsInfo{
+				Status:     model.GrantStatusNone,
+				ReasonCode: model.GrantReasonLegacyRules,
+			}
+		}
+		return 0, "", nil
+	}
+	info := &types.MatchChasePointsInfo{
+		Points:           grant.Points,
+		Status:           logicx.ComputeLiveGrantStatus(grant, now),
+		ReasonCode:       grant.ReasonCode,
+		ChaseLineBefore:  grant.ChaseLineBefore,
+		ChaseLineAfter:   grant.ChaseLineAfter,
+		UploadDeadlineAt: logicx.FormatInstantPtr(grant.UploadDeadlineAt),
+		VoucherId:        grant.VoucherId,
+		RejectReason:     grant.RejectReason,
+		ReviewedAt:       logicx.FormatInstantPtr(grant.ReviewedAt),
+	}
+	if grant.VoucherId > 0 {
+		if voucher, vErr := svcCtx.ChasePointModel.FindVoucherByID(grant.VoucherId); vErr == nil && voucher != nil {
+			info.VenueName = voucher.VenueName
+			info.OrderNo = voucher.OrderNo
+			var imgs []string
+			_ = json.Unmarshal([]byte(voucher.ImageURLsJSON), &imgs)
+			info.ImageUrls = imgs
+			if info.RejectReason == "" {
+				info.RejectReason = voucher.RejectReason
+			}
+		}
+	}
+	return grant.VitalityChange, grant.VitalityReason, info
 }

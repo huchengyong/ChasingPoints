@@ -163,6 +163,31 @@ func TestCompetitiveUserStatsExcludePracticeMatches(t *testing.T) {
 	}
 }
 
+func TestCompetitiveUserStatsExcludeRankedDrawsAndKeepWinStreak(t *testing.T) {
+	db := newMatchCoreFlowTestDB(t)
+	opponentID := int64(2)
+	win, loss, draw := 1, 2, 3
+	base := time.Now()
+	for _, match := range []Match{
+		{Id: 51, UserId: 1, OpponentId: &opponentID, OpponentName: "对手", GameType: 3, MatchMode: MatchModeRanked, Visibility: MatchVisibilityPublic, Status: 2, Result: &win, MatchTime: base},
+		{Id: 52, UserId: 1, OpponentId: &opponentID, OpponentName: "对手", GameType: 4, MatchMode: MatchModeRanked, Visibility: MatchVisibilityPublic, Status: 2, Result: &draw, MatchTime: base.Add(time.Minute)},
+		{Id: 53, UserId: 1, OpponentId: &opponentID, OpponentName: "对手", GameType: 2, MatchMode: MatchModeRanked, Visibility: MatchVisibilityPublic, Status: 2, Result: &win, MatchTime: base.Add(2 * time.Minute)},
+		{Id: 54, UserId: 1, OpponentId: &opponentID, OpponentName: "对手", GameType: 1, MatchMode: MatchModeRanked, Visibility: MatchVisibilityPublic, Status: 2, Result: &loss, MatchTime: base.Add(3 * time.Minute)},
+	} {
+		if err := db.Create(&match).Error; err != nil {
+			t.Fatalf("create match %d: %v", match.Id, err)
+		}
+	}
+
+	stats, err := NewMatchModel(db).GetUserStats(1)
+	if err != nil {
+		t.Fatalf("get user stats: %v", err)
+	}
+	if stats.TotalMatches != 3 || stats.Wins != 2 || stats.Losses != 1 || stats.MaxWinStreak != 2 {
+		t.Fatalf("ranked draw must not dilute total matches or break win streak: %+v", stats)
+	}
+}
+
 func TestRankingReplayExcludesPracticeMatches(t *testing.T) {
 	db := newMatchCoreFlowTestDB(t)
 	if err := db.AutoMigrate(&MatchRound{}); err != nil {

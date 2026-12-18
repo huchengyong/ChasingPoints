@@ -19,6 +19,9 @@ struct StartMatchResponse: Decodable, Equatable {
     let matchId: Int64?
     let match: OngoingMatchRef?
     let ongoingMatch: OngoingMatchRef?
+    var hasReviveCard: Bool? = nil
+    var availableReviveCards: Int? = nil
+    var isMember: Bool? = nil
 }
 
 /// `GetCurrentMatchResp`。
@@ -93,7 +96,7 @@ struct OpponentCandidatesResponse: Decodable, Equatable {
 /// 扫码开局、执裁与选择球友的请求门面；需要登录的接口统一走 authorizedPost / authorizedRequest。
 @MainActor
 struct MatchStartAPI {
-    static let opponentCandidateLimit = 30
+    nonisolated static let opponentCandidateLimit = 30
 
     let session: SessionStore
 

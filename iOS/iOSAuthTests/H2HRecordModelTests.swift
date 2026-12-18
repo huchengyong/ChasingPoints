@@ -25,12 +25,13 @@ final class H2HRecordModelTests: XCTestCase {
         XCTAssertTrue(model.hasMore)
         XCTAssertEqual(model.hero.title, "你对阿杰略占上风")
         XCTAssertEqual(model.viewModel.navigationTitle, "交锋记录 - 阿杰")
+        let octRange = H2HRules.monthDateRange("2026-10")!
         XCTAssertEqual(server.requests("/api/match/h2h/overview").first?.query, [
             "opponent_id": "18",
             "page": "1",
             "page_size": "20",
-            "start_date": "2026-10-01",
-            "end_date": "2026-10-31",
+            "start_at": octRange.startAt,
+            "end_at": octRange.endAt,
         ])
     }
 
@@ -96,8 +97,9 @@ final class H2HRecordModelTests: XCTestCase {
     func testShiftMonthRequestsNewRange() async {
         let server = MockHTTPServer()
         let session = await makeRestoredAccountSession(server)
+        let novRange = H2HRules.monthDateRange("2026-11")!
         server.stub("GET", "/api/match/h2h/overview") { request in
-            request.query["start_date"] == "2026-11-01"
+            request.query["start_at"] == novRange.startAt
                 ? .json(SubPageFixtures.h2hOverview(
                     items: [MatchHistoryFixtures.participantItem(id: 11)],
                     total: 1
@@ -116,8 +118,8 @@ final class H2HRecordModelTests: XCTestCase {
         XCTAssertEqual(model.selectedMonthKey, "2026-11")
         XCTAssertEqual(model.calendar.title, "2026年11月")
         XCTAssertEqual(model.history.map(\.id), [11])
-        XCTAssertEqual(server.requests("/api/match/h2h/overview").last?.query["start_date"], "2026-11-01")
-        XCTAssertEqual(server.requests("/api/match/h2h/overview").last?.query["end_date"], "2026-11-30")
+        XCTAssertEqual(server.requests("/api/match/h2h/overview").last?.query["start_at"], novRange.startAt)
+        XCTAssertEqual(server.requests("/api/match/h2h/overview").last?.query["end_at"], novRange.endAt)
     }
 
     func testLatestOverviewResponseWinsAcrossMonthShift() async {

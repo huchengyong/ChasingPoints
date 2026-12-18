@@ -114,19 +114,10 @@ struct SeasonView: View {
 
     private func seasonCard(_ season: SeasonInfo) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .center, spacing: 8) {
-                Text(season.name)
-                    .font(.system(size: 18, weight: .bold))
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
-                Spacer(minLength: 4)
-                Text(model.statusText)
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(statusColor(season.status), in: RoundedRectangle(cornerRadius: 5))
-            }
+            Text(season.name)
+                .font(.system(size: 18, weight: .bold))
+                .foregroundStyle(.white)
+                .lineLimit(1)
             Text("\(season.startDate) ~ \(season.endDate)")
                 .font(.system(size: 12))
                 .foregroundStyle(.white.opacity(0.7))
@@ -155,14 +146,6 @@ struct SeasonView: View {
         )
     }
 
-    private func statusColor(_ status: Int) -> Color {
-        switch status {
-        case 1: palette.success.opacity(0.6)
-        case 2: Color.gray.opacity(0.35)
-        default: .white.opacity(0.2)
-        }
-    }
-
     private var noSeasonCard: some View {
         VStack(spacing: 8) {
             Text("🏆")
@@ -188,9 +171,6 @@ struct SeasonView: View {
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(palette.textPrimary)
                 Spacer(minLength: 4)
-                Text("回顾往届排名与报告")
-                    .font(.system(size: 12))
-                    .foregroundStyle(palette.textMuted)
                 Image(systemName: "chevron.right")
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(palette.textMuted)
@@ -422,9 +402,9 @@ struct SeasonView: View {
         HStack(spacing: 8) {
             Text(row.rank.text)
                 .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(rankTextColor(row.rank.rank))
+                .foregroundStyle(AppTheme.rankMedalForeground(row.rank.rank, palette: palette))
                 .frame(width: 26, height: 26)
-                .background(rankBackground(row.rank.rank), in: Circle())
+                .background(AppTheme.rankMedalBackground(row.rank.rank, palette: palette), in: Circle())
             AvatarView(avatar: row.item.avatar, userId: row.item.userId, size: 34)
             VStack(alignment: .leading, spacing: 2) {
                 Text(row.item.nickname.isEmpty ? "球友" : row.item.nickname)
@@ -449,24 +429,6 @@ struct SeasonView: View {
         }
         .padding(.vertical, 7)
         .accessibilityElement(children: .combine)
-    }
-
-    private func rankTextColor(_ rank: Int) -> Color {
-        switch rank {
-        case 1: Color(hex: 0xD97706)
-        case 2: palette.textSecondary
-        case 3: Color(hex: 0xC2410C)
-        default: palette.textMuted
-        }
-    }
-
-    private func rankBackground(_ rank: Int) -> Color {
-        switch rank {
-        case 1: Color(hex: 0xFEF3C7)
-        case 2: palette.subtle
-        case 3: Color(hex: 0xFED7AA)
-        default: palette.subtle
-        }
     }
 
     private func cardTitle(_ title: String) -> some View {

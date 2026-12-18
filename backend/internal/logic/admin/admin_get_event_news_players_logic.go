@@ -2,8 +2,8 @@ package admin
 
 import (
 	"context"
-	"time"
 
+	logicx "chasing_points/internal/logic"
 	"chasing_points/internal/model"
 	"chasing_points/internal/svc"
 	"chasing_points/internal/types"
@@ -74,7 +74,7 @@ func (l *AdminGetEventNewsPlayersLogic) AdminGetEventNewsPlayers(req *types.Admi
 			NameZh:         player.NameZh,
 			CountryCode:    player.CountryCode,
 			Avatar:         player.Avatar,
-			UpdatedAt:      player.UpdatedAt.Format(time.DateTime),
+			UpdatedAt:      logicx.FormatInstant(player.UpdatedAt),
 		})
 	}
 	return &types.AdminEventNewsPlayerListResp{Code: 0, Success: true, Message: "获取成功", Total: total, List: list}, nil

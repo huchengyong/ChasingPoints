@@ -71,10 +71,12 @@ export const updateNickname = (nickname) => {
   return post('/api/user/nickname', { nickname })
 }
 
-export const getQiniuUploadToken = (fileExt = '') => {
-  return get('/api/user/upload-token', {
-    file_ext: fileExt
-  })
+export const getQiniuUploadToken = (fileExt = '', scene = '') => {
+  const params = { file_ext: fileExt }
+  if (scene) {
+    params.scene = scene
+  }
+  return get('/api/user/upload-token', params)
 }
 
 export const updateUserProfile = (data) => {

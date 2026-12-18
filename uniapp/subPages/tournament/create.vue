@@ -178,6 +178,7 @@
 <script setup>
 import { ref, computed } from 'vue'
 import { createTournament } from '@/api/tournament.js'
+import { parseDateTime, toLocalRFC3339 } from '@/utils/format.js'
 import { GAME_TYPE_OPTIONS } from '@/utils/game-types.js'
 import { usePageTheme } from '@/utils/page-theme.js'
 
@@ -253,7 +254,11 @@ const onSubmit = async () => {
 
 	submitting.value = true
 	try {
-		const res = await createTournament(form.value)
+		const payload = {
+			...form.value,
+			start_time: toLocalRFC3339(parseDateTime(form.value.start_time)) || form.value.start_time
+		}
+		const res = await createTournament(payload)
 		if (res.success) {
 			uni.showToast({ title: '创建成功', icon: 'success' })
 			setTimeout(() => {

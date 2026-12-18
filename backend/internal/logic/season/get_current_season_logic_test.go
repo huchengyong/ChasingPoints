@@ -231,7 +231,7 @@ func TestBuildSeasonInfoUsesConfiguredBusinessBounds(t *testing.T) {
 	info := buildSeasonInfo(&svc.ServiceContext{Config: config.Config{
 		SeasonLifecycle: config.SeasonLifecycleConfig{Timezone: "America/New_York"},
 	}}, season)
-	if info.StartAt != "2026-07-01T00:00:00-04:00" || info.EndAtExclusive != "2026-08-01T00:00:00-04:00" {
-		t.Fatalf("season bounds must preserve configured business timezone: %+v", info)
+	if info.StartAt != "2026-07-01T04:00:00Z" || info.EndAtExclusive != "2026-08-01T04:00:00Z" {
+		t.Fatalf("season bounds must convert configured business timezone to RFC3339 UTC: %+v", info)
 	}
 }

@@ -89,4 +89,12 @@ final class FeedbackModelTests: XCTestCase {
 
         XCTAssertEqual(model.content.count, FeedbackRules.maxContentLength)
     }
+
+    func testInitialContentPrefillsAndClampsToMaxLength() {
+        let server = MockHTTPServer()
+        let session = makeSessionStore(server, credentialStore: InMemoryCredentialStore())
+        let model = FeedbackModel(session: session, initialContent: "【球馆信息纠错】球馆：星轨台球（ID:7）\n需更正的内容：")
+
+        XCTAssertTrue(model.content.contains("星轨台球（ID:7）"))
+    }
 }

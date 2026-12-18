@@ -59,9 +59,13 @@ final class GearMatchRulesTests: XCTestCase {
         XCTAssertEqual(cueOnly.rows.map(\.key), ["cue"])
     }
 
-    func testEditDeadlineReadsAsMonthAndDay() {
-        XCTAssertEqual(GearMatchRules.formatEditDeadline("2026-05-03T12:00:00+08:00"), "5月3日前可修改")
-        XCTAssertEqual(GearMatchRules.formatEditDeadline("2026-12-31T08:00:00+08:00"), "12月31日前可修改")
+    func testEditDeadlineReadsAsMonthAndDay() throws {
+        let shanghai = try XCTUnwrap(TimeZone(identifier: "Asia/Shanghai"))
+        let la = try XCTUnwrap(TimeZone(identifier: "America/Los_Angeles"))
+        XCTAssertEqual(GearMatchRules.formatEditDeadline("2026-05-03T12:00:00+08:00", timeZone: shanghai), "5月3日前可修改")
+        XCTAssertEqual(GearMatchRules.formatEditDeadline("2026-12-31T08:00:00+08:00", timeZone: shanghai), "12月31日前可修改")
+        XCTAssertEqual(GearMatchRules.formatEditDeadline("2026-05-03T12:00:00+08:00", timeZone: la), "5月2日前可修改")
+        XCTAssertEqual(GearMatchRules.formatEditDeadline("2026-12-31T08:00:00+08:00", timeZone: la), "12月30日前可修改")
         XCTAssertEqual(GearMatchRules.formatEditDeadline(""), "")
         XCTAssertEqual(GearMatchRules.formatEditDeadline("not a date"), "")
         XCTAssertEqual(GearMatchRules.formatEditDeadline(nil), "")

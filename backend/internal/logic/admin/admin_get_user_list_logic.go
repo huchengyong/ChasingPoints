@@ -85,7 +85,7 @@ func (l *AdminGetUserListLogic) AdminGetUserList(req *types.AdminUserListReq) (r
 		profile := profileByUserID[user.Id]
 		if profile != nil {
 			reputationScore = computeAdminDisplayReputationScore(profile, reputationConfig.BaseRules, reputationConfig.RecoveryRules, now)
-			banUntil = logicx.FormatUTC8TimePtr(profile.BanUntil)
+			banUntil = logicx.FormatInstantPtr(profile.BanUntil)
 		}
 
 		items = append(items, types.AdminUserInfo{
@@ -97,8 +97,8 @@ func (l *AdminGetUserListLogic) AdminGetUserList(req *types.AdminUserListReq) (r
 			ReputationScore: reputationScore,
 			BanUntil:        banUntil,
 			MemberStatus:    resolveAdminMemberStatus(&user),
-			MemberExpiresAt: logicx.FormatUTC8TimePtr(user.MemberExpiresAt),
-			CreatedAt:       user.CreatedAt.Format("2006-01-02 15:04:05"),
+			MemberExpiresAt: logicx.FormatInstantPtr(user.MemberExpiresAt),
+			CreatedAt:       logicx.FormatInstant(user.CreatedAt),
 		})
 	}
 

@@ -345,6 +345,10 @@
 }
 
 .challenge-unavailable {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20rpx;
   margin-top: 16rpx;
   padding: 16rpx 22rpx;
   border-radius: 18rpx;
@@ -356,6 +360,13 @@
 .challenge-unavailable__text {
   font-size: 24rpx;
   color: var(--home-text-secondary);
+}
+
+.challenge-unavailable__action {
+  flex-shrink: 0;
+  color: var(--home-accent-strong);
+  font-size: 24rpx;
+  font-weight: 600;
 }
 
 // ========== 错误提示 ==========
@@ -480,6 +491,32 @@
   box-sizing: border-box;
 }
 
+.section-empty--inline {
+  padding: 20rpx 24rpx;
+  background: var(--home-surface-secondary);
+  border-color: transparent;
+}
+
+.empty-inline-text {
+  display: block;
+  font-size: 24rpx;
+  color: var(--home-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.empty-icon {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 72rpx;
+  height: 72rpx;
+  border-radius: 50%;
+  background: var(--home-surface-secondary);
+}
+
 .empty-title {
   display: block;
   font-size: 28rpx;
@@ -516,6 +553,10 @@
   display: flex;
   flex-direction: column;
   text-align: center;
+
+  .empty-icon {
+    margin: 0 auto 16rpx;
+  }
 
   .empty-action {
     align-self: center;
@@ -787,8 +828,9 @@
 }
 
 .ranking-medal--2 {
-  background: #B9B1A0;
-  color: #FFFFFF;
+  // 银牌用冷银渐变，避免暖灰看起来像「不可用」；浅底配深色数字保证对比度
+  background: linear-gradient(135deg, #E3E7EC 0%, #A9B2BD 100%);
+  color: #2F3640;
 }
 
 .ranking-medal--3 {
@@ -1090,8 +1132,7 @@
   }
 }
 
-.qr-retry,
-.qr-done {
+.qr-retry {
   margin: 0;
   padding: 0 28rpx;
   border-radius: 999rpx;
@@ -1110,10 +1151,53 @@
   color: var(--home-accent-strong);
 }
 
-.qr-done {
-  width: 100%;
-  height: 80rpx;
-  line-height: 80rpx;
-  background: var(--home-accent);
-  color: #FFFFFF;
+.qr-code-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  margin-bottom: 20rpx;
+  padding: 18rpx 20rpx;
+  border: 1rpx solid var(--home-border);
+  border-radius: 18rpx;
+  background: var(--home-surface-secondary);
+}
+
+.qr-code-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+}
+
+.qr-code-label {
+  font-size: 20rpx;
+  color: var(--home-text-muted);
+}
+
+.qr-code-value {
+  font-size: 28rpx;
+  font-weight: 700;
+  color: var(--home-text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.qr-copy-btn {
+  flex-shrink: 0;
+  margin: 0;
+  padding: 0 22rpx;
+  height: 60rpx;
+  line-height: 60rpx;
+  border-radius: 999rpx;
+  background: var(--home-accent-soft);
+  color: var(--home-accent-strong);
+  font-size: 24rpx;
+  font-weight: 600;
+
+  &::after {
+    display: none;
+  }
 }

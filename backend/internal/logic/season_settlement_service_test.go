@@ -494,7 +494,7 @@ func TestSeasonSettlementNotificationPersistenceFailureRollsBackAndRetriesCleanl
 	if err != nil || failed == nil || failed.Status != model.SeasonSettlementStatusFailed || failed.Attempts != 1 {
 		t.Fatalf("unexpected failed settlement state: settlement=%+v err=%v", failed, err)
 	}
-	if failed.RecordsCompletedAt == nil || failed.ChallengesCompletedAt == nil || failed.TitlesCompletedAt == nil || failed.NotificationsCompletedAt != nil {
+	if failed.RecordsCompletedAt == nil || failed.ChallengesCompletedAt == nil || failed.TitlesCompletedAt == nil || failed.ChasePointsCompletedAt == nil || failed.NotificationsCompletedAt != nil {
 		t.Fatalf("completed phases must survive notification failure: %+v", failed)
 	}
 	if err := svcCtx.DB.AutoMigrate(&model.Notification{}); err != nil {
@@ -519,6 +519,7 @@ func TestSeasonSettlementResumesCommittedPhasesAndPublishesAtomically(t *testing
 		seasonSettlementPhaseRecords,
 		seasonSettlementPhaseChallenges,
 		seasonSettlementPhaseTitles,
+		seasonSettlementPhaseChasePoints,
 		seasonSettlementPhaseNotifications,
 		seasonSettlementPhasePublish,
 	}
@@ -547,11 +548,13 @@ func TestSeasonSettlementResumesCommittedPhasesAndPublishesAtomically(t *testing
 			}
 			wantRecords := true
 			wantChallenges := interruptedPhase != seasonSettlementPhaseRecords
-			wantTitles := interruptedPhase == seasonSettlementPhaseTitles || interruptedPhase == seasonSettlementPhaseNotifications || interruptedPhase == seasonSettlementPhasePublish
+			wantTitles := interruptedPhase == seasonSettlementPhaseTitles || interruptedPhase == seasonSettlementPhaseChasePoints || interruptedPhase == seasonSettlementPhaseNotifications || interruptedPhase == seasonSettlementPhasePublish
+			wantChasePoints := interruptedPhase == seasonSettlementPhaseChasePoints || interruptedPhase == seasonSettlementPhaseNotifications || interruptedPhase == seasonSettlementPhasePublish
 			wantNotifications := interruptedPhase == seasonSettlementPhaseNotifications || interruptedPhase == seasonSettlementPhasePublish
 			if (failed.RecordsCompletedAt != nil) != wantRecords ||
 				(failed.ChallengesCompletedAt != nil) != wantChallenges ||
 				(failed.TitlesCompletedAt != nil) != wantTitles ||
+				(failed.ChasePointsCompletedAt != nil) != wantChasePoints ||
 				(failed.NotificationsCompletedAt != nil) != wantNotifications {
 				t.Fatalf("unexpected phase checkpoints after %s: %+v", interruptedPhase, failed)
 			}

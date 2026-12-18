@@ -13,7 +13,7 @@ export const getVenueList = (params) => {
 
 /**
  * 获取球馆详情
- * @param {Object} params { venue_id }
+ * @param {Object} params { venue_id, latitude, longitude }
  */
 export const getVenueDetail = (params) => {
   return get('/api/venue/detail', params)
@@ -33,6 +33,14 @@ export const getNearbyVenues = (params) => {
  */
 export const getVenueAreaOptions = (params) => {
   return get('/api/venue/areas', params)
+}
+
+/**
+ * 按坐标解析省市区（需登录）
+ * @param {Object} params { latitude, longitude }
+ */
+export const getVenueRegionByLocation = (params, options = {}) => {
+  return get('/api/venue/reverse-region', params, options)
 }
 
 /**

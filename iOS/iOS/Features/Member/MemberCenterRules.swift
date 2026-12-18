@@ -66,7 +66,7 @@ enum MemberCenterRules {
         now: Date,
         complianceMode: Bool
     ) -> MemberEntryCard {
-        let expiresAtText = trimmed(memberStatus?.memberExpiresAt)
+        let expiresAtText = formattedExpiresAt(memberStatus?.memberExpiresAt)
         let isActive = isActive(memberStatus, now: now)
 
         if complianceMode {
@@ -135,7 +135,7 @@ enum MemberCenterRules {
         now: Date,
         complianceMode: Bool
     ) -> MemberCenterSummary {
-        let expiresAtText = trimmed(memberStatus?.memberExpiresAt)
+        let expiresAtText = formattedExpiresAt(memberStatus?.memberExpiresAt)
         let isActive = isActive(memberStatus, now: now)
         let growth = MemberGrowthCard.resolve(memberStatus, now: now)
         let tierLabel = tierLabel(level: growth.level)
@@ -249,8 +249,15 @@ enum MemberCenterRules {
         String(format: "¥%.2f", Double(priceFen) / 100)
     }
 
+    private static func formattedExpiresAt(_ value: String?) -> String {
+        let raw = trimmed(value)
+        guard !raw.isEmpty else { return "" }
+        let formatted = AppFormat.fullDateTime(raw)
+        return formatted.isEmpty ? raw : formatted
+    }
+
     private static func isActive(_ memberStatus: MemberStatus?, now: Date) -> Bool {
-        guard memberStatus?.isActive == true, let expiresAt = ServerTime.utc8(memberStatus?.memberExpiresAt) else {
+        guard memberStatus?.isActive == true, let expiresAt = ServerTime.flexible(memberStatus?.memberExpiresAt) else {
             return false
         }
         return expiresAt > now

@@ -69,3 +69,17 @@ func TestCompetitiveReadModelsEnabledRequiresExplicitEnabledMode(t *testing.T) {
 		t.Fatal("disabled read mode must keep legacy reads active")
 	}
 }
+
+func TestNewReverseGeocoder(t *testing.T) {
+	var c config.Config
+	if got := newReverseGeocoder(c); got != nil {
+		t.Fatalf("expected nil reverse geocoder when key is empty, got %T", got)
+	}
+
+	c.Geocode.AmapKey = "amap-key-value"
+	if got := newReverseGeocoder(c); got == nil {
+		t.Fatal("expected non-nil reverse geocoder when key is set")
+	} else if _, ok := got.(*geocode.AmapRegeoClient); !ok {
+		t.Fatalf("expected *geocode.AmapRegeoClient, got %T", got)
+	}
+}

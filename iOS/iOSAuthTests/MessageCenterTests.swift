@@ -147,6 +147,16 @@ final class MessageCenterTests: XCTestCase {
         XCTAssertEqual(MessageCenterRules.formatEntryCount(-3), "")
     }
 
+    func testNotificationTimeFormattingCoversSameDayYesterdayYearAndFallback() throws {
+        let now = try XCTUnwrap(AppFormat.parseDateTime("2026-12-09 15:30:00"))
+        XCTAssertEqual(MessageCenterRules.formatNotificationTime("2026-12-09 10:49:48", now: now), "10:49")
+        XCTAssertEqual(MessageCenterRules.formatNotificationTime("2026-12-08 09:25:10", now: now), "昨天 09:25")
+        XCTAssertEqual(MessageCenterRules.formatNotificationTime("2026-12-07 21:04:00", now: now), "12-07")
+        XCTAssertEqual(MessageCenterRules.formatNotificationTime("2025-12-31 23:59:59", now: now), "2025-12-31")
+        XCTAssertEqual(MessageCenterRules.formatNotificationTime("", now: now), "")
+        XCTAssertEqual(MessageCenterRules.formatNotificationTime("not-a-date", now: now), "not-a-date")
+    }
+
     func testEntriesDescribePendingCountsAndRoutes() {
         let entries = MessageCenterRules.buildMessageEntries(friendRequestCount: 2, challengeCount: 0)
 

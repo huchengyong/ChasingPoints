@@ -162,3 +162,39 @@ test('stats detail page exposes dark-mode styles for its main surfaces', () => {
   assert.match(statsDetailSource, /&\.dark-mode\s*\{[\s\S]*\.section\s*\{[\s\S]*background:\s*#1e180d;/)
   assert.match(statsDetailSource, /&\.dark-mode\s*\{[\s\S]*\.section-title,[\s\S]*color:\s*#fff7e1;/)
 })
+
+test('trend calendar and rank delta chart consume RFC3339 match_time in local timezone', () => {
+  const pad2 = (v) => String(v).padStart(2, '0')
+  const boundaryMatch = '2026-03-31T20:00:00Z'
+  const d = new Date(boundaryMatch)
+  const expectedMonth = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}`
+  const expectedDay = `${expectedMonth}-${pad2(d.getDate())}`
+
+  const cal = buildStatsTrendCalendarViewModel([
+    { match_time: boundaryMatch, result: 1, my_score: 7, opponent_score: 3 }
+  ], { monthKey: expectedMonth })
+  const cell = cal.cells.find((item) => item.dateKey === expectedDay)
+  assert.equal(cell?.winCount, 1)
+  assert.equal(cal.summary.matchCount, 1)
+
+  const rank = buildRankDeltaChartViewModel([
+    { match_time: boundaryMatch, rank_score: 1230 }
+  ], { monthKey: expectedMonth })
+  assert.equal(rank.monthKey, expectedMonth)
+})
+
+test('stats detail shows em dash for missing stats, hides empty win-rate bar, and labels month buttons', () => {
+  assert.match(statsDetailSource, /const hasCurrentGameStats = computed\(\(\) => \{/)
+  assert.match(statsDetailSource, /v-if="hasCurrentGameStats" class="win-rate-bar"/)
+  assert.match(statsDetailSource, /if \(!durationSeconds \|\| durationSeconds <= 0\) return '—'/)
+  assert.match(statsDetailSource, /return firstValid \? firstValid\.score : '—'/)
+  assert.match(statsDetailSource, /return scores\.length \? Math\.max\(\.\.\.scores\) : '—'/)
+  assert.match(statsDetailSource, /highScore\.personal_best !== null && highScore\.personal_best !== undefined \? highScore\.personal_best : '—'/)
+  assert.match(statsDetailSource, /highScore\.month_best !== null && highScore\.month_best !== undefined \? highScore\.month_best : '—'/)
+  const prevMatches = statsDetailSource.match(/class="month-btn" aria-label="上个月"/g) || []
+  const nextMatches = statsDetailSource.match(/class="month-btn" aria-label="下个月"/g) || []
+  assert.equal(prevMatches.length, 1)
+  assert.equal(nextMatches.length, 1)
+  assert.match(statsDetailSource, /当月最佳/)
+  assert.doesNotMatch(statsDetailSource, /本月净变|本月最佳：/)
+})

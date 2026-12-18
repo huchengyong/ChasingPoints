@@ -42,13 +42,13 @@ enum FavoriteVenueReward {
         }
 
         if state == "pending_review" {
-            let reviewOutcome = claimable ? "通过后会自动发放VIP。" : "审核通过后会展示给附近球友。"
+            let outcome = claimable ? "通过后自动发放 VIP" : "通过后展示给附近球友"
             let description = submittedVenueName.isEmpty
-                ? "球馆信息审核中，\(reviewOutcome)"
-                : "\(submittedVenueName) 正在审核中，\(reviewOutcome)"
+                ? outcome
+                : "\(submittedVenueName) · \(outcome)"
             return FavoriteVenueRewardTaskCard(
                 visible: true,
-                title: "常玩球馆审核中",
+                title: "常玩球馆",
                 description: description,
                 actionText: "",
                 statusText: "审核中"
@@ -62,10 +62,11 @@ enum FavoriteVenueReward {
         }
 
         if state == "rejected" {
+            let fallback = claimable ? "补充完整后，审核通过仍可领取 VIP" : "补充完整后可重新提交"
             return FavoriteVenueRewardTaskCard(
                 visible: true,
-                title: claimable ? "补充信息后可重新领取VIP" : "补充信息后可重新提交",
-                description: rejectReason.isEmpty ? "本次提交未通过，补充完整后可重新提交。" : "本次未通过：\(rejectReason)",
+                title: "常玩球馆未通过",
+                description: rejectReason.isEmpty ? fallback : "原因：\(rejectReason)",
                 actionText: "重新提交",
                 statusText: "未通过"
             )
@@ -73,8 +74,8 @@ enum FavoriteVenueReward {
 
         return FavoriteVenueRewardTaskCard(
             visible: true,
-            title: "补充常玩球馆，送 \(rewardText)",
-            description: "首次有效补充并审核通过后，VIP会自动到账。",
+            title: "添加常玩球馆，送 \(rewardText)",
+            description: "首次有效添加并审核通过后，VIP会自动到账。",
             actionText: "去领取",
             statusText: "常玩球馆奖励"
         )

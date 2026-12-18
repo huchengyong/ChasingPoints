@@ -292,15 +292,10 @@ private struct RefereeHistoryRow: View {
                     name: item.player1Name,
                     avatarUrl: item.player1Avatar
                 )
-                VStack(spacing: 2) {
-                    Text("\(String(item.player1Score)) - \(String(item.player2Score))")
-                        .font(.system(size: 18, weight: .bold).monospacedDigit())
-                        .foregroundStyle(palette.textPrimary)
-                    Text("VS")
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(palette.textMuted)
-                }
-                .frame(minWidth: 72)
+                Text("\(String(item.player1Score)) - \(String(item.player2Score))")
+                    .font(.system(size: 18, weight: .bold).monospacedDigit())
+                    .foregroundStyle(palette.textPrimary)
+                    .frame(minWidth: 72)
                 RefereePlayer(
                     userId: item.player2Id,
                     name: item.player2Name,
@@ -446,10 +441,8 @@ struct MatchHistoryAvatar: View {
                 .scaledToFit()
                 .foregroundStyle(AppTheme.primary)
                 .padding(size * 0.12)
-            if !urlString.isEmpty, let url = URL(string: urlString) {
-                AsyncImage(url: url) { image in
-                    image.resizable().scaledToFill()
-                } placeholder: {
+            if !urlString.isEmpty, let url = CDNAsset.url(for: urlString) {
+                RemoteImage(url: url, contentMode: .fill) {
                     Color.clear
                 }
             }
@@ -485,15 +478,9 @@ struct MatchHistoryStateMessage: View {
                     .multilineTextAlignment(.center)
             }
             if let actionTitle, let action {
-                Button(action: action) {
-                    Text(actionTitle)
-                        .font(.system(size: 15, weight: .semibold))
-                        .padding(.horizontal, 24)
-                        .padding(.vertical, 10)
-                        .foregroundStyle(.white)
-                        .background(AppTheme.primary, in: RoundedRectangle(cornerRadius: 10))
-                }
-                .padding(.top, 4)
+                Button(actionTitle, action: action)
+                    .buttonStyle(.appPill)
+                    .padding(.top, 4)
             }
         }
         .padding(24)

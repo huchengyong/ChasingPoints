@@ -16,11 +16,11 @@ func challengeSendCtx(userID int64) context.Context {
 	return context.WithValue(context.Background(), "user_id", userID)
 }
 
-func seedSendSchedule(t *testing.T) string {
+func seedSendSchedule(t *testing.T) (string, string) {
 	t.Helper()
-	tomorrow := logicx.NowUTC8().AddDate(0, 0, 1)
-	date := time.Date(tomorrow.Year(), tomorrow.Month(), tomorrow.Day(), 0, 0, 0, 0, logicx.UTC8Location)
-	return date.Format("2006-01-02")
+	start := time.Now().UTC().Truncate(time.Hour).Add(24 * time.Hour)
+	end := start.Add(time.Hour)
+	return logicx.FormatInstant(start), logicx.FormatInstant(end)
 }
 
 func TestSendChallengeBlockedWhenEitherSideHasOpenJoinedChallenge(t *testing.T) {
@@ -40,17 +40,16 @@ func TestSendChallengeBlockedWhenEitherSideHasOpenJoinedChallenge(t *testing.T) 
 			t.Fatalf("seed friendship: %v", err)
 		}
 	}
-	scheduledDate := seedSendSchedule(t)
+	startAt, endAt := seedSendSchedule(t)
 
 	send := func(sender, recipient int64) *types.SendChallengeResp {
 		logic := NewSendChallengeLogic(challengeSendCtx(sender), svcCtx)
 		resp, err := logic.SendChallenge(&types.SendChallengeReq{
-			ToUserId:      int64(recipient),
-			GameType:      3,
-			MatchMode:     model.MatchModePractice,
-			ScheduledDate: scheduledDate,
-			StartHour:     16,
-			EndHour:       17,
+			ToUserId:         int64(recipient),
+			GameType:         3,
+			MatchMode:        model.MatchModePractice,
+			ScheduledStartAt: startAt,
+			ScheduledEndAt:   endAt,
 		})
 		if err != nil {
 			t.Fatalf("send challenge: %v", err)
@@ -110,10 +109,10 @@ func TestSendChallengeRechecksOccupancyAfterUserLock(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	scheduledDate := seedSendSchedule(t)
+	startAt, endAt := seedSendSchedule(t)
 	resp, err := NewSendChallengeLogic(challengeSendCtx(1001), svcCtx).SendChallenge(&types.SendChallengeReq{
 		ToUserId: 3003, GameType: 3, MatchMode: model.MatchModePractice,
-		ScheduledDate: scheduledDate, StartHour: 16, EndHour: 17,
+		ScheduledStartAt: startAt, ScheduledEndAt: endAt,
 	})
 	if err != nil || !delayed || !resp.Success {
 		t.Fatalf("用户锁等待跨过失效时刻后旧约球不得占用发送资格: resp=%+v err=%v delayed=%v", resp, err, delayed)
@@ -126,15 +125,14 @@ func TestSendChallengeBlockedForStranger(t *testing.T) {
 		model.User{Id: 1001, Nickname: "小李"},
 		model.User{Id: 2002, Nickname: "陌生人"},
 	)
-	scheduledDate := seedSendSchedule(t)
+	startAt, endAt := seedSendSchedule(t)
 	logic := NewSendChallengeLogic(challengeSendCtx(1001), svcCtx)
 	resp, err := logic.SendChallenge(&types.SendChallengeReq{
-		ToUserId:      2002,
-		GameType:      3,
-		MatchMode:     model.MatchModePractice,
-		ScheduledDate: scheduledDate,
-		StartHour:     16,
-		EndHour:       17,
+		ToUserId:         2002,
+		GameType:         3,
+		MatchMode:        model.MatchModePractice,
+		ScheduledStartAt: startAt,
+		ScheduledEndAt:   endAt,
 	})
 	if err != nil {
 		t.Fatalf("send challenge: %v", err)

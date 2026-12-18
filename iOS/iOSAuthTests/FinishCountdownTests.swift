@@ -17,7 +17,8 @@ final class FinishCountdownTests: XCTestCase {
         opponentScore: Int = 5,
         canWithdrawFinish: Bool = false,
         canConfirmFinish: Bool = true,
-        canDisputeFinish: Bool = true
+        canDisputeFinish: Bool = true,
+        viewerRole: String = ""
     ) -> FinishConfirmInput {
         FinishConfirmInput(
             finishState: finishState,
@@ -28,7 +29,8 @@ final class FinishCountdownTests: XCTestCase {
             opponentScore: opponentScore,
             canWithdrawFinish: canWithdrawFinish,
             canConfirmFinish: canConfirmFinish,
-            canDisputeFinish: canDisputeFinish
+            canDisputeFinish: canDisputeFinish,
+            viewerRole: viewerRole
         )
     }
 
@@ -121,6 +123,43 @@ final class FinishCountdownTests: XCTestCase {
         }
         XCTAssertFalse(FinishCountdown.resolveConfirmView(FinishConfirmInput(finishState: "none")).visible)
         XCTAssertFalse(FinishCountdown.resolveConfirmView().visible)
+    }
+
+    func testSpectatorAndRefereeSeeObserverCountdownUntilZero() {
+        for role in ["spectator", "referee"] {
+            let active = FinishCountdown.resolveConfirmView(pending(
+                secondsLeft: 25,
+                isRequester: false,
+                myScore: 3,
+                opponentScore: 5,
+                canWithdrawFinish: false,
+                canConfirmFinish: false,
+                canDisputeFinish: false,
+                viewerRole: role
+            ))
+            XCTAssertTrue(active.visible)
+            XCTAssertEqual(active.role, "observer")
+            XCTAssertFalse(active.finishing, "\(role) 在倒计时归零前不得直接显示正在结束")
+            XCTAssertEqual(active.secondsLeft, 25)
+            XCTAssertEqual(active.title, "选手申请结束对局")
+            XCTAssertEqual(active.desc, "25 秒内未处理，将按 3 : 5 自动结束。")
+            XCTAssertFalse(active.showConfirm || active.showDispute || active.showWithdraw)
+
+            let expired = FinishCountdown.resolveConfirmView(pending(
+                secondsLeft: 0,
+                isRequester: false,
+                myScore: 3,
+                opponentScore: 5,
+                canWithdrawFinish: false,
+                canConfirmFinish: false,
+                canDisputeFinish: false,
+                viewerRole: role
+            ))
+            XCTAssertTrue(expired.visible)
+            XCTAssertEqual(expired.role, "observer")
+            XCTAssertTrue(expired.finishing)
+            XCTAssertEqual(expired.title, "正在结束…")
+        }
     }
 
     func testSlideNoteExplainsThe30SecondConfirmationForRankedAndDirectFinishForPractice() {

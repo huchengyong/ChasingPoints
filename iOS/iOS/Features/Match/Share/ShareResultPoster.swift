@@ -339,11 +339,11 @@ struct ShareResultPoster: View {
     static func render(
         _ payload: SharePosterPayload,
         qrImage: UIImage?,
-        assets: SharePosterAssets = .empty,
+        assets: SharePosterAssets? = nil,
         scale: CGFloat = 2
     ) -> UIImage? {
         let renderer = ImageRenderer(
-            content: ShareResultPoster(payload: payload, qrImage: qrImage, assets: assets)
+            content: ShareResultPoster(payload: payload, qrImage: qrImage, assets: assets ?? .empty)
         )
         renderer.scale = scale
         return renderer.uiImage

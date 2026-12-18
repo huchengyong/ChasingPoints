@@ -3,7 +3,7 @@ import Foundation
 /// 跟随设备当前时区展示时间；`shanghai` 保留给固定北京时区测试或显式需要北京日历的场景。
 enum SaiXunCalendar {
     /// 跟随设备当前时区的公历，用于按用户本地时区展示赛讯与赛程时间。
-    static var local: Calendar {
+    nonisolated static var local: Calendar {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .autoupdatingCurrent
         return calendar
@@ -79,6 +79,7 @@ struct SaiXunCard: Equatable, Identifiable {
     let matchCount: Int
     let matchCountText: String
     let sourceText: String
+    let hasCustomCover: Bool
     let hasCover: Bool
     let coverImage: SaiXunImageSource
 
@@ -91,6 +92,17 @@ struct SaiXunListSection: Equatable {
     let title: String
     let caption: String
     let items: [EventNewsInfo]
+}
+
+struct SaiXunDisplaySection: Equatable {
+    let key: String
+    let groupKey: String
+    let title: String
+    let caption: String
+    let items: [EventNewsInfo]
+    let showHeader: Bool
+    let displayCaption: String
+    let showCanceledCardBadge: Bool
 }
 
 struct SaiXunHeroStats: Equatable {
@@ -208,7 +220,8 @@ enum SaiXunRules {
         let regionText = buildEventRegionText(item)
 
         let coverURL = resolveEventCover(item)
-        let hasCover = !SaiXunText.trimmed(item.coverImage).isEmpty || item.sourceType == "official"
+        let hasCustomCover = !SaiXunText.trimmed(item.coverImage).isEmpty
+        let hasCover = hasCustomCover || item.sourceType == "official"
         let coverImage = SaiXunImageSource.remote(coverURL ?? defaultEventCover)
 
         let statusText = eventNewsStatusText(status, fallback: defaultStatusFallback)
@@ -229,7 +242,7 @@ enum SaiXunRules {
             statusText: statusText,
             statusTone: statusTone(status),
             statusLabel: status == 0
-                ? formatEventCountdownText(item.startDate, now: now, calendar: calendar)
+                ? formatEventCountdownText(item.startDate, now: now, calendar: calendar, startTime: item.startTime)
                 : statusText,
             isFeatured: status == 0 || status == 1,
             gameTypeText: GameTypeCatalog.label(for: item.gameType, fallback: "台球"),
@@ -249,9 +262,29 @@ enum SaiXunRules {
             matchCount: matchCount,
             matchCountText: matchCount > 0 ? "\(matchCount) 场比赛" : "比赛待更新",
             sourceText: SaiXunText.trimmed(item.sourceName),
+            hasCustomCover: hasCustomCover,
             hasCover: hasCover,
             coverImage: coverImage
         )
+    }
+
+    static func listCardMetaText(
+        _ card: SaiXunCard,
+        showGameType: Bool = false,
+        includeMatchCount: Bool = false
+    ) -> String {
+        var parts: [String] = []
+        let gameTypeText = SaiXunText.trimmed(card.gameTypeText)
+        if showGameType, !gameTypeText.isEmpty, !card.title.contains(gameTypeText) {
+            parts.append(gameTypeText)
+        }
+        if !card.metaText.isEmpty {
+            parts.append(card.metaText)
+        }
+        if includeMatchCount, card.highlight == nil, card.matchCount > 0 {
+            parts.append("\(String(card.matchCount)) 场")
+        }
+        return parts.filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     /// 列表按后端顺序（进行中 → 即将开始 → 已结束按时间倒序）切分分组，只合并相邻同组项。
@@ -283,6 +316,39 @@ enum SaiXunRules {
             )
         }
         return sections
+    }
+
+    static func resolveDisplaySections(
+        _ sections: [SaiXunListSection],
+        statusFilter: Int
+    ) -> [SaiXunDisplaySection] {
+        var shownEndedMonthCaption = false
+        return sections.map { section in
+            let groupKey = section.groupKey
+            let hideHeader = (statusFilter == 1 && groupKey == "live")
+                || (statusFilter == 0 && groupKey == "upcoming")
+                || (statusFilter == 2 && groupKey == "ended")
+
+            var displayCaption = section.caption
+            if groupKey.hasPrefix("ended-") {
+                if statusFilter == -1 && !shownEndedMonthCaption {
+                    shownEndedMonthCaption = true
+                } else {
+                    displayCaption = ""
+                }
+            }
+
+            return SaiXunDisplaySection(
+                key: section.key,
+                groupKey: section.groupKey,
+                title: section.title,
+                caption: section.caption,
+                items: section.items,
+                showHeader: !hideHeader,
+                displayCaption: displayCaption,
+                showCanceledCardBadge: groupKey != "canceled"
+            )
+        }
     }
 
     static func buildSaiXunHeroStats(_ list: [EventNewsInfo]) -> SaiXunHeroStats {
@@ -319,31 +385,31 @@ enum SaiXunRules {
                 key: builder.key,
                 roundName: builder.roundName,
                 roundOrder: builder.roundOrder,
-                matches: builder.matches.sorted(by: compareMatches)
+                matches: builder.matches.sorted { compareMatches($0, $1) }
             )
         }
-        return rounds.sorted(by: compareRounds)
+        return rounds.sorted { compareRounds($0, $1) }
     }
 
-    /// 赛程按状态分两栏，每场自带轮次名：进行中的场次还没打完，与未开始的一起放在「即将开始」并按时间正序；
-    /// 「已结束」按时间倒序，最近结束的在前。
+    /// 赛程按状态分两栏，每场自带轮次名：进行中的场次还没打完，与未开始的一起放在「赛程」并按时间正序；
+    /// 「赛果」按时间倒序，最近结束的在前。
     static func buildSaiXunScheduleTabs(_ rounds: [SaiXunRound]) -> [SaiXunScheduleTab] {
         let matches = rounds.flatMap(\.matches)
         return [
             SaiXunScheduleTab(
                 key: "ended",
-                label: "已结束",
-                matches: matches.filter(isEndedMatch).sorted(by: compareEndedMatches)
+                label: "赛果",
+                matches: matches.filter { isEndedMatch($0) }.sorted { compareEndedMatches($0, $1) }
             ),
             SaiXunScheduleTab(
                 key: "upcoming",
-                label: "即将开始",
-                matches: matches.filter { !isEndedMatch($0) }.sorted(by: compareMatches)
+                label: "赛程",
+                matches: matches.filter { !isEndedMatch($0) }.sorted { compareMatches($0, $1) }
             ),
         ]
     }
 
-    /// 尊重用户手动选择；没选过时有待进行的场次就看「即将开始」，否则看「已结束」。
+    /// 尊重用户手动选择；没选过时有待进行的场次就看「赛程」，否则看「赛果」。
     static func resolveSaiXunScheduleTabKey(
         _ tabs: [SaiXunScheduleTab],
         selectedKey: String = ""
@@ -351,6 +417,23 @@ enum SaiXunRules {
         if tabs.contains(where: { $0.key == selectedKey }) { return selectedKey }
         let upcomingTab = tabs.first { $0.key == "upcoming" }
         return upcomingTab?.matches.isEmpty == false ? "upcoming" : "ended"
+    }
+
+    static func shouldShowScheduleTabs(_ tabs: [SaiXunScheduleTab]) -> Bool {
+        tabs.filter { !$0.matches.isEmpty }.count >= 2
+    }
+
+    static func resolveEffectiveScheduleTab(
+        _ tabs: [SaiXunScheduleTab],
+        selectedKey: String = ""
+    ) -> SaiXunScheduleTab {
+        if shouldShowScheduleTabs(tabs) {
+            let key = resolveSaiXunScheduleTabKey(tabs, selectedKey: selectedKey)
+            return tabs.first { $0.key == key } ?? SaiXunScheduleTab(key: key, label: "", matches: [])
+        }
+        return tabs.first { !$0.matches.isEmpty }
+            ?? tabs.first
+            ?? SaiXunScheduleTab(key: "ended", label: "赛果", matches: [])
     }
 
     /// 大型赛事一栏可达数百场，按 limit 分批渲染，避免一次渲染过大。
@@ -435,9 +518,11 @@ enum SaiXunRules {
     static func formatEventCountdownText(
         _ startDate: String?,
         now: Date,
-        calendar: Calendar = SaiXunCalendar.local
+        calendar: Calendar = SaiXunCalendar.local,
+        startTime: String? = nil
     ) -> String {
-        guard let start = parseDateOnly(startDate, calendar: calendar) else { return "即将开始" }
+        let resolvedStart = parseDateTime(startTime) ?? parseDateOnly(startDate, calendar: calendar)
+        guard let start = resolvedStart else { return "即将开始" }
 
         let diffDays = diffLocalDays(start, now: now, calendar: calendar)
         if diffDays < 0 { return "即将开始" }
@@ -564,7 +649,7 @@ enum SaiXunRules {
                 type: .champion,
                 label: "冠军",
                 primary: winner,
-                secondary: "决赛 \(max(homeScore, awayScore))-\(min(homeScore, awayScore)) 胜 \(loser)"
+                secondary: "\(max(homeScore, awayScore))-\(min(homeScore, awayScore)) \(loser)"
             )
         }
 
@@ -622,35 +707,9 @@ enum SaiXunRules {
         return date
     }
 
-    /// 含 `T` 的文本按 ISO 8601（无时区时按本地）；否则把空格换成 `T` 并补 `+08:00`。
+    /// 统一委托 `AppFormat.parseDateTime` 解析 RFC3339（含小数秒、Z 或偏移）及无偏移时间。
     private static func parseDateTime(_ value: String?) -> Date? {
-        guard let raw = value, !raw.isEmpty else { return nil }
-
-        if raw.contains("T") {
-            if let date = isoFormatter().date(from: raw) { return date }
-            return localDateTimeFormatter().date(from: raw)
-        }
-
-        var normalized = raw
-        if let space = normalized.firstIndex(of: " ") {
-            normalized.replaceSubrange(space...space, with: "T")
-        }
-        normalized += "+08:00"
-        return isoFormatter().date(from: normalized)
-    }
-
-    private static func isoFormatter() -> ISO8601DateFormatter {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime]
-        return formatter
-    }
-
-    private static func localDateTimeFormatter() -> DateFormatter {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = TimeZone(identifier: "Asia/Shanghai")
-        formatter.dateFormat = "yyyy-MM-dd'T'HH:mm:ss"
-        return formatter
+        AppFormat.parseDateTime(value)
     }
 
     private static func normalizeMatch(
@@ -847,8 +906,8 @@ enum SaiXunRules {
 
     private static func compareRounds(_ left: SaiXunRound, _ right: SaiXunRound) -> Bool {
         if left.roundOrder != right.roundOrder { return left.roundOrder < right.roundOrder }
-        let leftTime = left.matches.first.map(matchStartValue) ?? .infinity
-        let rightTime = right.matches.first.map(matchStartValue) ?? .infinity
+        let leftTime = left.matches.first.map { matchStartValue($0) } ?? .infinity
+        let rightTime = right.matches.first.map { matchStartValue($0) } ?? .infinity
         return leftTime < rightTime
     }
 

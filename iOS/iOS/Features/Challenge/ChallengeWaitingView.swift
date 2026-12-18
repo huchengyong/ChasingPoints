@@ -6,6 +6,7 @@ struct ChallengeWaitingView: View {
     @EnvironmentObject private var navigator: AppNavigator
     @EnvironmentObject private var toast: ToastCenter
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.timeZoneRevision) private var timeZoneRevision
 
     @StateObject private var model: ChallengeWaitingModel
 
@@ -25,6 +26,7 @@ struct ChallengeWaitingView: View {
     private var palette: AppPalette { AppTheme.palette(for: colorScheme) }
 
     var body: some View {
+        let _ = timeZoneRevision
         Group {
             if session.identity == nil {
                 StateMessageView(
@@ -272,6 +274,15 @@ struct ChallengeWaitingView: View {
                     navigator.open(.liveMatch(matchId: matchId))
                 },
                 secondaryButton: .cancel(Text("稍后处理"))
+            )
+        case .vitalityEmpty(let gatePrompt):
+            return Alert(
+                title: Text(gatePrompt.title),
+                message: Text(gatePrompt.message),
+                primaryButton: .default(Text(gatePrompt.confirmText)) {
+                    navigator.open(.vitalityCenter)
+                },
+                secondaryButton: .cancel(Text("知道了"))
             )
         }
     }

@@ -40,26 +40,7 @@
   box-sizing: border-box;
 }
 
-.stats-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 8rpx;
-}
-
-.stats-title {
-  font-size: 32rpx;
-  font-weight: 700;
-  color: #ffffff;
-}
-
-.stats-subtitle {
-  font-size: 24rpx;
-  line-height: 1.6;
-  color: rgba(255, 255, 255, 0.82);
-}
-
 .stats-content {
-  margin-top: 24rpx;
   display: flex;
   align-items: center;
   gap: 40rpx;
@@ -132,7 +113,7 @@
 
 .retry-btn,
 .login-btn {
-  margin-top: 28rpx;
+  margin: 28rpx 0 0;
   min-width: 220rpx;
   height: 84rpx;
   line-height: 84rpx;
@@ -157,8 +138,8 @@
 }
 
 .login-btn {
-  background: linear-gradient(135deg, #E0AE12 0%, #F59E0B 100%);
-  color: #231C0B;
+  background: #E0AE12;
+  color: #FFFFFF;
   font-size: 28rpx;
   font-weight: 600;
 }
@@ -178,7 +159,7 @@
   padding: 28rpx 24rpx;
   background-color: #ffffff;
   border-radius: 32rpx;
-  border: 2rpx solid rgba(15, 23, 42, 0.05);
+  border: 2rpx solid #E9E2CF;
   box-sizing: border-box;
   transition: transform 0.1s ease;
 
@@ -261,30 +242,24 @@
   line-height: 1;
 
   &.lead {
-    background: rgba(16, 185, 129, 0.12);
-    color: #059669;
+    background: rgba(24, 176, 91, 0.12);
+    color: #18B05B;
   }
 
   &.trail {
     background: rgba(239, 68, 68, 0.12);
-    color: #dc2626;
+    color: #EF4444;
   }
 
   &.balanced {
-    background: rgba(245, 158, 11, 0.12);
-    color: #d97706;
+    background: rgba(59, 130, 246, 0.12);
+    color: #3B82F6;
   }
 
   &.waiting {
-    background: rgba(148, 163, 184, 0.16);
+    background: rgba(154, 140, 103, 0.16);
     color: #6E6242;
   }
-}
-
-.opponent-summary {
-  font-size: 24rpx;
-  line-height: 1.6;
-  color: #6E6242;
 }
 
 .meta-row {
@@ -301,9 +276,9 @@
 
 .opponent-right {
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 8rpx;
+  flex-direction: row;
+  align-items: center;
+  gap: 12rpx;
   flex-shrink: 0;
 }
 
@@ -313,31 +288,20 @@
   color: #231C0B;
 
   &.lead {
-    color: #059669;
+    color: #18B05B;
   }
 
   &.trail {
-    color: #dc2626;
+    color: #EF4444;
   }
 
   &.balanced {
-    color: #d97706;
+    color: #3B82F6;
   }
 
   &.waiting {
     color: #6E6242;
   }
-}
-
-.win-loss {
-  font-size: 22rpx;
-  color: #9F926E;
-}
-
-.detail-link {
-  font-size: 22rpx;
-  font-weight: 600;
-  color: #C69200;
 }
 
 .load-more {
@@ -355,14 +319,14 @@
   margin: 20rpx 24rpx;
   padding: 18rpx 22rpx;
   border-radius: 14rpx;
-  background: rgba(224, 174, 18, 0.12);
-  color: #8a5b00;
+  background: rgba(239, 68, 68, 0.1);
+  color: #EF4444;
   font-size: 24rpx;
 }
 
 .refresh-error-action {
   flex-shrink: 0;
-  color: #a86f00;
+  color: #EF4444;
   font-weight: 600;
 }
 
@@ -412,12 +376,7 @@
     color: #FFF7E1;
   }
 
-  .opponent-summary {
-    color: #D7C89B;
-  }
-
   .last-match,
-  .win-loss,
   .loading-text,
   .empty-text,
   .error-text,

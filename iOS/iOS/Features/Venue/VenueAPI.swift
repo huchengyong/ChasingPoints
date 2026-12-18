@@ -10,12 +10,18 @@ struct VenueCreateResult: Equatable {
     let message: String
 }
 
+struct VenueReverseRegion: Decodable, Equatable {
+    let province: String
+    let city: String
+    let district: String
+}
+
 /// 球馆模块的请求门面。公开读取走 optionalAuthRequest，写入走 authorizedPost。
 @MainActor
 struct VenueAPI {
     static let listPageSize = 10
-    static let nearbyRadius = 10000
-    static let nearbyLimit = 20
+    nonisolated static let nearbyRadius = 10000
+    nonisolated static let nearbyLimit = 20
 
     let session: SessionStore
 
@@ -46,16 +52,27 @@ struct VenueAPI {
         return VenuePage(items: response.list, total: Int(response.total))
     }
 
-    func detail(id: Int64) async throws -> VenueInfo {
+    func detail(id: Int64, coordinate: Coordinate? = nil) async throws -> VenueDetailPayload {
         guard id > 0 else {
             throw APIError(message: "未找到球馆信息，请返回球馆列表后重试。", statusCode: 404)
         }
-        let path = APIQuery.path("/api/venue/detail", ["venue_id": id])
+        let validCoord = coordinate.flatMap { coord -> Coordinate? in
+            coord.latitude.isFinite && coord.longitude.isFinite && coord.latitude != 0 && coord.longitude != 0 ? coord : nil
+        }
+        let path = APIQuery.path("/api/venue/detail", [
+            "venue_id": id,
+            "latitude": validCoord?.latitude,
+            "longitude": validCoord?.longitude,
+        ])
         let response: VenueDetailResponse = try await session.optionalAuthRequest(path)
         guard let venue = response.venue else {
             throw APIError(message: "球馆不存在或已下线", statusCode: 404)
         }
-        return venue
+        return VenueDetailPayload(
+            venue: venue,
+            hasCheckedIn: response.hasCheckedIn ?? false,
+            recentCheckins: response.recentCheckins ?? []
+        )
     }
 
     func areas(parentId: Int64) async throws -> [VenueAreaOption] {
@@ -67,6 +84,14 @@ struct VenueAPI {
     func create(_ payload: VenueSubmitPayload) async throws -> VenueCreateResult {
         let response: VenueCreateResponse = try await session.authorizedPost("/api/venue/create", body: payload)
         return VenueCreateResult(venueId: response.venueId, message: response.message)
+    }
+
+    func reverseRegion(_ coordinate: Coordinate) async throws -> VenueReverseRegion {
+        let path = APIQuery.path("/api/venue/reverse-region", [
+            "latitude": coordinate.latitude,
+            "longitude": coordinate.longitude,
+        ])
+        return try await session.authorizedRequest(path)
     }
 
     func checkin(venueId: Int64) async throws -> String {
@@ -85,6 +110,8 @@ private struct VenueListResponse: Decodable {
 
 private struct VenueDetailResponse: Decodable {
     let venue: VenueInfo?
+    let hasCheckedIn: Bool?
+    let recentCheckins: [VenueRecentCheckin]?
 }
 
 private struct VenueAreaResponse: Decodable {

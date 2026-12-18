@@ -178,12 +178,9 @@ func chasingScoreSidePayload(side ChasingScoreSide) types.ChasingScoreSide {
 	}
 }
 
-// formatChasingScoreTime 输出详情页使用的本地时间格式；零值时间输出空串。
+// formatChasingScoreTime 输出 RFC3339 UTC 时刻；零值时间输出空串。
 func formatChasingScoreTime(t time.Time) string {
-	if t.IsZero() {
-		return ""
-	}
-	return t.Format("2006-01-02 15:04:05")
+	return FormatInstant(t)
 }
 
 // chasingWinType 优先取动作附加信息里的胜法，缺失或无法解析时回退到同局号局记录。

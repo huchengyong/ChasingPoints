@@ -25,12 +25,14 @@ type RatingV2MatchFacts struct {
 
 // RatingV2Settlement 是 V2 结算写库后的双方快照，供竞技投影与响应使用。
 type RatingV2Settlement struct {
-	Player1Before  *model.UserRanking
-	Player1After   *model.UserRanking
-	Player2Before  *model.UserRanking
-	Player2After   *model.UserRanking
-	Player1Outcome ranking.Outcome
-	Player2Outcome ranking.Outcome
+	Player1Before             *model.UserRanking
+	Player1After              *model.UserRanking
+	Player2Before             *model.UserRanking
+	Player2After              *model.UserRanking
+	Player1Outcome            ranking.Outcome
+	Player2Outcome            ranking.Outcome
+	Player1BeforeRatedMatches int
+	Player2BeforeRatedMatches int
 }
 
 // RatingV2RaceLength 按对局赛制与已完成局计算 V2 的赛制长度 N。
@@ -104,6 +106,8 @@ func SettleRatingV2WithTx(tx *gorm.DB, svcCtx *svc.ServiceContext, facts RatingV
 		DailyPositiveCap:      ratingV2DailyPositiveCap(svcCtx),
 	})
 
+	out.Player1BeforeRatedMatches = player1.RatedMatches
+	out.Player2BeforeRatedMatches = player2.RatedMatches
 	out.Player1Before, out.Player1After = applyRatingV2Outcome(player1, outcome1, facts.Player1Won)
 	out.Player2Before, out.Player2After = applyRatingV2Outcome(player2, outcome2, !facts.Player1Won)
 	out.Player1Outcome, out.Player2Outcome = outcome1, outcome2

@@ -20,6 +20,7 @@ final class ChallengeWaitingModel: ObservableObject {
         case cancel
         case abandon
         case ongoingMatch(message: String, matchId: Int64)
+        case vitalityEmpty(VitalityGatePrompt)
 
         var id: String {
             switch self {
@@ -29,6 +30,7 @@ final class ChallengeWaitingModel: ObservableObject {
             case .cancel: "cancel"
             case .abandon: "abandon"
             case .ongoingMatch: "ongoing-match"
+            case .vitalityEmpty: "vitality-empty"
             }
         }
     }
@@ -172,6 +174,7 @@ final class ChallengeWaitingModel: ObservableObject {
             guard isCurrent(token, owner) else { return }
             if let summary, summary.success, !summary.serverTime.isEmpty {
                 serverTime = summary.serverTime
+                ServerClock.sync(serverTime: summary.serverTime)
             }
             if detail.success, let item = detail.challenge {
                 applyDetail(item)
@@ -226,8 +229,23 @@ final class ChallengeWaitingModel: ObservableObject {
                 prompt = .closeOwn
             } else if failure?.typeConflict == true {
                 prompt = .typeConflict(message: message)
+            } else if let gatePrompt = VitalityChaseRules.resolveGatePrompt(
+                blockReason: failure?.blockReason,
+                message: message,
+                hasReviveCard: failure?.hasReviveCard,
+                availableReviveCards: failure?.availableReviveCards,
+                isMember: failure?.isMember
+            ) {
+                if gatePrompt.kind == .selfEmpty {
+                    prompt = .vitalityEmpty(gatePrompt)
+                } else {
+                    feedback = gatePrompt.message
+                }
             } else {
-                feedback = message.isEmpty ? "接受失败" : message
+                let banTip = (failure?.banUntil?.isEmpty == false)
+                    ? "（\(AppFormat.shortDateTime(failure?.banUntil)) 解禁）"
+                    : ""
+                feedback = "\(message.isEmpty ? "接受失败" : message)\(banTip)"
                 await load()
             }
         }
@@ -324,10 +342,26 @@ final class ChallengeWaitingModel: ObservableObject {
             guard isCurrentAction(owner) else { return }
             let apiError = error as? APIError
             let message = apiError?.message ?? ""
-            if apiError?.decodeBody(ChallengeFailureDetails.self)?.action == "confirm_early" {
+            let failure = apiError?.decodeBody(ChallengeFailureDetails.self)
+            if failure?.action == "confirm_early" {
                 prompt = .confirmEarly(schedule: scheduleLabel)
+            } else if let gatePrompt = VitalityChaseRules.resolveGatePrompt(
+                blockReason: failure?.blockReason,
+                message: message,
+                hasReviveCard: failure?.hasReviveCard,
+                availableReviveCards: failure?.availableReviveCards,
+                isMember: failure?.isMember
+            ) {
+                if gatePrompt.kind == .selfEmpty {
+                    prompt = .vitalityEmpty(gatePrompt)
+                } else {
+                    feedback = gatePrompt.message
+                }
             } else {
-                feedback = message.isEmpty ? "进入失败" : message
+                let banTip = (failure?.banUntil?.isEmpty == false)
+                    ? "（\(AppFormat.shortDateTime(failure?.banUntil)) 解禁）"
+                    : ""
+                feedback = "\(message.isEmpty ? "进入失败" : message)\(banTip)"
                 await load()
             }
         }

@@ -34,7 +34,7 @@ test('buildH2HTitle uses relationship copy instead of raw percentages', () => {
   )
 })
 
-test('buildH2HSubtitle includes total record and recent form', () => {
+test('buildH2HSubtitle shows recent form without repeating total record', () => {
   assert.equal(
     buildH2HSubtitle({
       myWins: 5,
@@ -47,8 +47,9 @@ test('buildH2HSubtitle includes total record and recent form', () => {
         { result: 1 }
       ]
     }),
-    '总交锋 5 胜 3 负，近 5 场 4 胜 1 负'
+    '近 5 场 4 胜 1 负'
   )
+  assert.equal(buildH2HSubtitle({ myWins: 0, opponentWins: 0, recentHistory: [] }), '')
 })
 
 test('buildPrimaryActionText maps balanced records to final match copy', () => {

@@ -105,7 +105,7 @@ func (c *gearCatalog) itemInfo(item model.UserGearItem, viewerIsOwner bool) type
 		Roles:        model.ParseGearRoles(item.Roles),
 		TipProduct:   c.productInfoByID(item.TipProductId),
 		ChalkProduct: c.productInfoByID(item.ChalkProductId),
-		CreatedAt:    logicx.FormatUTC8Time(item.CreatedAt),
+		CreatedAt:    logicx.FormatInstant(item.CreatedAt),
 	}
 
 	if product := c.productInfoByID(item.ProductId); product != nil {

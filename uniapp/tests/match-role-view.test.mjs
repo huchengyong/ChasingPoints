@@ -77,3 +77,34 @@ test('resolvePlayingViewerUi exposes ranked finish actions from server capabilit
     }
   )
 })
+
+test('resolvePlayingViewerUi uses neutral spectator hints with or without referee', () => {
+  const plain = resolvePlayingViewerUi({
+    viewerRole: 'spectator',
+    canScore: false,
+    canUndo: false,
+    canFinish: false
+  })
+  assert.equal(plain.leftIdentity, '选手1')
+  assert.equal(plain.rightIdentity, '选手2')
+  assert.equal(plain.roleLabel, '观赛视角')
+  assert.equal(plain.readonlyHint, '比分将随现场实时同步')
+
+  const withRef = resolvePlayingViewerUi({
+    viewerRole: 'spectator',
+    canScore: false,
+    canUndo: false,
+    canFinish: false,
+    refereeName: '助教丙'
+  })
+  assert.equal(withRef.readonlyHint, '本场由助教丙负责记分')
+
+  const pending = resolvePlayingViewerUi({
+    viewerRole: 'spectator',
+    canScore: false,
+    canUndo: false,
+    canFinish: false,
+    finishState: 'pending_confirmation'
+  })
+  assert.equal(pending.readonlyHint, '选手正在确认结束对局')
+})

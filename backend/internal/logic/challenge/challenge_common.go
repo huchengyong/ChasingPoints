@@ -19,50 +19,34 @@ import (
 
 // challengeStatusText 状态文案由前端负责，这里仅透传数值。
 
-func formatHourDate(t time.Time) string {
-	return logicx.InUTC8(t).Format("2006-01-02")
-}
-
-func formatTimePtr(t time.Time) string {
-	if t.IsZero() {
-		return ""
-	}
-	return logicx.InUTC8(t).Format("2006-01-02 15:04:05")
-}
-
 // buildChallengeInfo 组装 API 信息；matchIds 由调用方批量查询。
 func buildChallengeInfo(row model.ChallengeListRow, matchID int64, now time.Time) types.ChallengeInfo {
 	if row.LinkedMatchId > 0 {
 		matchID = row.LinkedMatchId
 	}
+	startAt := ResolveChallengeStartAt(row.ScheduledStartAt, row.ScheduledDate, row.StartHour)
+	endAt := ResolveChallengeEndAt(row.ScheduledEndAt, row.ScheduledDate, row.EndHour)
 	info := types.ChallengeInfo{
-		Id:           row.Id,
-		MatchId:      matchID,
-		FromUserId:   row.FromUserId,
-		FromNickname: row.FromNickname,
-		FromAvatar:   row.FromAvatar,
-		ToUserId:     row.ToUserId,
-		ToNickname:   row.ToNickname,
-		ToAvatar:     row.ToAvatar,
-		GameType:     row.GameType,
-		MatchMode:    row.MatchMode,
-		Message:      row.Message,
-		Status:       row.Status,
-		CloseReason:  row.CloseReason,
-		CreatedAt:    formatTimePtr(row.CreatedAt),
-		ExpiresAt:    formatTimePtr(row.ExpiresAt),
+		Id:               row.Id,
+		MatchId:          matchID,
+		FromUserId:       row.FromUserId,
+		FromNickname:     row.FromNickname,
+		FromAvatar:       row.FromAvatar,
+		ToUserId:         row.ToUserId,
+		ToNickname:       row.ToNickname,
+		ToAvatar:         row.ToAvatar,
+		GameType:         row.GameType,
+		MatchMode:        row.MatchMode,
+		Message:          row.Message,
+		Status:           row.Status,
+		CloseReason:      row.CloseReason,
+		ScheduledStartAt: logicx.FormatInstantPtr(startAt),
+		ScheduledEndAt:   logicx.FormatInstantPtr(endAt),
+		CreatedAt:        logicx.FormatInstant(row.CreatedAt),
+		ExpiresAt:        logicx.FormatInstant(row.ExpiresAt),
 	}
 	if row.WaitingUserId != nil {
 		info.WaitingUserId = *row.WaitingUserId
-	}
-	if row.ScheduledDate != nil {
-		info.ScheduledDate = formatHourDate(*row.ScheduledDate)
-	}
-	if row.StartHour != nil {
-		info.StartHour = *row.StartHour
-	}
-	if row.EndHour != nil {
-		info.EndHour = *row.EndHour
 	}
 	applyEffectiveChallengeState(&info, row.ExpiresAt, now)
 	return info
@@ -82,28 +66,24 @@ func buildChallengeInfoFromRecord(challenge *model.Challenge, now time.Time) typ
 	if challenge == nil {
 		return types.ChallengeInfo{}
 	}
+	startAt := ResolveChallengeStartAt(challenge.ScheduledStartAt, challenge.ScheduledDate, challenge.StartHour)
+	endAt := ResolveChallengeEndAt(challenge.ScheduledEndAt, challenge.ScheduledDate, challenge.EndHour)
 	info := types.ChallengeInfo{
-		Id:          challenge.Id,
-		FromUserId:  challenge.FromUserId,
-		ToUserId:    challenge.ToUserId,
-		GameType:    challenge.GameType,
-		MatchMode:   challenge.MatchMode,
-		Message:     challenge.Message,
-		Status:      challenge.Status,
-		CloseReason: challenge.CloseReason,
-		ExpiresAt:   formatTimePtr(challenge.ExpiresAt),
+		Id:               challenge.Id,
+		FromUserId:       challenge.FromUserId,
+		ToUserId:         challenge.ToUserId,
+		GameType:         challenge.GameType,
+		MatchMode:        challenge.MatchMode,
+		Message:          challenge.Message,
+		Status:           challenge.Status,
+		CloseReason:      challenge.CloseReason,
+		ScheduledStartAt: logicx.FormatInstantPtr(startAt),
+		ScheduledEndAt:   logicx.FormatInstantPtr(endAt),
+		ExpiresAt:        logicx.FormatInstant(challenge.ExpiresAt),
+		CreatedAt:        logicx.FormatInstant(challenge.CreatedAt),
 	}
 	if challenge.WaitingUserId != nil {
 		info.WaitingUserId = *challenge.WaitingUserId
-	}
-	if challenge.ScheduledDate != nil {
-		info.ScheduledDate = formatHourDate(*challenge.ScheduledDate)
-	}
-	if challenge.StartHour != nil {
-		info.StartHour = *challenge.StartHour
-	}
-	if challenge.EndHour != nil {
-		info.EndHour = *challenge.EndHour
 	}
 	applyEffectiveChallengeState(&info, challenge.ExpiresAt, now)
 	return info
@@ -234,9 +214,9 @@ func BuildChallengeInfoForBootstrap(ctx context.Context, svcCtx *svc.ServiceCont
 	return &info, nil
 }
 
-// ServerTimeNow 服务端当前北京时间，App 用于计算预约相对日期文案。
+// ServerTimeNow 服务端当前绝对时刻（RFC3339 UTC），App 用于校准时钟。
 func ServerTimeNow() string {
-	return logicx.FormatUTC8Time(logicx.NowUTC8())
+	return logicx.NowInstant()
 }
 
 func dispatchChallengeNotification(svcCtx *svc.ServiceContext, userId int64, title, content string, data map[string]interface{}, log logx.Logger) {

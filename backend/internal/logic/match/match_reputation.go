@@ -2,6 +2,7 @@ package match
 
 import (
 	"fmt"
+	"math"
 	"strings"
 	"time"
 
@@ -21,11 +22,19 @@ type matchReputationTrigger struct {
 }
 
 func (l *StartMatchLogic) loadStartMatchReputationBlock(userID int64) *startMatchDecision {
+	return l.loadStartMatchReputationBlockForUser(userID, false)
+}
+
+func (l *StartMatchLogic) loadStartMatchReputationBlockForOpponent(opponentID int64) *startMatchDecision {
+	return l.loadStartMatchReputationBlockForUser(opponentID, true)
+}
+
+func (l *StartMatchLogic) loadStartMatchReputationBlockForUser(userID int64, isOpponent bool) *startMatchDecision {
 	if l == nil || l.svcCtx == nil || l.svcCtx.UserReputationProfileModel == nil || l.svcCtx.ReputationConfigModel == nil {
 		return nil
 	}
 
-	profile, err := logicx.NewReputationService(l.svcCtx, logicx.NowUTC8).GetOrCreateProfile(userID)
+	profile, err := logicx.NewReputationService(l.svcCtx, time.Now).GetOrCreateProfile(userID)
 	if err != nil {
 		l.Logger.Errorf("获取用户信誉状态失败，忽略禁赛拦截: userId=%d, err=%v", userID, err)
 		return nil
@@ -33,11 +42,17 @@ func (l *StartMatchLogic) loadStartMatchReputationBlock(userID int64) *startMatc
 	if profile == nil || profile.BanUntil == nil {
 		return nil
 	}
-	if logicx.InUTC8(*profile.BanUntil).After(logicx.InUTC8(logicx.NowUTC8())) {
+	now := time.Now()
+	if profile.BanUntil.After(now) {
+		message := buildLowReputationBanMessage(profile.BanUntil, now)
+		if isOpponent {
+			message = buildOpponentLowReputationBanMessage(profile.BanUntil, now)
+		}
 		return &startMatchDecision{
 			Action:      startMatchActionBlocked,
 			BlockReason: startMatchBlockReasonLowReputationBan,
-			Message:     buildLowReputationBanMessage(profile.BanUntil),
+			Message:     message,
+			BanUntil:    logicx.FormatInstantPtr(profile.BanUntil),
 		}
 	}
 	return nil
@@ -229,9 +244,41 @@ func buildMatchReputationPenalties(
 	}
 }
 
-func buildLowReputationBanMessage(banUntil *time.Time) string {
+func formatReputationBanWaitHint(banUntil *time.Time, now time.Time) string {
 	if banUntil == nil || banUntil.IsZero() {
+		return ""
+	}
+	remaining := banUntil.Sub(now)
+	if remaining <= 0 {
+		return ""
+	}
+	if remaining >= 24*time.Hour {
+		days := int(math.Ceil(remaining.Hours() / 24))
+		return fmt.Sprintf("约 %d 天后恢复", days)
+	}
+	if remaining >= time.Hour {
+		hours := int(math.Ceil(remaining.Hours()))
+		return fmt.Sprintf("约 %d 小时后恢复", hours)
+	}
+	minutes := int(math.Ceil(remaining.Minutes()))
+	if minutes < 1 {
+		minutes = 1
+	}
+	return fmt.Sprintf("约 %d 分钟后恢复", minutes)
+}
+
+func buildLowReputationBanMessage(banUntil *time.Time, now time.Time) string {
+	hint := formatReputationBanWaitHint(banUntil, now)
+	if hint == "" {
 		return "当前信誉状态限制发起比赛，请稍后再试"
 	}
-	return "当前信誉状态限制发起比赛，预计恢复时间：" + logicx.FormatUTC8Time(*banUntil)
+	return "当前信誉状态限制发起比赛，" + hint
+}
+
+func buildOpponentLowReputationBanMessage(banUntil *time.Time, now time.Time) string {
+	hint := formatReputationBanWaitHint(banUntil, now)
+	if hint == "" {
+		return "对手当前信誉状态限制发起比赛，请稍后再试"
+	}
+	return "对手当前信誉状态限制发起比赛，" + hint
 }

@@ -125,7 +125,7 @@ enum SaiXunFilter {
 
     /// 对应 `new Date(Date.UTC(year, month, 0)).getUTCDate()`。
     private static func lastDayOfMonth(year: Int, month: Int) -> Int {
-        let calendar = SaiXunCalendar.shanghai
+        let calendar = SaiXunCalendar.local
         guard let firstDay = calendar.date(from: DateComponents(year: year, month: month, day: 1)),
               let range = calendar.range(of: .day, in: .month, for: firstDay) else {
             return 31

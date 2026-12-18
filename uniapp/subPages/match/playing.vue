@@ -26,7 +26,7 @@
 										<text class="player-name">{{ myInfo.nickname || '我' }}</text>
 									</view>
 									<view class="player-meta">
-										<text class="player-meta__item">胜率 {{ myInfo.winRate || 0 }}%</text>
+										<text v-if="!isSpectatorViewer" class="player-meta__item">胜率 {{ myInfo.winRate || 0 }}%</text>
 										<text v-if="gameType === 1" class="player-meta__item">单杆 {{ myInfo.maxScore || 0 }}</text>
 									</view>
 								</view>
@@ -44,7 +44,7 @@
 										<view class="identity-tag is-opponent">{{ viewerUi.rightIdentity }}</view>
 									</view>
 									<view class="player-meta is-right">
-										<text class="player-meta__item">胜率 {{ opponentInfo.winRate || 0 }}%</text>
+										<text v-if="!isSpectatorViewer" class="player-meta__item">胜率 {{ opponentInfo.winRate || 0 }}%</text>
 										<text v-if="gameType === 1" class="player-meta__item">单杆 {{ opponentInfo.maxScore || 0 }}</text>
 									</view>
 								</view>
@@ -59,7 +59,11 @@
 				<view class="scoreboard-meta">
 					<text v-if="gameType !== 2" class="scoreboard-meta__text">{{ currentRoundText }}</text>
 					<text v-if="gameType !== 2" class="scoreboard-meta__divider">·</text>
-					<view class="status-chip" :class="{ syncing: isSyncing }">
+					<view
+						class="status-chip"
+						:class="[syncStatusView.tone, { syncing: isSyncing, clickable: syncStatusView.canRetry }]"
+						@click="handleRetryRealtimeSync"
+					>
 						<text class="status-chip__dot"></text>
 						<text class="status-chip__text">{{ syncStatusText }}</text>
 					</view>
@@ -495,13 +499,17 @@
 				</view>
 			</view>
 			<view v-else class="readonly-panel">
-				<text class="readonly-panel__title">当前为只读观赛</text>
-				<text class="readonly-panel__desc">{{ viewerUi.readonlyHint || '请等待裁判完成记分操作' }}</text>
+				<text class="readonly-panel__title">{{ readonlyPanelTitle }}</text>
+				<text class="readonly-panel__desc">{{ readonlyPanelDesc }}</text>
 			</view>
 		</view>
 
 		<view class="footer">
-			<view class="footer-buttons">
+			<view v-if="isMatchSettled" class="footer-buttons">
+				<button class="footer-btn btn-primary full-width" @click="openMatchResult">查看本场战报</button>
+				<button class="footer-btn btn-secondary full-width" @click="handleExitSettledMatch">返回首页</button>
+			</view>
+			<view v-else class="footer-buttons">
 				<button
 					v-if="gameType === 1 && viewerUi.showActionPanel && (!isSnookerV2 || (!currentFrameStarted && canStartNextSnookerFrameValue))"
 					class="footer-btn btn-secondary full-width"
@@ -534,7 +542,7 @@
 				<button v-if="!isChallengeMatchFinishSlider && viewerUi.showFinishButton" class="footer-btn btn-primary full-width" @click="handleFinishMatch">{{ finishButtonLabel }}</button>
 				<button v-if="!isChallengeMatchFinishSlider && viewerUi.showFinishRequestButton" class="footer-btn btn-primary full-width" @click="handleRequestFinish">{{ finishRequestButtonLabel }}</button>
 			</view>
-			<button v-if="viewerUi.showUndoButton" class="undo-btn" @click="handleUndo">撤销</button>
+			<button v-if="!isMatchSettled && viewerUi.showUndoButton" class="undo-btn" @click="handleUndo">撤销</button>
 		</view>
 
 		<view v-if="showFinishConfirmDialog" class="finish-confirm-overlay">
@@ -605,6 +613,7 @@ import { useUserStore } from '@/store/user.js'
 import { useRankStore } from '@/store/rank.js'
 import { useActivityStore } from '@/store/activity.js'
 import { matchWS, WS_MESSAGE_TYPES } from '@/utils/websocket.js'
+import { resolveMatchSyncStatus } from '@/utils/match-sync-status.js'
 import { matchScore, endRound, startNextRound, matchFoul, matchUndo, finishMatch, requestFinishMatch, confirmFinishMatch, disputeFinishMatch, withdrawFinishMatch, getMatchDetail, getCurrentMatch, getMatchRefereeQRCode, snookerStroke, snookerFrameAction, updateSnookerFormat, updateMatchFormat } from '@/api/match.js'
 import { isSlideFinishKey, isSlideResetKey, shouldCommitOnRelease, slideProgress } from '@/utils/slide-to-confirm.js'
 import {
@@ -618,7 +627,7 @@ import {
 } from '@/utils/finish-countdown.js'
 import { consumeResultNavigationGuard, getMatchHistoryPageUrl, getMatchHistoryTabUrl, shouldLeavePlayingPage } from '@/utils/match-navigation.js'
 import { buildMatchActionPayload } from '@/utils/match-action.js'
-import { renderLocalQRCode } from '@/utils/local-qrcode.js'
+import { renderLocalQRCode, waitForQRCodeCanvasReady } from '@/utils/local-qrcode.js'
 import memberAvatar from '@/components/memberAvatar.vue'
 import { usePageTheme } from '@/utils/page-theme.js'
 import { resolvePlayingViewerUi } from '@/utils/match-role-view.js'
@@ -748,9 +757,15 @@ const refereeQrcodeContent = ref('')
 const refereeQrcodeError = ref('')
 const statusBarHeight = ref(0)
 const isPlayer1 = ref(true) // 是否是对局创建者(用于视角判断)
+const matchStatus = ref(1)
+const wsState = ref(typeof matchWS.getState === 'function' ? matchWS.getState() : 'open')
+const isPageVisible = ref(true)
 const isSyncing = ref(false) // 比分同步中状态
 const isLeavingPlayingPage = ref(false)
 let syncTimeoutId = null // 同步超时定时器
+let degradedSyncTimer = null // WS 断开时的静默快照补拉定时器
+let degradedSyncInFlight = false
+let unsubscribeWsState = null
 let wsHandlersReady = false
 const resultNavigationState = { hasNavigatedToResult: false }
 const pendingFinishAction = ref(null) // 裁判结束确认的回退 action
@@ -809,9 +824,14 @@ const gameTypeName = computed(() => {
 	}
 })
 
+const isSpectatorViewer = computed(() => viewerRole.value === 'spectator')
+
 const gameSubtitle = computed(() => {
 	if (gameType.value === 1 && isSnookerV2.value) {
 		return '后端权威维护击球方、目标球与上手'
+	}
+	if (isSpectatorViewer.value) {
+		return gameType.value === 1 ? '上方为整场 frame，下方同步当前局得分' : '实时同步选手1与选手2比分'
 	}
 	if (viewerRole.value === 'referee') {
 		switch (gameType.value) {
@@ -833,19 +853,19 @@ const gameSubtitle = computed(() => {
 
 const viewerUi = computed(() => resolvePlayingViewerUi({
 	viewerRole: viewerRole.value,
-	canScore: canScore.value,
-	canUndo: canUndo.value,
-	canFinish: canFinish.value,
-	canRequestFinish: canRequestFinish.value,
-	canConfirmFinish: canConfirmFinish.value,
-	canDisputeFinish: canDisputeFinish.value,
-	canWithdrawFinish: canWithdrawFinish.value,
+	canScore: isSpectatorViewer.value ? false : canScore.value,
+	canUndo: isSpectatorViewer.value ? false : canUndo.value,
+	canFinish: isSpectatorViewer.value ? false : canFinish.value,
+	canRequestFinish: isSpectatorViewer.value ? false : canRequestFinish.value,
+	canConfirmFinish: isSpectatorViewer.value ? false : canConfirmFinish.value,
+	canDisputeFinish: isSpectatorViewer.value ? false : canDisputeFinish.value,
+	canWithdrawFinish: isSpectatorViewer.value ? false : canWithdrawFinish.value,
 	finishState: finishState.value,
 	lastAction: lastAction.value,
 	refereeName: refereeName.value
 }))
 
-const showInviteRefereeAction = computed(() => viewerRole.value !== 'referee' && !refereeBound.value)
+const showInviteRefereeAction = computed(() => viewerRole.value !== 'referee' && !isSpectatorViewer.value && !refereeBound.value)
 
 const scoreboardSubtitle = computed(() => `${gameSubtitle.value} · ${viewerUi.value.subtitleSuffix}`)
 
@@ -911,10 +931,29 @@ const snookerRedHintText = computed(() => {
 	return '斯诺克最多打完15套红球'
 })
 
-const syncStatusText = computed(() => isSyncing.value ? '比分同步中' : '实时同步中')
+const isMatchSettled = computed(() => matchStatus.value === 2)
+const syncStatusView = computed(() => resolveMatchSyncStatus({
+	isSyncing: isSyncing.value,
+	wsState: wsState.value,
+	matchStatus: matchStatus.value
+}))
+const syncStatusText = computed(() => syncStatusView.value.text)
+const readonlyPanelTitle = computed(() => {
+	if (viewerRole.value === 'spectator' || !viewerRole.value) return '当前为只读观赛'
+	if (finishState.value === 'pending_confirmation') return '等待结束确认'
+	return '当前为只读'
+})
+
+const readonlyPanelDesc = computed(() => {
+	if (viewerUi.value.readonlyHint) return viewerUi.value.readonlyHint
+	return isSpectatorViewer.value ? '比分将随现场实时同步' : '请等待裁判完成记分操作'
+})
 
 const actionPanelDescription = computed(() => {
-	if (!canScore.value) return viewerUi.value.readonlyHint || '当前由裁判负责记分'
+	if (!canScore.value) {
+		if (viewerUi.value.readonlyHint) return viewerUi.value.readonlyHint
+		return isSpectatorViewer.value ? '比分将随现场实时同步' : '当前由裁判负责记分'
+	}
 	if (gameType.value === 1 && isSnookerV2.value) return '按当前击球方和目标球记录一次真实击球结果'
 	if (viewerRole.value === 'referee') {
 		switch (gameType.value) {
@@ -933,7 +972,7 @@ const actionPanelDescription = computed(() => {
 		case 1:
 			return '对手每进一个球，都在下方点击对应的球进行记分'
 		case 2:
-			return '左列记到我方，右列记到对手'
+			return '对手普胜/大小金记到对手，对手犯规记到我方'
 		case 3:
 		case 4:
 			return '以下按钮都会判给对手本局胜'
@@ -1050,6 +1089,20 @@ onLoad((options) => {
 onMounted(async () => {
 	// 注册WebSocket消息处理
 	wsHandlersReady = true
+	isPageVisible.value = true
+	if (typeof matchWS.getState === 'function') {
+		wsState.value = matchWS.getState()
+	}
+	if (typeof matchWS.onStateChange === 'function') {
+		unsubscribeWsState = matchWS.onStateChange((nextState) => {
+			wsState.value = nextState
+			if (nextState === 'open') {
+				stopDegradedSyncPolling()
+			} else {
+				startDegradedSyncPolling()
+			}
+		})
+	}
 	matchWS.on(WS_MESSAGE_TYPES.SCORE_UPDATE, handleScoreUpdate)
 	matchWS.on(WS_MESSAGE_TYPES.ROUND_END, handleRoundEnd)
 	matchWS.on(WS_MESSAGE_TYPES.ROUND_START, handleRoundStart)
@@ -1070,14 +1123,20 @@ onMounted(async () => {
 })
 
 onShow(() => {
+	isPageVisible.value = true
 	matchWS.setTargetActive(true)
 	if (wsHandlersReady && matchId.value) {
 		resumeMatchIfStillActive()
+	}
+	if (wsState.value !== 'open') {
+		startDegradedSyncPolling()
 	}
 })
 
 onHide(() => {
 	matchWS.setTargetActive(false)
+	isPageVisible.value = false
+	stopDegradedSyncPolling()
 })
 
 const resumeMatchIfStillActive = async () => {
@@ -1097,6 +1156,12 @@ const resumeMatchIfStillActive = async () => {
 
 onUnmounted(() => {
 	wsHandlersReady = false
+	isPageVisible.value = false
+	stopDegradedSyncPolling()
+	if (typeof unsubscribeWsState === 'function') {
+		unsubscribeWsState()
+		unsubscribeWsState = null
+	}
 	matchWS.off(WS_MESSAGE_TYPES.SCORE_UPDATE, handleScoreUpdate)
 	matchWS.off(WS_MESSAGE_TYPES.ROUND_END, handleRoundEnd)
 	matchWS.off(WS_MESSAGE_TYPES.ROUND_START, handleRoundStart)
@@ -1255,6 +1320,9 @@ const loadMatchInfo = async () => {
 			if (res.match.match_mode) {
 				matchMode.value = res.match.match_mode
 			}
+			if (typeof res.match.status === 'number') {
+				matchStatus.value = res.match.status
+			}
 			currentFrameStarted.value = !!res.match.current_frame_started
 			currentFrameMyScore.value = res.match.current_frame_my_score || 0
 			currentFrameOpponentScore.value = res.match.current_frame_opponent_score || 0
@@ -1294,6 +1362,20 @@ const redirectToMatchHistory = () => {
 	if (isLeavingPlayingPage.value) return
 	isLeavingPlayingPage.value = true
 	matchWS.disconnect()
+	if (isSpectatorViewer.value) {
+		uni.navigateBack({
+			fail: () => {
+				isLeavingPlayingPage.value = false
+				uni.switchTab({
+					url: '/pages/index/index',
+					fail: () => {
+						uni.reLaunch({ url: '/pages/index/index' })
+					}
+				})
+			}
+		})
+		return
+	}
 	uni.switchTab({
 		url: getMatchHistoryTabUrl(),
 		success: () => {
@@ -1319,13 +1401,56 @@ const redirectToMatchHistory = () => {
  * 连接WebSocket
  */
 const connectWebSocket = async () => {
-	if (!matchId.value) return
+	if (!matchId.value || isMatchSettled.value) return
 	
 	try {
 		await matchWS.connect(matchId.value)
+		stopDegradedSyncPolling()
 		pageLog('WebSocket连接成功', { matchId: matchId.value })
 	} catch (error) {
 		console.error('[MatchPlaying] WebSocket连接失败', { matchId: matchId.value, error })
+		startDegradedSyncPolling()
+	}
+}
+
+const stopDegradedSyncPolling = () => {
+	if (degradedSyncTimer) {
+		clearInterval(degradedSyncTimer)
+		degradedSyncTimer = null
+	}
+}
+
+const syncMatchSnapshotSilently = async () => {
+	if (!matchId.value || degradedSyncInFlight || isSyncing.value || isLeavingPlayingPage.value || isMatchSettled.value) return
+	degradedSyncInFlight = true
+	try {
+		const res = await getMatchDetail({ match_id: matchId.value })
+		if (!res?.match || isLeavingPlayingPage.value) return
+		applyMatchSnapshot(res.match)
+		if (handleSettledIfNeeded(res.match)) return
+		handleCancelledIfNeeded(res.match)
+	} catch (_) {
+	} finally {
+		degradedSyncInFlight = false
+	}
+}
+
+const startDegradedSyncPolling = () => {
+	if (degradedSyncTimer || !isPageVisible.value || !wsHandlersReady || isMatchSettled.value) return
+	degradedSyncTimer = setInterval(() => {
+		if (!isPageVisible.value || isMatchSettled.value || matchWS.isConnected()) {
+			stopDegradedSyncPolling()
+			return
+		}
+		syncMatchSnapshotSilently()
+	}, 5000)
+}
+
+const handleRetryRealtimeSync = async () => {
+	if (!syncStatusView.value.canRetry || !matchId.value) return
+	await syncMatchSnapshotSilently()
+	if (!isMatchSettled.value) {
+		connectWebSocket()
 	}
 }
 
@@ -1341,7 +1466,8 @@ const openRefereeQrModal = async () => {
 		if (res?.success && res.qrcode_data) {
 			refereeQrcodeContent.value = res.qrcode_data
 			refereeQrcodeLoading.value = false
-			await nextTick()
+			await waitForQRCodeCanvasReady(nextTick)
+			if (!showRefereeQrModal.value || !refereeQrcodeContent.value) return
 			renderLocalQRCode({
 				canvasId: 'match-referee-qrcode',
 				content: refereeQrcodeContent.value,
@@ -1572,7 +1698,8 @@ const finishConfirmView = computed(() => resolveFinishConfirmView({
 	opponentScore: opponentScore.value,
 	canWithdrawFinish: canWithdrawFinish.value,
 	canConfirmFinish: canConfirmFinish.value,
-	canDisputeFinish: canDisputeFinish.value
+	canDisputeFinish: canDisputeFinish.value,
+	viewerRole: viewerRole.value
 }))
 const showFinishConfirmDialog = computed(() => finishConfirmView.value.visible && finishConfirmView.value.role === 'responder' && !finishConfirmView.value.finishing)
 const showFinishConfirmPanel = computed(() => finishConfirmView.value.visible && !showFinishConfirmDialog.value)
@@ -1751,6 +1878,9 @@ const applyMatchSnapshot = (snapshot = {}) => {
 	}
 	applyViewerCapabilities(snapshot)
 	if (snapshot.match_mode) matchMode.value = snapshot.match_mode
+	if (typeof snapshot.status === 'number') {
+		matchStatus.value = snapshot.status
+	}
 	updateServerRevision(snapshot.server_revision)
 	if (typeof snapshot.my_score === 'number') {
 		myScore.value = snapshot.my_score
@@ -1780,6 +1910,9 @@ const applyWriteResponse = (payload = {}) => {
 		return
 	}
 	applyViewerCapabilities(payload)
+	if (typeof payload?.status === 'number') {
+		matchStatus.value = payload.status
+	}
 	updateServerRevision(payload?.server_revision)
 	if (typeof payload?.my_score === 'number') {
 		myScore.value = payload.my_score
@@ -1842,12 +1975,65 @@ const isSnookerScoreDisabled = (score) => {
 	return false
 }
 
+const getMatchResultUrl = () => (
+	isSpectatorViewer.value
+		? `/subPages/match/matchDetail?match_id=${matchId.value}&mode=spectate`
+		: `/subPages/match/matchResult?match_id=${matchId.value}`
+)
+
 const navigateToResultOnce = () => {
 	if (!consumeResultNavigationGuard(resultNavigationState)) return
-	pageLog('跳转对局结果页', { matchId: matchId.value })
+	stopDegradedSyncPolling()
+	const url = getMatchResultUrl()
+	pageLog('跳转对局结果页', { matchId: matchId.value, url })
 	uni.navigateTo({
-		url: `/subPages/match/matchResult?match_id=${matchId.value}`
+		url,
+		fail: () => {
+			// 允许用户通过底部「查看本场战报」兜底按钮再次进入战报页。
+			resultNavigationState.hasNavigatedToResult = false
+		}
 	})
+}
+
+const openMatchResult = () => {
+	if (!matchId.value) return
+	uni.navigateTo({
+		url: getMatchResultUrl()
+	})
+}
+
+const handleExitSettledMatch = () => {
+	matchWS.disconnect()
+	uni.switchTab({
+		url: '/pages/index/index',
+		fail: () => {
+			uni.reLaunch({ url: '/pages/index/index' })
+		}
+	})
+}
+
+const handleSettledIfNeeded = (payload = {}) => {
+	const snapshot = payload?.snapshot || payload
+	const nextStatus = Number(snapshot?.status ?? payload?.status)
+	if (nextStatus !== 2) return false
+	matchStatus.value = 2
+	stopDegradedSyncPolling()
+	invalidateRankAfterSettlement(payload)
+	activityStore.markDirty()
+	navigateToResultOnce()
+	return true
+}
+
+const handleCancelledIfNeeded = (payload = {}) => {
+	const snapshot = payload?.snapshot || payload
+	const nextStatus = Number(snapshot?.status ?? payload?.status)
+	if (nextStatus !== 3) return false
+	matchStatus.value = 3
+	stopDegradedSyncPolling()
+	activityStore.markDirty()
+	uni.showToast({ title: '对局已取消', icon: 'none' })
+	redirectToMatchHistory()
+	return true
 }
 
 /**
@@ -1905,6 +2091,7 @@ const handleScoreUpdate = (data) => {
 	applyServerCurrentFrameScores(data.current_frame_player1_score, data.current_frame_player2_score)
 	currentFrameStarted.value = data.current_frame_started !== false
 	currentRound.value = data.current_round
+	applyViewerCapabilities(data)
 	applySnookerRoundState(data)
 	applyPoolMatchFormatState(data)
 	pageLog('收到比分更新', {
@@ -1914,6 +2101,7 @@ const handleScoreUpdate = (data) => {
 		player1Score: data.player1_score ?? data.my_score,
 		player2Score: data.player2_score ?? data.opponent_score
 	})
+	handleSettledIfNeeded(data)
 }
 
 /**
@@ -1936,6 +2124,7 @@ const handleRoundEnd = (data) => {
 	applyServerCurrentFrameScores(data.current_frame_player1_score, data.current_frame_player2_score)
 	currentFrameStarted.value = data.current_frame_started !== false
 	currentRound.value = data.current_round
+	applyViewerCapabilities(data)
 	applySnookerRoundState(data)
 	applyPoolMatchFormatState(data)
 	pageLog('收到单局结束', {
@@ -1944,6 +2133,9 @@ const handleRoundEnd = (data) => {
 		winner: data.winner,
 		currentRound: data.current_round
 	})
+	if (handleSettledIfNeeded(data)) {
+		return
+	}
 	
 	if (isSnookerV2.value) {
 		uni.showToast({ title: `本局已判给${snookerActorLabel(data.winner)}`, icon: 'none' })
@@ -2000,8 +2192,18 @@ const handleSync = (data) => {
 	}
 	if (data.match_mode) matchMode.value = data.match_mode
 	updateServerRevision(data?.server_revision)
-	applyServerScores(data.player1_score, data.player2_score)
-	applyServerCurrentFrameScores(data.current_frame_player1_score, data.current_frame_player2_score)
+	if (data.player1_score !== undefined || data.player2_score !== undefined) {
+		applyServerScores(data.player1_score, data.player2_score)
+	} else {
+		if (typeof data.my_score === 'number') myScore.value = data.my_score
+		if (typeof data.opponent_score === 'number') opponentScore.value = data.opponent_score
+	}
+	if (data.current_frame_player1_score !== undefined || data.current_frame_player2_score !== undefined) {
+		applyServerCurrentFrameScores(data.current_frame_player1_score, data.current_frame_player2_score)
+	} else {
+		if (typeof data.current_frame_my_score === 'number') currentFrameMyScore.value = data.current_frame_my_score
+		if (typeof data.current_frame_opponent_score === 'number') currentFrameOpponentScore.value = data.current_frame_opponent_score
+	}
 	currentFrameStarted.value = data.current_frame_started !== false
 	currentRound.value = data.current_round || 1
 	applySnookerRoundState(data)
@@ -2013,10 +2215,10 @@ const handleSync = (data) => {
 		totalRounds: data.total_rounds,
 		status: data.status
 	})
-	if (data.status === 2) {
-		invalidateRankAfterSettlement(data)
-		navigateToResultOnce()
+	if (handleSettledIfNeeded(data)) {
+		return
 	}
+	handleCancelledIfNeeded(data)
 }
 
 const handleFinishStateUpdate = (data = {}) => {
@@ -2026,6 +2228,9 @@ const handleFinishStateUpdate = (data = {}) => {
 	} else {
 		applyViewerCapabilities(data)
 		updateServerRevision(data.server_revision)
+	}
+	if (handleSettledIfNeeded(data)) {
+		return
 	}
 	invalidateRankAfterSettlement(data)
 	uni.showToast({
@@ -2059,6 +2264,8 @@ const handleMatchEnd = (data) => {
 	if (typeof data.player1_score === 'number' && typeof data.player2_score === 'number') {
 		applyServerScores(data.player1_score, data.player2_score)
 	}
+	matchStatus.value = 2
+	stopDegradedSyncPolling()
 	invalidateRankAfterSettlement(data)
 	activityStore.markDirty()
 	updateServerRevision(data?.server_revision)
@@ -2111,11 +2318,12 @@ const submitSnookerV2Stroke = async (stroke, successMessage) => {
 		applyWriteResponse(res)
 		hideSyncLoading()
 		if (!res?.success) {
+			if (handleSettledIfNeeded(res)) return false
 			uni.showToast({ title: res?.message || '局面已更新，请重试', icon: 'none' })
 			return false
 		}
 		uni.showToast({ title: successMessage || '本杆已记录', icon: 'none' })
-		if (res.snapshot?.status === 2) navigateToResultOnce()
+		handleSettledIfNeeded(res)
 		return true
 	} catch (error) {
 		hideSyncLoading()
@@ -2134,11 +2342,12 @@ const submitSnookerV2FrameAction = async (payload, successMessage) => {
 		applyWriteResponse(res)
 		hideSyncLoading()
 		if (!res?.success) {
+			if (handleSettledIfNeeded(res)) return false
 			uni.showToast({ title: res?.message || '局面已更新，请重试', icon: 'none' })
 			return false
 		}
 		uni.showToast({ title: successMessage || '裁判决定已记录', icon: 'none' })
-		if (res.snapshot?.status === 2) navigateToResultOnce()
+		handleSettledIfNeeded(res)
 		return true
 	} catch (error) {
 		hideSyncLoading()
@@ -2375,12 +2584,14 @@ const handleAddScore = async (score) => {
 			if (!res?.success) {
 				applyWriteResponse(res)
 				hideSyncLoading()
+				if (handleSettledIfNeeded(res)) return
 				uni.showToast({ title: res?.message || '比分已更新，请重试', icon: 'none' })
 				return
 			}
 			applyWriteResponse(res)
 			hideSyncLoading()
 			pageLog('加分HTTP成功', { matchId: matchId.value, score, scoringActor, serverRevision: res?.server_revision ?? res?.snapshot?.server_revision })
+			if (handleSettledIfNeeded(res)) return
 			uni.showToast({ title: resolveScoreFeedback({ viewerRole: viewerRole.value, uiActor: scoringActor, score }), icon: 'none' })
 		} catch (error) {
 		console.error('[MatchPlaying] 加分失败', { matchId: matchId.value, score, error })
@@ -2406,12 +2617,14 @@ const handleFoul = async (actor) => {
 			if (!res?.success) {
 				applyWriteResponse(res)
 				hideSyncLoading()
+				if (handleSettledIfNeeded(res)) return
 				uni.showToast({ title: res?.message || '比分已更新，请重试', icon: 'none' })
 				return
 			}
 			applyWriteResponse(res)
 			hideSyncLoading()
 			pageLog('犯规HTTP成功', { matchId: matchId.value, actor, serverRevision: res?.server_revision ?? res?.snapshot?.server_revision })
+			if (handleSettledIfNeeded(res)) return
 			uni.showToast({ title: resolveFoulFeedback({ viewerRole: viewerRole.value, foulingActor: actor, score: 1 }), icon: 'none' })
 		} catch (error) {
 		console.error('[MatchPlaying] 犯规失败', { matchId: matchId.value, actor, error })
@@ -2435,12 +2648,14 @@ const handleFoulByScore = async (score) => {
 			if (!res?.success) {
 				applyWriteResponse(res)
 				hideSyncLoading()
+				if (handleSettledIfNeeded(res)) return
 				uni.showToast({ title: res?.message || '比分已更新，请重试', icon: 'none' })
 				return
 			}
 			applyWriteResponse(res)
 			hideSyncLoading()
 			pageLog('犯规加分HTTP成功', { matchId: matchId.value, score, foulingActor, serverRevision: res?.server_revision ?? res?.snapshot?.server_revision })
+			if (handleSettledIfNeeded(res)) return
 			uni.showToast({ title: resolveFoulFeedback({ viewerRole: viewerRole.value, foulingActor, score }), icon: 'none' })
 		} catch (error) {
 		console.error('[MatchPlaying] 犯规加分失败', { matchId: matchId.value, score, error })
@@ -2471,12 +2686,14 @@ const handleOpponentWin = async (winType, score = 1, winnerActor = 2) => {
 			if (!res?.success) {
 				applyWriteResponse(res)
 				hideSyncLoading()
+				if (handleSettledIfNeeded(res)) return
 				uni.showToast({ title: res?.message || '比分已更新，请重试', icon: 'none' })
 				return
 			}
 			applyWriteResponse(res)
 			hideSyncLoading()
 			pageLog('结束单局HTTP成功', { matchId: matchId.value, winType, score, winnerActor, roundNo: res.round_no, serverRevision: res?.server_revision ?? res?.snapshot?.server_revision })
+			if (handleSettledIfNeeded(res)) return
 			uni.showToast({ title: resolveWinFeedback({ viewerRole: viewerRole.value, uiActor: winnerActor }), icon: 'none' })
 		} catch (error) {
 		console.error('[MatchPlaying] 结束单局失败', { matchId: matchId.value, winType, score, error })
@@ -2595,10 +2812,12 @@ const handleUndo = async () => {
 			}))
 			if (!res?.success) {
 				applyWriteResponse(res)
+				if (handleSettledIfNeeded(res)) return
 				uni.showToast({ title: res?.message || '撤销失败', icon: 'none' })
 				return
 			}
 			applyWriteResponse(res)
+			if (handleSettledIfNeeded(res)) return
 			matchWS.requestSync()
 			pageLog('撤销HTTP成功', { matchId: matchId.value, serverRevision: res?.server_revision ?? res?.snapshot?.server_revision })
 			uni.showToast({ title: res.message || '已撤销', icon: 'none' })
@@ -2613,15 +2832,19 @@ const handleFinishActionResponse = (res, successMessage) => {
 		applyWriteResponse(res)
 		uni.showToast({ title: res?.message || '操作失败', icon: 'none' })
 		// 确认期已满被拒时，服务端已按冻结比分结束本场，直接进入赛果。
+		if (res?.snapshot?.status === 2) {
+			matchStatus.value = 2
+			stopDegradedSyncPolling()
+			invalidateRankAfterSettlement(res)
+			activityStore.markDirty()
+		}
 		if (res?.snapshot?.status === 2) navigateToResultOnce()
 		return false
 	}
 	applyWriteResponse(res)
 	invalidateRankAfterSettlement(res)
 	uni.showToast({ title: successMessage || res.message || '操作成功', icon: 'none' })
-	if (res.snapshot?.status === 2) {
-		navigateToResultOnce()
-	}
+	handleSettledIfNeeded(res)
 	return true
 }
 
@@ -2704,6 +2927,10 @@ const handleWithdrawFinish = async () => {
 			if (!res?.success) {
 				applyWriteResponse(res)
 				hideSyncLoading()
+				if (handleSettledIfNeeded(res)) {
+					pendingFinishAction.value = null
+					return
+				}
 				if (res?.message && res.message.indexOf('revision') !== -1) {
 					uni.showToast({ title: '比分已变化，请重新核对后完成', icon: 'none' })
 				} else {
@@ -2713,6 +2940,8 @@ const handleWithdrawFinish = async () => {
 				return
 			}
 			applyWriteResponse(res)
+			matchStatus.value = 2
+			stopDegradedSyncPolling()
 			invalidateRankAfterSettlement(res)
 			// 比赛终态已同步结束关联约球：本机立即失效活动卡，不等 TTL 或另一端事件。
 			activityStore.markDirty()

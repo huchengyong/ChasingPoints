@@ -1602,4 +1602,344 @@ final class LiveMatchModelTests: XCTestCase {
         await waitUntil { server.requestCount("/api/match/snooker/frame-action") == 1 }
         XCTAssertEqual(server.requestCount("/api/match/finish"), 0, "斯诺克认输不能误用结束接口")
     }
+
+    // MARK: - 增量回归：版本冲突快照回写与并发结算
+
+    func testRevisionConflictErrorBodyAppliesSnapshotAndUnblocksNextWrite() async throws {
+        let server = MockHTTPServer()
+        stubDetail(server, detailJSON(status: 1, revision: 5, myScore: 0, opponentScore: 0, currentRound: 1))
+        server.stub("POST", "/api/match/round/end", .json([
+            "success": false,
+            "message": "比分已更新，请重试",
+            "server_revision": 9,
+            "snapshot": [
+                "id": 88,
+                "status": 1,
+                "server_revision": 9,
+                "my_score": 2,
+                "opponent_score": 1,
+                "current_round": 4,
+            ],
+        ]))
+        let channel = FakeLiveChannel()
+        let (model, _) = await makeModel(server: server, channel: channel)
+        await model.start()
+
+        await model.addRoundWin(winType: "normal")
+
+        XCTAssertEqual(model.serverRevision, 9, "业务冲突响应体中的最新 server_revision 必须回写，防止后续持续冲突死锁")
+        XCTAssertEqual(model.myScore, 2)
+        XCTAssertEqual(model.opponentScore, 1)
+        XCTAssertEqual(model.currentRound, 4)
+        XCTAssertEqual(model.toastMessage, "比分已更新，请重试")
+
+        // 冲突恢复后，下一次写操作必须携带回写后的最新 base_revision = 9。
+        server.stub("POST", "/api/match/round/end", .json([
+            "success": true,
+            "server_revision": 10,
+            "snapshot": [
+                "id": 88,
+                "status": 1,
+                "server_revision": 10,
+                "my_score": 2,
+                "opponent_score": 2,
+                "current_round": 5,
+            ],
+        ]))
+        await model.addRoundWin(winType: "normal")
+
+        let secondRequest = try XCTUnwrap(server.requests("/api/match/round/end").last)
+        XCTAssertEqual((secondRequest.bodyJSON["base_revision"] as? NSNumber)?.int64Value, 9)
+        XCTAssertEqual(model.serverRevision, 10)
+        XCTAssertEqual(model.opponentScore, 2)
+    }
+
+    func testRevisionConflictWithSettledSnapshotTriggersResultAndInvalidation() async {
+        let settled = CallCounter()
+        let invalidated = CallCounter()
+        let server = MockHTTPServer()
+        stubDetail(server, detailJSON(status: 1, revision: 5, myScore: 2, opponentScore: 2, currentRound: 5, matchMode: "ranked"))
+        server.stub("POST", "/api/match/round/end", .json([
+            "success": false,
+            "message": "对局已结束",
+            "server_revision": 8,
+            "snapshot": [
+                "id": 88,
+                "status": 2,
+                "match_mode": "ranked",
+                "server_revision": 8,
+                "my_score": 3,
+                "opponent_score": 2,
+                "current_round": 6,
+            ],
+        ]))
+        let channel = FakeLiveChannel()
+        let (model, _) = await makeModel(
+            server: server,
+            channel: channel,
+            onSettled: { settled.increment() },
+            onRankInvalidated: { invalidated.increment() }
+        )
+        await model.start()
+
+        await model.addRoundWin(winType: "normal")
+
+        XCTAssertEqual(model.serverRevision, 8)
+        XCTAssertEqual(model.destination, .result(88))
+        XCTAssertEqual(settled.count, 1)
+        XCTAssertEqual(invalidated.count, 1)
+    }
+
+    func testFinishSubmissionConflictRecoversPendingAndSettledSnapshots() async {
+        let server = MockHTTPServer()
+        stubDetail(server, detailJSON(status: 1, revision: 5, canRequestFinish: true))
+        server.stub("POST", "/api/match/finish/request", .json([
+            "success": false,
+            "message": "对方已发起结束确认",
+            "server_revision": 7,
+            "snapshot": [
+                "id": 88,
+                "status": 1,
+                "server_revision": 7,
+                "finish_state": "pending_confirmation",
+                "finish_requested_by": 99,
+                "finish_request_remaining_seconds": 25,
+                "can_confirm_finish": true,
+                "can_dispute_finish": true,
+            ],
+        ]))
+        let channel = FakeLiveChannel()
+        let (model, _) = await makeModel(server: server, channel: channel)
+        await model.start()
+
+        model.requestFinish()
+        model.acceptConfirm()
+        await waitUntil { server.requestCount("/api/match/finish/request") == 1 }
+        await waitUntil { model.serverRevision == 7 }
+
+        XCTAssertEqual(model.finishState, "pending_confirmation")
+        XCTAssertTrue(model.showFinishConfirmDialog)
+        XCTAssertEqual(model.toastMessage, "对方已发起结束确认")
+
+        // 超时自动结算后，异议被服务端拒绝但附带 status=2 快照，应直接跳转战报。
+        server.stub("POST", "/api/match/finish/dispute", .json([
+            "success": false,
+            "message": "确认已超时，对局自动结束",
+            "server_revision": 8,
+            "snapshot": [
+                "id": 88,
+                "status": 2,
+                "server_revision": 8,
+            ],
+        ]))
+        await model.disputeFinish()
+
+        XCTAssertEqual(model.serverRevision, 8)
+        XCTAssertEqual(model.destination, .result(88))
+        XCTAssertEqual(model.toastMessage, "确认已超时，对局自动结束")
+    }
+
+    func testNineBallChasingHintMatchesActualColumns() {
+        let hint = LiveMatchText.actionPanelDescription(
+            canScore: true,
+            readonlyHint: "",
+            gameType: 2,
+            isSnookerV2: false,
+            isReferee: false
+        )
+        XCTAssertEqual(hint, "对手普胜/大小金记到对手，对手犯规记到我方")
+    }
+
+    func testLastActionUpdatesFromPeerPushClearsOnExplicitNullAndNavigatesOnSettledFinishEvent() async {
+        let settled = CallCounter()
+        let server = MockHTTPServer()
+        stubDetail(server, detailJSON(
+            status: 1,
+            revision: 5,
+            extra: ["last_action": ["action_type": "win", "description": "对手赢下本局"]]
+        ))
+        let channel = FakeLiveChannel()
+        let (model, _) = await makeModel(server: server, channel: channel, onSettled: { settled.increment() })
+        await model.start()
+        XCTAssertEqual(model.lastAction?.description, "对手赢下本局")
+
+        // 1. 服务端推送带视角 last_action 时，应即时更新最近操作。
+        channel.send(WSMessageType.roundEnd, [
+            "server_revision": 6,
+            "player1_score": 1,
+            "player2_score": 0,
+            "winner": 1,
+            "actor": "me",
+            "last_action": ["action_type": "win", "description": "我方赢下本局"],
+        ])
+        XCTAssertEqual(model.lastAction?.description, "我方赢下本局")
+
+        // 2. 撤销回空时服务端显式返回 "last_action": null，必须清空而非保留旧值。
+        channel.send(WSMessageType.scoreUpdate, [
+            "server_revision": 7,
+            "player1_score": 0,
+            "player2_score": 0,
+            "action_type": "undo",
+            "last_action": NSNull(),
+        ])
+        XCTAssertNil(model.lastAction, "显式 null 必须清空已撤销的最近操作")
+
+        // 3. 兼容旧服务端未携带 last_action 的推送：不得继续展示过期文案。
+        channel.send(WSMessageType.roundEnd, [
+            "server_revision": 8,
+            "player1_score": 1,
+            "player2_score": 0,
+            "winner": 1,
+            "actor": "me",
+            "last_action": ["action_type": "win", "description": "我方赢下本局"],
+        ])
+        XCTAssertEqual(model.lastAction?.description, "我方赢下本局")
+        channel.send(WSMessageType.scoreUpdate, [
+            "server_revision": 9,
+            "player1_score": 0,
+            "player2_score": 0,
+            "action_type": "undo",
+        ])
+        XCTAssertNil(model.lastAction, "旧服务端撤销推送缺少 last_action 时也应清除残留文案")
+
+        // 4. 收到 match_finish_confirm 终态快照时，即使漏掉 match_end 也应直接跳转战报。
+        channel.send(WSMessageType.matchFinishConfirm, [
+            "server_revision": 10,
+            "snapshot": [
+                "id": 88,
+                "status": 2,
+                "server_revision": 10,
+                "match_mode": "ranked",
+                "my_score": 2,
+                "opponent_score": 1,
+            ],
+        ])
+        XCTAssertEqual(model.destination, .result(88))
+        XCTAssertEqual(settled.count, 1)
+    }
+
+    func testPeerScorePushSyncsFinishAndFormatCapabilitiesAndCancelSyncLeavesPage() async {
+        let settled = CallCounter()
+        let server = MockHTTPServer()
+        stubDetail(server, detailJSON(
+            status: 1,
+            revision: 1,
+            extra: [
+                "game_type": 3,
+                "match_mode": "practice",
+                "match_format": "free",
+                "my_score": 0,
+                "opponent_score": 0,
+                "can_finish": false,
+                "can_request_finish": false,
+                "can_change_match_format": true,
+            ]
+        ))
+        let channel = FakeLiveChannel()
+        let (model, _) = await makeModel(server: server, channel: channel, onSettled: { settled.increment() })
+        await model.start()
+        XCTAssertFalse(model.canFinish)
+        XCTAssertTrue(model.canChangeMatchFormat)
+
+        // 对手记分至 1:0：被动方应通过 WS 即时点亮 canFinish 并锁定赛制修改。
+        channel.send(WSMessageType.roundEnd, [
+            "server_revision": 2,
+            "player1_score": 1,
+            "player2_score": 0,
+            "winner": 1,
+            "actor": "me",
+            "can_finish": true,
+            "can_request_finish": false,
+            "can_change_match_format": false,
+            "status": 1,
+        ])
+        XCTAssertTrue(model.canFinish)
+        XCTAssertFalse(model.canChangeMatchFormat)
+
+        // 撤销回 0:0：熄灭 canFinish 并重新解锁房主赛制修改。
+        channel.send(WSMessageType.scoreUpdate, [
+            "server_revision": 3,
+            "player1_score": 0,
+            "player2_score": 0,
+            "action_type": "undo",
+            "can_finish": false,
+            "can_request_finish": false,
+            "can_change_match_format": true,
+            "last_action": NSNull(),
+            "status": 1,
+        ])
+        XCTAssertFalse(model.canFinish)
+        XCTAssertTrue(model.canChangeMatchFormat)
+
+        // 收到房主取消对局的 status=3 sync 广播：标记活动脏、提示并离页。
+        channel.send(WSMessageType.sync, [
+            "match_id": 88,
+            "server_revision": 4,
+            "status": 3,
+            "player1_score": 0,
+            "player2_score": 0,
+        ])
+        XCTAssertEqual(model.destination, .matchHistory)
+        XCTAssertEqual(model.toastMessage, "该对局已取消")
+        XCTAssertEqual(settled.count, 1)
+    }
+
+    func testSpectatorFinishCountdownRoutesToPublicDetailAndCancelDismisses() async {
+        let server = MockHTTPServer()
+        stubPublic(server, publicDetailJSON())
+        let channel = FakeLiveChannel()
+        let (model, _) = await makeModel(server: server, entry: .spectator, channel: channel)
+        await model.start()
+
+        XCTAssertEqual(model.readonlyTitle, "当前为只读观赛")
+        XCTAssertEqual(model.readonlyDescription, "比分将随现场实时同步")
+        XCTAssertEqual(model.gameSubtitle, "实时同步选手1与选手2比分")
+
+        channel.send(WSMessageType.matchFinishRequest, [
+            "server_revision": 6,
+            "snapshot": [
+                "id": 88,
+                "status": 1,
+                "server_revision": 6,
+                "player1_score": 2,
+                "player2_score": 1,
+                "finish_state": "pending_confirmation",
+                "finish_requested_by": 100,
+                "finish_request_remaining_seconds": 25,
+                "can_withdraw_finish": false,
+                "can_confirm_finish": false,
+                "can_dispute_finish": false,
+            ],
+        ])
+        XCTAssertTrue(model.finishConfirmView.visible)
+        XCTAssertEqual(model.finishConfirmView.role, "observer")
+        XCTAssertFalse(model.finishConfirmView.finishing)
+        XCTAssertEqual(model.finishConfirmView.title, "选手申请结束对局")
+        XCTAssertEqual(model.finishConfirmView.desc, "25 秒内未处理，将按 2 : 1 自动结束。")
+        XCTAssertFalse(model.showFinishConfirmDialog)
+        XCTAssertTrue(model.showFinishConfirmPanel)
+        XCTAssertEqual(model.readonlyDescription, "选手正在确认结束对局")
+
+        channel.send(WSMessageType.matchEnd, [
+            "server_revision": 7,
+            "status": 2,
+            "player1_score": 2,
+            "player2_score": 1,
+        ])
+        XCTAssertEqual(model.destination, .publicDetail(88), "观赛端完赛应跳公开详情页而非参赛者私密战报页")
+
+        // 观赛端收到取消广播时应直接 dismiss 返回，不跳个人历史对局页。
+        let cancelChannel = FakeLiveChannel()
+        let (cancelModel, _) = await makeModel(server: server, entry: .spectator, channel: cancelChannel)
+        await cancelModel.start()
+        cancelChannel.send(WSMessageType.sync, [
+            "match_id": 88,
+            "server_revision": 8,
+            "status": 3,
+            "player1_score": 2,
+            "player2_score": 1,
+        ])
+        XCTAssertTrue(cancelModel.shouldDismiss)
+        XCTAssertNil(cancelModel.destination)
+    }
 }

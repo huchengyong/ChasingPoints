@@ -29,6 +29,7 @@ export const resolveAvatarUrl = (avatar, id) => avatar || \`default-\${id}\`
   '@/utils/quick-scan-entry.js': `
 export const takeScanHandoff = (identity) => globalThis.${GLOBAL_KEY}.takeHandoff(identity)
 export const startQuickScan = (options) => { globalThis.${GLOBAL_KEY}.rescans.push(options) }
+export const openManualMatchCode = (options) => { globalThis.${GLOBAL_KEY}.manualOpens.push(options) }
 `
 }
 
@@ -37,7 +38,8 @@ const realModules = [
   '@/utils/game-types.js',
   '@/utils/game-type-preference.js',
   '@/utils/ongoing-match-guard.js',
-  '@/utils/start-match.js'
+  '@/utils/start-match.js',
+  '@/utils/vitality-chase.js'
 ]
 
 const harness = createPageHarness({
@@ -94,6 +96,7 @@ const mountConfirm = async ({ handoff = startHandoff(), api = {}, storage = {}, 
     handoff,
     showCallbacks: [],
     rescans: [],
+    manualOpens: [],
     takeHandoff: (identity) => {
       context.takenWith = identity
       return context.handoff ?? null

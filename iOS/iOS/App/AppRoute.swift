@@ -40,7 +40,7 @@ enum AppRoute: Hashable {
     case challengeCompose(target: ChallengeComposeTarget?)
     case challengeWaiting(challengeId: Int64)
     case challenges(tab: ChallengeTab)
-    case feedback
+    case feedback(prefill: String? = nil)
     case userAgreement
     case privacyPolicy
     case achievementWall(gameType: Int)
@@ -54,7 +54,7 @@ enum AppRoute: Hashable {
     case friendPkReport(target: FriendHomepageTarget)
     case tournamentDetail(id: Int64)
     case venueList
-    case venueDetail(id: Int64)
+    case venueDetail(id: Int64, coordinate: Coordinate? = nil)
     case venueSubmit
     case rulesIndex
     case ruleDetail(category: String)
@@ -68,6 +68,9 @@ enum AppRoute: Hashable {
     case gearFriend(userId: Int64, name: String)
     case scanConfirm
     case opponentSelector
+    case vitalityCenter
+    case chasePoints
+    case vitalityChaseRules
 
     /// 导航栏标题，取自 pages.json 的 navigationBarTitleText。
     var title: String {
@@ -110,9 +113,9 @@ enum AppRoute: Hashable {
         case .friendHonorWall: "荣誉墙"
         case .friendPkReport: "PK报表"
         case .tournamentDetail: "赛事详情"
-        case .venueList: "附近球馆"
+        case .venueList: "球馆"
         case .venueDetail: "球馆详情"
-        case .venueSubmit: "上传球馆"
+        case .venueSubmit: "添加球馆"
         case .rulesIndex: "规则百科"
         case .ruleDetail: "规则详情"
         case .glossary: "术语词典"
@@ -125,6 +128,9 @@ enum AppRoute: Hashable {
         case .gearFriend: "TA 的装备"
         case .scanConfirm: "确认对局"
         case .opponentSelector: "选择球友"
+        case .vitalityCenter: "活力中心"
+        case .chasePoints: "追分值"
+        case .vitalityChaseRules: "活力与追分说明"
         }
     }
 }
@@ -194,8 +200,8 @@ struct AppRouteDestination: View {
             LiveMatchView(session: session, matchId: matchId)
         case .venueList:
             VenueListView(session: session)
-        case .venueDetail(let id):
-            VenueDetailView(session: session, venueId: id)
+        case .venueDetail(let id, let coordinate):
+            VenueDetailView(session: session, venueId: id, coordinate: coordinate)
         case .venueSubmit:
             VenueSubmitView(session: session)
         case .rankExplain(let gameType):
@@ -240,8 +246,8 @@ struct AppRouteDestination: View {
             HonorWallView(session: session, gameType: 3, userId: userId)
         case .friendPkReport(let target):
             PKReportView(session: session, target: target)
-        case .feedback:
-            FeedbackView(session: session)
+        case .feedback(let prefill):
+            FeedbackView(session: session, initialContent: prefill)
         case .userAgreement:
             AgreementView(document: AgreementContent.userAgreement)
         case .privacyPolicy:
@@ -256,6 +262,12 @@ struct AppRouteDestination: View {
             ChallengeWaitingDestination(session: session, challengeId: challengeId)
         case .challenges(let tab):
             ChallengesDestination(session: session, initialTab: tab)
+        case .vitalityCenter:
+            VitalityCenterView(session: session)
+        case .chasePoints:
+            ChasePointsDestination(session: session)
+        case .vitalityChaseRules:
+            VitalityChaseRulesView()
         }
     }
 }
@@ -317,5 +329,16 @@ private struct ChallengesDestination: View {
 
     var body: some View {
         ChallengesView(session: session, activity: activity, initialTab: initialTab)
+    }
+}
+
+private struct ChasePointsDestination: View {
+    let session: SessionStore
+    @EnvironmentObject private var activity: ActivityStore
+
+    var body: some View {
+        ChasePointsView(session: session) {
+            activity.markDirty()
+        }
     }
 }

@@ -9,7 +9,14 @@ struct ChallengeComposeView: View {
 
     @StateObject private var model: ChallengeComposeModel
     @State private var pendingConflict: PendingConflict?
+    @State private var vitalityAlert: VitalityPromptAlert?
     @State private var isSelectingOpponent = false
+    @State private var shouldOpenAddFriend = false
+
+    private struct VitalityPromptAlert: Identifiable {
+        let prompt: VitalityGatePrompt
+        var id: String { prompt.message }
+    }
 
     private struct PendingConflict: Identifiable {
         let message: String
@@ -38,15 +45,41 @@ struct ChallengeComposeView: View {
         .navigationTitle("发起约球")
         .navigationBarTitleDisplayMode(.inline)
         .task { await model.onAppear() }
-        .navigationDestination(isPresented: $isSelectingOpponent) {
-            OpponentSelectorView(session: session) { candidate in
-                model.replaceOpponent(ChallengeComposeTarget(
-                    userId: candidate.userId,
-                    nickname: candidate.name,
-                    avatar: candidate.avatar
-                ))
-                isSelectingOpponent = false
+        .onChange(of: session.identity) { _, _ in
+            shouldOpenAddFriend = false
+            isSelectingOpponent = false
+        }
+        .sheet(isPresented: $isSelectingOpponent, onDismiss: {
+            guard shouldOpenAddFriend else { return }
+            shouldOpenAddFriend = false
+            navigator.open(.addFriend)
+        }) {
+            NavigationStack {
+                OpponentSelectorView(
+                    session: session,
+                    selectedUserId: model.opponent?.userId,
+                    onSelect: { candidate in
+                        model.replaceOpponent(ChallengeComposeTarget(
+                            userId: candidate.userId,
+                            nickname: candidate.name,
+                            avatar: candidate.avatar
+                        ))
+                        isSelectingOpponent = false
+                    },
+                    onAddFriend: {
+                        shouldOpenAddFriend = true
+                        isSelectingOpponent = false
+                    }
+                )
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("关闭") { isSelectingOpponent = false }
+                            .foregroundStyle(palette.brandStrong)
+                    }
+                }
             }
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
         }
         .alert(item: $pendingConflict) { item in
             Alert(
@@ -56,6 +89,18 @@ struct ChallengeComposeView: View {
                     navigator.open(.challengeWaiting(challengeId: item.challengeId))
                 },
                 secondaryButton: .cancel(Text("稍后再说"))
+            )
+        }
+        .alert(item: $vitalityAlert) { item in
+            Alert(
+                title: Text(item.prompt.title),
+                message: Text(item.prompt.message),
+                primaryButton: .default(Text(item.prompt.confirmText)) {
+                    navigator.open(.vitalityCenter)
+                },
+                secondaryButton: .cancel(Text(item.prompt.cancelText)) {
+                    model.matchMode = "practice"
+                }
             )
         }
     }
@@ -89,15 +134,33 @@ struct ChallengeComposeView: View {
             Button {
                 isSelectingOpponent = true
             } label: {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("选择球友")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(palette.textPrimary)
-                    Text("好友和最近对手都可以约")
-                        .font(.system(size: 12))
+                HStack(spacing: 12) {
+                    Circle()
+                        .fill(palette.brandTint)
+                        .frame(width: 46, height: 46)
+                        .overlay {
+                            Image(systemName: "person.badge.plus")
+                                .font(.system(size: 19, weight: .semibold))
+                                .foregroundStyle(palette.brandStrong)
+                        }
+                        .accessibilityHidden(true)
+
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("选择球友")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(palette.textPrimary)
+                        Text("好友和最近对手都可以约")
+                            .font(.system(size: 12))
+                            .foregroundStyle(palette.textMuted)
+                    }
+
+                    Spacer(minLength: 8)
+
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(palette.textMuted)
+                        .accessibilityHidden(true)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -142,9 +205,9 @@ struct ChallengeComposeView: View {
                 Text("到")
                     .font(.system(size: 13))
                     .foregroundStyle(palette.textSecondary)
-                hourMenu(model.endHourChoices, current: model.endHour) { model.setEndHour($0) }
+                endMenu(model.endChoices, currentLabel: model.endDisplayLabel) { model.setEndAt($0) }
             }
-            hint("预计时间仅作提醒，明天早晨7点失效")
+            hint("预计时间按本机时区显示，到期 12 小时后自动失效")
 
             label("附言（选填）")
             TextField("给对方捎句话", text: $model.message, axis: .vertical)
@@ -234,6 +297,29 @@ struct ChallengeComposeView: View {
         }
     }
 
+    private func endMenu(_ choices: [ChallengeRules.EndDurationOption], currentLabel: String, select: @escaping (String) -> Void) -> some View {
+        Menu {
+            ForEach(choices) { option in
+                Button(option.label) { select(option.endAt) }
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Text(currentLabel)
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(palette.textPrimary)
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(palette.textMuted)
+            }
+            .padding(.horizontal, 14)
+            .frame(height: 36)
+            .background(palette.subtle, in: RoundedRectangle(cornerRadius: 9))
+            .overlay {
+                RoundedRectangle(cornerRadius: 9).stroke(palette.border)
+            }
+        }
+    }
+
     // MARK: - 提交
 
     private func submit() async {
@@ -248,6 +334,12 @@ struct ChallengeComposeView: View {
             } else {
                 // 拿不到原约球 ID 时无法定位详情，按小程序的无 ID 分支只提示。
                 toast.show(message)
+            }
+        case .vitalityBlocked(let gatePrompt):
+            if gatePrompt.kind == .selfEmpty {
+                vitalityAlert = VitalityPromptAlert(prompt: gatePrompt)
+            } else {
+                toast.show(gatePrompt.message)
             }
         case .failure(let message):
             toast.show(message)

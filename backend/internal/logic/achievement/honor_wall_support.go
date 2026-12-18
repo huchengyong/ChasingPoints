@@ -6,6 +6,7 @@ import (
 
 	"chasing_points/internal/model"
 	"chasing_points/internal/types"
+	"chasing_points/internal/utils"
 )
 
 type honorCandidate struct {
@@ -232,8 +233,5 @@ func seasonChallengeSnapshotsToTypes(list []model.SeasonChallengeSnapshot) []typ
 }
 
 func formatHonorTime(value time.Time) string {
-	if value.IsZero() {
-		return ""
-	}
-	return value.Format("2006-01-02 15:04:05")
+	return utils.FormatInstant(value)
 }

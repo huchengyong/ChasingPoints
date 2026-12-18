@@ -3,6 +3,7 @@ package opponent
 import (
 	"context"
 
+	logicx "chasing_points/internal/logic"
 	"chasing_points/internal/svc"
 	"chasing_points/internal/types"
 	"chasing_points/internal/utils"
@@ -130,7 +131,7 @@ func (l *GetOpponentListLogic) GetOpponentList(req *types.GetOpponentListReq) (r
 		}
 		lastMatchAt := ""
 		if stat.LastMatchAt != nil {
-			lastMatchAt = stat.LastMatchAt.Format("2006-01-02T15:04:05+08:00")
+			lastMatchAt = logicx.FormatInstant(*stat.LastMatchAt)
 		}
 		list = append(list, types.OpponentRecordItem{
 			Id:           stat.OpponentUserId,
@@ -180,7 +181,7 @@ func (l *GetOpponentListLogic) getLegacyOpponentList(subjectUserID int64, req *t
 			Wins:         stat.Wins,
 			Losses:       stat.Losses,
 			WinRate:      winRate,
-			LastMatchAt:  stat.LastMatchAt.Format("2006-01-02T15:04:05+08:00"),
+			LastMatchAt:  logicx.FormatInstant(stat.LastMatchAt),
 		})
 	}
 	return &types.GetOpponentListResp{

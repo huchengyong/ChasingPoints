@@ -9,7 +9,6 @@
 						</view>
 						<view class="profile-copy">
 							<text class="profile-name">未登录</text>
-							<text class="guest-sub">登录后同步你的段位、战绩和好友</text>
 						</view>
 					</view>
 					<view class="guest-benefits">
@@ -28,7 +27,7 @@
 						</view>
 						<view class="row-copy">
 							<text class="row-title">{{ item.title }}</text>
-							<text class="row-desc">{{ item.desc }}</text>
+							<text v-if="item.desc" class="row-desc">{{ item.desc }}</text>
 						</view>
 						<uni-icons type="right" size="16" :color="mutedIconColor"></uni-icons>
 					</view>
@@ -71,7 +70,7 @@
 								<view class="qr-glyph-dots"></view>
 							</view>
 						</button>
-						<button class="icon-btn" @click="handleSettings">
+						<button class="icon-btn" aria-label="设置" @click="handleSettings">
 							<uni-icons type="gear" size="21" :color="secondaryIconColor"></uni-icons>
 						</button>
 					</view>
@@ -113,7 +112,7 @@
 						<view v-if="rankView.ranked" class="rank-progress">
 							<view class="rank-progress-fill" :style="{ width: `${rankView.progress}%` }"></view>
 						</view>
-						<text class="rank-hint">{{ rankView.hint }}</text>
+						<text v-if="rankView.hint" class="rank-hint">{{ rankView.hint }}</text>
 					</view>
 					<view v-if="showRankGamePicker" class="rank-picker">
 						<text class="rank-picker-title">你主要打哪种？选好后发起 PK 也会默认选中</text>
@@ -130,6 +129,25 @@
 					</view>
 				</view>
 
+				<view class="vc-entry-grid">
+					<view class="vc-entry-card" @click="openRoute('/subPages/user/vitalityCenter')">
+						<view class="vc-entry-head">
+							<text class="vc-entry-label">排位活力</text>
+							<uni-icons type="right" size="14" :color="mutedIconColor"></uni-icons>
+						</view>
+						<text class="vc-entry-value">{{ vitalitySummaryText }}</text>
+						<text class="vc-entry-sub">{{ vitalitySummarySub }}</text>
+					</view>
+					<view class="vc-entry-card" @click="openRoute('/subPages/user/chasePoints')">
+						<view class="vc-entry-head">
+							<text class="vc-entry-label">追分值</text>
+							<uni-icons type="right" size="14" :color="mutedIconColor"></uni-icons>
+						</view>
+						<text class="vc-entry-value is-accent">{{ chaseSummaryText }}</text>
+						<text class="vc-entry-sub">{{ chaseSummarySub }}</text>
+					</view>
+				</view>
+
 				<view class="me-section">
 					<view class="section-header">
 						<view class="section-title-row">
@@ -143,7 +161,6 @@
 					</view>
 					<view v-if="careerState === 'empty'" class="career-empty">
 						<text class="empty-title">还没有对局记录</text>
-						<text class="empty-desc">打完第一场，场次、胜率和连胜都会记在这里</text>
 					</view>
 					<view v-else class="metrics-card" @click="handleStatsDetail">
 						<view v-for="item in metricCards" :key="item.key" class="metric-item">
@@ -194,7 +211,7 @@
 				</view>
 				<view class="float-reward-action">
 					<text>{{ compactRewardEntry.actionText }}</text>
-					<view class="float-reward-close" @click.stop="handleFloatRewardClose">
+					<view class="float-reward-close" aria-label="稍后提醒" @click.stop="handleFloatRewardClose">
 						<uni-icons type="closeempty" size="14" :color="mutedIconColor"></uni-icons>
 					</view>
 				</view>
@@ -208,7 +225,7 @@
 						<text class="qr-title">出示我的匹配二维码</text>
 						<text class="qr-subtitle">请让对手使用发起对局扫码入口识别</text>
 					</view>
-					<button class="qr-close" @click="closeMatchQrModal">
+					<button class="qr-close" aria-label="关闭" @click="closeMatchQrModal">
 						<uni-icons type="closeempty" size="22" :color="mutedIconColor"></uni-icons>
 					</button>
 				</view>
@@ -231,7 +248,13 @@
 						:height="240"
 					/>
 				</view>
-				<button class="qr-done" @click="closeMatchQrModal">关闭</button>
+				<view v-if="!matchQrLoading && !matchQrFailed && matchQrCopyText" class="qr-code-bar">
+					<view class="qr-code-copy">
+						<text class="qr-code-label">{{ matchQrInviteCode ? '匹配码' : '二维码内容' }}</text>
+						<text class="qr-code-value" selectable>{{ matchQrCopyText }}</text>
+					</view>
+					<button class="qr-copy-btn" aria-label="复制匹配码" @click="copyMyMatchCode">复制</button>
+				</view>
 			</view>
 		</view>
 	</view>
@@ -260,9 +283,10 @@ import { useFriendRequestStore } from '@/store/friendRequest.js'
 import { GAME_TYPE_TABS } from '@/utils/game-types.js'
 import { markAsRead } from '@/api/notification.js'
 import { getMatchQRCode } from '@/api/match.js'
+import { parseEntryLink } from '@/utils/entry-link.js'
 import { buildHonorWallUrl, presentLatestSeasonRollover } from '@/utils/honor-wall.js'
 import { readDefaultGameType, saveDefaultGameType } from '@/utils/game-type-preference.js'
-import { renderLocalQRCode } from '@/utils/local-qrcode.js'
+import { renderLocalQRCode, waitForQRCodeCanvasReady } from '@/utils/local-qrcode.js'
 import { resolveAvatarUrl } from '@/utils/user-profile.js'
 import {
 	getFavoriteVenueRewardPopupStorageKey,
@@ -309,10 +333,17 @@ const showMatchQrModal = ref(false)
 const matchQrLoading = ref(false)
 const matchQrFailed = ref(false)
 const matchQrContent = ref('')
+const matchQrInviteCode = computed(() => {
+	const entry = parseEntryLink(matchQrContent.value)
+	return entry.type === 'invite' ? entry.inviteCode : ''
+})
+const matchQrCopyText = computed(() => matchQrInviteCode.value || String(matchQrContent.value || '').trim())
 const favoriteVenueRewardStatus = ref(null)
 const memberStatus = ref(null)
 const floatRewardVisible = ref(false)
 const reputationStatus = ref(null)
+const vitalityStatus = ref(null)
+const chasePointsStatus = ref(null)
 const coreDataLoading = ref(false)
 const homepageLoading = ref(false)
 const statsReady = ref(false)
@@ -356,6 +387,30 @@ const memberIdentity = computed(() => resolveSelfMemberIdentity({
 }))
 const rankAvatarFrame = computed(() => memberIdentity.value.frameUrl)
 
+const vitalitySummaryText = computed(() => {
+	const v = vitalityStatus.value
+	if (!v) return coreDataLoading.value ? '同步中' : '--'
+	return `${v.current_vitality ?? 3} / ${v.max_vitality ?? 3}`
+})
+const vitalitySummarySub = computed(() => {
+	const v = vitalityStatus.value
+	if (!v) return ''
+	if (Number(v.available_revive_cards) > 0) return `可用复活卡 ${v.available_revive_cards} 张`
+	return v.checkin_today_done ? `已连续签到 ${v.checkin_streak_days || 0} 天` : '去签到/领复活卡'
+})
+const chaseSummaryText = computed(() => {
+	const c = chasePointsStatus.value
+	if (!c) return coreDataLoading.value ? '同步中' : '--'
+	return String(c.available_points ?? 0)
+})
+const chaseSummarySub = computed(() => {
+	const c = chasePointsStatus.value
+	if (!c) return ''
+	if (c.frozen) return '账户已冻结'
+	if (Number(c.pending_points) > 0) return `待核验 +${c.pending_points}`
+	return ''
+})
+
 const careerState = computed(() => {
 	if (statsReady.value) return userStats.totalMatches > 0 ? 'ready' : 'empty'
 	return statsFailed.value && !coreDataLoading.value ? 'error' : 'loading'
@@ -382,8 +437,8 @@ const serviceLinks = computed(() => ([
 ]))
 
 const guestLinks = [
-	{ title: '排行榜', desc: '各球种高手的段位与积分', icon: 'medal', handler: () => openRoute('/pages/ranking/index') },
-	{ title: '规则百科', desc: '常见台球规则与术语', icon: 'help', handler: () => openRoute('/subPages/rules/index') },
+	{ title: '排行榜', desc: '', icon: 'medal', handler: () => openRoute('/pages/ranking/index') },
+	{ title: '规则百科', desc: '', icon: 'help', handler: () => openRoute('/subPages/rules/index') },
 	{ title: '帮助、投诉与举报', desc: '无需登录即可提交问题与反馈', icon: 'chatbubble', handler: () => handleHelp() }
 ]
 
@@ -416,6 +471,8 @@ const applyUserOverview = (overview = {}) => {
 		? overview.favoriteVenueRewardStatus
 		: null
 	memberStatus.value = overview.memberStatus?.success ? overview.memberStatus : null
+	vitalityStatus.value = overview.vitality || null
+	chasePointsStatus.value = overview.chasePoints || null
 }
 
 const loadHomepageData = async ({ force = false } = {}) => {
@@ -455,6 +512,8 @@ const resetHomepageState = () => {
 	favoriteVenueRewardStatus.value = null
 	memberStatus.value = null
 	reputationStatus.value = null
+	vitalityStatus.value = null
+	chasePointsStatus.value = null
 	floatRewardVisible.value = false
 	coreDataLoading.value = false
 	homepageLoading.value = false
@@ -564,7 +623,8 @@ const loadMyMatchQRCode = async () => {
 			return
 		}
 		matchQrContent.value = res.qrcode_data
-		await nextTick()
+		await waitForQRCodeCanvasReady(nextTick)
+		if (!showMatchQrModal.value || authGeneration !== userStore.authGeneration) return
 		renderLocalQRCode({
 			canvasId: 'user-match-invite-qrcode',
 			content: matchQrContent.value,
@@ -577,6 +637,16 @@ const loadMyMatchQRCode = async () => {
 		matchQrLoading.value = false
 		matchQrFailed.value = true
 	}
+}
+
+const copyMyMatchCode = () => {
+	if (!matchQrCopyText.value) return
+	uni.setClipboardData({
+		data: matchQrCopyText.value,
+		success: () => {
+			uni.showToast({ title: '已复制匹配码', icon: 'none' })
+		}
+	})
 }
 
 const closeMatchQrModal = () => {

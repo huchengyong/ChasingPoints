@@ -81,7 +81,7 @@ func (l *AdminGetGearPendingListLogic) AdminGetGearPendingList(req *types.AdminG
 			CueStyle:  item.CueStyle,
 			Roles:     model.ParseGearRoles(item.Roles),
 			Count:     group.Count,
-			LastAt:    logicx.FormatUTC8Time(item.UpdatedAt),
+			LastAt:    logicx.FormatInstant(item.UpdatedAt),
 		})
 	}
 	return &types.AdminGearPendingListResp{Code: 0, Success: true, Message: "ok", Total: total, List: list}, nil

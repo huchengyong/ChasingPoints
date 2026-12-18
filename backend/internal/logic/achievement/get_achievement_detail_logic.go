@@ -63,9 +63,7 @@ func achievementDefinition(achievement *model.Achievement, progress *model.UserA
 	if progress != nil {
 		result.Progress = progress.Progress
 		result.Unlocked = progress.Unlocked == 1
-		if progress.UnlockedAt != nil {
-			result.UnlockedAt = progress.UnlockedAt.Format("2006-01-02 15:04:05")
-		}
+		result.UnlockedAt = utils.FormatInstantPtr(progress.UnlockedAt)
 	}
 	return result
 }

@@ -7,52 +7,91 @@ import (
 	logicx "chasing_points/internal/logic"
 )
 
-// challengeMaxDaysAhead 只能约今天/明天/后天。
-const challengeMaxDaysAhead = 2
+const (
+	// challengeMaxAdvance 最多提前 72 小时预约。
+	challengeMaxAdvance = 72 * time.Hour
+	// challengeMinDuration / challengeMaxDuration 预约时长范围 [1h, 24h]。
+	challengeMinDuration = time.Hour
+	challengeMaxDuration = 24 * time.Hour
+	// challengeExpireAfterEnd 未开局约球在预约结束时刻后 12 小时自动失效。
+	challengeExpireAfterEnd = 12 * time.Hour
+)
 
-// ChallengeScheduleInput 客户端提交的实际预约日期（北京时间）与整点区间。
+// ChallengeScheduleInput 客户端提交的预约绝对起止时刻（RFC3339）。
 type ChallengeScheduleInput struct {
-	ScheduledDate string // YYYY-MM-DD，与 App 展示一致的实际预约日期
-	StartHour     int
-	EndHour       int
+	ScheduledStartAt string
+	ScheduledEndAt   string
 }
 
-// ValidateChallengeSchedule 校验北京时间三天整点区间并计算次晨07:00失效时刻。
-// 只按提交的实际日期校验，不做相对日换算，因此跨午夜也不会静默滚到另一天；
-// 返回实际预约日期、失效时刻；拒绝超出今天到后天、无效或已完全过去的区间。
-func ValidateChallengeSchedule(input ChallengeScheduleInput, now time.Time) (time.Time, time.Time, error) {
-	if input.StartHour < 0 || input.StartHour > 23 || input.EndHour < 1 || input.EndHour > 24 || input.EndHour <= input.StartHour {
-		return time.Time{}, time.Time{}, fmt.Errorf("请选择有效的整点区间")
+// ValidateChallengeSchedule 校验基于服务端绝对时刻的约球起止时间并计算失效时刻。
+// 校验规则：
+//  1. 必须为合法 RFC3339；
+//  2. 秒与纳秒必须为 0，且分钟为 15 分钟整数倍（兼容全球 :00/:30/:45 时区的本地整点）；
+//  3. 结束晚于开始，时长 1h~24h；
+//  4. 结束时刻必须晚于当前时刻（未完全过去），开始时刻不得早于当前时刻 24h 前，且不晚于未来 72h；
+//  5. 失效时刻固定为预约结束时刻 + 12 小时。
+func ValidateChallengeSchedule(input ChallengeScheduleInput, now time.Time) (time.Time, time.Time, time.Time, error) {
+	if input.ScheduledStartAt == "" || input.ScheduledEndAt == "" {
+		return time.Time{}, time.Time{}, time.Time{}, fmt.Errorf("请选择预约时间")
 	}
-	if input.ScheduledDate == "" {
-		return time.Time{}, time.Time{}, fmt.Errorf("请选择预约日期")
-	}
-	scheduled, err := time.ParseInLocation(time.DateOnly, input.ScheduledDate, logicx.UTC8Location)
+	startAt, err := logicx.ParseInstant(input.ScheduledStartAt)
 	if err != nil {
-		return time.Time{}, time.Time{}, fmt.Errorf("预约日期无效")
+		return time.Time{}, time.Time{}, time.Time{}, fmt.Errorf("预约开始时间无效")
 	}
-	beijingNow := logicx.InUTC8(now)
-	today := time.Date(beijingNow.Year(), beijingNow.Month(), beijingNow.Day(), 0, 0, 0, 0, logicx.UTC8Location)
-	if scheduled.Before(today) || scheduled.After(today.AddDate(0, 0, challengeMaxDaysAhead)) {
-		return time.Time{}, time.Time{}, fmt.Errorf("仅支持今天/明天/后天，请重新选择")
+	endAt, err := logicx.ParseInstant(input.ScheduledEndAt)
+	if err != nil {
+		return time.Time{}, time.Time{}, time.Time{}, fmt.Errorf("预约结束时间无效")
 	}
-	// 区间不得完全过去：结束时刻（24点=次日0点）必须晚于当前北京时间。
-	endTime := scheduled.AddDate(0, 0, 1)
-	if input.EndHour < 24 {
-		endTime = time.Date(scheduled.Year(), scheduled.Month(), scheduled.Day(), input.EndHour, 0, 0, 0, logicx.UTC8Location)
+	if !isQuarterHourBoundary(startAt) || !isQuarterHourBoundary(endAt) {
+		return time.Time{}, time.Time{}, time.Time{}, fmt.Errorf("请选择有效的整点区间")
 	}
-	if !endTime.After(beijingNow) {
-		return time.Time{}, time.Time{}, fmt.Errorf("所选时段已过去，请重新选择")
+	duration := endAt.Sub(startAt)
+	if duration < challengeMinDuration || duration > challengeMaxDuration {
+		return time.Time{}, time.Time{}, time.Time{}, fmt.Errorf("请选择有效的整点区间")
 	}
-	expiresAt := scheduled.AddDate(0, 0, 1)
-	expiresAt = time.Date(expiresAt.Year(), expiresAt.Month(), expiresAt.Day(), 7, 0, 0, 0, logicx.UTC8Location)
-	return scheduled, expiresAt, nil
+	nowUTC := now.UTC()
+	if !endAt.After(nowUTC) {
+		return time.Time{}, time.Time{}, time.Time{}, fmt.Errorf("所选时段已过去，请重新选择")
+	}
+	if startAt.Before(nowUTC.Add(-challengeMaxDuration)) || startAt.After(nowUTC.Add(challengeMaxAdvance)) {
+		return time.Time{}, time.Time{}, time.Time{}, fmt.Errorf("仅支持未来 72 小时内的预约，请重新选择")
+	}
+	expiresAt := endAt.Add(challengeExpireAfterEnd)
+	loc := now.Location()
+	return startAt.In(loc), endAt.In(loc), expiresAt.In(loc), nil
 }
 
-// ChallengeScheduledStartTime 约定开始时刻（北京时间预约日 + 开始小时）。
-func ChallengeScheduledStartTime(scheduledDate time.Time, startHour int) time.Time {
-	date := logicx.InUTC8(scheduledDate)
-	return time.Date(date.Year(), date.Month(), date.Day(), startHour, 0, 0, 0, logicx.UTC8Location)
+func isQuarterHourBoundary(t time.Time) bool {
+	return t.Second() == 0 && t.Nanosecond() == 0 && t.Minute()%15 == 0
+}
+
+// ResolveChallengeStartAt 解析约球开始绝对时刻，兼容未回填的旧字段。
+func ResolveChallengeStartAt(scheduledStartAt, legacyDate *time.Time, legacyStartHour *int) *time.Time {
+	if scheduledStartAt != nil && !scheduledStartAt.IsZero() {
+		utc := scheduledStartAt.UTC()
+		return &utc
+	}
+	if legacyDate != nil && legacyStartHour != nil {
+		date := logicx.InUTC8(*legacyDate)
+		t := time.Date(date.Year(), date.Month(), date.Day(), *legacyStartHour, 0, 0, 0, logicx.UTC8Location).UTC()
+		return &t
+	}
+	return nil
+}
+
+// ResolveChallengeEndAt 解析约球结束绝对时刻，兼容未回填的旧字段。
+func ResolveChallengeEndAt(scheduledEndAt, legacyDate *time.Time, legacyEndHour *int) *time.Time {
+	if scheduledEndAt != nil && !scheduledEndAt.IsZero() {
+		utc := scheduledEndAt.UTC()
+		return &utc
+	}
+	if legacyDate != nil && legacyEndHour != nil {
+		date := logicx.InUTC8(*legacyDate)
+		t := time.Date(date.Year(), date.Month(), date.Day(), 0, 0, 0, 0, logicx.UTC8Location).
+			Add(time.Duration(*legacyEndHour) * time.Hour).UTC()
+		return &t
+	}
+	return nil
 }
 
 // ChallengeScheduleExpired 未开局约球在失效时刻后不可再接受/进入；不依赖 worker。

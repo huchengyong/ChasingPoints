@@ -265,3 +265,25 @@ func TestAdminReviewVenueStillGrantsRewardForOlderUsers(t *testing.T) {
 		t.Fatalf("expected older-user reward record for venue 404, got %#v", record)
 	}
 }
+
+func TestAdminReviewVenueRejectsNonPendingVenues(t *testing.T) {
+	svcCtx := newAdminReviewVenueTestSvc(t)
+	for _, v := range []model.Venue{
+		{Id: 405, Name: "已发布", City: "上海", Address: "路1号", FullAddress: "上海路1号", Status: model.VenueStatusPublished},
+		{Id: 406, Name: "已拒绝", City: "上海", Address: "路2号", FullAddress: "上海路2号", Status: model.VenueStatusRejected},
+	} {
+		venue := v
+		seedReviewVenue(t, svcCtx, &venue)
+	}
+
+	logic := NewAdminReviewVenueLogic(context.Background(), svcCtx)
+	for _, id := range []int64{405, 406} {
+		resp, err := logic.AdminReviewVenue(&types.AdminVenueReviewReq{VenueId: id, Status: model.VenueStatusPublished})
+		if err != nil {
+			t.Fatalf("review venue %d: %v", id, err)
+		}
+		if resp.Success || resp.Code != 400 {
+			t.Fatalf("expected code 400 failure for non-pending venue %d, got %+v", id, resp)
+		}
+	}
+}

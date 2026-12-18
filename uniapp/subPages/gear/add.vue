@@ -12,7 +12,6 @@
 			</view>
 		</view>
 		<view v-else class="pick-banner">
-			<text class="pick-title">选择{{ categoryLabel }}</text>
 			<text class="pick-clear" @tap="pickNone">不使用</text>
 		</view>
 
@@ -214,7 +213,6 @@ const showUnlisted = ref(false)
 const submitting = ref(false)
 const form = ref({ brandId: 0, brandName: '', modelName: '', cueStyle: '', roles: [] })
 
-const categoryLabel = computed(() => GEAR_CATEGORY_LABELS[category.value] || '装备')
 const houseHint = computed(() => (
 	category.value === GEAR_CATEGORY.CHALK ? '用球房的巧克也能记录' : '用球房的公杆打球也能记录'
 ))

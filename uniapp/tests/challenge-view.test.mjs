@@ -4,46 +4,50 @@ import {
   formatChallengeDayLabel,
   formatChallengeSchedule,
   formatChallengeExpiry,
+  isChallengeExpired,
   resolveChallengeQuickCard
 } from '../utils/challenge-view.js'
+import { toLocalRFC3339 } from '../utils/format.js'
 
-test('day label follows Beijing server date across midnight and years', () => {
-  assert.equal(formatChallengeDayLabel('2026-08-25', '2026-08-25 21:00:00'), '今天')
-  assert.equal(formatChallengeDayLabel('2026-08-25', '2026-08-26 00:30:00'), '昨天')
-  assert.equal(formatChallengeDayLabel('2026-08-26', '2026-08-25 12:00:00'), '明天')
-  assert.equal(formatChallengeDayLabel('2026-08-27', '2026-08-25 12:00:00'), '8月27日')
-  assert.equal(formatChallengeDayLabel('2026-08-25', '2026-08-27 12:00:00'), '8月25日')
-  assert.equal(formatChallengeDayLabel('2025-12-31', '2027-01-02 12:00:00'), '2025年12月31日')
+const localIso = (y, m, d, h, min = 0) => toLocalRFC3339(new Date(y, m - 1, d, h, min, 0, 0))
+
+test('day label follows local calendar date across midnight and years', () => {
+  assert.equal(formatChallengeDayLabel(localIso(2026, 8, 25, 16), localIso(2026, 8, 25, 21)), '今天')
+  assert.equal(formatChallengeDayLabel(localIso(2026, 8, 25, 23), localIso(2026, 8, 26, 0, 30)), '昨天')
+  assert.equal(formatChallengeDayLabel(localIso(2026, 8, 26, 10), localIso(2026, 8, 25, 12)), '明天')
+  assert.equal(formatChallengeDayLabel(localIso(2026, 8, 27, 10), localIso(2026, 8, 25, 12)), '8月27日')
+  assert.equal(formatChallengeDayLabel(localIso(2026, 8, 25, 10), localIso(2026, 8, 27, 12)), '8月25日')
+  assert.equal(formatChallengeDayLabel(localIso(2025, 12, 31, 10), localIso(2027, 1, 2, 12)), '2025年12月31日')
 })
 
-test('schedule line composes day and hour range', () => {
+test('schedule line composes local day and HH:mm range including overnight', () => {
   assert.equal(
-    formatChallengeSchedule({ scheduled_date: '2026-08-25', start_hour: 16, end_hour: 17 }, '2026-08-25 12:00:00'),
-    '今天16点—17点'
+    formatChallengeSchedule(
+      { scheduled_start_at: localIso(2026, 8, 25, 16), scheduled_end_at: localIso(2026, 8, 25, 17) },
+      localIso(2026, 8, 25, 12)
+    ),
+    '今天 16:00—17:00'
   )
   assert.equal(
-    formatChallengeSchedule({ scheduled_date: '2026-08-25', start_hour: 23, end_hour: 24 }, '2026-08-26 00:30:00'),
-    '昨天23点—24点'
+    formatChallengeSchedule(
+      { scheduled_start_at: localIso(2026, 8, 25, 23), scheduled_end_at: localIso(2026, 8, 26, 1) },
+      localIso(2026, 8, 26, 0, 30)
+    ),
+    '昨天 23:00—次日 01:00'
   )
 })
 
-test('expiry copy uses next-morning 7am wording and 已失效 after expiry', () => {
-  assert.equal(
-    formatChallengeExpiry({ expires_at: '2026-08-26 07:00:00' }, '2026-08-25 21:00:00'),
-    '明天早晨7点失效'
-  )
-  assert.equal(
-    formatChallengeExpiry({ expires_at: '2026-08-26 07:00:00' }, '2026-08-26 00:30:00'),
-    '今天早晨7点失效'
-  )
-  assert.equal(
-    formatChallengeExpiry({ expires_at: '2026-08-26 07:00:00' }, '2026-08-26 07:00:00'),
-    '已失效'
-  )
+test('expiry copy formats local +12h expiry instant and 已失效 after expiry', () => {
+  const expiresAt = localIso(2026, 8, 26, 5, 0)
+  assert.equal(formatChallengeExpiry({ expires_at: expiresAt }, localIso(2026, 8, 25, 21)), '明天 05:00 失效')
+  assert.equal(formatChallengeExpiry({ expires_at: expiresAt }, localIso(2026, 8, 26, 0, 30)), '今天 05:00 失效')
+  assert.equal(formatChallengeExpiry({ expires_at: expiresAt }, localIso(2026, 8, 26, 5, 0)), '已失效')
+  assert.equal(isChallengeExpired({ expires_at: '2026-08-26T05:00:00+08:00' }, '2026-08-25T21:00:00Z'), true)
+  assert.equal(isChallengeExpired({ expires_at: '2026-08-26T05:00:00+08:00' }, '2026-08-25T20:59:59Z'), false)
 })
 
 test('quick card flags challenges that wait on me and links to the right page', () => {
-  const serverTime = '2026-08-25 12:00:00'
+  const serverTime = localIso(2026, 8, 25, 12)
   const opponentEntered = resolveChallengeQuickCard({
     id: 5,
     status: 1,
@@ -53,14 +57,13 @@ test('quick card flags challenges that wait on me and links to the right page', 
     waiting_user_id: 7,
     game_type: 3,
     match_mode: 'ranked',
-    scheduled_date: '2026-08-25',
-    start_hour: 16,
-    end_hour: 17
+    scheduled_start_at: localIso(2026, 8, 25, 16),
+    scheduled_end_at: localIso(2026, 8, 25, 17)
   }, { userId: 18, serverTime })
 
   assert.equal(opponentEntered.title, '对方已进入，等你开始')
   assert.equal(opponentEntered.needsAction, true)
-  assert.equal(opponentEntered.subText, '阿杰 · 中式八球 · 排位 · 今天16点—17点')
+  assert.equal(opponentEntered.subText, '阿杰 · 中式八球 · 排位 · 今天 16:00—17:00')
   assert.equal(opponentEntered.actionLabel, '进入')
   assert.equal(opponentEntered.url, '/subPages/match/challengeWaiting?challenge_id=5')
 

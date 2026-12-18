@@ -2,7 +2,9 @@ package admin
 
 import (
 	"context"
+	"time"
 
+	logicx "chasing_points/internal/logic"
 	"chasing_points/internal/svc"
 	"chasing_points/internal/types"
 
@@ -32,8 +34,11 @@ func (l *AdminGetDashboardStatsLogic) AdminGetDashboardStats() (resp *types.Admi
 		totalUsers = 0
 	}
 
-	// 获取今日新增用户数
-	todayNewUsers, err := l.svcCtx.UserModel.CountTodayNew()
+	// 获取今日新增用户数（按业务时区自然日半开区间统计）
+	loc := logicx.BizLocation(l.svcCtx)
+	now := time.Now().In(loc)
+	dayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, loc)
+	todayNewUsers, err := l.svcCtx.UserModel.CountCreatedBetween(dayStart, dayStart.AddDate(0, 0, 1))
 	if err != nil {
 		l.Logger.Errorf("获取今日新增用户数失败: %v", err)
 		todayNewUsers = 0

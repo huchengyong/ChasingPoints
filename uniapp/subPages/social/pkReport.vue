@@ -114,7 +114,7 @@ import { usePageTheme } from '@/utils/page-theme.js'
 import { useUserStore } from '@/store/user.js'
 import { useUserDataInvalidationStore } from '@/store/userDataInvalidation.js'
 import { getH2HOverview } from '@/api/match.js'
-import { formatRelativeTime } from '@/utils/format.js'
+import { formatRelativeTime, parseDateTime } from '@/utils/format.js'
 import { generatePkReportPoster, savePosterToAlbum } from '@/utils/posterGenerator.js'
 import {
   buildPkEvidenceList,
@@ -348,7 +348,8 @@ const handlePkReportErrorAction = () => {
 
 const formatMatchDate = (dateStr) => {
   if (!dateStr) return '未知时间'
-  const date = new Date(dateStr)
+  const date = parseDateTime(dateStr)
+  if (Number.isNaN(date.getTime())) return '未知时间'
   return `${date.getMonth() + 1}月${date.getDate()}日 · ${formatRelativeTime(dateStr)}`
 }
 

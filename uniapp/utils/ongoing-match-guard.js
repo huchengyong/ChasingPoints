@@ -45,6 +45,23 @@ export const resolveStartMatchGuardAction = ({
   selectedGameType = 3,
   scannedOpponent = {}
 } = {}) => {
+  if (response?.action === 'blocked' && response?.block_reason === 'self_vitality_empty') {
+    return {
+      type: 'prompt_self_vitality_empty',
+      message: response.message || '活力值不足，今日无法继续排位',
+      hasReviveCard: Boolean(response.has_revive_card),
+      availableReviveCards: Number(response.available_revive_cards) || 0,
+      isMember: Boolean(response.is_member)
+    }
+  }
+
+  if (response?.action === 'blocked' && response?.block_reason === 'opponent_vitality_empty') {
+    return {
+      type: 'toast_opponent_vitality_empty',
+      message: response.message || '对方活力值不足，暂时无法开始排位'
+    }
+  }
+
   if (!response?.success) {
     return {
       type: 'error',

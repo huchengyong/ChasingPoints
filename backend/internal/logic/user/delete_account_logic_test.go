@@ -73,6 +73,16 @@ func newDeleteAccountTestSvc(t *testing.T) (*svc.ServiceContext, *gorm.DB) {
 		CREATE TABLE rank_change_logs (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, operator_user_id INTEGER NOT NULL DEFAULT 0, remark TEXT NOT NULL DEFAULT '');
 		CREATE TABLE user_reputation_logs (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, reason_detail TEXT NOT NULL DEFAULT '');
 		CREATE TABLE feedback_tickets (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, content TEXT NOT NULL DEFAULT '', contact TEXT NOT NULL DEFAULT '');
+		CREATE TABLE user_vitality_profiles (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL);
+		CREATE TABLE user_vitality_logs (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL);
+		CREATE TABLE user_revive_cards (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL);
+		CREATE TABLE user_daily_checkins (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL);
+		CREATE TABLE user_chase_point_accounts (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL);
+		CREATE TABLE user_chase_watermarks (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL);
+		CREATE TABLE chase_point_match_grants (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL);
+		CREATE TABLE chase_point_vouchers (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL);
+		CREATE TABLE user_chase_point_logs (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL);
+		CREATE TABLE chase_point_redemptions (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL);
 	`).Error; err != nil {
 		t.Fatalf("prepare account deletion schema: %v", err)
 	}

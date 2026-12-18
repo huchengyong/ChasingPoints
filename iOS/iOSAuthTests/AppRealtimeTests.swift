@@ -174,6 +174,21 @@ final class AppRealtimeTests: XCTestCase {
         await waitUntil { harness.activity.userDataRevision == 1 }
     }
 
+    func testMatchStartMarksDirtyAndRefreshesActivityForPassiveHome() async throws {
+        let server = MockHTTPServer()
+        var response = bootstrap()
+        response["current_match"] = ActivityFixtures.currentMatch(id: 99)
+        server.stub("GET", "/api/user/bootstrap", .json(response))
+        let harness = await makeHarness(server)
+        await harness.realtime.handleIdentityChange()
+
+        emit("match_start", ["match_id": 99, "game_type": 3], to: try XCTUnwrap(harness.socket))
+
+        await waitUntil { server.requestCount("/api/user/bootstrap") == 1 }
+        XCTAssertEqual(harness.activity.currentMatch?.id, 99)
+        XCTAssertEqual(harness.activity.dirtySeq, 1)
+    }
+
     func testSessionInvalidRefreshesActivityOnlyOnce() async throws {
         let server = MockHTTPServer()
         server.stub("GET", "/api/user/bootstrap", .json(bootstrap(unread: 2)))

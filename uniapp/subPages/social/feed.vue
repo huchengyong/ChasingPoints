@@ -187,7 +187,7 @@ import { onLoad, onShow } from '@dcloudio/uni-app'
 import { getPostList, getPublicPosts, likePost, unlikePost, commentPost, deletePost, deleteComment, getPostComments } from '@/api/social.js'
 import { usePageTheme } from '@/utils/page-theme.js'
 import { useUserStore } from '@/store/user.js'
-import { formatRelativeTime } from '@/utils/format.js'
+import { formatRelativeTime, parseDateTime } from '@/utils/format.js'
 import { canShowSocialPublishing } from '@/utils/compliance-mode.js'
 import {
 	canDeleteComment,
@@ -343,7 +343,11 @@ const loadPostsByTab = async (tab) => {
 		const verifiedResponses = responses.map((res) => ensurePostListResponse(res, '加载战报动态失败'))
 		const list = filterReportPosts(
 			verifiedResponses.flatMap((res) => (res.list || []).map(normalizePost))
-		).sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0))
+		).sort((a, b) => {
+			const tb = parseDateTime(b.created_at || 0).getTime()
+			const ta = parseDateTime(a.created_at || 0).getTime()
+			return (Number.isFinite(tb) ? tb : 0) - (Number.isFinite(ta) ? ta : 0)
+		})
 		return {
 			list,
 			total: list.length
@@ -648,14 +652,14 @@ onShow(() => {
 	margin-bottom: 20rpx;
 	padding: 18rpx 22rpx;
 	border-radius: 14rpx;
-	background: rgba(224, 174, 18, 0.12);
-	color: #8a5b00;
+	background: rgba(239, 68, 68, 0.1);
+	color: #EF4444;
 	font-size: 24rpx;
 }
 
 .refresh-error-action {
 	flex-shrink: 0;
-	color: #a86f00;
+	color: #EF4444;
 	font-weight: 600;
 }
 
@@ -858,11 +862,11 @@ onShow(() => {
 
 			.comment-send {
 				padding: 12rpx 24rpx;
-				background: linear-gradient(135deg, #E0AE12 0%, #F59E0B 100%);
-				border-radius: 32rpx;
+				background: #E0AE12;
+				border-radius: 999rpx;
 				text {
 					font-size: 26rpx;
-					color: #231C0B;
+					color: #FFFFFF;
 				}
 			}
 		}
@@ -895,7 +899,7 @@ onShow(() => {
 	margin-top: 20rpx;
 	padding: 16rpx 32rpx;
 	border-radius: 999rpx;
-	background: linear-gradient(135deg, #E0AE12 0%, #F59E0B 100%);
+	background: #E0AE12;
 
 	text {
 		font-size: 24rpx;
@@ -919,7 +923,7 @@ onShow(() => {
 	bottom: 120rpx;
 	width: 100rpx;
 	height: 100rpx;
-	background: linear-gradient(135deg, #E0AE12 0%, #F59E0B 100%);
+	background: #E0AE12;
 	border-radius: 50%;
 	display: flex;
 	align-items: center;

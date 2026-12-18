@@ -1,3 +1,5 @@
+import { formatHMS, parseDateTime } from './format.js'
+
 // 九球追分得分构成的展示模型。数据固定按选手1 / 选手2 下发，这里只负责视角换边与文案。
 const toNumber = (value) => {
   const parsed = Number(value)
@@ -22,8 +24,13 @@ const SUMMARY_ROWS = [
   { key: 'other_points', label: '其他得分' }
 ]
 
-// 服务端时间形如 2026-11-10 12:34:56，没有时间时为空串。
+// 将 RFC3339（或历史时间串）按设备本地时区格式化为 HH:mm:ss；脏非字符串输入返回空串。
 const toTimeText = (createdAt) => {
+  if (!createdAt || (typeof createdAt !== 'string' && !(createdAt instanceof Date))) return ''
+  const parsed = parseDateTime(createdAt)
+  if (parsed instanceof Date && !Number.isNaN(parsed.getTime())) {
+    return formatHMS(parsed)
+  }
   const matched = typeof createdAt === 'string' ? createdAt.match(/(\d{2}:\d{2}:\d{2})/) : null
   return matched ? matched[1] : ''
 }

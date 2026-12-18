@@ -3,10 +3,14 @@ import { formatDuration, resolveStatusCardContent } from './user-homepage.js'
 const MATCH_MODE_TEXT = { ranked: '排位', practice: '练习' }
 
 export const resolveMatchHomePrimaryAction = ({ currentMatch = null } = {}) => {
+  if (!currentMatch) {
+    return { type: 'start', label: '发起对局' }
+  }
   if (currentMatch?.finish_state === 'pending_confirmation') {
     return { type: 'confirm', label: '处理结束确认' }
   }
-  if (Number(currentMatch?.status) === 1) {
+  const hasExplicitStatus = currentMatch.status !== undefined && currentMatch.status !== null && currentMatch.status !== ''
+  if (hasExplicitStatus ? Number(currentMatch.status) === 1 : Number(currentMatch.id) > 0) {
     return { type: 'continue', label: '继续对局' }
   }
   return { type: 'start', label: '发起对局' }

@@ -13,6 +13,7 @@ enum HomeRules {
 
     /// 按本地小时划分时段，对应 `resolveHomeGreeting`。
     static func greeting(hour: Int) -> String {
+        if hour >= 0 && hour < 5 { return "夜深了" }
         if hour >= 5 && hour < 11 { return "早上好" }
         if hour >= 11 && hour < 13 { return "中午好" }
         if hour >= 13 && hour < 18 { return "下午好" }
@@ -207,11 +208,11 @@ enum HomeRules {
         FavoriteVenueReward.isClaimable(rewardStatus)
             ? HomeVenueEmptyAction(
                 text: "添加球馆领取VIP",
-                desc: "你可以提交常玩球馆，审核通过后VIP会自动到账。"
+                desc: "审核通过后 VIP 自动到账"
             )
             : HomeVenueEmptyAction(
-                text: "添加附近球馆",
-                desc: "你可以提交常去球馆，审核通过后会展示给附近球友。"
+                text: "添加球馆",
+                desc: "审核通过后会展示给附近球友"
             )
     }
 

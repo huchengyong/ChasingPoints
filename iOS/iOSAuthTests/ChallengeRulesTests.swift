@@ -6,82 +6,98 @@ import XCTest
 final class ChallengeRulesTests: XCTestCase {
     // MARK: - 时间
 
-    func testParseServerTimeReadsBeijingTimeWithoutDeviceTimezone() {
-        XCTAssertEqual(
-            ChallengeRules.parseServerTime("2026-08-25 15:20:30"),
-            ChallengeRules.DayParts(year: 2026, month: 8, day: 25, hour: 15, minute: 20)
-        )
-        XCTAssertNil(ChallengeRules.parseServerTime(""))
-        XCTAssertNil(ChallengeRules.parseServerTime("garbage"))
+    private func tzIso(_ y: Int, _ m: Int, _ d: Int, _ h: Int, _ min: Int = 0, tz: TimeZone) -> String {
+        let cal = AppFormat.calendar(in: tz)
+        let date = cal.date(from: DateComponents(year: y, month: m, day: d, hour: h, minute: min, second: 0))!
+        return AppFormat.formatISO8601(date, timeZone: tz)
     }
 
-    func testComputeScheduledDateShiftsByDayOffset() {
-        XCTAssertEqual(ChallengeRules.computeScheduledDate(serverTime: "2026-08-25 15:20:00", dayOffset: 0), "2026-08-25")
-        XCTAssertEqual(ChallengeRules.computeScheduledDate(serverTime: "2026-08-25 15:20:00", dayOffset: 1), "2026-08-26")
-        XCTAssertEqual(ChallengeRules.computeScheduledDate(serverTime: "2026-08-31 23:00:00", dayOffset: 2), "2026-09-02")
-        XCTAssertEqual(ChallengeRules.computeScheduledDate(serverTime: "", dayOffset: 0), "")
+    func testComputeScheduledDateShiftsByDayOffsetAcrossTimeZones() throws {
+        let la = try XCTUnwrap(TimeZone(identifier: "America/Los_Angeles"))
+        let base = tzIso(2026, 8, 25, 15, 20, tz: la)
+        XCTAssertEqual(ChallengeRules.computeScheduledDate(serverTime: base, dayOffset: 0, timeZone: la), "2026-08-25")
+        XCTAssertEqual(ChallengeRules.computeScheduledDate(serverTime: base, dayOffset: 1, timeZone: la), "2026-08-26")
+        XCTAssertEqual(ChallengeRules.computeScheduledDate(serverTime: tzIso(2026, 8, 31, 23, 0, tz: la), dayOffset: 2, timeZone: la), "2026-09-02")
     }
 
-    func testAvailableStartHoursLimitsTodayRemainingHours() {
-        XCTAssertEqual(ChallengeRules.availableStartHours(serverTime: "2026-08-25 15:20:00", dayOffset: 0).first, 15)
-        XCTAssertEqual(ChallengeRules.availableStartHours(serverTime: "2026-08-25 15:20:00", dayOffset: 1).count, 24)
-        XCTAssertEqual(ChallengeRules.availableStartHours(serverTime: "", dayOffset: 0).count, 24)
+    func testAvailableStartHoursEnforces72hWindowAcrossTimeZones() throws {
+        let tokyo = try XCTUnwrap(TimeZone(identifier: "Asia/Tokyo"))
+        let base = tzIso(2026, 8, 25, 15, 20, tz: tokyo)
+        XCTAssertEqual(ChallengeRules.availableStartHours(serverTime: base, dayOffset: 0, timeZone: tokyo).first, 15)
+        XCTAssertEqual(ChallengeRules.availableStartHours(serverTime: base, dayOffset: 1, timeZone: tokyo).count, 24)
+        XCTAssertEqual(ChallengeRules.availableStartHours(serverTime: base, dayOffset: 3, timeZone: tokyo).last, 15)
+        XCTAssertEqual(ChallengeRules.dayOptions(serverTime: base, timeZone: tokyo).count, 4)
     }
 
-    func testDefaultSlotPicksNextFullHourAndRollsToTomorrow() {
-        XCTAssertEqual(
-            ChallengeRules.defaultSlot(serverTime: "2026-08-25 15:20:00"),
-            ChallengeRules.Slot(dayOffset: 0, startHour: 16, endHour: 17)
-        )
-        XCTAssertEqual(
-            ChallengeRules.defaultSlot(serverTime: "2026-08-25 16:00:00"),
-            ChallengeRules.Slot(dayOffset: 0, startHour: 16, endHour: 17)
-        )
-        XCTAssertEqual(
-            ChallengeRules.defaultSlot(serverTime: "2026-08-25 23:20:00"),
-            ChallengeRules.Slot(dayOffset: 1, startHour: 0, endHour: 1)
-        )
+    func testDefaultSlotPicksNextFullHourAndRollsToTomorrow() throws {
+        let shanghai = try XCTUnwrap(TimeZone(identifier: "Asia/Shanghai"))
+        let s1 = ChallengeRules.defaultSlot(serverTime: tzIso(2026, 8, 25, 15, 20, tz: shanghai), timeZone: shanghai)
+        XCTAssertEqual(s1.dayOffset, 0)
+        XCTAssertEqual(s1.startHour, 16)
+        XCTAssertEqual(s1.scheduledDate, "2026-08-25")
+
+        let s2 = ChallengeRules.defaultSlot(serverTime: tzIso(2026, 8, 25, 16, 0, tz: shanghai), timeZone: shanghai)
+        XCTAssertEqual(s2.dayOffset, 0)
+        XCTAssertEqual(s2.startHour, 16)
+
+        let s3 = ChallengeRules.defaultSlot(serverTime: tzIso(2026, 8, 25, 23, 20, tz: shanghai), timeZone: shanghai)
+        XCTAssertEqual(s3.dayOffset, 1)
+        XCTAssertEqual(s3.startHour, 0)
+        XCTAssertEqual(s3.scheduledDate, "2026-08-26")
     }
 
-    func testEndHourOptionsMustBeLaterThanStartAndCapAt24() {
-        XCTAssertEqual(ChallengeRules.endHourOptions(startHour: 22), [23, 24])
-        XCTAssertEqual(ChallengeRules.endHourOptions(startHour: 0).first, 1)
-        XCTAssertEqual(ChallengeRules.endHourOptions(startHour: 0).count, 24)
-        XCTAssertEqual(ChallengeRules.endHourOptions(startHour: 24), [])
+    func testEndDurationOptionsCovers24HoursWithMidnightLabel() throws {
+        let utc = try XCTUnwrap(TimeZone(secondsFromGMT: 0))
+        let options = ChallengeRules.endDurationOptions(startAt: tzIso(2026, 8, 25, 23, 0, tz: utc), timeZone: utc)
+        XCTAssertEqual(options.count, 24)
+        XCTAssertEqual(options.first?.durationHours, 1)
+        XCTAssertEqual(options.first?.label, "次日 00:00")
+        XCTAssertEqual(ChallengeRules.hourLabel(9), "09:00")
     }
 
     // MARK: - 展示
 
-    func testDayLabelFollowsServerDateAcrossMidnightAndYears() {
-        XCTAssertEqual(ChallengeRules.dayLabel("2026-08-25", serverTime: "2026-08-25 21:00:00"), "今天")
-        XCTAssertEqual(ChallengeRules.dayLabel("2026-08-25", serverTime: "2026-08-26 00:30:00"), "昨天")
-        XCTAssertEqual(ChallengeRules.dayLabel("2026-08-26", serverTime: "2026-08-25 12:00:00"), "明天")
-        XCTAssertEqual(ChallengeRules.dayLabel("2026-08-27", serverTime: "2026-08-25 12:00:00"), "8月27日")
-        XCTAssertEqual(ChallengeRules.dayLabel("2026-08-25", serverTime: "2026-08-27 12:00:00"), "8月25日")
-        XCTAssertEqual(ChallengeRules.dayLabel("2025-12-31", serverTime: "2027-01-02 12:00:00"), "2025年12月31日")
+    func testDayLabelFollowsLocalDateAcrossMidnightAndYears() throws {
+        let la = try XCTUnwrap(TimeZone(identifier: "America/Los_Angeles"))
+        XCTAssertEqual(ChallengeRules.dayLabel(tzIso(2026, 8, 25, 16, tz: la), serverTime: tzIso(2026, 8, 25, 21, tz: la), timeZone: la), "今天")
+        XCTAssertEqual(ChallengeRules.dayLabel(tzIso(2026, 8, 25, 23, tz: la), serverTime: tzIso(2026, 8, 26, 0, 30, tz: la), timeZone: la), "昨天")
+        XCTAssertEqual(ChallengeRules.dayLabel(tzIso(2026, 8, 26, 10, tz: la), serverTime: tzIso(2026, 8, 25, 12, tz: la), timeZone: la), "明天")
+        XCTAssertEqual(ChallengeRules.dayLabel(tzIso(2026, 8, 27, 10, tz: la), serverTime: tzIso(2026, 8, 25, 12, tz: la), timeZone: la), "8月27日")
+        XCTAssertEqual(ChallengeRules.dayLabel(tzIso(2026, 8, 25, 10, tz: la), serverTime: tzIso(2026, 8, 27, 12, tz: la), timeZone: la), "8月25日")
+        XCTAssertEqual(ChallengeRules.dayLabel(tzIso(2025, 12, 31, 10, tz: la), serverTime: tzIso(2027, 1, 2, 12, tz: la), timeZone: la), "2025年12月31日")
     }
 
-    func testScheduleLineComposesDayAndHourRange() throws {
+    func testScheduleLineComposesLocalDayAndTimeRange() throws {
+        let shanghai = try XCTUnwrap(TimeZone(identifier: "Asia/Shanghai"))
+        let la = try XCTUnwrap(TimeZone(identifier: "America/Los_Angeles"))
+        // 上海 2026-08-25 16:00~17:00 = LA 08-25 01:00~02:00
         let today = try XCTUnwrap(ChallengeInfo.fixture(
-            scheduledDate: "2026-08-25", startHour: 16, endHour: 17
+            scheduledStartAt: "2026-08-25T16:00:00+08:00",
+            scheduledEndAt: "2026-08-25T17:00:00+08:00"
         ))
-        XCTAssertEqual(ChallengeRules.schedule(today, serverTime: "2026-08-25 12:00:00"), "今天16点—17点")
+        XCTAssertEqual(ChallengeRules.schedule(today, serverTime: tzIso(2026, 8, 25, 12, tz: shanghai), timeZone: shanghai), "今天 16:00—17:00")
+        XCTAssertEqual(ChallengeRules.schedule(today, serverTime: tzIso(2026, 8, 25, 12, tz: la), timeZone: la), "今天 01:00—02:00")
 
-        let yesterday = try XCTUnwrap(ChallengeInfo.fixture(
-            scheduledDate: "2026-08-25", startHour: 23, endHour: 24
+        let overnight = try XCTUnwrap(ChallengeInfo.fixture(
+            scheduledStartAt: tzIso(2026, 8, 25, 23, tz: shanghai),
+            scheduledEndAt: tzIso(2026, 8, 26, 1, tz: shanghai)
         ))
-        XCTAssertEqual(ChallengeRules.schedule(yesterday, serverTime: "2026-08-26 00:30:00"), "昨天23点—24点")
+        XCTAssertEqual(ChallengeRules.schedule(overnight, serverTime: tzIso(2026, 8, 26, 0, 30, tz: shanghai), timeZone: shanghai), "昨天 23:00—次日 01:00")
     }
 
-    func testExpiryCopyUsesNextMorningSevenAndExpiredAfter() throws {
-        let tomorrow = try XCTUnwrap(ChallengeInfo.fixture(expiresAt: "2026-08-26 07:00:00"))
-        XCTAssertEqual(ChallengeRules.expiry(tomorrow, serverTime: "2026-08-25 21:00:00"), "明天早晨7点失效")
-        XCTAssertEqual(ChallengeRules.expiry(tomorrow, serverTime: "2026-08-26 00:30:00"), "今天早晨7点失效")
-        XCTAssertEqual(ChallengeRules.expiry(tomorrow, serverTime: "2026-08-26 07:00:00"), "已失效")
+    func testExpiryCopyFormatsLocalExpiryAndExpiredAfter() throws {
+        let shanghai = try XCTUnwrap(TimeZone(identifier: "Asia/Shanghai"))
+        let tomorrow = try XCTUnwrap(ChallengeInfo.fixture(expiresAt: tzIso(2026, 8, 26, 5, tz: shanghai)))
+        XCTAssertEqual(ChallengeRules.expiry(tomorrow, serverTime: tzIso(2026, 8, 25, 21, tz: shanghai), timeZone: shanghai), "明天 05:00 失效")
+        XCTAssertEqual(ChallengeRules.expiry(tomorrow, serverTime: tzIso(2026, 8, 26, 0, 30, tz: shanghai), timeZone: shanghai), "今天 05:00 失效")
+        XCTAssertEqual(ChallengeRules.expiry(tomorrow, serverTime: tzIso(2026, 8, 26, 5, tz: shanghai), timeZone: shanghai), "已失效")
+        XCTAssertTrue(ChallengeRules.isExpired(status: 0, expiresAt: "2026-08-26T05:00:00+08:00", serverTime: "2026-08-25T21:00:00Z"))
+        XCTAssertFalse(ChallengeRules.isExpired(status: 0, expiresAt: "2026-08-26T05:00:00+08:00", serverTime: "2026-08-25T20:59:59Z"))
     }
 
     func testQuickCardFlagsChallengesWaitingOnMe() throws {
-        let serverTime = "2026-08-25 12:00:00"
+        let tz = AppFormat.currentTimeZone
+        let serverTime = tzIso(2026, 8, 25, 12, tz: tz)
         let opponentEntered = try XCTUnwrap(ChallengeInfo.fixture(
             id: 5,
             status: 1,
@@ -91,18 +107,17 @@ final class ChallengeRulesTests: XCTestCase {
             waitingUserId: 7,
             gameType: 3,
             matchMode: "ranked",
-            scheduledDate: "2026-08-25",
-            startHour: 16,
-            endHour: 17
+            scheduledStartAt: tzIso(2026, 8, 25, 16, tz: tz),
+            scheduledEndAt: tzIso(2026, 8, 25, 17, tz: tz)
         ))
         let opponentCard = try XCTUnwrap(ChallengeRules.quickCard(opponentEntered, userId: 18, serverTime: serverTime))
         XCTAssertEqual(opponentCard.title, "对方已进入，等你开始")
         XCTAssertTrue(opponentCard.needsAction)
-        XCTAssertEqual(opponentCard.subText, "阿杰 · 中式八球 · 排位 · 今天16点—17点")
+        XCTAssertEqual(opponentCard.subText, "阿杰 · 中式八球 · 排位 · 今天 16:00—17:00")
         XCTAssertEqual(opponentCard.actionLabel, "进入")
 
         let sent = try XCTUnwrap(ChallengeInfo.fixture(
-            id: 6, status: 0, fromUserId: 18, toNickname: "球友 B", gameType: 2, matchMode: "practice", scheduledDate: nil
+            id: 6, status: 0, fromUserId: 18, toNickname: "球友 B", gameType: 2, matchMode: "practice", scheduledStartAt: nil, scheduledEndAt: nil
         ))
         let sentCard = try XCTUnwrap(ChallengeRules.quickCard(sent, userId: 18, serverTime: serverTime))
         XCTAssertEqual(sentCard.title, "等待对方回应")
@@ -110,14 +125,14 @@ final class ChallengeRulesTests: XCTestCase {
         XCTAssertEqual(sentCard.subText, "球友 B · 九球追分 · 练习")
 
         let received = try XCTUnwrap(ChallengeInfo.fixture(
-            id: 7, status: 0, fromUserId: 9, fromNickname: "老王", scheduledDate: nil
+            id: 7, status: 0, fromUserId: 9, fromNickname: "老王", scheduledStartAt: nil, scheduledEndAt: nil
         ))
         let receivedCard = try XCTUnwrap(ChallengeRules.quickCard(received, userId: 18, serverTime: serverTime))
         XCTAssertEqual(receivedCard.title, "收到约球邀请")
         XCTAssertTrue(receivedCard.needsAction)
 
         let started = try XCTUnwrap(ChallengeInfo.fixture(
-            id: 8, status: 6, matchId: 42, fromUserId: 18, scheduledDate: nil
+            id: 8, status: 6, matchId: 42, fromUserId: 18, scheduledStartAt: nil, scheduledEndAt: nil
         ))
         let startedCard = try XCTUnwrap(ChallengeRules.quickCard(started, userId: 18, serverTime: serverTime))
         XCTAssertEqual(startedCard.matchId, 42)
@@ -199,6 +214,12 @@ final class ChallengeRulesTests: XCTestCase {
         XCTAssertTrue(ChallengeRules.isTerminal(terminal))
         XCTAssertFalse(ChallengeRules.isTerminal(pending))
     }
+
+    func testEmptyCopyCoversAllChallengeTabs() {
+        XCTAssertEqual(ChallengeRules.emptyText(tab: .received), "还没有人约你")
+        XCTAssertEqual(ChallengeRules.emptyText(tab: .sent), "暂无进行中的约球")
+        XCTAssertEqual(ChallengeRules.emptyText(tab: .history), "暂无约球记录")
+    }
 }
 
 private extension ChallengeInfo {
@@ -217,10 +238,9 @@ private extension ChallengeInfo {
         gameType: Int = 3,
         matchMode: String = "ranked",
         message: String = "",
-        scheduledDate: String? = "2026-08-25",
-        startHour: Int? = 16,
-        endHour: Int? = 17,
-        expiresAt: String = "2026-08-26 07:00:00"
+        scheduledStartAt: String? = "2026-08-25T16:00:00+08:00",
+        scheduledEndAt: String? = "2026-08-25T17:00:00+08:00",
+        expiresAt: String = "2026-08-26T05:00:00+08:00"
     ) -> ChallengeInfo? {
         let object = ChallengeFixtures.challenge(
             id: id,
@@ -236,9 +256,8 @@ private extension ChallengeInfo {
             matchMode: matchMode,
             message: message,
             waitingUserId: waitingUserId,
-            scheduledDate: scheduledDate,
-            startHour: startHour,
-            endHour: endHour,
+            scheduledStartAt: scheduledStartAt,
+            scheduledEndAt: scheduledEndAt,
             expiresAt: expiresAt
         )
         guard let data = try? JSONSerialization.data(withJSONObject: object) else { return nil }

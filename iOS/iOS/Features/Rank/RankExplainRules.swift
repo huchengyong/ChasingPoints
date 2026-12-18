@@ -41,6 +41,7 @@ struct RankHeroModel: Equatable {
     let earned: Int?
     let span: Int?
     let remaining: Int?
+    var chaseGapHint: String = ""
 }
 
 struct RankRuleStat: Equatable {
@@ -179,6 +180,11 @@ enum RankExplainRules {
         let level = rankInfo.level
         let isMax = level >= maxRankLevel
         let placementRemaining = max(0, rankInfo.placementRemaining ?? 0)
+        let chaseGapHint = VitalityChaseRules.formatChaseGapHint(
+            enabled: rankInfo.chasePointsEnabled,
+            chaseLine: rankInfo.chaseLine,
+            chaseGap: rankInfo.chaseGap
+        )
         if isMax {
             return RankHeroModel(
                 level: level,
@@ -192,7 +198,8 @@ enum RankExplainRules {
                 nextScore: nil,
                 earned: nil,
                 span: nil,
-                remaining: nil
+                remaining: nil,
+                chaseGapHint: chaseGapHint
             )
         }
 
@@ -217,12 +224,18 @@ enum RankExplainRules {
             nextScore: nextScore,
             earned: earned,
             span: span,
-            remaining: max(0, nextScore - rankInfo.rankScore)
+            remaining: max(0, nextScore - rankInfo.rankScore),
+            chaseGapHint: chaseGapHint
         )
     }
 
     /// 优先按生效时刻判断 V2 是否已生效或已排期。
-    static func rulesState(rulesVersion: Int, rulesEffectiveAt: String, now: Date) -> RankRulesState {
+    static func rulesState(
+        rulesVersion: Int,
+        rulesEffectiveAt: String,
+        now: Date,
+        timeZone: TimeZone = AppFormat.currentTimeZone
+    ) -> RankRulesState {
         guard let effectiveAt = parseEffectiveAt(rulesEffectiveAt) else {
             return RankRulesState(active: rulesVersion == rulesVersionV2, scheduled: false, effectiveDateText: "")
         }
@@ -230,13 +243,23 @@ enum RankExplainRules {
         return RankRulesState(
             active: active,
             scheduled: !active,
-            effectiveDateText: formatEffectiveDate(effectiveAt)
+            effectiveDateText: formatEffectiveDate(effectiveAt, timeZone: timeZone)
         )
     }
 
     /// 选择要展示的计分规则与规则切换提示。
-    static func rules(rulesVersion: Int, rulesEffectiveAt: String, now: Date) -> RankRules {
-        let state = rulesState(rulesVersion: rulesVersion, rulesEffectiveAt: rulesEffectiveAt, now: now)
+    static func rules(
+        rulesVersion: Int,
+        rulesEffectiveAt: String,
+        now: Date,
+        timeZone: TimeZone = AppFormat.currentTimeZone
+    ) -> RankRules {
+        let state = rulesState(
+            rulesVersion: rulesVersion,
+            rulesEffectiveAt: rulesEffectiveAt,
+            now: now,
+            timeZone: timeZone
+        )
         if state.active {
             let notice = state.effectiveDateText.isEmpty
                 ? ""
@@ -269,20 +292,11 @@ enum RankExplainRules {
     }
 
     private static func parseEffectiveAt(_ value: String) -> Date? {
-        let text = value.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return nil }
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime]
-        if let date = formatter.date(from: text) { return date }
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return formatter.date(from: text)
+        AppFormat.parseDateTime(value)
     }
 
-    /// 生效时刻按北京时间零点下发，换算成北京时间日期展示。
-    private static func formatEffectiveDate(_ date: Date) -> String {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(secondsFromGMT: 8 * 60 * 60) ?? .gmt
-        let parts = calendar.dateComponents([.year, .month, .day], from: date)
-        return "\(parts.year ?? 0)年\(parts.month ?? 0)月\(parts.day ?? 0)日"
+    private static func formatEffectiveDate(_ date: Date, timeZone: TimeZone = AppFormat.currentTimeZone) -> String {
+        let parts = AppFormat.calendar(in: timeZone).dateComponents([.year, .month, .day], from: date)
+        return "\(String(parts.year ?? 0))年\(String(parts.month ?? 0))月\(String(parts.day ?? 0))日"
     }
 }

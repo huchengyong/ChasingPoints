@@ -5,6 +5,7 @@
 
 import UQRCode from 'uqrcodejs'
 import { buildEntryLink } from './entry-link.js'
+import { formatShortDateTime } from './format.js'
 import { getGameTypeLabel } from './game-types.js'
 import { resolveMemberIdentity } from './member-identity.js'
 import { DEFAULT_USER_AVATAR } from './user-profile.js'
@@ -474,7 +475,9 @@ function drawMatchPoster(canvasId, data, template, images) {
 
     ctx.setFontSize(22)
     ctx.setFillStyle('#cbd5e1')
-    ctx.fillText(`对局时间 ${data.match_time || data.date || '--'}`, 80, 510 + dy)
+    const rawTime = data.match_time || data.date || ''
+    const displayTime = rawTime ? (formatShortDateTime(rawTime) || rawTime) : '--'
+    ctx.fillText(`对局时间 ${displayTime}`, 80, 510 + dy)
     // 右侧说明与左侧时间对称，右对齐到 670（卡片区右缘 690 内收 20）。
     ctx.setTextAlign('right')
     ctx.fillText(`总结口径与战报页一致`, 670, 510 + dy)

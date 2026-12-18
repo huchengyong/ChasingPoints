@@ -1,3 +1,4 @@
+import { parseDateTime } from './format.js'
 import { isFavoriteVenueRewardClaimable } from './favorite-venue-reward.js'
 
 const REPORT_POST_TYPE = 1
@@ -15,7 +16,7 @@ const EVENT_NEWS_STATUS_MAP = Object.freeze({
 
 const formatTimestamp = (dateTime) => {
   if (!dateTime) return Number.POSITIVE_INFINITY
-  const parsed = new Date(dateTime).getTime()
+  const parsed = parseDateTime(dateTime).getTime()
   return Number.isNaN(parsed) ? Number.POSITIVE_INFINITY : parsed
 }
 
@@ -24,7 +25,7 @@ export const getEventNewsStatusText = (status, fallback = '赛事情报') => {
 }
 
 export const formatEventNewsTime = (dateTime, now = Date.now()) => {
-  const currentTime = typeof now === 'string' ? new Date(now).getTime() : now
+  const currentTime = parseDateTime(now).getTime()
   const eventTime = formatTimestamp(dateTime)
 
   if (!Number.isFinite(eventTime) || !Number.isFinite(currentTime)) {
@@ -125,8 +126,8 @@ export const resolveHomeVenueEmptyAction = (rewardStatus) => {
   const rewardClaimable = isFavoriteVenueRewardClaimable(rewardStatus)
 
   return {
-    text: rewardClaimable ? '添加球馆领取VIP' : '添加附近球馆',
-    desc: rewardClaimable ? '你可以提交常玩球馆，审核通过后VIP会自动到账。' : '你可以提交常去球馆，审核通过后会展示给附近球友。',
+    text: rewardClaimable ? '添加球馆领取VIP' : '添加球馆',
+    desc: rewardClaimable ? '审核通过后 VIP 自动到账' : '审核通过后会展示给附近球友',
     url: '/subPages/venue/submit'
   }
 }
@@ -134,6 +135,7 @@ export const resolveHomeVenueEmptyAction = (rewardStatus) => {
 // 首页问候语按本地小时划分时段
 export const resolveHomeGreeting = (hour = new Date().getHours()) => {
   const value = Number(hour)
+  if (value >= 0 && value < 5) return '夜深了'
   if (value >= 5 && value < 11) return '早上好'
   if (value >= 11 && value < 13) return '中午好'
   if (value >= 13 && value < 18) return '下午好'

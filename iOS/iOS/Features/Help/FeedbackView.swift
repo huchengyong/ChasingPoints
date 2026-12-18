@@ -9,8 +9,8 @@ struct FeedbackView: View {
 
     @StateObject private var model: FeedbackModel
 
-    init(session: SessionStore, model: FeedbackModel? = nil) {
-        _model = StateObject(wrappedValue: model ?? FeedbackModel(session: session))
+    init(session: SessionStore, initialContent: String? = nil, model: FeedbackModel? = nil) {
+        _model = StateObject(wrappedValue: model ?? FeedbackModel(session: session, initialContent: initialContent))
     }
 
     private var palette: AppPalette { AppTheme.palette(for: colorScheme) }
@@ -33,7 +33,7 @@ struct FeedbackView: View {
     }
 
     private var intro: some View {
-        Text("此入口受理使用问题、投诉与举报。涉及账号、内容或线下纠纷时，请尽量补充对象、时间和证据线索。")
+        Text("涉及账号、内容或线下纠纷时，请尽量补充对象、时间和证据线索。")
             .font(.system(size: 12))
             .foregroundStyle(palette.textSecondary)
             .lineSpacing(3)
@@ -102,7 +102,7 @@ struct FeedbackView: View {
         Button {
             Task { await submit() }
         } label: {
-            Text(model.isSubmitting ? "提交中..." : "提交投诉举报与反馈")
+            Text(model.isSubmitting ? "提交中..." : "提交")
         }
         .buttonStyle(.appPrimary)
         .disabled(!model.canSubmit)

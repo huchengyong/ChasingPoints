@@ -3,17 +3,16 @@
 		<view v-if="loading && !loaded" class="state-panel full-state">
 			<uni-icons type="spinner-cycle" size="38" color="#E0AE12"></uni-icons>
 			<text class="state-title">正在整理荣誉墙</text>
-			<text class="state-description">生涯成就、赛季挑战与历届荣誉即将呈现</text>
 		</view>
 
 		<view v-else-if="sessionHandled && !loaded" class="state-panel full-state">
-			<uni-icons type="info-filled" size="40" color="#E0AE12"></uni-icons>
+			<uni-icons type="info-filled" size="40" color="#3B82F6"></uni-icons>
 			<text class="state-title">正在重新登录</text>
 			<text class="state-description">登录状态已更新，即将返回登录页</text>
 		</view>
 
 		<view v-else-if="loadFailed && !loaded" class="state-panel full-state">
-			<uni-icons type="info-filled" size="40" color="#E0AE12"></uni-icons>
+			<uni-icons type="info-filled" size="40" color="#EF4444"></uni-icons>
 			<text class="state-title">{{ loadErrorState?.title || '荣誉墙暂时没加载出来' }}</text>
 			<text class="state-description">{{ loadErrorState?.description || '请稍后重试，已有荣誉不会受到影响' }}</text>
 			<button v-if="loadErrorState?.showRetry" class="retry-button" @tap="loadData">
@@ -33,7 +32,7 @@
 					<view class="profile-copy">
 						<text class="profile-kicker">{{ isSelf ? '我的荣誉墙' : '好友公开荣誉' }}</text>
 						<text class="profile-name">{{ wall.profile.nickname || (isSelf ? '我的荣誉' : '球友') }}</text>
-						<text class="profile-note">{{ isSelf ? '生涯永久累计，赛季挑战独立刷新' : '仅展示已获得成就与永久荣誉' }}</text>
+						<text v-if="!isSelf" class="profile-note">仅展示已获得成就与永久荣誉</text>
 					</view>
 				</view>
 
@@ -44,7 +43,7 @@
 					<view class="title-copy">
 						<text class="title-label">当前称号</text>
 						<text class="title-name">{{ wall.equipped_title?.title_name || '暂未佩戴称号' }}</text>
-						<text class="title-source">{{ equippedTitleSource }}</text>
+						<text v-if="equippedTitleSource" class="title-source">{{ equippedTitleSource }}</text>
 					</view>
 					<text v-if="isSelf" class="title-action">{{ wall.equipped_title ? '更换' : '选择' }}</text>
 				</view>
@@ -59,7 +58,6 @@
 				<view class="recent-section">
 					<view class="section-heading compact-heading">
 						<text class="section-title">最近荣誉</text>
-						<text class="section-hint">自动取最近 3 项</text>
 					</view>
 					<view v-if="recentHonors.length" class="recent-list">
 						<view v-for="item in recentHonors" :key="`${item.source_type}-${item.id}`" class="recent-item">
@@ -166,11 +164,11 @@
 									<text class="achievement-name">{{ item.name }}</text>
 									<text v-if="item.unlocked" class="unlocked-tag">已解锁</text>
 								</view>
-								<text class="achievement-description">{{ item.description || '完成目标即可永久点亮' }}</text>
+								<text v-if="item.description" class="achievement-description">{{ item.description }}</text>
 								<view class="progress-track">
 									<view class="progress-fill" :style="{ width: `${getCareerProgressPercent(item)}%` }"></view>
 								</view>
-								<text class="progress-note">{{ getCareerProgressText(item) }}</text>
+								<text v-if="getCareerProgressText(item)" class="progress-note">{{ getCareerProgressText(item) }}</text>
 							</view>
 							<uni-icons v-if="isSelf" type="right" size="16" :color="isDarkMode ? '#9f926e' : '#9A8C67'"></uni-icons>
 						</view>
@@ -223,11 +221,11 @@
 								<text class="achievement-name">{{ item.name }}</text>
 								<text v-if="item.unlocked" class="unlocked-tag">已解锁</text>
 							</view>
-							<text class="achievement-description">{{ item.description || '完成目标即可永久点亮' }}</text>
+							<text v-if="item.description" class="achievement-description">{{ item.description }}</text>
 							<view class="progress-track">
 								<view class="progress-fill" :style="{ width: `${getCareerProgressPercent(item)}%` }"></view>
 							</view>
-							<text class="progress-note">{{ getCareerProgressText(item) }}</text>
+							<text v-if="getCareerProgressText(item)" class="progress-note">{{ getCareerProgressText(item) }}</text>
 						</view>
 						<uni-icons v-if="isSelf" type="right" size="16" :color="isDarkMode ? '#9f926e' : '#9A8C67'"></uni-icons>
 					</view>
@@ -273,13 +271,11 @@
 							<text class="season-name">{{ wall.current_season?.season_name }} · {{ currentGameTypeLabel }}</text>
 							<text class="season-dates">{{ seasonDateText }}</text>
 						</view>
-						<view class="season-status"><text>独立累计</text></view>
 					</view>
 
 					<view class="content-card challenge-card">
 						<view class="section-heading compact-heading">
 							<text class="section-title">本赛季挑战</text>
-							<text class="section-hint">固定 3 项</text>
 						</view>
 						<view class="challenge-list">
 							<view v-for="challenge in currentChallenges" :key="challenge.key" class="challenge-row">
@@ -392,7 +388,7 @@
 					</view>
 
 					<view v-else-if="titleListFailed" class="title-selector-state title-selector-failed">
-						<uni-icons type="info-filled" size="32" color="#E0AE12"></uni-icons>
+						<uni-icons type="info-filled" size="32" color="#EF4444"></uni-icons>
 						<text class="title-selector-state-title">称号列表暂时没加载出来</text>
 						<text class="title-selector-state-description">当前佩戴状态不会改变，可以重新加载后再选择</text>
 						<button class="title-selector-retry" @tap="loadTitles">
@@ -485,6 +481,7 @@ import {
 	resolveTitleSelection,
 	sortTitleOptions
 } from '@/utils/achievement-page.js'
+import { formatDateOnlyLiteral } from '@/utils/format.js'
 import { GAME_TYPE_TABS } from '@/utils/game-types.js'
 import {
 	buildCareerSummaryItems,
@@ -610,7 +607,7 @@ const currentGameTypeLabel = computed(() => (
 const profileAvatar = computed(() => resolveAvatarUrl(wall.value.profile.avatar, wall.value.profile.user_id))
 const equippedTitleSource = computed(() => {
 	const title = wall.value.equipped_title
-	if (!title) return isSelf.value ? '选择一个已获称号进行展示' : 'TA 暂未佩戴称号'
+	if (!title) return isSelf.value ? '选择一个已获称号进行展示' : ''
 	return getTitleSourceDescription(title)
 })
 const summaryItems = computed(() => buildCareerSummaryItems(
@@ -652,7 +649,7 @@ const seasonDateText = computed(() => {
 	return `${formatDate(season.start_date)} - ${formatDate(season.end_date)}`
 })
 
-const formatDate = (value = '') => String(value || '').slice(0, 10).replace(/-/g, '.')
+const formatDate = (value = '') => formatDateOnlyLiteral(value, '.')
 const getCategoryEmoji = getAchievementCategoryEmoji
 const getFallbackEmoji = getAchievementFallbackEmoji
 const achievementIconKey = (item = {}) => String(item.id || item.key || '')
@@ -678,7 +675,7 @@ const getCareerProgressPercent = (item) => getProgressPercent({
 	unlocked: item.unlocked
 })
 const getCareerProgressText = (item) => {
-	if (item.unlocked) return item.unlocked_at ? `已解锁 · ${item.unlocked_at}` : '已解锁'
+	if (item.unlocked) return item.unlocked_at || ''
 	return `${Number(item.progress || 0)}/${Number(item.threshold || 0)}`
 }
 

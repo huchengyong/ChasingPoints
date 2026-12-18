@@ -58,7 +58,7 @@ test('resolveFavoriteVenueRewardTaskCard returns entry copy for not started user
   })
 
   assert.equal(card.visible, true)
-  assert.equal(card.title, '补充常玩球馆，送 1 个月VIP')
+  assert.equal(card.title, '添加常玩球馆，送 1 个月VIP')
   assert.equal(card.actionText, '去领取')
 })
 
@@ -71,8 +71,9 @@ test('resolveFavoriteVenueRewardTaskCard returns waiting copy for pending review
   })
 
   assert.equal(card.visible, true)
-  assert.equal(card.title, '常玩球馆审核中')
-  assert.match(card.description, /南山台球会/)
+  assert.equal(card.title, '常玩球馆')
+  assert.equal(card.statusText, '审核中')
+  assert.equal(card.description, '南山台球会 · 通过后自动发放 VIP')
 })
 
 test('resolveFavoriteVenueRewardTaskCard returns granted copy for rewarded users', () => {
@@ -98,8 +99,8 @@ test('resolveFavoriteVenueRewardTaskCard returns retry copy for rejected users',
   })
 
   assert.equal(card.visible, true)
-  assert.equal(card.title, '补充信息后可重新领取VIP')
-  assert.match(card.description, /地址信息不完整/)
+  assert.equal(card.title, '常玩球馆未通过')
+  assert.equal(card.description, '原因：地址信息不完整')
   assert.equal(card.actionText, '重新提交')
 })
 
@@ -121,7 +122,7 @@ test('resolveFavoriteVenueRewardTaskCard drops VIP promises from review and retr
     submitted_venue_name: '南山台球会'
   })
   assert.equal(pending.visible, true)
-  assert.equal(pending.description, '南山台球会 正在审核中，审核通过后会展示给附近球友。')
+  assert.equal(pending.description, '南山台球会 · 通过后展示给附近球友')
 
   const rejected = resolveFavoriteVenueRewardTaskCard({
     enabled: false,
@@ -129,7 +130,14 @@ test('resolveFavoriteVenueRewardTaskCard drops VIP promises from review and retr
     status: 'rejected',
     reject_reason: '地址信息不完整'
   })
-  assert.equal(rejected.title, '补充信息后可重新提交')
+  assert.equal(rejected.title, '常玩球馆未通过')
+
+  const rejectedNoReason = resolveFavoriteVenueRewardTaskCard({
+    enabled: true,
+    reward_days: 30,
+    status: 'rejected'
+  })
+  assert.equal(rejectedNoReason.description, '补充完整后，审核通过仍可领取 VIP')
 })
 
 test('resolveFavoriteVenueRewardPopupCopy uses reward duration in the title', () => {
@@ -137,7 +145,7 @@ test('resolveFavoriteVenueRewardPopupCopy uses reward duration in the title', ()
     reward_days: 30
   })
 
-  assert.equal(copy.title, '补充常玩球馆，送 1 个月VIP')
+  assert.equal(copy.title, '添加常玩球馆，送 1 个月VIP')
   assert.match(copy.description, /审核通过后自动到账/)
   assert.equal(copy.primaryText, '去领取')
 })
@@ -153,29 +161,33 @@ test('resolveFavoriteVenueRewardTaskCard does not use new-user wording for the d
   assert.doesNotMatch(card.title, /新用户福利/)
 })
 
-test('resolveFavoriteVenueMemberCard returns active member summary for rewarded users', () => {
+test('resolveFavoriteVenueMemberCard returns active member summary for rewarded users', async () => {
+  const { formatFullDateTime } = await import('../utils/format.js')
+  const expiresAt = '2026-04-26T04:00:00Z'
   const card = resolveFavoriteVenueMemberCard({
     reward_days: 30,
-    member_expires_at: '2026-04-26 12:00:00'
+    member_expires_at: expiresAt
   }, new Date('2026-03-26T12:00:00+08:00'))
 
   assert.equal(card.visible, true)
   assert.equal(card.statusText, 'VIP中')
   assert.equal(card.title, 'VIP生效中')
-  assert.equal(card.description, '有效期至 2026-04-26 12:00:00')
+  assert.equal(card.description, `有效期至 ${formatFullDateTime(expiresAt)}`)
   assert.deepEqual(card.benefits, [])
 })
 
-test('resolveFavoriteVenueMemberCard returns expired summary after member expires', () => {
+test('resolveFavoriteVenueMemberCard returns expired summary after member expires', async () => {
+  const { formatFullDateTime } = await import('../utils/format.js')
+  const expiresAt = '2026-04-01T04:00:00Z'
   const card = resolveFavoriteVenueMemberCard({
     reward_days: 30,
-    member_expires_at: '2026-04-01 12:00:00'
+    member_expires_at: expiresAt
   }, new Date('2026-04-02T12:00:00+08:00'))
 
   assert.equal(card.visible, true)
   assert.equal(card.statusText, '已到期')
   assert.equal(card.title, '订阅VIP已到期')
-  assert.match(card.description, /2026-04-01 12:00:00/)
+  assert.ok(card.description.includes(formatFullDateTime(expiresAt)))
 })
 
 test('getFavoriteVenueRewardFloatSnoozeKey scopes snooze by user id and status', () => {

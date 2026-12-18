@@ -73,33 +73,31 @@ test('buildH2HHistoryParams carries target_user_id in friend mode', () => {
   )
 })
 
-test('buildH2HHistoryParams includes optional date range for calendar requests', () => {
+test('buildH2HHistoryParams includes optional RFC3339 time range for calendar requests', () => {
   assert.deepEqual(
     buildH2HHistoryParams({
       opponentId: 18,
       page: 1,
       pageSize: 100,
-      startDate: '2026-04-01',
-      endDate: '2026-04-30'
+      startAt: '2026-04-01T00:00:00Z',
+      endAt: '2026-05-01T00:00:00Z'
     }),
     {
       opponent_id: 18,
       page: 1,
       page_size: 100,
-      start_date: '2026-04-01',
-      end_date: '2026-04-30'
+      start_at: '2026-04-01T00:00:00Z',
+      end_at: '2026-05-01T00:00:00Z'
     }
   )
 })
 
-test('buildH2HMonthDateRange returns the inclusive month boundary dates', () => {
-  assert.deepEqual(
-    buildH2HMonthDateRange('2026-04'),
-    {
-      startDate: '2026-04-01',
-      endDate: '2026-04-30'
-    }
-  )
+test('buildH2HMonthDateRange returns local half-open RFC3339 boundaries', () => {
+  const range = buildH2HMonthDateRange('2026-04')
+  const wantStart = new Date(2026, 3, 1, 0, 0, 0, 0).getTime()
+  const wantEnd = new Date(2026, 4, 1, 0, 0, 0, 0).getTime()
+  assert.equal(new Date(range.startAt).getTime(), wantStart)
+  assert.equal(new Date(range.endAt).getTime(), wantEnd)
 })
 
 test('buildH2HCurrentMonthKey returns the local calendar month', () => {
@@ -272,6 +270,8 @@ test('h2h record page merges calendar and list into one month-filtered history s
   assert.match(source, /cell\.winCount/)
   assert.match(source, /cell\.lossCount/)
   assert.doesNotMatch(source, /<view class="h2h-calendar-card"[\s\S]*?<view class="empty-wrapper compact" v-if="!hasCalendarMatches">/)
+  assert.match(source, /class="history-month-button"\s+aria-label="上个月"\s+@click="shiftHistoryMonth\(-1\)"/)
+  assert.match(source, /class="history-month-button"\s+aria-label="下个月"\s+@click="shiftHistoryMonth\(1\)"/)
   assert.match(style, /\.history-view-switch/)
   assert.match(style, /\.history-month-button/)
   assert.match(style, /\.calendar-result-dot[\s\S]*&\.win[\s\S]*background-color: #22c55e;/)

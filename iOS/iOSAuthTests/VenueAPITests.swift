@@ -60,15 +60,48 @@ final class VenueAPITests: XCTestCase {
     func testDetailSendsVenueIdAndReadsPublicVenue() async throws {
         let server = MockHTTPServer()
         let session = makeGuestVenueSession(server)
+        server.stub("GET", "/api/venue/detail", .json(VenueFixtures.detailResponse(
+            VenueFixtures.venueJSON(id: 7, name: "南山台球会", distance: 1200),
+            hasCheckedIn: false,
+            recentCheckins: [
+                VenueFixtures.recentCheckinJSON(userId: 101, nickname: "阿伟", vipLevel: 2),
+            ]
+        )))
+
+        let payload = try await VenueAPI(session: session).detail(
+            id: 7,
+            coordinate: Coordinate(latitude: 22.54, longitude: 113.91)
+        )
+
+        XCTAssertEqual(payload.venue.id, 7)
+        XCTAssertEqual(payload.venue.name, "南山台球会")
+        XCTAssertEqual(payload.venue.distance, 1200)
+        XCTAssertFalse(payload.hasCheckedIn)
+        XCTAssertEqual(payload.recentCheckins.map(\.nickname), ["阿伟"])
+        XCTAssertEqual(payload.recentCheckins.first?.vipLevel, 2)
+        XCTAssertEqual(server.requests("/api/venue/detail").first?.query, [
+            "venue_id": "7",
+            "latitude": "22.54",
+            "longitude": "113.91",
+        ])
+    }
+
+    func testDetailOmitsZeroCoordinateAndDefaultsMissingCheckinFields() async throws {
+        let server = MockHTTPServer()
+        let session = makeGuestVenueSession(server)
         server.stub("GET", "/api/venue/detail", .json([
             "success": true,
             "venue": VenueFixtures.venueJSON(id: 7, name: "南山台球会"),
         ]))
 
-        let venue = try await VenueAPI(session: session).detail(id: 7)
+        let payload = try await VenueAPI(session: session).detail(
+            id: 7,
+            coordinate: Coordinate(latitude: 0, longitude: 113.91)
+        )
 
-        XCTAssertEqual(venue.id, 7)
-        XCTAssertEqual(venue.name, "南山台球会")
+        XCTAssertEqual(payload.venue.id, 7)
+        XCTAssertFalse(payload.hasCheckedIn)
+        XCTAssertTrue(payload.recentCheckins.isEmpty)
         XCTAssertEqual(server.requests("/api/venue/detail").first?.query, ["venue_id": "7"])
     }
 
@@ -169,5 +202,44 @@ final class VenueAPITests: XCTestCase {
         let request = try XCTUnwrap(server.requests("/api/venue/checkin").first)
         XCTAssertEqual(request.bearerToken, AuthFixtures.oldAccess)
         XCTAssertEqual(request.bodyJSON["venue_id"] as? Int, 7)
+    }
+
+    func testReverseRegionSendsAuthorizedCoordinatesAndDecodesRegion() async throws {
+        let server = MockHTTPServer()
+        let session = await makeSignedInVenueSession(server)
+        server.stub("GET", "/api/venue/reverse-region", .json([
+            "success": true,
+            "province": "上海市",
+            "city": "",
+            "district": "浦东新区",
+        ]))
+
+        let region = try await VenueAPI(session: session).reverseRegion(
+            Coordinate(latitude: 31.204, longitude: 121.602)
+        )
+
+        XCTAssertEqual(region, VenueReverseRegion(province: "上海市", city: "", district: "浦东新区"))
+        let request = try XCTUnwrap(server.requests("/api/venue/reverse-region").first)
+        XCTAssertEqual(request.bearerToken, AuthFixtures.oldAccess)
+        XCTAssertEqual(request.query, ["latitude": "31.204", "longitude": "121.602"])
+    }
+
+    func testReverseRegionThrowsBusinessErrorWhenSuccessIsFalse() async {
+        let server = MockHTTPServer()
+        let session = await makeSignedInVenueSession(server)
+        server.stub("GET", "/api/venue/reverse-region", .json([
+            "success": false,
+            "message": "操作太频繁，请稍后再试",
+            "province": "",
+            "city": "",
+            "district": "",
+        ]))
+
+        do {
+            _ = try await VenueAPI(session: session).reverseRegion(Coordinate(latitude: 31.204, longitude: 121.602))
+            XCTFail("success=false 应当抛错")
+        } catch {
+            assertAPIError(error, kind: .business, message: "操作太频繁，请稍后再试")
+        }
     }
 }

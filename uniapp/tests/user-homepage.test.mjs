@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
+import { formatDate } from '../utils/format.js'
 import {
   resolveCoreMetrics,
   resolveMemberEntry,
@@ -14,7 +15,7 @@ import {
 const now = new Date('2026-07-20T12:00:00+08:00')
 const activeMember = {
   is_active: true,
-  member_expires_at: '2026-08-01 12:00:00'
+  member_expires_at: '2026-08-01T12:00:00+08:00'
 }
 
 test('resolveRankAvatarFramePath maps all six rank levels to unique CDN assets', () => {
@@ -56,8 +57,8 @@ test('resolveSelfMemberIdentity shows the current rank frame and the growth tier
 test('resolveSelfMemberIdentity hides the identity for guests, ordinary, expired, and failed member states', () => {
   const states = [
     null,
-    { is_active: false, member_expires_at: '2026-08-01 12:00:00', growth_level: 4 },
-    { is_active: true, member_expires_at: '2026-07-20 12:00:00', growth_level: 4 },
+    { is_active: false, member_expires_at: '2026-08-01T12:00:00+08:00', growth_level: 4 },
+    { is_active: true, member_expires_at: '2026-07-20T12:00:00+08:00', growth_level: 4 },
     { is_active: true, member_expires_at: 'invalid', growth_level: 4 }
   ]
 
@@ -110,6 +111,9 @@ test('rank card shows the score gap to the next rank, and only level six is the 
   assert.equal(king.hint, '已达到最高段位')
   assert.equal(king.progress, 100)
 
+  const noNextScore = resolveRankCardView({ level: 3, name: '黄金', rank_score: 1320, progress: 64 })
+  assert.equal(noNextScore.hint, '')
+
   const unranked = resolveRankCardView(null)
   assert.equal(unranked.name, '未定级')
   assert.equal(unranked.ranked, false)
@@ -117,8 +121,8 @@ test('rank card shows the score gap to the next rank, and only level six is the 
 })
 
 test('member entry only labels active or expired memberships', () => {
-  assert.deepEqual(resolveMemberEntry(activeMember, now), { state: 'active', text: '2026-08-01 到期' })
-  assert.deepEqual(resolveMemberEntry({ is_active: true, member_expires_at: '2026-06-20 12:00:00' }, now), { state: 'expired', text: '已到期' })
+  assert.deepEqual(resolveMemberEntry(activeMember, now), { state: 'active', text: `${formatDate(activeMember.member_expires_at, 'YYYY-MM-DD')} 到期` })
+  assert.deepEqual(resolveMemberEntry({ is_active: true, member_expires_at: '2026-06-20T12:00:00+08:00' }, now), { state: 'expired', text: '已到期' })
   assert.deepEqual(resolveMemberEntry({}, now), { state: 'none', text: '' })
   assert.deepEqual(resolveMemberEntry(null, now), { state: 'none', text: '' })
 })

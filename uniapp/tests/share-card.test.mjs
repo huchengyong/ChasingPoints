@@ -92,7 +92,8 @@ test('every page that registers a share callback imports the card builder it cal
   const pages = [
     'pages/index/index.vue',
     'subPages/match/matchResult.vue',
-    'subPages/match/matchDetail.vue'
+    'subPages/match/matchDetail.vue',
+    'subPages/venue/detail.vue'
   ]
   for (const page of pages) {
     const source = await readFile(new URL(`../${page}`, import.meta.url), 'utf8')
@@ -103,4 +104,24 @@ test('every page that registers a share callback imports the card builder it cal
       assert.match(source, imported, `${page} 调用了 ${name} 但没有从 share-card.js 导入`)
     }
   }
+})
+
+test('venue share card falls back when venue id or name is missing and includes region and cover when present', async () => {
+  const { buildVenueShareCard } = await import('../utils/share-card.js')
+  assert.deepEqual(buildVenueShareCard({}), buildHomeShareCard())
+  assert.deepEqual(
+    buildVenueShareCard({ id: 9, name: '星轨台球', city: '深圳市', district: '南山区', images: ['https://cdn.example.com/a.jpg'] }),
+    {
+      title: '星轨台球 · 深圳市 · 南山区',
+      path: '/subPages/venue/detail?id=9',
+      imageUrl: 'https://cdn.example.com/a.jpg'
+    }
+  )
+  assert.deepEqual(
+    buildVenueShareCard({ id: 10, name: '星轨二店', images: ['/local.png'] }),
+    {
+      title: '星轨二店 · 追分球馆',
+      path: '/subPages/venue/detail?id=10'
+    }
+  )
 })

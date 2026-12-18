@@ -74,6 +74,11 @@ final class UserHomepageRulesTests: XCTestCase {
         ))
         XCTAssertEqual(king.hint, "已达到最高段位")
         XCTAssertEqual(king.progress, 100)
+
+        let noNextScore = UserHomepageRules.rankCard(ProfileFixtures.rankInfoModel(
+            level: 3, name: "黄金", rankScore: 1320, progress: 64
+        ))
+        XCTAssertEqual(noNextScore.hint, "")
     }
 
     func testUnrankedCardUsesPlaceholderCopy() {
@@ -256,8 +261,8 @@ final class UserHomepageRulesTests: XCTestCase {
     func testSelfIdentityHidesForGuestsOrdinaryExpiredAndFailedMembers() {
         let states: [MemberStatus?] = [
             nil,
-            ProfileFixtures.memberStatusModel(isActive: false, memberExpiresAt: "2026-08-01 12:00:00", growthLevel: 4),
-            ProfileFixtures.memberStatusModel(isActive: true, memberExpiresAt: "2026-07-20 12:00:00", growthLevel: 4),
+            ProfileFixtures.memberStatusModel(isActive: false, memberExpiresAt: "2026-08-01T12:00:00+08:00", growthLevel: 4),
+            ProfileFixtures.memberStatusModel(isActive: true, memberExpiresAt: "2026-07-20T12:00:00+08:00", growthLevel: 4),
             ProfileFixtures.memberStatusModel(isActive: true, memberExpiresAt: "invalid", growthLevel: 4),
         ]
 
@@ -276,7 +281,7 @@ final class UserHomepageRulesTests: XCTestCase {
         let guest = UserHomepageRules.selfMemberIdentity(
             isLoggedIn: false,
             memberStatus: ProfileFixtures.memberStatusModel(
-                isActive: true, memberExpiresAt: "2026-08-01 12:00:00", growthLevel: 4
+                isActive: true, memberExpiresAt: "2026-08-01T12:00:00+08:00", growthLevel: 4
             ),
             rankInfo: ProfileFixtures.rankInfoModel(level: 6),
             rankLoading: false,
@@ -351,8 +356,8 @@ final class UserHomepageRulesTests: XCTestCase {
         XCTAssertFalse(notStarted.inline)
         XCTAssertEqual(notStarted.state, "not_started")
         XCTAssertEqual(notStarted.action, "favorite-venue")
-        XCTAssertEqual(notStarted.title, "免费VIP赠送")
-        XCTAssertEqual(notStarted.description, "绑定你常去的球馆，审核通过后可免费领取 1 个月VIP")
+        XCTAssertEqual(notStarted.title, "送 1 个月VIP")
+        XCTAssertEqual(notStarted.description, "添加常玩球馆，审核通过后自动到账")
         XCTAssertEqual(notStarted.actionText, "去领取")
 
         let rejected = UserHomepageRules.compactRewardEntry(
@@ -363,7 +368,7 @@ final class UserHomepageRulesTests: XCTestCase {
         XCTAssertFalse(rejected.inline)
         XCTAssertEqual(rejected.state, "rejected")
         XCTAssertEqual(rejected.action, "favorite-venue")
-        XCTAssertEqual(rejected.title, "补充信息后可重新领取VIP")
+        XCTAssertEqual(rejected.title, "常玩球馆未通过")
         XCTAssertEqual(rejected.actionText, "重新提交")
     }
 

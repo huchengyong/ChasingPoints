@@ -1,7 +1,7 @@
 import Combine
 import Foundation
 
-/// 发起约球，对应小程序 `challengeCompose.vue`。时间基准始终来自服务端，失败时用北京时间兜底。
+/// 发起约球，对应小程序 `challengeCompose.vue`。时间基准始终来自服务端，缺失时用本地时钟兜底。
 @MainActor
 final class ChallengeComposeModel: ObservableObject {
     static let maxMessageLength = 200
@@ -10,6 +10,7 @@ final class ChallengeComposeModel: ObservableObject {
         case success(challengeId: Int64)
         /// 已有待回应邀请；能拿到原约球 ID 时页面提供「查看并取消」。
         case pendingConflict(message: String, challengeId: Int64?)
+        case vitalityBlocked(VitalityGatePrompt)
         case failure(String)
         /// 身份或页面已变化，迟到的结果不弹提示、不导航。
         case discarded
@@ -26,9 +27,8 @@ final class ChallengeComposeModel: ObservableObject {
             validationMessage = nil
         }
     }
-    @Published private(set) var scheduledDate = ""
-    @Published private(set) var startHour = 16
-    @Published private(set) var endHour = 17
+    @Published private(set) var scheduledStartAt = ""
+    @Published private(set) var scheduledEndAt = ""
     @Published private(set) var serverTime = ""
     @Published private(set) var isSubmitting = false
     @Published private(set) var validationMessage: String?
@@ -64,20 +64,41 @@ final class ChallengeComposeModel: ObservableObject {
 
     var opponentAvatar: String { opponent?.avatar ?? "" }
 
+    var scheduledDate: String {
+        AppFormat.dateOnly(scheduledStartAt, timeZone: timeZone)
+    }
+
+    var startHour: Int {
+        guard let date = AppFormat.parseDateTime(scheduledStartAt, timeZone: timeZone) else { return 16 }
+        return AppFormat.calendar(in: timeZone).component(.hour, from: date)
+    }
+
     var dayOptions: [ChallengeRules.DayOption] {
-        ChallengeRules.dayOptions(serverTime: serverTime)
+        ChallengeRules.dayOptions(serverTime: serverTime, timeZone: timeZone)
     }
 
     var activeDayOffset: Int {
-        max(ChallengeRules.dayOffsetOfScheduledDate(serverTime: serverTime, scheduledDate: scheduledDate) ?? 0, 0)
+        max(ChallengeRules.dayOffsetOfDateTime(serverTime: serverTime, targetDateTime: scheduledStartAt, timeZone: timeZone) ?? 0, 0)
     }
 
     var startHourChoices: [Int] {
-        ChallengeRules.availableStartHours(serverTime: serverTime, dayOffset: activeDayOffset)
+        ChallengeRules.availableStartHours(serverTime: serverTime, dayOffset: activeDayOffset, timeZone: timeZone)
     }
 
-    var endHourChoices: [Int] {
-        ChallengeRules.endHourOptions(startHour: startHour)
+    var endChoices: [ChallengeRules.EndDurationOption] {
+        ChallengeRules.endDurationOptions(startAt: scheduledStartAt, timeZone: timeZone)
+    }
+
+    var endDisplayLabel: String {
+        if let endDate = AppFormat.parseDateTime(scheduledEndAt, timeZone: timeZone),
+           let matched = endChoices.first(where: {
+               guard let candidate = AppFormat.parseDateTime($0.endAt, timeZone: timeZone) else { return false }
+               return abs(candidate.timeIntervalSince(endDate)) < 1
+           }) {
+            return matched.label
+        }
+        let clock = AppFormat.clock(scheduledEndAt, timeZone: timeZone)
+        return clock.isEmpty ? "17:00" : clock
     }
 
     var matchModeHint: String {
@@ -86,6 +107,17 @@ final class ChallengeComposeModel: ObservableObject {
 
     var canSubmit: Bool {
         !isSubmitting && (opponent?.userId ?? 0) > 0
+    }
+
+    private var timeZone: TimeZone { AppFormat.currentTimeZone }
+
+    private var currentDurationHours: Int {
+        guard let start = AppFormat.parseDateTime(scheduledStartAt, timeZone: timeZone),
+              let end = AppFormat.parseDateTime(scheduledEndAt, timeZone: timeZone) else {
+            return 1
+        }
+        let hours = Int((end.timeIntervalSince(start) / 3600).rounded())
+        return min(max(hours, 1), 24)
     }
 
     func onAppear() async {
@@ -97,25 +129,32 @@ final class ChallengeComposeModel: ObservableObject {
     }
 
     func chooseDay(_ dayOffset: Int) {
-        let date = ChallengeRules.computeScheduledDate(serverTime: serverTime, dayOffset: dayOffset)
-        if !date.isEmpty { scheduledDate = date }
-        let hours = ChallengeRules.availableStartHours(serverTime: serverTime, dayOffset: dayOffset)
-        if let first = hours.first {
-            startHour = first
-            endHour = min(first + 1, 24)
+        let date = ChallengeRules.computeScheduledDate(serverTime: serverTime, dayOffset: dayOffset, timeZone: timeZone)
+        let hours = ChallengeRules.availableStartHours(serverTime: serverTime, dayOffset: dayOffset, timeZone: timeZone)
+        let hour = hours.first ?? 0
+        let window = ChallengeRules.buildWindow(localDate: date, startHour: hour, durationHours: currentDurationHours, timeZone: timeZone)
+        if !window.scheduledStartAt.isEmpty {
+            scheduledStartAt = window.scheduledStartAt
+            scheduledEndAt = window.scheduledEndAt
         }
         validationMessage = nil
     }
 
     func setStartHour(_ hour: Int) {
-        startHour = hour
-        if endHour <= hour {
-            endHour = min(hour + 1, 24)
+        let baseDate = scheduledDate.isEmpty
+            ? ChallengeRules.computeScheduledDate(serverTime: serverTime, dayOffset: activeDayOffset, timeZone: timeZone)
+            : scheduledDate
+        let window = ChallengeRules.buildWindow(localDate: baseDate, startHour: hour, durationHours: currentDurationHours, timeZone: timeZone)
+        if !window.scheduledStartAt.isEmpty {
+            scheduledStartAt = window.scheduledStartAt
+            scheduledEndAt = window.scheduledEndAt
         }
     }
 
-    func setEndHour(_ hour: Int) {
-        endHour = hour
+    func setEndAt(_ endAt: String) {
+        if !endAt.isEmpty {
+            scheduledEndAt = endAt
+        }
     }
 
     /// 更换对手只替换目标，保留已选的球种、赛制、时间与附言。
@@ -130,7 +169,7 @@ final class ChallengeComposeModel: ObservableObject {
             validationMessage = "请先选择球友"
             return .failure("请先选择球友")
         }
-        guard !scheduledDate.isEmpty else {
+        guard !scheduledStartAt.isEmpty, !scheduledEndAt.isEmpty else {
             validationMessage = "时间选择无效，请重试"
             return .failure("时间选择无效，请重试")
         }
@@ -147,15 +186,26 @@ final class ChallengeComposeModel: ObservableObject {
                     gameType: gameType,
                     matchMode: matchMode,
                     message: message,
-                    scheduledDate: scheduledDate,
-                    startHour: startHour,
-                    endHour: endHour
+                    scheduledStartAt: scheduledStartAt,
+                    scheduledEndAt: scheduledEndAt
                 )
             )
             guard isCurrent(identity, token) else { return .discarded }
             isSubmitting = false
             guard response.success else {
-                return .failure(response.message ?? "发送失败")
+                if let gatePrompt = VitalityChaseRules.resolveGatePrompt(
+                    blockReason: response.blockReason,
+                    message: response.message,
+                    hasReviveCard: response.hasReviveCard,
+                    availableReviveCards: response.availableReviveCards,
+                    isMember: response.isMember
+                ) {
+                    return .vitalityBlocked(gatePrompt)
+                }
+                let banTip = (response.banUntil?.isEmpty == false)
+                    ? "（\(AppFormat.shortDateTime(response.banUntil)) 解禁）"
+                    : ""
+                return .failure("\(response.message ?? "发送失败")\(banTip)")
             }
             activity.markDirty()
             await activity.refreshIfDirty()
@@ -165,11 +215,26 @@ final class ChallengeComposeModel: ObservableObject {
             isSubmitting = false
             let apiError = error as? APIError
             let apiMessage = apiError?.message ?? ""
-            if let pendingId = apiError?.decodeBody(ChallengeFailureDetails.self)?.pendingChallengeId,
+            let details = apiError?.decodeBody(ChallengeFailureDetails.self)
+            if let details,
+               let gatePrompt = VitalityChaseRules.resolveGatePrompt(
+                   blockReason: details.blockReason,
+                   message: apiMessage,
+                   hasReviveCard: details.hasReviveCard,
+                   availableReviveCards: details.availableReviveCards,
+                   isMember: details.isMember
+               ) {
+                return .vitalityBlocked(gatePrompt)
+            }
+            if let pendingId = details?.pendingChallengeId,
                pendingId > 0 {
                 return .pendingConflict(message: apiMessage, challengeId: pendingId)
             }
-            return .failure(apiMessage.isEmpty ? "发送失败" : apiMessage)
+            let banTip = (details?.banUntil?.isEmpty == false)
+                ? "（\(AppFormat.shortDateTime(details?.banUntil)) 解禁）"
+                : ""
+            let base = apiMessage.isEmpty ? "发送失败" : apiMessage
+            return .failure("\(base)\(banTip)")
         }
     }
 
@@ -184,13 +249,14 @@ final class ChallengeComposeModel: ObservableObject {
             guard token == requestToken, session.identity == identity else { return }
             if response.success, !response.serverTime.isEmpty {
                 serverTime = response.serverTime
+                ServerClock.sync(serverTime: response.serverTime)
             }
         } catch {
             // 保留旧基准；提交时由服务端校验兜底。
         }
         guard token == requestToken, session.identity == identity else { return }
         if serverTime.isEmpty {
-            serverTime = ChallengeRules.localServerTime(now: now())
+            serverTime = ChallengeRules.localServerTime(now: now(), timeZone: timeZone)
         }
         guard !slotInitialized else { return }
         slotInitialized = true
@@ -198,11 +264,12 @@ final class ChallengeComposeModel: ObservableObject {
     }
 
     private func applyDefaultSlot() {
-        let slot = ChallengeRules.defaultSlot(serverTime: serverTime)
-        startHour = slot.startHour
-        endHour = slot.endHour
-        if scheduledDate.isEmpty {
-            scheduledDate = ChallengeRules.computeScheduledDate(serverTime: serverTime, dayOffset: slot.dayOffset)
+        let slot = ChallengeRules.defaultSlot(serverTime: serverTime, timeZone: timeZone)
+        if scheduledStartAt.isEmpty {
+            scheduledStartAt = slot.scheduledStartAt
+        }
+        if scheduledEndAt.isEmpty {
+            scheduledEndAt = slot.scheduledEndAt
         }
     }
 
@@ -214,7 +281,8 @@ final class ChallengeComposeModel: ObservableObject {
         requestToken += 1
         submitToken += 1
         opponent = nil
-        scheduledDate = ""
+        scheduledStartAt = ""
+        scheduledEndAt = ""
         serverTime = ""
         isSubmitting = false
         validationMessage = nil

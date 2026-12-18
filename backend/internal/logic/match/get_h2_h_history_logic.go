@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	logicx "chasing_points/internal/logic"
 	"chasing_points/internal/model"
 	"chasing_points/internal/svc"
 	"chasing_points/internal/types"
@@ -11,8 +12,6 @@ import (
 
 	"github.com/zeromicro/go-zero/core/logx"
 )
-
-const h2hHistoryDateLayout = "2006-01-02"
 
 type GetH2HHistoryLogic struct {
 	logx.Logger
@@ -70,9 +69,9 @@ func (l *GetH2HHistoryLogic) GetH2HHistory(req *types.H2HHistoryReq) (resp *type
 		pageSize = 20
 	}
 	offset := (page - 1) * pageSize
-	startTime, endTime, dateErr := parseH2HHistoryDateRange(req.StartDate, req.EndDate)
+	startTime, endTime, dateErr := parseH2HHistoryTimeRange(req.StartAt, req.EndAt)
 	if dateErr != nil {
-		return &types.H2HHistoryResp{Success: false, Message: "日期格式错误"}, nil
+		return &types.H2HHistoryResp{Success: false, Message: "时间格式错误"}, nil
 	}
 
 	matches, total, queryErr := l.svcCtx.CompetitiveReadModel.ListParticipantH2HPage(
@@ -115,9 +114,9 @@ func (l *GetH2HHistoryLogic) getLegacyH2HHistory(viewerUserID int64, req *types.
 	if pageSize < 1 || pageSize > 100 {
 		pageSize = 20
 	}
-	start, end, err := parseH2HHistoryDateRange(req.StartDate, req.EndDate)
+	start, end, err := parseH2HHistoryTimeRange(req.StartAt, req.EndAt)
 	if err != nil {
-		return &types.H2HHistoryResp{Success: false, Message: "日期格式错误"}, nil
+		return &types.H2HHistoryResp{Success: false, Message: "时间格式错误"}, nil
 	}
 	offset := (page - 1) * pageSize
 	var rows []model.H2HMatchRecord
@@ -141,35 +140,31 @@ func (l *GetH2HHistoryLogic) getLegacyH2HHistory(viewerUserID int64, req *types.
 			MyScore:       row.MyScore,
 			OpponentScore: row.OpponentScore,
 			Result:        row.Result,
-			MatchTime:     row.MatchTime.Format("2006-01-02T15:04:05+08:00"),
+			MatchTime:     logicx.FormatInstant(row.MatchTime),
 		})
 	}
 	return &types.H2HHistoryResp{Success: true, Total: total, List: list}, nil
 }
 
-func parseH2HHistoryDateRange(startDate, endDate string) (*time.Time, *time.Time, error) {
-	location, err := time.LoadLocation("Asia/Shanghai")
-	if err != nil {
-		location = time.FixedZone("Asia/Shanghai", 8*60*60)
-	}
-
+func parseH2HHistoryTimeRange(startAt, endAt string) (*time.Time, *time.Time, error) {
 	var startTime *time.Time
-	if startDate != "" {
-		parsed, parseErr := time.ParseInLocation(h2hHistoryDateLayout, startDate, location)
+	if startAt != "" {
+		parsed, parseErr := logicx.ParseInstant(startAt)
 		if parseErr != nil {
 			return nil, nil, parseErr
 		}
-		startTime = &parsed
+		local := parsed.Local()
+		startTime = &local
 	}
 
 	var endTime *time.Time
-	if endDate != "" {
-		parsed, parseErr := time.ParseInLocation(h2hHistoryDateLayout, endDate, location)
+	if endAt != "" {
+		parsed, parseErr := logicx.ParseInstant(endAt)
 		if parseErr != nil {
 			return nil, nil, parseErr
 		}
-		exclusiveEnd := parsed.AddDate(0, 0, 1)
-		endTime = &exclusiveEnd
+		local := parsed.Local()
+		endTime = &local
 	}
 
 	return startTime, endTime, nil

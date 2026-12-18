@@ -1,4 +1,6 @@
-// 消息 Tab 的纯逻辑：通知列表何时需要重新加载、顶部入口条目，以及按身份取共享计数。
+// 消息 Tab 的纯逻辑：通知列表何时需要重新加载、顶部入口条目、通知时间与图标映射，以及按身份取共享计数。
+import { parseDateTime } from './format.js'
+
 export const NOTIFICATION_REFRESH_DEBOUNCE_MS = 500
 
 // load：需要重新加载首屏；wait：该身份的加载已在进行；reuse：沿用已加载的列表。
@@ -53,4 +55,47 @@ export const buildMessageEntries = ({ friendRequestCount = 0, challengeCount = 0
 // 共享计数 store 带有所属身份：切号后、新身份首次读取前，旧账号的计数不得显示。
 export const ownedCount = (store, identity, count) => (
   store.matchesIdentity(identity) ? toCount(count) : 0
+)
+
+const pad2 = (value) => String(value).padStart(2, '0')
+
+export const formatNotificationTime = (dateTime, now = new Date()) => {
+  if (!dateTime) return ''
+  const date = parseDateTime(dateTime)
+  if (!(date instanceof Date) || Number.isNaN(date.getTime())) {
+    return String(dateTime)
+  }
+
+  const hhmm = `${pad2(date.getHours())}:${pad2(date.getMinutes())}`
+  const isSameDay = (a, b) => (
+    a.getFullYear() === b.getFullYear()
+    && a.getMonth() === b.getMonth()
+    && a.getDate() === b.getDate()
+  )
+
+  if (isSameDay(date, now)) return hhmm
+
+  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1)
+  if (isSameDay(date, yesterday)) return `昨天 ${hhmm}`
+
+  if (date.getFullYear() === now.getFullYear()) {
+    return `${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`
+  }
+
+  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`
+}
+
+const NOTIFICATION_ICON_MAP = {
+  match_result: { icon: 'flag', tone: 'info' },
+  challenge: { icon: 'fire', tone: 'success' },
+  tournament: { icon: 'medal', tone: 'brand' },
+  friend_request: { icon: 'personadd', tone: 'brand' },
+  follow: { icon: 'star', tone: 'brand' },
+  rank_change: { icon: 'bars', tone: 'info' },
+  season_rollover: { icon: 'refreshempty', tone: 'success' },
+  system: { icon: 'sound', tone: 'neutral' }
+}
+
+export const resolveNotificationIcon = (type) => (
+  NOTIFICATION_ICON_MAP[type] || { icon: 'notification', tone: 'brand' }
 )

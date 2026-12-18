@@ -17,16 +17,16 @@
     top: 0;
     margin: 0 -24rpx 20rpx;
     padding: 24rpx 24rpx 18rpx;
-    background: linear-gradient(180deg, #FAF8F2 82%, rgba(246, 247, 248, 0));
+    background: linear-gradient(180deg, #FAF8F2 82%, rgba(247, 244, 236, 0));
 }
 
 .game-tabs {
     display: flex;
     padding: 8rpx;
-    border: 1rpx solid rgba(148, 163, 184, 0.16);
+    border: 1rpx solid #E9E2CF;
     border-radius: 28rpx;
     background: rgba(255, 255, 255, 0.94);
-    box-shadow: 0 12rpx 32rpx rgba(15, 23, 42, 0.06);
+    box-shadow: 0 12rpx 32rpx rgba(31, 26, 16, 0.06);
     box-sizing: border-box;
 }
 
@@ -43,7 +43,7 @@
     transition: opacity 0.2s ease, background-color 0.2s ease;
 
     &.active {
-        background: linear-gradient(135deg, #e0ae12 0%, #c69200 100%);
+        background: #E0AE12;
         box-shadow: 0 10rpx 22rpx rgba(224, 174, 18, 0.22);
 
         .game-tab-text {
@@ -91,7 +91,7 @@
     align-items: center;
     justify-content: center;
     border-radius: 50%;
-    background: #fff7df;
+    background: rgba(239, 68, 68, 0.12);
 }
 
 .error-title {
@@ -114,7 +114,7 @@
     padding: 0;
     border: 0;
     border-radius: 999rpx;
-    background: linear-gradient(135deg, #e0ae12 0%, #c69200 100%);
+    background: #E0AE12;
     box-shadow: 0 14rpx 30rpx rgba(224, 174, 18, 0.2);
     color: #ffffff;
     font-size: 24rpx;
@@ -209,7 +209,6 @@
 .hero-score-unit,
 .progress-title,
 .progress-value,
-.progress-hint,
 .next-pill {
     color: #ffffff;
 }
@@ -298,11 +297,7 @@
 
 .progress-footer {
     margin-top: 16rpx;
-}
-
-.progress-hint {
-    color: rgba(255, 255, 255, 0.72);
-    font-size: 20rpx;
+    justify-content: flex-end;
 }
 
 .placement-pill {
@@ -330,7 +325,7 @@
 .section {
     margin-top: 24rpx;
     padding: 30rpx;
-    border: 1rpx solid rgba(148, 163, 184, 0.16);
+    border: 1rpx solid #E9E2CF;
     border-radius: 34rpx;
     background: #ffffff;
     box-sizing: border-box;
@@ -363,27 +358,6 @@
     margin-top: 6rpx;
     color: #9A8C67;
     font-size: 20rpx;
-}
-
-.current-legend {
-    display: flex;
-    align-items: center;
-    gap: 10rpx;
-    flex-shrink: 0;
-}
-
-.current-legend-dot {
-    width: 14rpx;
-    height: 14rpx;
-    border-radius: 50%;
-    background: #e0ae12;
-    box-shadow: 0 0 0 6rpx rgba(224, 174, 18, 0.14);
-}
-
-.current-legend-text {
-    color: #9a7414;
-    font-size: 20rpx;
-    font-weight: 600;
 }
 
 .rank-path {
@@ -688,7 +662,6 @@
         background: rgba(30, 24, 13, 0.72);
     }
 
-    .current-legend-text,
     .rank-step.is-current .step-state,
     .rule-stat-value,
     .rule-toggle-text {
@@ -745,4 +718,45 @@
     .rule-row {
         border-bottom-color: #3A2E16;
     }
+
+    .vitality-chase-link {
+        border-color: rgba(224, 174, 18, 0.3);
+        background: rgba(20, 15, 7, 0.22);
+    }
+
+    .vitality-chase-link-text {
+        color: #e8c469;
+    }
+}
+
+.chase-gap-pill {
+    display: inline-block;
+    margin-top: 10rpx;
+    padding: 6rpx 16rpx;
+    border-radius: 999rpx;
+    background: rgba(255, 255, 255, 0.14);
+    font-size: 22rpx;
+    color: rgba(255, 247, 225, 0.92);
+}
+
+.vitality-chase-link {
+    width: 100%;
+    height: 76rpx;
+    line-height: 76rpx;
+    margin: 16rpx 0 0;
+    padding: 0 24rpx;
+    border-radius: 18rpx;
+    border: 1rpx solid rgba(198, 146, 0, 0.28);
+    background: rgba(255, 248, 226, 0.8);
+    box-sizing: border-box;
+
+    &::after {
+        display: none;
+    }
+}
+
+.vitality-chase-link-text {
+    font-size: 24rpx;
+    font-weight: 600;
+    color: #8a6309;
 }

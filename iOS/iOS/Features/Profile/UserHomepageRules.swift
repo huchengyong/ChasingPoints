@@ -97,7 +97,7 @@ enum UserHomepageRules {
         let score = rankInfo.rankScore
         let nextScore = rankInfo.nextScore
         let progress = isMaxLevel ? 100 : min(100, max(0, rankInfo.progress))
-        var hint = "晋级进度 \(progress)%"
+        var hint = ""
         if isMaxLevel {
             hint = "已达到最高段位"
         } else if nextScore > 0 {
@@ -184,8 +184,9 @@ enum UserHomepageRules {
 
         let expiresAt = ServerTime.flexible(expiresAtText)
         let isActive = memberStatus?.isActive == true && (expiresAt.map { $0 > now } ?? true)
+        let displayDate = AppFormat.dateOnly(expiresAtText)
         return isActive
-            ? MemberEntry(state: "active", text: "\(String(expiresAtText.prefix(10))) 到期")
+            ? MemberEntry(state: "active", text: "\(displayDate.isEmpty ? String(expiresAtText.prefix(10)) : displayDate) 到期")
             : MemberEntry(state: "expired", text: "已到期")
     }
 
@@ -199,9 +200,9 @@ enum UserHomepageRules {
         var title = card.title
         var description = card.description
         if state == "not_started" {
-            title = "免费VIP赠送"
-            description = "绑定你常去的球馆，审核通过后可免费领取 "
-                + FavoriteVenueReward.formatDuration(rewardDays: FavoriteVenueReward.rewardDays(rewardStatus))
+            let duration = FavoriteVenueReward.formatDuration(rewardDays: FavoriteVenueReward.rewardDays(rewardStatus))
+            title = "送 \(duration)"
+            description = "添加常玩球馆，审核通过后自动到账"
         }
 
         return CompactRewardEntry(

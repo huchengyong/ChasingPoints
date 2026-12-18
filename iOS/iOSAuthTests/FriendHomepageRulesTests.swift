@@ -16,8 +16,8 @@ final class FriendHomepageRulesTests: XCTestCase {
         )
 
         XCTAssertTrue(summary.hasMatches)
-        XCTAssertEqual(summary.heroTitle, "这位球友最近有 12 场真实对局")
-        XCTAssertEqual(summary.heroDesc, "可以直接往下看 TA 的对手战绩列表，PK 报表里再看双方对比。")
+        XCTAssertEqual(summary.heroTitle, "")
+        XCTAssertEqual(summary.heroDesc, "")
         XCTAssertEqual(summary.totalMatchesText, "真实对局 12 场")
         XCTAssertEqual(summary.recordText, "累计胜场 7 场")
         XCTAssertEqual(summary.recentMatchText, "最近更新 3天前")
@@ -75,5 +75,24 @@ final class FriendHomepageRulesTests: XCTestCase {
         XCTAssertFalse(summary.hasMatches)
         XCTAssertEqual(summary.totalMatchesText, "真实对局 0 场")
         XCTAssertEqual(summary.recordText, "累计胜场 0 场")
+    }
+
+    func testSummaryHidesInsightAndFactChipsWhenHiddenIsTrue() {
+        let summary = FriendHomepageRules.summary(
+            totalMatches: 9,
+            totalWins: 4,
+            lastMatchAt: "2026-10-09 12:00:00",
+            hidden: true,
+            now: now
+        )
+
+        XCTAssertFalse(summary.hasMatches)
+        XCTAssertEqual(summary.heroTitle, "")
+        XCTAssertEqual(summary.heroDesc, "")
+        XCTAssertEqual(summary.totalMatchesText, "")
+        XCTAssertEqual(summary.recordText, "")
+        XCTAssertEqual(summary.recentMatchText, "")
+        XCTAssertEqual(summary.hiddenTitle, "对方已隐藏战绩")
+        XCTAssertEqual(summary.hiddenDesc, "这位好友暂时没有公开自己的战绩列表")
     }
 }

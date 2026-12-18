@@ -3,6 +3,7 @@ package tournament
 import (
 	"context"
 
+	logicx "chasing_points/internal/logic"
 	"chasing_points/internal/svc"
 	"chasing_points/internal/types"
 
@@ -47,13 +48,9 @@ func (l *GetTournamentListLogic) GetTournamentList(req *types.GetTournamentListR
 			Status:         t.Status,
 			City:           t.City,
 			VenueName:      t.VenueName,
-			CreatedAt:      t.CreatedAt.Format("2006-01-02 15:04:05"),
-		}
-		if t.StartTime != nil {
-			item.StartTime = t.StartTime.Format("2006-01-02 15:04:05")
-		}
-		if t.EndTime != nil {
-			item.EndTime = t.EndTime.Format("2006-01-02 15:04:05")
+			CreatedAt:      logicx.FormatInstant(t.CreatedAt),
+			StartTime:      logicx.FormatInstantPtr(t.StartTime),
+			EndTime:        logicx.FormatInstantPtr(t.EndTime),
 		}
 		// Look up creator name
 		if creator, userErr := l.svcCtx.UserModel.FindById(t.CreatorId); userErr == nil && creator != nil {

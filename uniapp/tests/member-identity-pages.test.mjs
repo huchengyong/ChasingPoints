@@ -22,9 +22,9 @@ const assertTags = (path, expected) => {
 test('ranking page shows member identity on the podium, the list rows and my ranking card', () => {
   const source = read('pages/ranking/index.vue')
   assertTags('pages/ranking/index.vue', [
-    [/podiumSlots\[0\]\.user\.vip_level/, /podiumSlots\[0\]\.user\.rank_level/, /fit-frame/, /ring-color="#9A8C67"/, /badge-corner/],
-    [/podiumSlots\[1\]\.user\.vip_level/, /podiumSlots\[1\]\.user\.rank_level/, /fit-frame/, /ring-color="#fbbf24"/, /badge-corner/],
-    [/podiumSlots\[2\]\.user\.vip_level/, /podiumSlots\[2\]\.user\.rank_level/, /fit-frame/, /ring-color="#a16207"/, /badge-corner/],
+    [/podiumSlots\[0\]\.user\.vip_level/, /podiumSlots\[0\]\.user\.rank_level/, /fit-frame/, /ring-color="#A9B2BD"/, /badge-corner/],
+    [/podiumSlots\[1\]\.user\.vip_level/, /podiumSlots\[1\]\.user\.rank_level/, /fit-frame/, /ring-color="#E0AE12"/, /badge-corner/],
+    [/podiumSlots\[2\]\.user\.vip_level/, /podiumSlots\[2\]\.user\.rank_level/, /fit-frame/, /ring-color="#C2834B"/, /badge-corner/],
     [/item\.vip_level/, /item\.rank_level/, /reserve-frame/],
     [/myRanking\.vip_level/, /myRanking\.rank_level/, /reserve-frame/]
   ])

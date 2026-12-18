@@ -38,6 +38,7 @@ export const useMessageCounts = () => ({
 
 const realModules = [
   '@/utils/message-center.js',
+  '@/utils/friend-swipe.js',
   '@/utils/async-page-state.js',
   '@/utils/request-errors.js'
 ]
@@ -328,7 +329,7 @@ test('opening an unread notification marks it read, updates the shared counts an
 })
 
 test('mark all read and delete keep the unread counter consistent', async () => {
-  const { wrapper, flushPromises, calls, show, cleanup } = await mountMessage()
+  const { wrapper, flushPromises, calls, recorder, show, cleanup } = await mountMessage()
   try {
     await show()
     calls.unread.length = 0
@@ -342,6 +343,7 @@ test('mark all read and delete keep the unread counter consistent', async () => 
     await wrapper.find('.read-all-btn').trigger('tap')
     await flushPromises()
     assert.deepEqual(calls.unread, [['clear', { userId: 7, authGeneration: 1 }]])
+    assert.deepEqual(recorder.lastOf('showToast').options, { title: '全部标为已读', icon: 'success' })
   } finally {
     await cleanup()
   }
@@ -441,5 +443,33 @@ test('an empty list shows the empty state and "load more" appears only for a ful
     assert.equal(full.wrapper.findAll('.notification-item').length, 40)
   } finally {
     await full.cleanup()
+  }
+})
+
+test('notification rows render formatted time, avoid raw emojis, and expose delete via swipe gesture', async () => {
+  const { wrapper, flushPromises, show, cleanup } = await mountMessage({
+    api: {
+      getNotificationList: async () => listResponse([
+        note(1, { type: 'match_result', created_at: '2025-12-07 10:49:48' })
+      ])
+    }
+  })
+  try {
+    await show()
+    assert.match(wrapper.find('.item-time').text(), /^\d{4}-\d{2}-\d{2}$/)
+    assert.doesNotMatch(wrapper.text(), /🏁|🔔|📢/)
+    assert.equal(wrapper.find('.swipe-actions.is-active').exists(), false)
+
+    const row = wrapper.find('.notification-item')
+    await row.trigger('touchstart', { touches: [{ clientX: 200, clientY: 100 }] })
+    await row.trigger('touchmove', { touches: [{ clientX: 120, clientY: 100 }] })
+    await row.trigger('touchend')
+    assert.equal(wrapper.find('.swipe-actions.is-active').exists(), true)
+
+    await wrapper.find('.item-delete').trigger('tap')
+    await flushPromises()
+    assert.equal(wrapper.findAll('.notification-item').length, 0)
+  } finally {
+    await cleanup()
   }
 })

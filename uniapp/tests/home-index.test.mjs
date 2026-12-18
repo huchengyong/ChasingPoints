@@ -189,6 +189,8 @@ test('resolveCompactRewardEntry keeps only actionable or pending reward states',
   const pending = resolveCompactRewardEntry({ enabled: true, status: 'pending_review' })
   const rejected = resolveCompactRewardEntry({ enabled: true, status: 'rejected', reject_reason: '资料不完整' })
 
+  assert.equal(notStarted.title, '送 1 个月VIP')
+  assert.equal(notStarted.description, '添加常玩球馆，审核通过后自动到账')
   assert.equal(notStarted.action, 'favorite-venue')
   assert.equal(pending.visible, true)
   assert.equal(pending.action, '')
@@ -263,7 +265,7 @@ test('home page hides the common tools section after moving tools to user servic
 })
 
 test('home header only carries the title and greeting, messages live in their own tab', () => {
-  assert.match(homeIndexVueSource, /<text class="title">追分<\/text>\s*<text class="subtitle">\{\{ greetingText \}\}<\/text>/)
+  assert.match(homeIndexVueSource, /<text class="title">追分<\/text>\s*<text v-if="isLoggedIn" class="subtitle">\{\{ greetingText \}\}<\/text>/)
   assert.doesNotMatch(homeIndexVueSource, /header-right|header-badge|subtitle--link|goNotification|unreadText|notificationStore/)
   assert.doesNotMatch(homeIndexScssSource, /header-right|header-badge|subtitle--link/)
   assert.doesNotMatch(homeIndexVueSource, /navHeaderStyle/)
@@ -305,22 +307,22 @@ test('formatHomeVenueDistance keeps home cards compact', () => {
 test('home nearby venue empty action mentions member reward only when activity is enabled', () => {
   assert.deepEqual(resolveHomeVenueEmptyAction({ enabled: true }), {
     text: '添加球馆领取VIP',
-    desc: '你可以提交常玩球馆，审核通过后VIP会自动到账。',
+    desc: '审核通过后 VIP 自动到账',
     url: '/subPages/venue/submit'
   })
   assert.deepEqual(resolveHomeVenueEmptyAction({ enabled: false }), {
-    text: '添加附近球馆',
-    desc: '你可以提交常去球馆，审核通过后会展示给附近球友。',
+    text: '添加球馆',
+    desc: '审核通过后会展示给附近球友',
     url: '/subPages/venue/submit'
   })
   assert.deepEqual(resolveHomeVenueEmptyAction({ enabled: true, status: 'reward_granted' }), {
-    text: '添加附近球馆',
-    desc: '你可以提交常去球馆，审核通过后会展示给附近球友。',
+    text: '添加球馆',
+    desc: '审核通过后会展示给附近球友',
     url: '/subPages/venue/submit'
   })
   assert.deepEqual(resolveHomeVenueEmptyAction(null), {
-    text: '添加附近球馆',
-    desc: '你可以提交常去球馆，审核通过后会展示给附近球友。',
+    text: '添加球馆',
+    desc: '审核通过后会展示给附近球友',
     url: '/subPages/venue/submit'
   })
 })
@@ -329,20 +331,25 @@ test('home page exposes nearby venues preview and configurable add venue CTA', (
   assert.match(homeIndexVueSource, /publicReadStore\.loadNearbyVenues/)
   assert.match(homeIndexVueSource, /userOverviewStore\.fetch/)
   assert.match(homeIndexVueSource, /nearby-venue-section/)
-  assert.match(homeIndexVueSource, /查看球房/)
+  assert.match(homeIndexVueSource, /全部球馆/)
   assert.match(homeIndexVueSource, /\/subPages\/venue\/index/)
   assert.match(homeIndexVueSource, /homeVenueEmptyAction\.text/)
   assert.match(homeIndexVueSource, /homeVenueEmptyAction\.url/)
+  assert.match(homeIndexVueSource, /handleNearbyVenueFeedbackAction/)
   assert.match(homeIndexScssSource, /\.venue-empty-card\s*\{[\s\S]*text-align:\s*center;/)
   assert.match(homeIndexScssSource, /\.venue-empty-card\s*\{[\s\S]*\.empty-action\s*\{[\s\S]*align-self:\s*center;/)
 })
 
 test('home greeting follows local time of day', () => {
+  assert.equal(resolveHomeGreeting(0), '夜深了')
+  assert.equal(resolveHomeGreeting(2), '夜深了')
+  assert.equal(resolveHomeGreeting(4), '夜深了')
+  assert.equal(resolveHomeGreeting(5), '早上好')
   assert.equal(resolveHomeGreeting(7), '早上好')
   assert.equal(resolveHomeGreeting(12), '中午好')
   assert.equal(resolveHomeGreeting(15), '下午好')
   assert.equal(resolveHomeGreeting(21), '晚上好')
-  assert.equal(resolveHomeGreeting(2), '晚上好')
+  assert.equal(resolveHomeGreeting(23), '晚上好')
 })
 
 test('home nearby venues relocate only on first load, after the refresh interval or when forced', () => {
@@ -385,7 +392,8 @@ test('home shows a live-match preview after the play and challenge cards, with a
 
   // 入口在 section-header 里，不受空态或失败影响
   assert.match(homeIndexVueSource, /<text class="section-title">正在进行<\/text>[\s\S]*?goTo\('\/pages\/match\/index'\)[\s\S]*?<text>观赛大厅<\/text>[\s\S]*?v-if="liveMatchError"/)
-  assert.match(homeIndexVueSource, /暂无正在进行的对局/)
+  // 空态只占一行，不再是整张卡片
+  assert.match(homeIndexVueSource, /class="section-empty section-empty--inline">\s*<text class="empty-inline-text">暂无公开对局/)
   assert.match(homeIndexVueSource, /publicReadStore\.loadLiveMatchPreview\(\{ force \}\)/)
   assert.match(homeIndexVueSource, /buildHomeLiveMatches\(liveMatchList\.value, \{\s*userId: userId\.value,\s*currentMatchId: ongoingCard\.value\?\.id/)
 })
@@ -407,4 +415,24 @@ test('home nearby venues load passively without repeated permission toasts', () 
   assert.match(homeIndexVueSource, /loadNearbyVenues\(\{ force, passive: !force \}\)/)
   assert.match(homeIndexVueSource, /onPermissionDenied: \(permission\) => \{\s*if \(passive\) return/)
   assert.match(homeIndexVueSource, /shouldReloadHomeNearbyVenues\(\{ force, lastAttemptAt: nearbyVenueAttemptAt\.value \}\)/)
+})
+
+test('home empty states use compact inline copy for tournament and ranking, keeping muted icon for nearby venue', () => {
+  assert.match(homeIndexVueSource, /class="section-empty section-empty--inline">\s*<text class="empty-inline-text">暂时没有赛讯<\/text>/)
+  assert.match(homeIndexVueSource, /class="section-empty section-empty--inline">\s*<text class="empty-inline-text">暂无排名，打一场排位赛即可上榜<\/text>/)
+  assert.match(homeIndexVueSource, /<uni-icons type="map-pin-ellipse"/)
+})
+
+test('home page avoids redundant layout copy, placeholder fallbacks, duplicate error banners and duplicate modal close', () => {
+  assert.doesNotMatch(homeIndexVueSource, /出现在这里|地址待补充|冲榜中|class="qr-done"|>来一局</)
+  assert.match(homeIndexVueSource, /暂无公开对局/)
+  assert.match(homeIndexVueSource, /!leaderboardError && !eventNewsError/)
+})
+
+test('home nearby venues defer locating until the section enters the viewport', () => {
+  assert.match(homeIndexVueSource, /createIntersectionObserver/)
+  assert.match(homeIndexVueSource, /\.observe\('\.nearby-venue-section'/)
+  assert.match(homeIndexVueSource, /nearbyVenueActivated\.value \? loadNearbyVenues\(/)
+  assert.match(homeIndexVueSource, /nearbyVenueObserver\?\.disconnect\(\)/)
+  assert.match(homeIndexVueSource, /v-else-if="\(!nearbyVenueActivated \|\| nearbyVenueLoading\) && nearbyVenues\.length === 0"/)
 })

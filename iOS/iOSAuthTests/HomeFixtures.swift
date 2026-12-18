@@ -62,9 +62,8 @@ enum HomeFixtures {
         status: Int = 0,
         matchId: Int64? = nil,
         waitingUserId: Int64? = nil,
-        scheduledDate: String? = "2026-04-01",
-        startHour: Int? = 16,
-        endHour: Int? = 17,
+        scheduledStartAt: String? = "2026-04-01T16:00:00+08:00",
+        scheduledEndAt: String? = "2026-04-01T17:00:00+08:00",
         matchMode: String = "ranked",
         gameType: Int = 3
     ) -> [String: Any] {
@@ -78,9 +77,8 @@ enum HomeFixtures {
         json["match_mode"] = matchMode
         if let matchId { json["match_id"] = matchId }
         if let waitingUserId { json["waiting_user_id"] = waitingUserId }
-        if let scheduledDate { json["scheduled_date"] = scheduledDate }
-        if let startHour { json["start_hour"] = startHour }
-        if let endHour { json["end_hour"] = endHour }
+        if let scheduledStartAt { json["scheduled_start_at"] = scheduledStartAt } else { json.removeValue(forKey: "scheduled_start_at") }
+        if let scheduledEndAt { json["scheduled_end_at"] = scheduledEndAt } else { json.removeValue(forKey: "scheduled_end_at") }
         return json
     }
 

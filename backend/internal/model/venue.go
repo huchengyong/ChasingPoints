@@ -17,7 +17,7 @@ type Venue struct {
 	Address            string     `gorm:"size:256;not null" json:"address"`
 	City               string     `gorm:"size:64;not null;index" json:"city"`
 	District           string     `gorm:"size:64;not null;default:''" json:"district"`
-	FullAddress        string     `gorm:"size:512;not null;default:'';uniqueIndex:uniq_full_address" json:"full_address"`
+	FullAddress        string     `gorm:"size:512;not null;default:'';index:idx_full_address" json:"full_address"`
 	Latitude           float64    `gorm:"not null;default:0" json:"latitude"`
 	Longitude          float64    `gorm:"not null;default:0" json:"longitude"`
 	Phone              string     `gorm:"size:32;not null;default:''" json:"phone"`
@@ -46,10 +46,10 @@ func (Venue) TableName() string {
 }
 
 type VenueCheckin struct {
-	Id        int64     `gorm:"primarykey" json:"id"`
-	VenueId   int64     `gorm:"not null;index" json:"venue_id"`
+	Id        int64     `gorm:"primarykey;index:idx_venue_checkins_venue_created_id,priority:3" json:"id"`
+	VenueId   int64     `gorm:"not null;index;index:idx_venue_checkins_venue_created_id,priority:1" json:"venue_id"`
 	UserId    int64     `gorm:"not null;index" json:"user_id"`
-	CreatedAt time.Time `gorm:"autoCreateTime" json:"created_at"`
+	CreatedAt time.Time `gorm:"autoCreateTime;index:idx_venue_checkins_venue_created_id,priority:2" json:"created_at"`
 }
 
 func (VenueCheckin) TableName() string {
@@ -281,6 +281,13 @@ func (m *VenueModel) UpdateReviewWithTx(tx *gorm.DB, venueId int64, status int, 
 	}).Error
 }
 
+func (m *VenueModel) UpdateAdminFields(venueId int64, updates map[string]interface{}) error {
+	if venueId <= 0 || len(updates) == 0 {
+		return nil
+	}
+	return m.db.Model(&Venue{}).Where("id = ?", venueId).Updates(updates).Error
+}
+
 func (m *VenueModel) FindLatestByOwnerUserId(userId int64) (*Venue, error) {
 	if userId <= 0 {
 		return nil, nil
@@ -301,7 +308,7 @@ func (m *VenueModel) FindByFullAddress(fullAddress string) (*Venue, error) {
 	}
 
 	var venue Venue
-	err := m.db.Where("full_address = ?", fullAddress).First(&venue).Error
+	err := m.db.Where("full_address = ? AND status <> ?", fullAddress, VenueStatusRejected).First(&venue).Error
 	if err == gorm.ErrRecordNotFound {
 		return nil, nil
 	}
@@ -435,10 +442,13 @@ func (m *VenueCheckinModel) Create(checkin *VenueCheckin) error {
 }
 
 func (m *VenueCheckinModel) HasCheckedInToday(venueId, userId int64) (bool, error) {
-	now := time.Now()
-	startOfDay := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
-	endOfDay := startOfDay.Add(24 * time.Hour)
+	loc := time.FixedZone("Asia/Shanghai", 8*3600)
+	now := time.Now().In(loc)
+	startOfDay := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, loc)
+	return m.HasCheckedInBetween(venueId, userId, startOfDay, startOfDay.Add(24*time.Hour))
+}
 
+func (m *VenueCheckinModel) HasCheckedInBetween(venueId, userId int64, startOfDay, endOfDay time.Time) (bool, error) {
 	var count int64
 	err := m.db.Model(&VenueCheckin{}).
 		Where("venue_id = ? AND user_id = ? AND created_at >= ? AND created_at < ?", venueId, userId, startOfDay, endOfDay).
@@ -463,6 +473,46 @@ func (m *VenueCheckinModel) FindByUser(userId int64, page, pageSize int) ([]Venu
 	var list []VenueCheckin
 	err := query.Order("created_at DESC").Offset(offset).Limit(pageSize).Find(&list).Error
 	return list, total, err
+}
+
+func (m *VenueCheckinModel) FindRecentByVenue(venueId int64, limit int) ([]VenueCheckin, error) {
+	if venueId <= 0 {
+		return nil, nil
+	}
+	if limit <= 0 {
+		limit = 10
+	}
+	if limit > 20 {
+		limit = 20
+	}
+	scanLimit := limit * 5
+
+	var rows []VenueCheckin
+	err := m.db.Model(&VenueCheckin{}).
+		Where("venue_id = ?", venueId).
+		Order("created_at DESC, id DESC").
+		Limit(scanLimit).
+		Find(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+
+	seen := make(map[int64]struct{}, limit)
+	recent := make([]VenueCheckin, 0, limit)
+	for _, row := range rows {
+		if row.UserId <= 0 {
+			continue
+		}
+		if _, ok := seen[row.UserId]; ok {
+			continue
+		}
+		seen[row.UserId] = struct{}{}
+		recent = append(recent, row)
+		if len(recent) >= limit {
+			break
+		}
+	}
+	return recent, nil
 }
 
 type VenueGeocodeTaskModel struct {

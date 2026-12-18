@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	logicx "chasing_points/internal/logic"
 )
 
 func parseTournamentTime(value string) (*time.Time, error) {
@@ -12,19 +14,9 @@ func parseTournamentTime(value string) (*time.Time, error) {
 		return nil, nil
 	}
 
-	layouts := []string{
-		time.RFC3339,
-		"2006-01-02 15:04:05",
-		"2006-01-02 15:04",
-		"2006-01-02T15:04:05+08:00",
+	parsed, err := logicx.ParseInstant(trimmed)
+	if err != nil {
+		return nil, fmt.Errorf("invalid time format: %w", err)
 	}
-
-	for _, layout := range layouts {
-		t, err := time.Parse(layout, trimmed)
-		if err == nil {
-			return &t, nil
-		}
-	}
-
-	return nil, fmt.Errorf("invalid time format")
+	return &parsed, nil
 }

@@ -2,7 +2,7 @@ import CoreLocation
 import Foundation
 
 /// GCJ-02 坐标；后端与小程序统一使用该坐标系。
-struct Coordinate: Equatable {
+struct Coordinate: Equatable, Hashable {
     let latitude: Double
     let longitude: Double
 }
@@ -36,6 +36,21 @@ enum GCJ02 {
         dLat = dLat * 180 / ((a * (1 - ee)) / (magic * sqrtMagic) * .pi)
         dLon = dLon * 180 / (a / sqrtMagic * cos(radLat) * .pi)
         return Coordinate(latitude: latitude + dLat, longitude: longitude + dLon)
+    }
+
+    /// GCJ-02 → WGS-84 迭代反算（供 CLGeocoder 等预期 WGS-84 的系统接口使用）；境外坐标不转换。
+    static func inverse(_ coordinate: Coordinate) -> Coordinate {
+        guard !isOutOfChina(coordinate) else { return coordinate }
+
+        var wgs = coordinate
+        for _ in 0..<3 {
+            let gcj = transform(wgs)
+            wgs = Coordinate(
+                latitude: wgs.latitude - (gcj.latitude - coordinate.latitude),
+                longitude: wgs.longitude - (gcj.longitude - coordinate.longitude)
+            )
+        }
+        return wgs
     }
 
     static func isOutOfChina(_ coordinate: Coordinate) -> Bool {

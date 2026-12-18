@@ -1,10 +1,12 @@
 package match
 
 import (
+	"encoding/json"
 	"testing"
 	"time"
 
 	"chasing_points/internal/model"
+	"chasing_points/internal/pkg/ws"
 	"chasing_points/internal/types"
 	"gorm.io/gorm"
 )
@@ -75,5 +77,67 @@ func TestChallengePlayerCanFinishWhenRefereeBound(t *testing.T) {
 	m.ChallengeId = nil
 	if caps := resolveMatchViewerCapabilities(m, 1001); caps.CanFinish {
 		t.Fatalf("non-challenge referee-bound match must block player finish: %+v", caps)
+	}
+}
+
+func TestCancelMatchRejectsPendingConfirmationAndBroadcastsRoomSync(t *testing.T) {
+	svcCtx := newStartMatchChallengeTestSvc(t)
+	oldHub := ws.GlobalHub
+	hub := ws.NewHub()
+	ws.GlobalHub = hub
+	t.Cleanup(func() { ws.GlobalHub = oldHub })
+
+	opponentID := int64(2002)
+	pendingMatch := &model.Match{
+		Id: 89, UserId: 1001, OpponentId: &opponentID, OpponentName: "B", GameType: 3,
+		MatchMode: model.MatchModeRanked, Visibility: model.MatchVisibilityPublic,
+		FinishState: model.FinishStatePendingConfirmation, MyScore: 2, OpponentScore: 1,
+		Status: 1, MatchTime: time.Now(),
+	}
+	if err := svcCtx.MatchModel.Create(pendingMatch); err != nil {
+		t.Fatalf("seed pending match: %v", err)
+	}
+	rejected, err := NewCancelMatchLogic(startReputationCtx(1001), svcCtx).CancelMatch(&types.CancelMatchReq{MatchId: pendingMatch.Id})
+	if err != nil || rejected.Success {
+		t.Fatalf("pending_confirmation match must not be cancelled: resp=%#v err=%v", rejected, err)
+	}
+
+	activeMatch := &model.Match{
+		Id: 90, UserId: 1001, OpponentId: &opponentID, OpponentName: "B", GameType: 3,
+		MatchMode: model.MatchModePractice, Visibility: model.MatchVisibilityPrivate,
+		FinishState: model.FinishStateNone, Status: 1, MatchTime: time.Now(),
+	}
+	if err := svcCtx.MatchModel.Create(activeMatch); err != nil {
+		t.Fatalf("seed active match: %v", err)
+	}
+	okResp, err := NewCancelMatchLogic(startReputationCtx(1001), svcCtx).CancelMatch(&types.CancelMatchReq{MatchId: activeMatch.Id})
+	if err != nil || !okResp.Success {
+		t.Fatalf("cancel active match: resp=%#v err=%v", okResp, err)
+	}
+
+	var syncMsg *ws.BroadcastMessage
+	for len(hub.Broadcast) > 0 {
+		msg := <-hub.Broadcast
+		if msg.MatchId == activeMatch.Id && len(msg.ViewerMessages) > 0 {
+			syncMsg = msg
+		}
+	}
+	if syncMsg == nil {
+		t.Fatalf("expected room WS sync broadcast after cancelling match")
+	}
+	for _, viewerID := range []int64{0, 1001, opponentID} {
+		raw, ok := syncMsg.ViewerMessages[viewerID]
+		if !ok {
+			t.Fatalf("missing cancel sync message for viewer %d", viewerID)
+		}
+		var env struct {
+			Type string `json:"type"`
+			Data struct {
+				Status int `json:"status"`
+			} `json:"data"`
+		}
+		if err := json.Unmarshal(raw, &env); err != nil || env.Type != "sync" || env.Data.Status != 3 {
+			t.Fatalf("viewer %d cancel sync mismatch: raw=%s err=%v", viewerID, string(raw), err)
+		}
 	}
 }

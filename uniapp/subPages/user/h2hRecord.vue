@@ -36,7 +36,7 @@
 
 			<view class="hero-copy">
 				<text class="hero-title">{{ heroViewModel.title }}</text>
-				<text class="hero-subtitle">{{ heroViewModel.subtitle }}</text>
+				<text v-if="heroViewModel.subtitle" class="hero-subtitle">{{ heroViewModel.subtitle }}</text>
 			</view>
 
 			<view class="total-score">
@@ -89,11 +89,11 @@
 			<view class="history-section-header">
 				<text class="history-section-title">比赛历史</text>
 				<view class="history-month-row">
-					<button class="history-month-button" @click="shiftHistoryMonth(-1)">
+					<button class="history-month-button" aria-label="上个月" @click="shiftHistoryMonth(-1)">
 						<uni-icons type="left" size="18" :color="isDarkMode ? '#D7C89B' : '#6E6242'"></uni-icons>
 					</button>
 					<text class="history-month-text">{{ calendarViewModel.title }}</text>
-					<button class="history-month-button" @click="shiftHistoryMonth(1)">
+					<button class="history-month-button" aria-label="下个月" @click="shiftHistoryMonth(1)">
 						<uni-icons type="right" size="18" :color="isDarkMode ? '#D7C89B' : '#6E6242'"></uni-icons>
 					</button>
 				</view>
@@ -208,7 +208,7 @@ import { usePageTheme } from '@/utils/page-theme.js'
 import { useUserStore } from '@/store/user.js'
 import { useUserDataInvalidationStore } from '@/store/userDataInvalidation.js'
 import { getH2HHistory, getH2HOverview } from '@/api/match.js'
-import { formatRelativeTime } from '@/utils/format.js'
+import { formatRelativeTime, parseDateTime } from '@/utils/format.js'
 import {
 	buildH2HCalendarViewModel,
 	buildH2HHeroViewModel,
@@ -436,8 +436,8 @@ const buildH2HParams = (page = 1) => {
 		page,
 		pageSize,
 		result: 0,
-		startDate: range?.startDate || '',
-		endDate: range?.endDate || ''
+		startAt: range?.startAt || '',
+		endAt: range?.endAt || ''
 	})
 }
 
@@ -626,7 +626,8 @@ const getAvatarText = (name) => {
 
 const formatMatchDate = (dateStr) => {
 	if (!dateStr) return ''
-	const date = new Date(dateStr)
+	const date = parseDateTime(dateStr)
+	if (Number.isNaN(date.getTime())) return ''
 	return `${date.getMonth() + 1}月${date.getDate()}日 · ${formatRelativeTime(dateStr)}`
 }
 

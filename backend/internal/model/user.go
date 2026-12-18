@@ -360,11 +360,18 @@ func (m *UserModel) CountTotal() (int64, error) {
 	return count, err
 }
 
-// CountTodayNew 获取今日新增用户数
+// CountTodayNew 获取今日新增用户数（默认按东八区自然日半开区间）。
 func (m *UserModel) CountTodayNew() (int64, error) {
+	loc := time.FixedZone("Asia/Shanghai", 8*3600)
+	now := time.Now().In(loc)
+	start := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, loc)
+	return m.CountCreatedBetween(start, start.AddDate(0, 0, 1))
+}
+
+// CountCreatedBetween 统计指定时间窗口 [start, end) 内新增用户数。
+func (m *UserModel) CountCreatedBetween(start, end time.Time) (int64, error) {
 	var count int64
-	today := time.Now().Format("2006-01-01")
-	err := m.db.Model(&User{}).Where("DATE(created_at) = ?", today).Count(&count).Error
+	err := m.db.Model(&User{}).Where("created_at >= ? AND created_at < ?", start, end).Count(&count).Error
 	return count, err
 }
 

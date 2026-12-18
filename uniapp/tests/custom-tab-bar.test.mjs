@@ -101,7 +101,7 @@ test('scan button calls the injected handler and tolerates a missing one', () =>
 test('template: scan button sits between the second and third tab with an accessible name', () => {
   const wxml = read('custom-tab-bar/index.wxml')
 
-  assert.match(wxml, /<view wx:if="\{\{index === 1\}\}" class="scan"[^>]*bindtap="onTapScan"[^>]*aria-label="扫码"/)
+  assert.match(wxml, /<view wx:if="\{\{index === 1\}\}" class="scan"[^>]*bindtap="onTapScan"[^>]*aria-label="扫码">[\s\S]*?<text class="tab-text">扫码<\/text>[\s\S]*?<\/view>/)
   assert.match(wxml, /aria-role="tab"/)
   assert.match(wxml, /，当前页/)
   assert.match(wxml, /wx:if="\{\{item\.key === 'message' && badgeType === 'text'\}\}"/)
@@ -131,5 +131,6 @@ test('styles: fixed bar with safe area, plain views, dark override and hidden st
   assert.match(wxss, /height:\s*calc\(50px \+ env\(safe-area-inset-bottom\)\)/)
   assert.match(wxss, /\.tab-bar\.dark\s*\{[^}]*background:\s*#141109/)
   assert.match(wxss, /\.tab-bar\.hidden\s*\{[^}]*transform:\s*translateY\(100%\)/)
+  assert.match(wxss, /\.tab-item\.selected\s+\.tab-text[\s\S]*?font-weight:\s*600/)
   assert.doesNotMatch(read('custom-tab-bar/index.wxml'), /cover-view|cover-image/)
 })

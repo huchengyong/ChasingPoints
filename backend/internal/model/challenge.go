@@ -36,6 +36,8 @@ type Challenge struct {
 	FromUserId       int64      `gorm:"not null;index"`
 	ToUserId         int64      `gorm:"not null;index"`
 	GameType         int        `gorm:"not null"`
+	ScheduledStartAt *time.Time `gorm:"column:scheduled_start_at"`
+	ScheduledEndAt   *time.Time `gorm:"column:scheduled_end_at"`
 	ScheduledDate    *time.Time `gorm:"type:date"`
 	StartHour        *int       `gorm:"type:tinyint"`
 	EndHour          *int       `gorm:"type:tinyint"`
@@ -61,6 +63,8 @@ type ChallengeListRow struct {
 	FromUserId       int64      `gorm:"column:from_user_id"`
 	ToUserId         int64      `gorm:"column:to_user_id"`
 	GameType         int        `gorm:"column:game_type"`
+	ScheduledStartAt *time.Time `gorm:"column:scheduled_start_at"`
+	ScheduledEndAt   *time.Time `gorm:"column:scheduled_end_at"`
 	ScheduledDate    *time.Time `gorm:"column:scheduled_date"`
 	StartHour        *int       `gorm:"column:start_hour"`
 	EndHour          *int       `gorm:"column:end_hour"`
@@ -327,7 +331,7 @@ func (m *ChallengeModel) FindCurrentSummaryByUser(userId int64, now time.Time) (
 	return &challenge, err
 }
 
-const challengeRowSelect = `c.id, c.from_user_id, c.to_user_id, c.game_type, c.scheduled_date, c.start_hour, c.end_hour,
+const challengeRowSelect = `c.id, c.from_user_id, c.to_user_id, c.game_type, c.scheduled_start_at, c.scheduled_end_at, c.scheduled_date, c.start_hour, c.end_hour,
 	c.match_mode, c.waiting_user_id, c.waiting_entered_at,
 	c.merged_into_id, c.close_reason, c.message, c.status, c.expires_at, c.created_at,
 	m.id AS linked_match_id,

@@ -30,6 +30,7 @@ struct ProfileEditView: View {
         ScrollView {
             VStack(spacing: 24) {
                 VStack(spacing: 10) {
+                    let isUploading = avatarModel.isUploading
                     PhotosPicker(selection: $selectedPhoto, matching: .images, photoLibrary: .shared()) {
                         ZStack(alignment: .bottomTrailing) {
                             AvatarView(avatar: user?.avatar ?? "", userId: user?.id ?? 0, size: 96)
@@ -42,14 +43,16 @@ struct ProfileEditView: View {
                                 .overlay { Circle().stroke(palette.card, lineWidth: 2) }
                                 .offset(x: 2, y: 2)
                         }
-                        .opacity(avatarModel.isUploading ? 0.6 : 1)
+                        .opacity(isUploading ? 0.6 : 1)
                     }
                     .disabled(avatarModel.isUploading)
                     .accessibilityLabel("更换头像")
 
-                    Text(avatarModel.isUploading ? "上传中..." : "点击更换头像")
-                        .font(.system(size: 12))
-                        .foregroundStyle(palette.textSecondary)
+                    if avatarModel.isUploading {
+                        Text("上传中...")
+                            .font(.system(size: 12))
+                            .foregroundStyle(palette.textSecondary)
+                    }
                 }
                 .padding(.top, 8)
 

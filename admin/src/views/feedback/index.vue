@@ -3,7 +3,7 @@
     <el-card>
       <template #header>
         <div class="card-header">
-          <span>投诉举报管理</span>
+          <span>投诉举报</span>
           <div class="header-filters">
             <el-select v-model="filterStatus" placeholder="处理状态" style="width: 140px" @change="handleFilterChange">
               <el-option label="全部" :value="-1" />
@@ -46,10 +46,12 @@
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="created_at" label="提交时间" width="170" />
+        <el-table-column prop="created_at" label="提交时间" width="170">
+          <template #default="{ row }">{{ formatLocalDateTime(row.created_at) }}</template>
+        </el-table-column>
         <el-table-column prop="processed_at" label="处理时间" width="170">
           <template #default="{ row }">
-            {{ row.processed_at || '-' }}
+            {{ formatLocalDateTime(row.processed_at) }}
           </template>
         </el-table-column>
         <el-table-column label="操作" width="170" fixed="right">
@@ -86,10 +88,10 @@
         <el-descriptions-item label="联系方式" :span="2">{{ currentTicket.contact || '-' }}</el-descriptions-item>
         <el-descriptions-item label="提交内容" :span="2">{{ currentTicket.content || '-' }}</el-descriptions-item>
         <el-descriptions-item label="处理人员">{{ currentTicket.handler_id || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="处理时间">{{ currentTicket.processed_at || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="处理时间">{{ formatLocalDateTime(currentTicket.processed_at) }}</el-descriptions-item>
         <el-descriptions-item label="处理结果" :span="2">{{ currentTicket.process_result || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="提交时间">{{ currentTicket.created_at }}</el-descriptions-item>
-        <el-descriptions-item label="更新时间">{{ currentTicket.updated_at }}</el-descriptions-item>
+        <el-descriptions-item label="提交时间">{{ formatLocalDateTime(currentTicket.created_at) }}</el-descriptions-item>
+        <el-descriptions-item label="更新时间">{{ formatLocalDateTime(currentTicket.updated_at) }}</el-descriptions-item>
       </el-descriptions>
       <template #footer>
         <el-button @click="detailVisible = false">关闭</el-button>
@@ -135,6 +137,7 @@ import {
   processAdminFeedbackTicket,
   type AdminFeedbackTicket
 } from '@/api/feedback'
+import { formatLocalDateTime } from '@/utils/datetime'
 
 const loading = ref(false)
 const processing = ref(false)

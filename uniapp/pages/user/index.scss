@@ -474,12 +474,55 @@
 .shortcuts-card,
 .list-card,
 .guest-card,
-.reward-entry {
+.reward-entry,
+.vc-entry-card {
 	border: 1rpx solid var(--me-border);
 	border-radius: 24rpx;
 	background: var(--me-surface);
 	box-shadow: var(--me-shadow);
 	box-sizing: border-box;
+}
+
+.vc-entry-grid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 16rpx;
+	margin-top: 20rpx;
+}
+
+.vc-entry-card {
+	padding: 22rpx 24rpx;
+	display: flex;
+	flex-direction: column;
+	gap: 6rpx;
+}
+
+.vc-entry-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+}
+
+.vc-entry-label {
+	font-size: 24rpx;
+	color: var(--me-text-secondary);
+}
+
+.vc-entry-value {
+	font-size: 38rpx;
+	font-weight: 800;
+	color: var(--me-text-primary);
+
+	&.is-accent {
+		color: var(--me-accent-strong);
+	}
+}
+
+.vc-entry-sub {
+	font-size: 22rpx;
+	line-height: 30rpx;
+	min-height: 30rpx;
+	color: var(--me-text-muted);
 }
 
 .metrics-card {
@@ -530,13 +573,6 @@
 	font-size: 28rpx;
 	font-weight: 600;
 	color: var(--me-text-primary);
-}
-
-.empty-desc {
-	margin-top: 10rpx;
-	font-size: 24rpx;
-	line-height: 1.55;
-	color: var(--me-text-secondary);
 }
 
 .career-error {
@@ -667,14 +703,6 @@
 	border-radius: 50%;
 	background: var(--me-surface-secondary);
 	box-sizing: border-box;
-}
-
-.guest-sub {
-	display: block;
-	margin-top: 8rpx;
-	font-size: 24rpx;
-	line-height: 1.5;
-	color: var(--me-text-secondary);
 }
 
 .guest-benefits {
@@ -898,7 +926,7 @@
 .qr-body {
 	position: relative;
 	min-height: 480rpx;
-	margin: 28rpx 0;
+	margin: 28rpx 0 0;
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -933,32 +961,71 @@
 	}
 }
 
-.qr-retry,
-.qr-done {
+.qr-retry {
 	margin: 0;
 	padding: 0 28rpx;
 	border-radius: 999rpx;
 	font-size: 26rpx;
 	font-weight: 600;
+	height: 68rpx;
+	line-height: 68rpx;
+	background: var(--me-accent-soft);
+	color: var(--me-accent-strong);
 
 	&::after {
 		display: none;
 	}
 }
 
-.qr-retry {
-	height: 68rpx;
-	line-height: 68rpx;
-	background: var(--me-accent-soft);
-	color: var(--me-accent-strong);
+.qr-code-bar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16rpx;
+	margin-top: 24rpx;
+	padding: 18rpx 20rpx;
+	border: 1rpx solid var(--me-border);
+	border-radius: 18rpx;
+	background: var(--me-surface-secondary);
 }
 
-.qr-done {
-	width: 100%;
-	height: 80rpx;
-	line-height: 80rpx;
-	background: var(--me-accent);
-	color: #FFFFFF;
+.qr-code-copy {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 4rpx;
+}
+
+.qr-code-label {
+	font-size: 20rpx;
+	color: var(--me-text-muted);
+}
+
+.qr-code-value {
+	font-size: 28rpx;
+	font-weight: 700;
+	color: var(--me-text-primary);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.qr-copy-btn {
+	flex-shrink: 0;
+	margin: 0;
+	padding: 0 22rpx;
+	height: 60rpx;
+	line-height: 60rpx;
+	border-radius: 999rpx;
+	background: var(--me-accent-soft);
+	color: var(--me-accent-strong);
+	font-size: 24rpx;
+	font-weight: 600;
+
+	&::after {
+		display: none;
+	}
 }
 
 // ========== 骨架屏 ==========
@@ -1010,7 +1077,7 @@
 	.rank-tab.active {
 		background: #E0AE12;
 
-		text { color: #141109; }
+		text { color: #FFFFFF; }
 	}
 
 	.rank-picker {

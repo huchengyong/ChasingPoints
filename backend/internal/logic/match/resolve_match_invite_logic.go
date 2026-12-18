@@ -2,7 +2,6 @@ package match
 
 import (
 	"context"
-	"time"
 
 	logic "chasing_points/internal/logic"
 	"chasing_points/internal/svc"
@@ -43,7 +42,7 @@ func (l *ResolveMatchInviteLogic) ResolveMatchInvite(req *types.MatchInviteResol
 			OpponentId:     resolved.Inviter.Id,
 			OpponentName:   resolved.Inviter.Nickname,
 			OpponentAvatar: resolved.Inviter.Avatar,
-			ExpiresAt:      resolved.ExpiresAt.Format(time.RFC3339),
+			ExpiresAt:      logic.FormatInstant(resolved.ExpiresAt),
 		},
 	}, nil
 }

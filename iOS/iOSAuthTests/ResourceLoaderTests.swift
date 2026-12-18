@@ -218,6 +218,41 @@ final class ResourceLoaderTests: XCTestCase {
         XCTAssertEqual(loader.phase, .loaded(5))
     }
 
+    func testLoadIfNeededRestartsImmediatelyWhenPreviousFirstLoadTaskWasCancelled() async throws {
+        let server = MockHTTPServer()
+        let session = await makeLoaderSession(server)
+        let firstGate = DispatchSemaphore(value: 0)
+        let attempts = LockedCounter()
+        let loader = ResourceLoader<Int>(session: session) {
+            let attempt = attempts.next()
+            if attempt == 1 {
+                // 模拟取消后底层网络尚未立刻返回 MainActor 的窗口期。
+                await withCheckedContinuation { continuation in
+                    DispatchQueue.global().async {
+                        _ = firstGate.wait(timeout: .now() + 5)
+                        continuation.resume()
+                    }
+                }
+                throw CancellationError()
+            }
+            return 42
+        }
+
+        let first = Task { await loader.loadIfNeeded() }
+        await waitUntil { attempts.current == 1 && loader.isLoading }
+
+        // 取消首个加载任务后，在它尚未 unwind 完毕前立即重入 loadIfNeeded。
+        first.cancel()
+        let second = Task { await loader.loadIfNeeded() }
+        await second.value
+        XCTAssertEqual(loader.phase, .loaded(42), "前一次首次加载已被取消时，重入 loadIfNeeded 必须立即重新请求")
+
+        // 释放首个已取消任务，迟到的 CancellationError 不得把已加载结果回退为 idle。
+        firstGate.signal()
+        await first.value
+        XCTAssertEqual(loader.phase, .loaded(42))
+    }
+
     func testOnlyLatestRequestResultIsAccepted() async throws {
         let server = MockHTTPServer()
         let session = await makeLoaderSession(server)

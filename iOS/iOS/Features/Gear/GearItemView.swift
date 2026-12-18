@@ -132,7 +132,7 @@ struct GearItemView: View {
 
     private var heroCard: some View {
         VStack(spacing: 0) {
-            GearImageView(source: model.item.map(GearImageSource.init(item:)) ?? GearImageSource(category: GearCategory.cue.rawValue))
+            GearImageView(source: model.item.map { GearImageSource(item: $0) } ?? GearImageSource(category: GearCategory.cue.rawValue))
                 .frame(maxWidth: .infinity)
                 .frame(height: 260)
                 .clipShape(RoundedRectangle(cornerRadius: 14))
@@ -239,7 +239,7 @@ struct GearItemView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("找不到你用的皮头或巧克？")
                 Button("告诉我们，我们会尽快收录。") {
-                    navigator.open(.feedback)
+                    navigator.open(.feedback(prefill: nil))
                 }
                 .foregroundStyle(palette.brandStrong)
                 .buttonStyle(.plain)
@@ -309,13 +309,6 @@ struct GearItemView: View {
             } message: {
                 Text("删除后不再出现在你的装备列表里；已经记录的历史对局仍会显示它。")
             }
-
-            Text("退役后装备会收进「已退役」，历史对局的记录不受影响；删除后不再出现在装备列表里。")
-                .font(.system(size: 11))
-                .foregroundStyle(palette.textMuted)
-                .multilineTextAlignment(.center)
-                .lineSpacing(2)
-                .padding(.top, 2)
         }
     }
 

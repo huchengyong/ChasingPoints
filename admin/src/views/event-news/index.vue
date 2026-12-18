@@ -77,7 +77,11 @@
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="updated_at" label="更新时间" width="170" />
+        <el-table-column prop="updated_at" label="更新时间" width="170">
+          <template #default="{ row }">
+            {{ formatLocalDateTime(row.updated_at) }}
+          </template>
+        </el-table-column>
         <el-table-column label="操作" width="320" fixed="right">
           <template #default="{ row }">
             <el-button link type="primary" @click="openEditDialog(row)">编辑</el-button>
@@ -292,7 +296,7 @@
           <el-table-column prop="match_order" label="场次排序" width="90" />
           <el-table-column prop="start_time" label="开赛时间" width="170">
             <template #default="{ row }">
-              {{ row.start_time || '-' }}
+              {{ formatLocalDateTime(row.start_time) }}
             </template>
           </el-table-column>
           <el-table-column prop="status" label="状态" width="110">
@@ -485,6 +489,7 @@ import {
   type EventNewsMatchCreatePayload,
   type EventNewsMatchItem
 } from '@/api/event-news'
+import { formatLocalDateTime, fromRFC3339ToPickerValue, toRFC3339 } from '@/utils/datetime'
 
 interface EventNewsFormModel extends EventNewsFormPayload {
   event_id?: number
@@ -654,8 +659,8 @@ const formatDateRange = (startDate: string, endDate: string) => {
 }
 
 const formatTimeRange = (startTime: string, endTime: string) => {
-  const start = (startTime || '').trim()
-  const end = (endTime || '').trim()
+  const start = formatLocalDateTime(startTime, '')
+  const end = formatLocalDateTime(endTime, '')
 
   if (!start && !end) return ''
   if (start && !end) return start
@@ -792,9 +797,9 @@ const openEditDialog = (row: EventNewsItem) => {
     venue: row.venue || '',
     start_date: row.start_date || '',
     end_date: row.end_date || row.start_date || '',
-    start_time: row.start_time || '',
-    end_time: row.end_time || '',
-    sort_time: row.sort_time || '',
+    start_time: fromRFC3339ToPickerValue(row.start_time || ''),
+    end_time: fromRFC3339ToPickerValue(row.end_time || ''),
+    sort_time: fromRFC3339ToPickerValue(row.sort_time || ''),
     status: row.status,
     published: row.published
   }
@@ -827,9 +832,9 @@ const buildEventPayload = (): EventNewsFormPayload => {
     venue: form.venue.trim(),
     start_date: startDate,
     end_date: endDate,
-    start_time: startTime || undefined,
-    end_time: endTime || undefined,
-    sort_time: sortTime || undefined,
+    start_time: toRFC3339(startTime) || undefined,
+    end_time: toRFC3339(endTime) || undefined,
+    sort_time: toRFC3339(sortTime) || undefined,
     status: form.status ?? 0,
     published: !!form.published,
     tournament_id: form.tournament_id && form.tournament_id > 0 ? form.tournament_id : undefined
@@ -899,7 +904,7 @@ const openEditMatchDialog = (row: EventNewsMatchItem) => {
     round_name: row.round_name || '',
     round_order: row.round_order || 10,
     match_order: row.match_order || 1,
-    start_time: row.start_time || '',
+    start_time: fromRFC3339ToPickerValue(row.start_time || ''),
     status: row.status,
     best_of: row.best_of || 0,
     home_player_id: row.home_player_id || 0,
@@ -924,7 +929,7 @@ const buildMatchPayload = (): EventNewsMatchCreatePayload => {
     round_name: form.round_name.trim(),
     round_order: Number(form.round_order || 0),
     match_order: Number(form.match_order || 0),
-    start_time: (form.start_time || '').trim(),
+    start_time: toRFC3339(form.start_time),
     status: form.status ?? 0,
     best_of: Number(form.best_of || 0),
     home_player_id: Number(form.home_player_id || 0),

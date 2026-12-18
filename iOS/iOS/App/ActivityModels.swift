@@ -103,9 +103,8 @@ struct ChallengeInfo: Decodable, Equatable, Identifiable {
     let status: Int
     let closeReason: String?
     let waitingUserId: Int64?
-    let scheduledDate: String?
-    let startHour: Int?
-    let endHour: Int?
+    let scheduledStartAt: String?
+    let scheduledEndAt: String?
     let expiresAt: String?
     let createdAt: String
 }

@@ -22,9 +22,10 @@ export const resolvePlayingViewerUi = ({
 
   const withFinishCapabilities = (base) => {
     if (!hasFinishCapabilities) return base
+    const pendingHint = viewerRole === 'spectator' ? '选手正在确认结束对局' : '等待对手处理结束确认'
     return {
       ...base,
-      readonlyHint: finishState === 'pending_confirmation' ? '等待对手处理结束确认' : base.readonlyHint,
+      readonlyHint: finishState === 'pending_confirmation' ? pendingHint : base.readonlyHint,
       showFinishRequestButton: !!canRequestFinish,
       showFinishConfirmButton: !!canConfirmFinish,
       showFinishDisputeButton: !!canDisputeFinish,
@@ -32,6 +33,20 @@ export const resolvePlayingViewerUi = ({
       finishState,
       lastAction
     }
+  }
+
+  if (viewerRole === 'spectator') {
+    const trimmedReferee = String(refereeName || '').trim()
+    return withFinishCapabilities({
+      leftIdentity: '选手1',
+      rightIdentity: '选手2',
+      subtitleSuffix: '左选手1右选手2',
+      roleLabel: '观赛视角',
+      showActionPanel: false,
+      showUndoButton: false,
+      showFinishButton: false,
+      readonlyHint: trimmedReferee ? `本场由${trimmedReferee}负责记分` : '比分将随现场实时同步'
+    })
   }
 
   if (viewerRole === 'referee') {

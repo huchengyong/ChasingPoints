@@ -186,14 +186,16 @@ test('rating v2 scoring copy locks the shared formula examples', () => {
 
 test('resolveRankRules switches by effective time even when cached configs still say legacy', () => {
   const effectiveAt = '2026-11-01T00:00:00+08:00'
+  const effectiveDate = new Date(effectiveAt)
+  const expectedDateText = `${effectiveDate.getFullYear()}年${effectiveDate.getMonth() + 1}月${effectiveDate.getDate()}日`
   const scheduled = resolveRankRules({ rulesVersion: 1, rulesEffectiveAt: effectiveAt, now: Date.parse('2026-10-31T23:59:59+08:00') })
   assert.equal(scheduled.version, 1)
-  assert.match(scheduled.notice, /2026年11月1日起生效/)
+  assert.ok(scheduled.notice.includes(`${expectedDateText}起生效`))
   assert.match(scheduled.notice, /重算你的历史排位/)
 
   const active = resolveRankRules({ rulesVersion: 1, rulesEffectiveAt: effectiveAt, now: Date.parse('2026-11-01T00:00:00+08:00') })
   assert.equal(active.version, 2)
-  assert.match(active.notice, /已于2026年11月1日生效/)
+  assert.ok(active.notice.includes(`已于${expectedDateText}生效`))
 
   const unconfigured = resolveRankRules({ rulesVersion: 1, rulesEffectiveAt: '' })
   assert.equal(unconfigured.version, 1)

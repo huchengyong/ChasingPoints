@@ -3,6 +3,7 @@ package opponent
 import (
 	"context"
 
+	logicx "chasing_points/internal/logic"
 	"chasing_points/internal/svc"
 	"chasing_points/internal/types"
 	"chasing_points/internal/utils"
@@ -80,7 +81,7 @@ func (l *GetOpponentCandidatesLogic) GetOpponentCandidates(req *types.GetOpponen
 			seen[opponent.OpponentUserId] = struct{}{}
 			lastMatchAt := ""
 			if opponent.LastMatchAt != nil {
-				lastMatchAt = opponent.LastMatchAt.Format("2006-01-02T15:04:05+08:00")
+				lastMatchAt = logicx.FormatInstant(*opponent.LastMatchAt)
 			}
 			result.List = append(result.List, types.OpponentCandidate{UserId: opponent.OpponentUserId, Name: opponent.OpponentName, Avatar: opponent.OpponentAvatar, RankName: opponent.RankName, Source: "recent", LastMatchAt: lastMatchAt})
 			if len(result.List) >= limit {

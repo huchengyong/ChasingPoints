@@ -76,6 +76,7 @@ enum MatchRoleView {
 
         func withFinishCapabilities(_ base: PlayingViewerUi) -> PlayingViewerUi {
             guard hasFinishCapabilities else { return base }
+            let pendingHint = input.viewerRole == "spectator" ? "选手正在确认结束对局" : "等待对手处理结束确认"
             return PlayingViewerUi(
                 leftIdentity: base.leftIdentity,
                 rightIdentity: base.rightIdentity,
@@ -84,7 +85,7 @@ enum MatchRoleView {
                 showActionPanel: base.showActionPanel,
                 showUndoButton: base.showUndoButton,
                 showFinishButton: base.showFinishButton,
-                readonlyHint: input.finishState == "pending_confirmation" ? "等待对手处理结束确认" : base.readonlyHint,
+                readonlyHint: input.finishState == "pending_confirmation" ? pendingHint : base.readonlyHint,
                 showFinishRequestButton: input.canRequestFinish ?? false,
                 showFinishConfirmButton: input.canConfirmFinish ?? false,
                 showFinishDisputeButton: input.canDisputeFinish ?? false,
@@ -92,6 +93,20 @@ enum MatchRoleView {
                 finishState: input.finishState,
                 lastAction: input.lastAction
             )
+        }
+
+        if input.viewerRole == "spectator" {
+            let trimmedReferee = input.refereeName.trimmingCharacters(in: .whitespacesAndNewlines)
+            return withFinishCapabilities(PlayingViewerUi(
+                leftIdentity: "选手1",
+                rightIdentity: "选手2",
+                subtitleSuffix: "左选手1右选手2",
+                roleLabel: "观赛视角",
+                showActionPanel: false,
+                showUndoButton: false,
+                showFinishButton: false,
+                readonlyHint: trimmedReferee.isEmpty ? "比分将随现场实时同步" : "本场由\(trimmedReferee)负责记分"
+            ))
         }
 
         if input.viewerRole == "referee" {

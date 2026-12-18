@@ -525,7 +525,7 @@ final class SaiXunRulesTests: XCTestCase {
 
         let tabs = SaiXunRules.buildSaiXunScheduleTabs(rounds)
         XCTAssertEqual(tabs.map(\.key), ["ended", "upcoming"])
-        XCTAssertEqual(tabs.map(\.label), ["已结束", "即将开始"])
+        XCTAssertEqual(tabs.map(\.label), ["赛果", "赛程"])
         XCTAssertEqual(tabs[0].matches.map(\.id), [5, 2, 1, 8])
         XCTAssertEqual(tabs[1].matches.map(\.id), [3, 4, 6, 7])
         XCTAssertEqual(tabs[1].matches.map(\.roundName), ["小组半决赛", "小组半决赛", "决赛", "半决赛"])
@@ -630,7 +630,7 @@ final class SaiXunRulesTests: XCTestCase {
         XCTAssertEqual(finished.metaText, "9月28日 - 10月4日 · 中国 · Shenzhen")
         XCTAssertEqual(
             finished.highlight,
-            SaiXunCardHighlight(type: .champion, label: "冠军", primary: "Wu Yize", secondary: "决赛 10-5 胜 Yuan Sijun")
+            SaiXunCardHighlight(type: .champion, label: "冠军", primary: "Wu Yize", secondary: "10-5 Yuan Sijun")
         )
 
         let qualifier = SaiXunRules.normalizeSaiXunCard(
@@ -907,5 +907,85 @@ final class SaiXunRulesTests: XCTestCase {
             EventNewsFixtures.eventNewsModel(id: 1, startDate: "2026-09-01", status: 2),
         ], calendar: utcMinus8)
         XCTAssertEqual(sections.map(\.title), ["9月"])
+    }
+
+    func testCountdownPrioritizesFractionalRFC3339StartTimeAcrossTimeZones() throws {
+        var laCal = Calendar(identifier: .gregorian)
+        laCal.timeZone = try XCTUnwrap(TimeZone(identifier: "America/Los_Angeles"))
+        var tokyoCal = Calendar(identifier: .gregorian)
+        tokyoCal.timeZone = try XCTUnwrap(TimeZone(identifier: "Asia/Tokyo"))
+
+        // 2026-10-18T02:00:00.000+08:00 = LA 2026-10-17 11:00 = Tokyo 2026-10-18 03:00
+        let startTime = "2026-10-18T02:00:00.000+08:00"
+        let now = try XCTUnwrap(AppFormat.parseDateTime("2026-10-17T22:00:00+08:00"))
+        // At 22:00+08:00: LA is 2026-10-17 07:00 (今天), Tokyo is 2026-10-17 23:00 (明天)
+        XCTAssertEqual(SaiXunRules.formatEventCountdownText("2026-10-18", now: now, calendar: laCal, startTime: startTime), "今天开赛")
+        XCTAssertEqual(SaiXunRules.formatEventCountdownText("2026-10-18", now: now, calendar: tokyoCal, startTime: startTime), "明天开赛")
+    }
+
+    func testHasCustomCoverAndListCardMetaAndDisplaySections() {
+        let officialDefault = SaiXunRules.normalizeSaiXunCard(
+            EventNewsFixtures.eventNewsModel(id: 1, sourceType: "official", coverImage: ""),
+            now: time("2026-10-17T12:00:00+08:00")
+        )
+        XCTAssertTrue(officialDefault.hasCover)
+        XCTAssertFalse(officialDefault.hasCustomCover)
+
+        let chinaOpen = SaiXunRules.normalizeSaiXunCard(
+            EventNewsFixtures.eventNewsModel(
+                id: 2,
+                tournamentName: "中国公开赛",
+                gameType: 1,
+                city: "深圳",
+                startDate: "2026-04-18",
+                endDate: "2026-04-25",
+                status: 0,
+                matchCount: 11
+            ),
+            now: time("2026-04-01T12:00:00+08:00")
+        )
+        XCTAssertEqual(
+            SaiXunRules.listCardMetaText(chinaOpen, showGameType: true, includeMatchCount: true),
+            "斯诺克 · 4月18日 - 4月25日 · 深圳 · 11 场"
+        )
+        XCTAssertEqual(
+            SaiXunRules.listCardMetaText(chinaOpen, showGameType: false, includeMatchCount: false),
+            "4月18日 - 4月25日 · 深圳"
+        )
+
+        let sections = SaiXunRules.buildSaiXunListSections([
+            EventNewsFixtures.eventNewsModel(id: 1, startDate: "2026-10-12", status: 1),
+            EventNewsFixtures.eventNewsModel(id: 2, startDate: "2026-10-18", status: 0),
+            EventNewsFixtures.eventNewsModel(id: 3, startDate: "2026-09-28", status: 2),
+            EventNewsFixtures.eventNewsModel(id: 4, startDate: "2026-08-31", status: 2),
+            EventNewsFixtures.eventNewsModel(id: 5, startDate: "2026-08-01", status: 3),
+        ])
+        let allDisplay = SaiXunRules.resolveDisplaySections(sections, statusFilter: -1)
+        XCTAssertEqual(allDisplay.map(\.showHeader), [true, true, true, true, true])
+        XCTAssertEqual(allDisplay.map(\.displayCaption), ["", "", "已结束", "", ""])
+        XCTAssertEqual(allDisplay.map(\.showCanceledCardBadge), [true, true, true, true, false])
+
+        let liveOnly = SaiXunRules.resolveDisplaySections(
+            SaiXunRules.buildSaiXunListSections([EventNewsFixtures.eventNewsModel(id: 1, status: 1)]),
+            statusFilter: 1
+        )
+        XCTAssertEqual(liveOnly.first?.showHeader, false)
+    }
+
+    func testShouldShowScheduleTabsAndResolveEffectiveTab() {
+        let now = time("2026-11-12T12:00:00+08:00")
+        let mixed = SaiXunRules.buildSaiXunScheduleTabs(SaiXunRules.buildSaiXunDetailRounds([
+            EventNewsFixtures.matchModel(id: 1, roundName: "Final", startTime: "2026-11-10T05:00:00+08:00", status: 2, homeScore: 10, awayScore: 8, winnerSide: 1),
+            EventNewsFixtures.matchModel(id: 2, roundName: "Final", startTime: "2026-11-13T05:00:00+08:00"),
+        ], now: now))
+        XCTAssertTrue(SaiXunRules.shouldShowScheduleTabs(mixed))
+        XCTAssertEqual(SaiXunRules.resolveEffectiveScheduleTab(mixed, selectedKey: "").key, "upcoming")
+        XCTAssertEqual(SaiXunRules.resolveEffectiveScheduleTab(mixed, selectedKey: "ended").key, "ended")
+
+        let finishedOnly = SaiXunRules.buildSaiXunScheduleTabs(SaiXunRules.buildSaiXunDetailRounds([
+            EventNewsFixtures.matchModel(id: 1, roundName: "Final", startTime: "2026-11-10T05:00:00+08:00", status: 2, homeScore: 10, awayScore: 8, winnerSide: 1),
+        ], now: now))
+        XCTAssertFalse(SaiXunRules.shouldShowScheduleTabs(finishedOnly))
+        XCTAssertEqual(SaiXunRules.resolveEffectiveScheduleTab(finishedOnly, selectedKey: "upcoming").key, "ended")
     }
 }

@@ -3,6 +3,7 @@ import { getCurrentMatch } from '@/api/match.js'
 import { getChallengeSummary } from '@/api/challenge.js'
 import { getFriendRequests } from '@/api/friend.js'
 import { getNotificationList, getUnreadCount } from '@/api/notification.js'
+import { syncServerTime } from '@/utils/format.js'
 import { useFriendRequestStore } from './friendRequest.js'
 import { useNotificationStore } from './notification.js'
 
@@ -119,6 +120,7 @@ export const useActivityStore = defineStore('activity', {
           this.currentChallenge = summary.success && summary.current_challenge ? summary.current_challenge : null
           this.receivedChallengeCount = Number(summary.received_pending_count) || 0
           this.challengeServerTime = summary.server_time || ''
+          if (summary.server_time) syncServerTime(summary.server_time)
         } else {
           this.challengeAvailable = false
         }
@@ -172,7 +174,7 @@ export const useActivityStore = defineStore('activity', {
         resolve = resolveRequest
       })
       let settled = false
-      const release = () => {
+      const release = ({ fallbackFetch = false } = {}) => {
         if (settled) return
         settled = true
         if (this.inFlight === request) {
@@ -180,6 +182,10 @@ export const useActivityStore = defineStore('activity', {
         }
         if (this.reservationRelease === release) {
           this.reservationRelease = null
+        }
+        if (fallbackFetch && this.matchesIdentity(expectedIdentity) && this.shouldFetch()) {
+          resolve(this.fetch(expectedIdentity, { silent: true }).catch(() => this.snapshot()))
+          return
         }
         resolve(this.snapshot())
       }
@@ -222,6 +228,7 @@ export const useActivityStore = defineStore('activity', {
       }
       if (bootstrap?.server_time) {
         this.challengeServerTime = bootstrap.server_time
+        syncServerTime(bootstrap.server_time)
       }
       if (isAvailable('unread_count')) {
         this.setUnreadCount(bootstrap?.unread_count)

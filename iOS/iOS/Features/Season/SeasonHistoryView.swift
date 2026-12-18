@@ -3,6 +3,7 @@ import SwiftUI
 /// 历届赛季，对应小程序 `subPages/season/history.vue`。
 struct SeasonHistoryView: View {
     @EnvironmentObject private var session: SessionStore
+    @EnvironmentObject private var navigator: AppNavigator
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dismiss) private var dismiss
     @StateObject private var model: SeasonHistoryModel
@@ -21,7 +22,7 @@ struct SeasonHistoryView: View {
                     title: "登录后查看历届赛季",
                     actionTitle: "去登录"
                 ) {
-                    dismiss()
+                    navigator.openLogin()
                 }
             } else {
                 ScrollView {
@@ -193,7 +194,7 @@ struct SeasonHistoryView: View {
                     .foregroundStyle(AppTheme.danger)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Button("重试") {
-                    Task { await model.loadMore() }
+                    Task { await model.retryFailedRefresh() }
                 }
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(AppTheme.danger)

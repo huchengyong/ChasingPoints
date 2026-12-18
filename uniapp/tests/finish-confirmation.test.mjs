@@ -87,6 +87,41 @@ test('at zero, or once the server stops offering actions, both sides only see �
 	assert.equal(resolveFinishConfirmView().visible, false)
 })
 
+test('spectator and referee observers see the countdown until zero instead of immediate 正在结束', () => {
+	for (const viewerRole of ['spectator', 'referee']) {
+		const active = resolveFinishConfirmView(pending({
+			secondsLeft: 25,
+			isRequester: false,
+			myScore: 3,
+			opponentScore: 5,
+			canWithdrawFinish: false,
+			canConfirmFinish: false,
+			canDisputeFinish: false,
+			viewerRole
+		}))
+		assert.equal(active.visible, true)
+		assert.equal(active.role, 'observer')
+		assert.equal(active.finishing, false)
+		assert.equal(active.secondsLeft, 25)
+		assert.equal(active.title, '选手申请结束对局')
+		assert.equal(active.desc, '25 秒内未处理，将按 3 : 5 自动结束。')
+		assert.equal(active.showConfirm || active.showDispute || active.showWithdraw, false)
+
+		const expired = resolveFinishConfirmView(pending({
+			secondsLeft: 0,
+			isRequester: false,
+			canWithdrawFinish: false,
+			canConfirmFinish: false,
+			canDisputeFinish: false,
+			viewerRole
+		}))
+		assert.equal(expired.visible, true)
+		assert.equal(expired.role, 'observer')
+		assert.equal(expired.finishing, true)
+		assert.equal(expired.title, '正在结束…')
+	}
+})
+
 test('slide note explains the 30 second confirmation for ranked and direct finish for practice', () => {
 	assert.equal(
 		buildFinishSlideNote({ ranked: true, opponentName: '小王', myScore: 5, opponentScore: 3 }),

@@ -92,6 +92,7 @@ type SeasonSettlement struct {
 	RecordsCompletedAt       *time.Time
 	ChallengesCompletedAt    *time.Time
 	TitlesCompletedAt        *time.Time
+	ChasePointsCompletedAt   *time.Time
 	NotificationsCompletedAt *time.Time
 	CompletedAt              *time.Time
 	LastError                string    `gorm:"size:512;not null;default:''"`

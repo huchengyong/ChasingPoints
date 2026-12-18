@@ -16,14 +16,7 @@
 .owner-line {
 	display: flex;
 	align-items: baseline;
-	justify-content: space-between;
 	margin: 4rpx 4rpx 20rpx;
-
-	.owner-name {
-		font-size: 34rpx;
-		font-weight: 700;
-		color: var(--ui-text-primary);
-	}
 
 	.owner-caption {
 		font-size: 22rpx;
@@ -35,12 +28,13 @@
 	display: flex;
 	align-items: flex-start;
 	gap: 20rpx;
-	padding: 18rpx 0;
+	padding: 20rpx 0;
 	border-top: 1rpx solid var(--ui-border-default);
 
 	.main-game {
 		flex-shrink: 0;
 		width: 148rpx;
+		padding-top: 6rpx;
 		font-size: 26rpx;
 		font-weight: 600;
 		color: var(--ui-text-primary);
@@ -51,13 +45,39 @@
 		min-width: 0;
 		display: flex;
 		flex-direction: column;
-		gap: 8rpx;
+		gap: 12rpx;
 	}
 
-	.main-value {
+	.slot {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 16rpx;
+		padding: 12rpx 20rpx;
+		border-radius: var(--ui-radius-md);
+		background: var(--ui-surface-subtle);
+		border: 1rpx solid var(--ui-border-default);
+	}
+
+	.slot-label {
+		flex-shrink: 0;
+		font-size: 22rpx;
+		color: var(--ui-text-muted);
+	}
+
+	.slot-value {
+		flex: 1;
+		min-width: 0;
+		text-align: right;
 		font-size: 26rpx;
-		color: var(--ui-text-secondary);
-		overflow-wrap: break-word;
+		color: var(--ui-text-primary);
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+
+		&.empty {
+			color: var(--ui-text-muted);
+		}
 	}
 }
 

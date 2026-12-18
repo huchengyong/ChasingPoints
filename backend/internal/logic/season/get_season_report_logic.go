@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	logicx "chasing_points/internal/logic"
 	"chasing_points/internal/model"
 	"chasing_points/internal/ranking"
 	seasonx "chasing_points/internal/season"
@@ -144,10 +145,7 @@ func buildSeasonTopAchievements(unlockedAchievements []model.UserAchievement, ac
 			continue
 		}
 
-		unlockedAt := ""
-		if unlocked.UnlockedAt != nil {
-			unlockedAt = unlocked.UnlockedAt.Format("2006-01-02 15:04:05")
-		}
+		unlockedAt := logicx.FormatInstantPtr(unlocked.UnlockedAt)
 
 		list = append(list, types.AchievementDef{
 			Id:              def.Id,

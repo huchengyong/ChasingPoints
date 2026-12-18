@@ -12,11 +12,6 @@ struct OpponentRecordViewModel: Equatable {
     let emptyHint: String
 }
 
-struct OpponentStatsSummary: Equatable {
-    let title: String
-    let subtitle: String
-}
-
 enum OpponentTone: Equatable {
     case lead
     case trail
@@ -30,6 +25,7 @@ struct OpponentCard: Identifiable, Equatable {
     let isMeOpponent: Bool
     let winRateText: String
     let recordText: String
+    /// 仍供 FriendHomepageView 复用；过往对手页已不展示以下两项。
     let sampleText: String
     let lastMatchText: String
     let relationshipText: String
@@ -83,20 +79,9 @@ enum OpponentRecordRules {
         )
     }
 
-    static func statsSummary(
-        totalOpponents: Int,
-        totalWins: Int,
-        targetName: String,
-        targetUserId: Int64
-    ) -> OpponentStatsSummary {
-        let isTargetMode = targetUserId > 0
-        let title = isTargetMode
-            ? "\(targetName.isEmpty ? "这位球友" : targetName)的对手档案"
-            : "你的对手档案"
-        let subtitle = totalOpponents > 0
-            ? "已经形成 \(String(totalOpponents)) 个对手样本，累计拿下 \(String(totalWins)) 场胜利"
-            : "先找到最值得点进复盘的那个对手"
-        return OpponentStatsSummary(title: title, subtitle: subtitle)
+    static func statDisplayText(_ value: Int?, isFailed: Bool = false) -> String {
+        guard !isFailed, let value else { return "—" }
+        return String(value)
     }
 
     static func cards(
@@ -130,12 +115,15 @@ enum OpponentRecordRules {
         )
         // JS 用 Math.round，正数下 Swift 的 rounded() 结果相同。
         let winRate = Int(opponent.winRate.rounded())
+        let winRateText = totalMatches > 0
+            ? "\(String(winRate))%\(showWinRateLabel ? " 胜率" : "")"
+            : "—"
 
         return OpponentCard(
             opponent: opponent,
             totalMatches: totalMatches,
             isMeOpponent: isMeOpponent,
-            winRateText: "\(String(winRate))%\(showWinRateLabel ? " 胜率" : "")",
+            winRateText: winRateText,
             recordText: "总交锋 \(String(wins)) 胜 \(String(losses)) 负",
             sampleText: totalMatches > 0 ? "\(String(totalMatches)) 场交锋" : "等待首场交锋",
             lastMatchText: opponent.lastMatchAt.isEmpty
