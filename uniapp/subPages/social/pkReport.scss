@@ -14,16 +14,19 @@
 
     .hero-kicker,
     .hero-meta,
-    .vs-sub,
     .score-desc,
-    .section-tip,
     .loading-text,
     .empty-state text,
     .evidence-index {
       color: #9F926E;
     }
 
+    .error-description {
+      color: #D7C89B;
+    }
+
     .hero-title,
+    .error-title,
     .player-name,
     .score-text,
     .section-title,
@@ -33,14 +36,23 @@
       color: #FFF7E1;
     }
 
-    .summary-card,
-    .evidence-item,
-    .retry-btn {
-      background: #3A2E16;
+    .avatar.placeholder text,
+    .vs-title {
+      color: #F0C542;
     }
 
-    .retry-btn text {
-      color: #FFF7E1;
+    .secondary-btn {
+      background: #241D10;
+      border-color: #3A2E16;
+
+      text {
+        color: #F0C542;
+      }
+    }
+
+    .summary-card,
+    .evidence-item {
+      background: #3A2E16;
     }
   }
 }
@@ -69,6 +81,13 @@
 
 .error-state {
   gap: 20rpx;
+}
+
+.error-title {
+  font-size: 32rpx;
+  font-weight: 700;
+  color: #231C0B;
+  text-align: center;
 }
 
 .error-description {
@@ -165,12 +184,6 @@
   color: #C69200;
 }
 
-.vs-sub {
-  margin-top: 8rpx;
-  font-size: 22rpx;
-  color: #6E6242;
-}
-
 .score-row {
   margin-top: 28rpx;
   text-align: center;
@@ -225,11 +238,6 @@
   font-size: 30rpx;
   font-weight: 700;
   color: #231C0B;
-}
-
-.section-tip {
-  font-size: 22rpx;
-  color: #6E6242;
 }
 
 .evidence-list {
@@ -300,11 +308,18 @@
 }
 
 .secondary-btn {
-  background: rgba(224, 174, 18, 0.12);
+  background: #FAF8F2;
+  border: 1rpx solid #E9E2CF;
+  box-sizing: border-box;
 
   text {
     color: #C69200;
   }
+}
+
+.primary-btn[disabled],
+.secondary-btn[disabled] {
+  opacity: 0.5;
 }
 
 .empty-state {
@@ -335,7 +350,7 @@
   margin: 0;
   padding: 0 32rpx;
   border-radius: 999rpx;
-  background: rgba(224, 174, 18, 0.16);
+  background: #E0AE12;
 
   &::after {
     display: none;
@@ -344,7 +359,7 @@
   text {
     font-size: 28rpx;
     font-weight: 600;
-    color: #C69200;
+    color: #FFFFFF;
   }
 }
 

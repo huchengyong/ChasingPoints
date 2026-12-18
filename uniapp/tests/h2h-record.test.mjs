@@ -207,8 +207,7 @@ test('isH2HHiddenResponse only treats an explicit hidden flag as hidden', () => 
   assert.equal(isH2HHiddenResponse({ success: true, hidden: false }), false)
   assert.equal(isH2HHiddenResponse({ success: true, stats: {} }), false)
   assert.deepEqual(H2H_HIDDEN_EMPTY_STATE, {
-    title: '对方已隐藏战绩',
-    description: '这位好友暂时没有公开自己的战绩'
+    title: '对方已隐藏战绩'
   })
 })
 
@@ -248,6 +247,12 @@ test('h2h record page uses view models, exposes retry copy, and links cards to m
   assert.match(source, /shouldShowH2HSummaryCard/)
   assert.match(source, /matchDetail\?match_id=\$\{matchId\}&source=history&perspective_user_id=\$\{subjectUserId\}/)
   assert.match(source, /重新加载/)
+  assert.match(source, /:aria-label="getCalendarCellAriaLabel\(cell\)"/)
+  assert.match(source, /胜\{\{ cell\.winCount \}\}/)
+  assert.match(source, /负\{\{ cell\.lossCount \}\}/)
+  assert.match(source, /平\{\{ cell\.drawCount \}\}/)
+  assert.match(source, /:aria-pressed="historyViewMode === 'calendar'"/)
+  assert.match(source, /showSummaryCard && !routeViewModel\.isTargetMode/)
 })
 
 test('h2h record page merges calendar and list into one month-filtered history section', () => {
@@ -269,11 +274,18 @@ test('h2h record page merges calendar and list into one month-filtered history s
   assert.match(source, /calendarViewModel\.weekdays/)
   assert.match(source, /cell\.winCount/)
   assert.match(source, /cell\.lossCount/)
+  assert.match(source, /cell\.drawCount > 0/)
+  assert.match(source, /class="calendar-result-dot draw"/)
   assert.doesNotMatch(source, /<view class="h2h-calendar-card"[\s\S]*?<view class="empty-wrapper compact" v-if="!hasCalendarMatches">/)
   assert.match(source, /class="history-month-button"\s+aria-label="上个月"\s+@click="shiftHistoryMonth\(-1\)"/)
   assert.match(source, /class="history-month-button"\s+aria-label="下个月"\s+@click="shiftHistoryMonth\(1\)"/)
   assert.match(style, /\.history-view-switch/)
   assert.match(style, /\.history-month-button/)
-  assert.match(style, /\.calendar-result-dot[\s\S]*&\.win[\s\S]*background-color: #22c55e;/)
-  assert.match(style, /\.calendar-result-dot[\s\S]*&\.lose[\s\S]*background-color: #ef4444;/)
+  assert.match(style, /\$success-green:\s*#18B05B;/)
+  assert.match(style, /\$success-green-dark:\s*#22C55E;/)
+  assert.match(style, /\$loss-red:\s*#EF4444;/)
+  assert.match(style, /\.calendar-result-dot[\s\S]*&\.win[\s\S]*background-color:\s*\$success-green;/)
+  assert.match(style, /\.calendar-result-dot[\s\S]*&\.lose[\s\S]*background-color:\s*\$loss-red;/)
+  assert.match(style, /\.calendar-result-dot[\s\S]*&\.draw[\s\S]*background-color:\s*\$text-tertiary-light;/)
+  assert.match(style, /\.calendar-result-dot\.draw\s*\{\s*background-color:\s*\$text-tertiary-dark;/)
 })

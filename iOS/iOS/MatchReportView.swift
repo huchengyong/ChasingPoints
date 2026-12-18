@@ -129,16 +129,19 @@ struct MatchReportView: View {
             }
             HStack(spacing: 20) {
                 Button("查看交锋记录") { openH2H(report) }
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
                 if MatchReplayEntry.canOpenMatchReplay(
                     status: report.status,
                     viewerRole: report.viewerRole ?? ""
                 ) {
                     Button("单场复盘") { navigator.open(.matchReplay(matchId: report.id)) }
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
                 }
             }
             .font(.system(size: 14))
             .foregroundStyle(palette.brandStrong)
-            .padding(.vertical, 2)
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 12)
@@ -218,7 +221,13 @@ private struct MatchResultContent: View {
                 rankSection
             }
             if showVitalityChaseCard {
-                vitalityChaseSection
+                MatchVitalityChaseCardView(
+                    vitalityChange: report.vitalityChange,
+                    vitalityReason: report.vitalityReason,
+                    chasePoints: report.chasePoints,
+                    onUploadVoucher: onUploadVoucher,
+                    onOpenVitalityRules: onOpenVitalityRules
+                )
             }
             if reward.visible {
                 rewardSection
@@ -242,108 +251,12 @@ private struct MatchResultContent: View {
     }
 
     private var showVitalityChaseCard: Bool {
-        !isReferee && (report.chasePoints != nil || (report.vitalityReason?.isEmpty == false) || (report.vitalityChange ?? 0) != 0)
-    }
-
-    private var vitalityChaseSection: some View {
-        ReportCard {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    Text("活力与追分值")
-                        .font(.system(size: 16, weight: .bold))
-                        .foregroundStyle(palette.textPrimary)
-                    Spacer()
-                    Button("规则说明", action: onOpenVitalityRules)
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(palette.brandStrong)
-                        .buttonStyle(.plain)
-                }
-
-                HStack(spacing: 10) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("活力变化")
-                            .font(.system(size: 11))
-                            .foregroundStyle(palette.textSecondary)
-                        let vChange = report.vitalityChange ?? 0
-                        Text(VitalityChaseRules.vitalityReasonLabel(report.vitalityReason, change: vChange))
-                            .font(.system(size: 13, weight: .bold))
-                            .foregroundStyle(vChange < 0 ? AppTheme.warning : palette.textPrimary)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(10)
-                    .background(palette.subtle, in: RoundedRectangle(cornerRadius: 10))
-
-                    if let cp = report.chasePoints {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text("追分值状态")
-                                .font(.system(size: 11))
-                                .foregroundStyle(palette.textSecondary)
-                            let statusLabel = VitalityChaseRules.chaseStatusLabel(cp.status)
-                            Text(cp.points > 0 ? "+\(String(cp.points)) (\(statusLabel))" : statusLabel)
-                                .font(.system(size: 13, weight: .bold))
-                                .foregroundStyle(cp.status == "approved" ? palette.success : ((cp.status == "pending_voucher" || cp.status == "rejected") ? AppTheme.warning : palette.textPrimary))
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(10)
-                        .background(palette.subtle, in: RoundedRectangle(cornerRadius: 10))
-                    }
-                }
-
-                if let cp = report.chasePoints {
-                    if let before = cp.chaseLineBefore, let after = cp.chaseLineAfter, (before > 0 || after > 0) {
-                        HStack {
-                            Text("追分线变化")
-                                .font(.system(size: 12))
-                                .foregroundStyle(palette.textSecondary)
-                            Spacer()
-                            Text("\(String(before)) → \(String(after))")
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(palette.textPrimary)
-                        }
-                    }
-                    let reasonText = VitalityChaseRules.chaseReasonLabel(cp.reasonCode)
-                    if !reasonText.isEmpty {
-                        HStack {
-                            Text("未获得原因")
-                                .font(.system(size: 12))
-                                .foregroundStyle(palette.textSecondary)
-                            Spacer()
-                            Text(reasonText)
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(palette.textPrimary)
-                        }
-                    }
-                    if VitalityChaseRules.canUploadVoucher(status: cp.status, deadlineISO: cp.uploadDeadlineAt) {
-                        let countdown = VitalityChaseRules.formatVoucherCountdown(deadlineISO: cp.uploadDeadlineAt)
-                        if !countdown.isEmpty {
-                            HStack {
-                                Text("核验倒计时")
-                                    .font(.system(size: 12))
-                                    .foregroundStyle(palette.textSecondary)
-                                Spacer()
-                                Text(countdown)
-                                    .font(.system(size: 12, weight: .semibold))
-                                    .foregroundStyle(AppTheme.warning)
-                            }
-                        }
-                    }
-                    if let rejectReason = cp.rejectReason, !rejectReason.isEmpty {
-                        Text("驳回原因：\(rejectReason)")
-                            .font(.system(size: 12))
-                            .foregroundStyle(AppTheme.warning)
-                            .padding(8)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(AppTheme.warning.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
-                    }
-                    if VitalityChaseRules.canUploadVoucher(status: cp.status, deadlineISO: cp.uploadDeadlineAt) {
-                        Button(action: onUploadVoucher) {
-                            Text(cp.status == "rejected" ? "重新提交开台凭证" : "上传开台凭证激活追分值")
-                        }
-                        .buttonStyle(.appPrimary)
-                    }
-                }
-            }
-        }
+        MatchVitalityChaseCardView.shouldShow(
+            viewerRole: report.viewerRole,
+            vitalityChange: report.vitalityChange,
+            vitalityReason: report.vitalityReason,
+            chasePoints: report.chasePoints
+        )
     }
 
     // MARK: - 结论
@@ -420,7 +333,7 @@ private struct MatchResultContent: View {
                         userId: leftUserId,
                         vipLevel: report.myVipLevel ?? 0,
                         rankLevel: report.myRankLevel ?? 0,
-                        caption: isReferee ? "选手" : "\(formatWinRate(report.myWinRate)) 胜率"
+                        caption: isReferee ? nil : "\(formatWinRate(report.myWinRate)) 胜率"
                     )
                     VStack(spacing: 6) {
                         Text("\(String(report.myScore)) : \(String(report.opponentScore))")
@@ -440,13 +353,16 @@ private struct MatchResultContent: View {
                         userId: rightUserId,
                         vipLevel: report.opponentVipLevel ?? 0,
                         rankLevel: report.opponentRankLevel ?? 0,
-                        caption: isReferee ? "选手" : "\(formatWinRate(report.opponentWinRate)) 胜率"
+                        caption: isReferee ? nil : "\(formatWinRate(report.opponentWinRate)) 胜率"
                     )
                 }
 
                 HStack(spacing: 8) {
                     MetaPill(label: "项目", value: MatchFormatting.gameTypeName(report.gameType))
-                    MetaPill(label: gapLabel, value: isDraw ? "平局" : "\(String(scoreGap)) \(unit)")
+                    let durationText = LiveMatchText.duration(report.durationSeconds ?? 0)
+                    if !durationText.isEmpty {
+                        MetaPill(label: "用时", value: durationText)
+                    }
                     MetaPill(
                         label: MatchResultPage.timeMetaLabel(report),
                         value: MatchResultPage.fullTimeText(report)
@@ -490,9 +406,6 @@ private struct MatchResultContent: View {
 
     private var rankSection: some View {
         ReportSection(title: "排位变化") {
-            Text("这场对段位走势的直接影响")
-                .font(.system(size: 12))
-                .foregroundStyle(palette.textSecondary)
             switch report.rankSettlement {
             case .pending(let clock):
                 unsettledRankColumns(placeholder: "待生效")
@@ -519,26 +432,15 @@ private struct MatchResultContent: View {
                             }
                         }
                     }
-                } else {
-                    rankNote(myRankNote)
+                } else if let note = myRankNote {
+                    rankNote(note)
                 }
-                rankNote(opponentRankNote)
             }
         }
     }
 
-    private var myRankNote: String {
-        let change = report.myRankChange
-        if change > 0 { return "本场胜利带来稳定上分。" }
-        if change < 0 { return "本场失利导致排位小幅回落。" }
-        return "本场对排位暂无直接影响，可能触发了平局或 0 分保护。"
-    }
-
-    private var opponentRankNote: String {
-        let change = report.opponentRankChange
-        if change > 0 { return "对手本场状态更受益于排位分规则。" }
-        if change < 0 { return "对手本场排位分出现回撤。" }
-        return "对手本场排位分保持不变。"
+    private var myRankNote: String? {
+        report.myRankChange == 0 ? "本场对排位暂无直接影响，可能触发了平局或 0 分保护。" : nil
     }
 
     private func unsettledRankColumns(placeholder: String) -> some View {
@@ -628,7 +530,10 @@ private struct MatchResultContent: View {
                         }
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(palette.brandStrong)
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
                 }
             }
         }
@@ -666,7 +571,7 @@ private struct MatchResultContent: View {
                 Spacer()
             }
             if refereeCard.hasReliableAttribution {
-                Text("完成方式：\(refereeCard.completionLabel)")
+                Text(refereeCard.completionLabel)
                     .font(.system(size: 12))
                     .foregroundStyle(palette.textSecondary)
             }
@@ -679,14 +584,6 @@ private struct MatchResultContent: View {
 
     private var insightSection: some View {
         ReportSection(title: "本场亮点") {
-            Text(
-                highlightItems.isEmpty
-                    ? "当前\(MatchFormatting.gameTypeName(report.gameType))模式暂无可展示亮点，但战绩已完成记录"
-                    : "按\(MatchFormatting.gameTypeName(report.gameType))模式提炼这场最值得记住的表现"
-            )
-            .font(.system(size: 12))
-            .foregroundStyle(palette.textSecondary)
-
             if highlightItems.isEmpty {
                 Text("暂无特殊战绩，本场战绩已正常计入记录。")
                     .font(.system(size: 13))
@@ -733,9 +630,6 @@ private struct MatchResultContent: View {
 
     private var statsSection: some View {
         ReportSection(title: "本场数据") {
-            Text("关键表现对比与记录摘要")
-                .font(.system(size: 12))
-                .foregroundStyle(palette.textSecondary)
             ForEach(Array((report.summaryStats ?? []).enumerated()), id: \.offset) { _, item in
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 2) {
@@ -759,7 +653,8 @@ private struct MatchResultContent: View {
 
     private func toneColor(_ tone: String?) -> Color {
         switch tone {
-        case "gold", "orange": AppTheme.primary
+        case "gold": palette.brandStrong
+        case "orange": AppTheme.warning
         case "red": AppTheme.danger
         case "green", "emerald": palette.success
         case "blue", "cyan": palette.info
@@ -769,7 +664,7 @@ private struct MatchResultContent: View {
 
     private func rankingToneColor(_ tone: String) -> Color {
         switch tone {
-        case "gold": AppTheme.primary
+        case "gold": palette.brandStrong
         case "emerald", "green": palette.success
         case "blue": palette.info
         default: palette.textSecondary
@@ -842,7 +737,7 @@ private struct PlayerColumn: View {
     let userId: Int64
     let vipLevel: Int
     let rankLevel: Int
-    let caption: String
+    let caption: String?
 
     var body: some View {
         let palette = AppTheme.palette(for: colorScheme)
@@ -858,9 +753,11 @@ private struct PlayerColumn: View {
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(palette.textPrimary)
                 .lineLimit(1)
-            Text(caption)
-                .font(.system(size: 11))
-                .foregroundStyle(palette.textSecondary)
+            if let caption, !caption.isEmpty {
+                Text(caption)
+                    .font(.system(size: 11))
+                    .foregroundStyle(palette.textSecondary)
+            }
         }
         .frame(maxWidth: .infinity)
     }
@@ -898,7 +795,7 @@ private struct RankColumn: View {
             } else {
                 Text(change > 0 ? "+\(String(change))" : String(change))
                     .font(.system(size: 20, weight: .bold).monospacedDigit())
-                    .foregroundStyle(change > 0 ? AppTheme.primary : palette.textPrimary)
+                    .foregroundStyle(change > 0 ? palette.success : (change < 0 ? AppTheme.danger : palette.textSecondary))
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -906,14 +803,16 @@ private struct RankColumn: View {
 }
 
 private struct RewardIcon: View {
+    @Environment(\.colorScheme) private var colorScheme
     let url: URL?
 
     var body: some View {
+        let palette = AppTheme.palette(for: colorScheme)
         ZStack {
             RoundedRectangle(cornerRadius: 10)
-                .fill(AppTheme.primary.opacity(0.14))
+                .fill(palette.brandTint)
             Image(systemName: "trophy.fill")
-                .foregroundStyle(AppTheme.primary)
+                .foregroundStyle(palette.brandStrong)
             if let url {
                 RemoteImage(url: url, contentMode: .fit) {
                     Color.clear

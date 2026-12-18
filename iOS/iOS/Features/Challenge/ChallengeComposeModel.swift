@@ -30,6 +30,7 @@ final class ChallengeComposeModel: ObservableObject {
     @Published private(set) var scheduledStartAt = ""
     @Published private(set) var scheduledEndAt = ""
     @Published private(set) var serverTime = ""
+    @Published private(set) var vitalityGateEnabled = false
     @Published private(set) var isSubmitting = false
     @Published private(set) var validationMessage: String?
 
@@ -102,7 +103,7 @@ final class ChallengeComposeModel: ObservableObject {
     }
 
     var matchModeHint: String {
-        ChallengeRules.matchModeHint(matchMode)
+        ChallengeRules.matchModeHint(matchMode, vitalityGateEnabled: vitalityGateEnabled)
     }
 
     var canSubmit: Bool {
@@ -247,9 +248,12 @@ final class ChallengeComposeModel: ObservableObject {
         do {
             let response = try await api.summary()
             guard token == requestToken, session.identity == identity else { return }
-            if response.success, !response.serverTime.isEmpty {
-                serverTime = response.serverTime
-                ServerClock.sync(serverTime: response.serverTime)
+            if response.success {
+                if !response.serverTime.isEmpty {
+                    serverTime = response.serverTime
+                    ServerClock.sync(serverTime: response.serverTime)
+                }
+                vitalityGateEnabled = response.vitalityGateEnabled ?? false
             }
         } catch {
             // 保留旧基准；提交时由服务端校验兜底。
@@ -284,6 +288,7 @@ final class ChallengeComposeModel: ObservableObject {
         scheduledStartAt = ""
         scheduledEndAt = ""
         serverTime = ""
+        vitalityGateEnabled = false
         isSubmitting = false
         validationMessage = nil
         slotInitialized = false

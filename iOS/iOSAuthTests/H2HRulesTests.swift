@@ -323,7 +323,43 @@ final class H2HRulesTests: XCTestCase {
 
     func testHiddenEmptyStateCopy() {
         XCTAssertEqual(H2HRules.hiddenTitle, "对方已隐藏战绩")
-        XCTAssertEqual(H2HRules.hiddenDescription, "这位好友暂时没有公开自己的战绩")
+    }
+
+    func testCalendarMarksDrawOnlyDaysAndFormatsAccessibilityLabel() throws {
+        let shanghai = try XCTUnwrap(TimeZone(identifier: "Asia/Shanghai"))
+        let cal = H2HRules.calendar(
+            history: [matchItem(id: 1, result: 3, myScore: 5, opponentScore: 5, time: "2026-04-12T10:00:00+08:00")],
+            monthKey: "2026-04",
+            timeZone: shanghai
+        )
+        let drawDay = cal.cells.first { $0.dateKey == "2026-04-12" }
+        XCTAssertEqual(drawDay?.hasMatches, true)
+        XCTAssertEqual(drawDay?.drawCount, 1)
+        XCTAssertEqual(H2HRules.calendarCellAccessibilityLabel(drawDay!), "12日，0胜0负1平")
+
+        let winOnlyCell = H2HCalendarCell(
+            dateKey: "2026-04-10",
+            day: 10,
+            isCurrentMonth: true,
+            winCount: 2,
+            lossCount: 1,
+            drawCount: 0,
+            matchCount: 3,
+            matchIds: [1, 2, 3]
+        )
+        XCTAssertEqual(H2HRules.calendarCellAccessibilityLabel(winOnlyCell), "10日，2胜1负")
+
+        let outsideCell = H2HCalendarCell(
+            dateKey: "2026-03-31",
+            day: 31,
+            isCurrentMonth: false,
+            winCount: 0,
+            lossCount: 0,
+            drawCount: 1,
+            matchCount: 1,
+            matchIds: [9]
+        )
+        XCTAssertEqual(H2HRules.calendarCellAccessibilityLabel(outsideCell), "31日，无对局")
     }
 
     // MARK: - 辅助

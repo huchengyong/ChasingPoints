@@ -54,7 +54,7 @@ enum MessageCenterRules {
                 symbol: "person.badge.plus",
                 route: .friendRequests,
                 countText: formatEntryCount(friends),
-                desc: friends > 0 ? "\(friends) 条待处理" : "暂无待处理申请"
+                desc: friends > 0 ? "待处理" : nil
             ),
             MessageEntry(
                 id: "challenge-invites",
@@ -62,7 +62,7 @@ enum MessageCenterRules {
                 symbol: "envelope",
                 route: .challenges(tab: .received),
                 countText: formatEntryCount(invites),
-                desc: invites > 0 ? "\(invites) 条待回应" : "暂无待回应的邀请"
+                desc: invites > 0 ? "待回应" : nil
             ),
         ]
     }
@@ -156,5 +156,5 @@ struct MessageEntry: Identifiable, Equatable {
     let symbol: String
     let route: AppRoute
     let countText: String
-    let desc: String
+    let desc: String?
 }

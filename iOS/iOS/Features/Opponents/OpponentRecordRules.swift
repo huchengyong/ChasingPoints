@@ -63,7 +63,7 @@ enum OpponentRecordRules {
                 loginHint: "请登录后查看过往对手",
                 searchPlaceholder: "搜索对手",
                 emptyText: "暂无过往对手",
-                emptyHint: "快去发起一场PK吧！"
+                emptyHint: "快去发起一场 PK 吧"
             )
         }
 
@@ -74,8 +74,8 @@ enum OpponentRecordRules {
             navigationTitle: "对方战绩",
             loginHint: "请登录后查看对方战绩",
             searchPlaceholder: "搜索 TA 的对手",
-            emptyText: "暂无对方战绩",
-            emptyHint: "还没看到\(resolvedName) 的历史过往对手"
+            emptyText: "暂无过往对手",
+            emptyHint: ""
         )
     }
 
@@ -124,11 +124,11 @@ enum OpponentRecordRules {
             totalMatches: totalMatches,
             isMeOpponent: isMeOpponent,
             winRateText: winRateText,
-            recordText: "总交锋 \(String(wins)) 胜 \(String(losses)) 负",
+            recordText: "\(String(wins)) 胜 \(String(losses)) 负",
             sampleText: totalMatches > 0 ? "\(String(totalMatches)) 场交锋" : "等待首场交锋",
             lastMatchText: opponent.lastMatchAt.isEmpty
                 ? "还没交过手"
-                : "上次对局 \(AppFormat.relativeTime(opponent.lastMatchAt))",
+                : AppFormat.relativeTime(opponent.lastMatchAt),
             relationshipText: relationshipText(level: level, subjectName: subjectName),
             relationshipBadge: relationshipBadge(level: level),
             tone: tone(level: level)
@@ -173,7 +173,7 @@ enum OpponentRecordRules {
         case .slightLead: "领先"
         case .slightTrail: "落后"
         case .clearLead: "压制"
-        case .clearTrail: "复仇"
+        case .clearTrail: "被压制"
         }
     }
 

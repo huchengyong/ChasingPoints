@@ -124,7 +124,7 @@ struct OpponentRecordView: View {
                 StateMessageView(
                     icon: "person.2",
                     title: emptyText,
-                    detail: emptyHint
+                    detail: emptyHint.isEmpty ? nil : emptyHint
                 )
                 .frame(maxHeight: 320)
             case .idle, .loading, .loaded:
@@ -143,13 +143,15 @@ struct OpponentRecordView: View {
                     HStack(spacing: 8) {
                         Text(refreshError)
                             .font(.system(size: 13))
-                            .foregroundStyle(palette.textSecondary)
+                            .foregroundStyle(AppTheme.danger)
                         Spacer(minLength: 8)
                         Button("重试") { Task { await model.list.refresh() } }
                             .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(palette.brandStrong)
+                            .foregroundStyle(AppTheme.danger)
                     }
-                    .padding(.horizontal, 4)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 10)
+                    .background(AppTheme.danger.opacity(0.1), in: RoundedRectangle(cornerRadius: 10))
                 }
 
                 ForEach(model.cards) { card in
@@ -174,7 +176,7 @@ struct OpponentRecordView: View {
     }
 
     private var emptyHint: String {
-        isSearching ? "换个昵称试试，或者下拉刷新后再看" : model.viewModel.emptyHint
+        isSearching ? "换个昵称试试" : model.viewModel.emptyHint
     }
 
     private var isSearching: Bool {
@@ -285,7 +287,7 @@ private struct OpponentCardRow: View {
         switch card.tone {
         case .lead: palette.success
         case .trail: AppTheme.danger
-        case .balanced: palette.brandStrong
+        case .balanced: palette.info
         case .waiting: palette.textSecondary
         }
     }

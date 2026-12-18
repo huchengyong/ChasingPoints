@@ -64,7 +64,7 @@ test('quick card flags challenges that wait on me and links to the right page', 
   assert.equal(opponentEntered.title, '对方已进入，等你开始')
   assert.equal(opponentEntered.needsAction, true)
   assert.equal(opponentEntered.subText, '阿杰 · 中式八球 · 排位 · 今天 16:00—17:00')
-  assert.equal(opponentEntered.actionLabel, '进入')
+  assert.equal(opponentEntered.actionLabel, '查看')
   assert.equal(opponentEntered.url, '/subPages/match/challengeWaiting?challenge_id=5')
 
   const sent = resolveChallengeQuickCard({ id: 6, status: 0, from_user_id: 18, to_nickname: '球友 B', game_type: 2, match_mode: 'practice' }, { userId: 18 })
@@ -79,7 +79,7 @@ test('quick card flags challenges that wait on me and links to the right page', 
   const started = resolveChallengeQuickCard({ id: 8, status: 6, from_user_id: 18, match_id: 42 }, { userId: 18 })
   assert.equal(started.matchId, 42)
   assert.equal(started.challengeId, 8)
-  assert.equal(started.actionLabel, '继续比赛')
+  assert.equal(started.actionLabel, '继续对局')
   assert.equal(started.url, '/subPages/match/playing?match_id=42')
 
   assert.equal(resolveChallengeQuickCard(null), null)

@@ -71,7 +71,9 @@ test('the main gear block is hidden when the friend has set none', async () => {
 test('a friend with no gear shown gets a friendly empty state', async () => {
   const page = await mountFriend({ getUserGear: async () => ({ success: true, items: [], defaults: [] }) })
   try {
-    assert.match(text(page.wrapper), /TA 还没有展示装备/)
+    const content = text(page.wrapper)
+    assert.match(content, /TA 还没有展示装备/)
+    assert.doesNotMatch(content, /只展示在用的装备|TA 登记球杆后/)
   } finally {
     await page.cleanup()
   }

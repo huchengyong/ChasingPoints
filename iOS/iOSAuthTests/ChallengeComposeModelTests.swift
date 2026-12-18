@@ -186,4 +186,20 @@ final class ChallengeComposeModelTests: XCTestCase {
 
         XCTAssertEqual(outcome, .failure("对方已有未结束的约球，请稍后再试"))
     }
+
+    func testSummaryVitalityGateControlsRankedModeHint() async {
+        let server = MockHTTPServer()
+        server.stub("GET", "/api/challenge/summary", .json(ChallengeFixtures.summary(
+            serverTime: "2026-08-25 15:20:00",
+            vitalityGateEnabled: true
+        )))
+        let (model, _, _) = await makeModel(server)
+
+        await model.onAppear()
+
+        XCTAssertTrue(model.vitalityGateEnabled)
+        XCTAssertTrue(model.matchModeHint.contains("负场扣 1 点活力（定级赛前 10 场不扣）"))
+        model.matchMode = "practice"
+        XCTAssertFalse(model.matchModeHint.contains("负场扣 1 点活力"))
+    }
 }

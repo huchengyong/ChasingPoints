@@ -9,6 +9,7 @@
 					v-model="keyword"
 					placeholder-style="color: #9A8C67"
 					placeholder="搜索昵称或手机号"
+					aria-label="搜索昵称或手机号"
 					confirm-type="search"
 					@confirm="doSearch"
 				/>
@@ -16,9 +17,9 @@
 					<uni-icons type="clear" size="18" color="#9A8C67"></uni-icons>
 				</view>
 			</view>
-			<view class="search-btn" @tap="doSearch">
+			<button class="search-btn" :disabled="searching" @tap="doSearch">
 				<text>搜索</text>
-			</view>
+			</button>
 		</view>
 
 		<!-- 加载中 -->
@@ -80,7 +81,7 @@
 
 		<!-- 初始引导 -->
 		<view v-else class="guide-state">
-			<text class="guide-icon">🔍</text>
+			<text class="guide-icon" aria-hidden="true">🔍</text>
 		</view>
 	</view>
 </template>
@@ -124,6 +125,7 @@ const searchPageError = computed(() => (
 const currentIdentityKey = () => `${userStore.userId}:${userStore.authGeneration}`
 
 const doSearch = async () => {
+	if (searching.value) return
 	const kw = keyword.value.trim()
 	if (!kw) {
 		uni.showToast({ title: '请输入搜索内容', icon: 'none' })
@@ -159,6 +161,7 @@ const doSearch = async () => {
 
 const clearSearch = () => {
 	keyword.value = ''
+	searching.value = false
 	hasSearched.value = false
 	resultList.value = []
 	searchState.value = {
@@ -219,6 +222,8 @@ const handleAdd = async (item) => {
 <style lang="scss" scoped>
 .add-friend-page {
 	min-height: 100vh;
+	padding-bottom: env(safe-area-inset-bottom);
+	box-sizing: border-box;
 	background: #F7F4EC;
 }
 
@@ -234,6 +239,7 @@ const handleAdd = async (item) => {
 		display: flex;
 		align-items: center;
 		background: #FAF8F2;
+		border: 1rpx solid #E9E2CF;
 		border-radius: 36rpx;
 		padding: 14rpx 20rpx;
 		gap: 12rpx;
@@ -244,14 +250,36 @@ const handleAdd = async (item) => {
 			color: #231C0B;
 		}
 		.clear-btn {
-			padding: 4rpx;
+			padding: 12rpx;
+			margin: -8rpx -8rpx -8rpx 0;
+			display: flex;
+			align-items: center;
+			justify-content: center;
 		}
 	}
 
 	.search-btn {
-		padding: 14rpx 28rpx;
+		margin: 0;
+		padding: 0 28rpx;
+		height: 68rpx;
+		line-height: 68rpx;
 		background: #E0AE12;
+		color: #ffffff;
 		border-radius: 999rpx;
+		border: none;
+		font-size: 28rpx;
+		font-weight: 600;
+
+		&::after {
+			display: none;
+		}
+
+		&[disabled] {
+			background: #E0AE12;
+			color: #ffffff;
+			opacity: 0.6;
+		}
+
 		text {
 			font-size: 28rpx;
 			color: #ffffff;
@@ -272,15 +300,16 @@ const handleAdd = async (item) => {
 }
 
 .result-list {
-	padding: 20rpx 24rpx;
+	padding: 20rpx 24rpx calc(20rpx + env(safe-area-inset-bottom));
 
 	.empty-result {
 		display: flex;
 		justify-content: center;
 		padding-top: 120rpx;
 		.empty-text {
-			font-size: 28rpx;
-			color: #9A8C67;
+			font-size: 32rpx;
+			font-weight: 600;
+			color: #231C0B;
 		}
 	}
 
@@ -288,6 +317,7 @@ const handleAdd = async (item) => {
 		display: flex;
 		align-items: center;
 		background: #fff;
+		border: 1rpx solid #E9E2CF;
 		border-radius: 16rpx;
 		padding: 24rpx;
 		margin-bottom: 16rpx;
@@ -334,16 +364,22 @@ const handleAdd = async (item) => {
 				color: #ffffff;
 
 				&[disabled] {
+					background: #E0AE12;
+					color: #ffffff;
 					opacity: 0.6;
 				}
 			}
-			&.pending {
+			&.pending,
+			&.pending[disabled] {
 				background: #E9E2CF;
 				color: #9A8C67;
+				opacity: 1;
 			}
-			&.friend {
-				background: #f0fdf4;
-				color: #22c55e;
+			&.friend,
+			&.friend[disabled] {
+				background: rgba(24, 176, 91, 0.12);
+				color: #18B05B;
+				opacity: 1;
 			}
 		}
 	}
@@ -389,7 +425,8 @@ const handleAdd = async (item) => {
 	line-height: 76rpx;
 	margin: 16rpx 0 0;
 	padding: 0 32rpx;
-	border-radius: 38rpx;
+	border-radius: 999rpx;
+	border: none;
 	background: #E0AE12;
 	color: #ffffff;
 	font-size: 28rpx;
@@ -406,10 +443,12 @@ const handleAdd = async (item) => {
 	.search-bar,
 	.result-list .user-item {
 		background: #1e180d;
+		border-color: #3A2E16;
 	}
 
 	.search-bar .search-input-wrap {
-		background: #2a2110;
+		background: #241D10;
+		border-color: #3A2E16;
 
 		.search-input {
 			color: #fff7e1;
@@ -421,23 +460,28 @@ const handleAdd = async (item) => {
 			color: #fff7e1;
 		}
 
-		.status-btn.pending {
-			background: #3a2e16;
+		.status-btn.pending,
+		.status-btn.pending[disabled] {
+			background: #241D10;
 			color: #9f926e;
+			opacity: 1;
 		}
 
-		.status-btn.friend {
+		.status-btn.friend,
+		.status-btn.friend[disabled] {
 			background: rgba(34, 197, 94, 0.16);
+			color: #22C55E;
+			opacity: 1;
 		}
 	}
 
 	.loading-text,
-	.empty-text,
 	.user-id,
 	.error-text {
 		color: #9f926e;
 	}
 
+	.empty-text,
 	.error-title {
 		color: #fff7e1;
 	}

@@ -131,4 +131,36 @@ test('friend list and add friend icon-only controls expose accessibility labels'
 
   assert.match(friendListSource, /class="action-btn"[\s\S]*?:aria-label="pendingCount > 0 \? `好友申请，\$\{pendingCount\} 条待处理` : '好友申请'"/)
   assert.match(addFriendSource, /class="clear-btn"[^>]*aria-label="清空搜索"/)
+  assert.match(addFriendSource, /<input[\s\S]*?aria-label="搜索昵称或手机号"/)
+})
+
+test('friend list handles empty transition after removal, longpress fallback, and destructive confirmations', () => {
+  const friendListSource = readFileSync(new URL('../subPages/social/friendList.vue', import.meta.url), 'utf8')
+
+  assert.match(friendListSource, /:aria-hidden="!isSwipeItemActive\(item\)"/)
+  assert.match(friendListSource, /@longpress="openFriendActionSheet\(item\)"/)
+  assert.match(friendListSource, /itemList: \['拉黑', '删除'\]/)
+  assert.match(friendListSource, /if \(!friendList\.value\.length\)[\s\S]*?resolveAsyncPageLoad\(/)
+  assert.match(friendListSource, /删除后将解除好友关系，需重新申请才能添加/)
+  assert.match(friendListSource, /confirmText: '删除'/)
+  assert.match(friendListSource, /confirmColor: '#EF4444'/)
+  assert.doesNotMatch(friendListSource, /confirmColor: '#6E6242'/)
+  assert.match(friendListSource, /选择好友生成 PK 报表/)
+  assert.doesNotMatch(friendListSource, /去添加好友，一起打球吧/)
+  assert.match(friendListSource, /class="empty-icon" aria-hidden="true"/)
+  assert.match(friendListSource, /env\(safe-area-inset-bottom\)/)
+})
+
+test('add friend guards duplicate searches and keeps disabled/pill button contracts', () => {
+  const addFriendSource = readFileSync(new URL('../subPages/social/addFriend.vue', import.meta.url), 'utf8')
+
+  assert.match(addFriendSource, /if \(searching\.value\) return/)
+  assert.match(addFriendSource, /const clearSearch = \(\) => \{[\s\S]*?searching\.value = false/)
+  assert.match(addFriendSource, /:disabled="searching"/)
+  assert.match(addFriendSource, /\.pending\[disabled\]/)
+  assert.match(addFriendSource, /\.friend\[disabled\]/)
+  assert.match(addFriendSource, /#18B05B/)
+  assert.match(addFriendSource, /\.retry-btn[\s\S]*?border-radius:\s*999rpx;/)
+  assert.match(addFriendSource, /class="guide-icon" aria-hidden="true"/)
+  assert.match(addFriendSource, /env\(safe-area-inset-bottom\)/)
 })

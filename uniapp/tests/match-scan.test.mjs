@@ -44,8 +44,25 @@ test('match scanner gets trusted opponent preview before constructing a start ac
       id: 2002,
       nickname: '可信对手',
       avatar: 'trusted.png'
-    }
+    },
+    vitalityGateEnabled: false
   })
+})
+
+test('match scanner forwards vitality_gate_enabled when present on preview', async () => {
+  const result = await resolveMatchScanPayload({
+    rawValue: 'signed.invite',
+    previewMatchInvite: async () => ({
+      success: true,
+      preview: {
+        opponent_id: 2002,
+        opponent_name: '可信对手',
+        opponent_avatar: 'trusted.png',
+        vitality_gate_enabled: true
+      }
+    })
+  })
+  assert.equal(result.vitalityGateEnabled, true)
 })
 
 test('match scanner preserves referee join credentials and explains expired invites', async () => {
@@ -142,7 +159,8 @@ test('an invite link code resolves into the same start action as a bare token', 
   assert.deepEqual(result, {
     type: 'start_match',
     inviteToken: 'header.payload',
-    opponent: { id: 9, nickname: '对手乙', avatar: 'a.png' }
+    opponent: { id: 9, nickname: '对手乙', avatar: 'a.png' },
+    vitalityGateEnabled: false
   })
 })
 
@@ -190,7 +208,8 @@ test('bare 12-character invite short codes parse, resolve, and extract cleanly f
   assert.deepEqual(result, {
     type: 'start_match',
     inviteToken: 'header.payload',
-    opponent: { id: 12, nickname: '手动码对手', avatar: 'b.png' }
+    opponent: { id: 12, nickname: '手动码对手', avatar: 'b.png' },
+    vitalityGateEnabled: false
   })
 
   const expiredError = Object.assign(new Error('匹配二维码已失效，请让对方刷新二维码'), {

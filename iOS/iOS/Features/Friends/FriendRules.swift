@@ -28,7 +28,7 @@ enum FriendRules {
     }
 
     static func deleteConfirmMessage(_ nickname: String) -> String {
-        "确定删除好友「\(displayName(nickname))」吗？"
+        "确定删除好友「\(displayName(nickname))」吗？删除后将解除好友关系，需重新申请才能添加。"
     }
 
     static func blacklistConfirmMessage(_ nickname: String) -> String {
@@ -36,17 +36,16 @@ enum FriendRules {
     }
 
     static func rejectAndBlacklistConfirmMessage(_ nickname: String) -> String {
-        "确定拒绝并拉黑「\(displayName(nickname))」吗？拉黑后对方将无法再搜索或添加你。"
+        "确定拒绝并拉黑「\(displayName(nickname))」吗？拉黑后对方将无法再搜索或添加你。可在 设置 - 黑名单 中移出。"
     }
 
     static func unblacklistConfirmMessage(_ nickname: String) -> String {
         "确定将「\(displayName(nickname))」移出黑名单吗？移出后对方可以重新搜索并添加你。"
     }
 
-    static func requestMessage(_ message: String) -> (text: String, isMuted: Bool) {
-        message.isEmpty
-            ? ("请求添加你为好友", true)
-            : (message, false)
+    static func requestMessage(_ message: String) -> String? {
+        let trimmed = message.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
     }
 
     static func requestStatusText(_ status: Int) -> String {

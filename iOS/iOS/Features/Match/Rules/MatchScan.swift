@@ -21,7 +21,7 @@ enum MatchScanResult: Equatable, CustomStringConvertible {
     case openMatch(matchId: Int64)
     case joinReferee(refereeJoin: RefereeJoin)
     case previewMatchInvite(inviteToken: String)
-    case startMatch(inviteToken: String, opponent: MatchScanOpponent)
+    case startMatch(inviteToken: String, opponent: MatchScanOpponent, vitalityGateEnabled: Bool = false)
 
     /// invite 短码与 invite token 都是凭证，打印时遮住。
     var description: String {
@@ -31,7 +31,7 @@ enum MatchScanResult: Equatable, CustomStringConvertible {
         case .openMatch(let matchId): "openMatch(matchId: \(matchId))"
         case .joinReferee(let refereeJoin): "joinReferee(\(refereeJoin))"
         case .previewMatchInvite: "previewMatchInvite(<redacted>)"
-        case .startMatch(_, let opponent): "startMatch(<redacted>, opponentId: \(opponent.id))"
+        case .startMatch(_, let opponent, _): "startMatch(<redacted>, opponentId: \(opponent.id))"
         }
     }
 }
@@ -158,7 +158,8 @@ enum MatchScan {
                 id: preview.opponentId,
                 nickname: preview.opponentName.isEmpty ? "对手" : preview.opponentName,
                 avatar: preview.opponentAvatar
-            )
+            ),
+            vitalityGateEnabled: preview.vitalityGateEnabled ?? false
         )
     }
 

@@ -6,7 +6,7 @@
 	--ms-text: #231C0B;
 	--ms-text-secondary: #6E6242;
 	--ms-text-muted: #9A8C67;
-	--ms-border: #ECE5D5;
+	--ms-border: #E9E2CF;
 	--ms-divider: rgba(233, 226, 207, 0.72);
 	--ms-brand: #E0AE12;
 	--ms-brand-strong: #C69200;
@@ -96,7 +96,7 @@
 // ========== 待处理事项入口 ==========
 .entry-card {
 	border: 1rpx solid var(--ms-border);
-	border-radius: 28rpx;
+	border-radius: 24rpx;
 	box-sizing: border-box;
 	background: var(--ms-card);
 	box-shadow: var(--ms-card-shadow);
@@ -188,11 +188,22 @@
 	}
 
 	.read-all-btn {
+		margin: 0;
+		padding: 0 8rpx;
+		height: 56rpx;
+		line-height: 56rpx;
+		background: transparent;
 		font-size: 26rpx;
 		font-weight: 500;
 		color: var(--ms-brand-strong);
 
-		&.is-muted {
+		&::after {
+			display: none;
+		}
+
+		&.is-muted,
+		&[disabled] {
+			background: transparent;
 			color: var(--ms-text-muted);
 		}
 	}
@@ -200,7 +211,7 @@
 
 .notification-group {
 	border: 1rpx solid var(--ms-border);
-	border-radius: 28rpx;
+	border-radius: 24rpx;
 	box-sizing: border-box;
 	background: var(--ms-card);
 	box-shadow: var(--ms-card-shadow);
@@ -406,7 +417,7 @@
 	.empty-hint {
 		font-size: 24rpx;
 		line-height: 1.6;
-		color: var(--ms-text-muted);
+		color: var(--ms-text-secondary);
 	}
 }
 
@@ -415,7 +426,7 @@
 	height: 76rpx;
 	margin: 12rpx 0 0;
 	padding: 0 32rpx;
-	border-radius: 38rpx;
+	border-radius: 999rpx;
 	background: var(--ms-brand);
 	color: #FFFFFF;
 	font-size: 28rpx;

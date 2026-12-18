@@ -6,10 +6,18 @@
 			<text class="loading-text">加载中...</text>
 		</view>
 
+		<!-- 加载失败重试态 -->
+		<view v-else-if="loadError" class="error-state">
+			<uni-icons type="info" size="42" :color="isDarkMode ? '#9F926E' : '#9A8C67'"></uni-icons>
+			<text class="error-title">加载失败</text>
+			<text class="error-desc">{{ loadError }}</text>
+			<button class="retry-button" @tap="loadMatchData">重试</button>
+		</view>
+
 		<template v-else>
 			<!-- 观战模式标识 -->
 			<view v-if="isSpectateMode" class="spectate-badge">
-				<uni-icons type="eye" size="16" color="#ffffff"></uni-icons>
+				<uni-icons type="eye" size="16" :color="isDarkMode ? '#FFF7E1' : '#C69200'"></uni-icons>
 				<text>观战模式</text>
 			</view>
 
@@ -29,7 +37,7 @@
 								/>
 							</view>
 						</view>
-						<text class="player-name">{{ player1Info.name || '玩家1' }}</text>
+						<text class="player-name">{{ player1Info.name || '选手1' }}</text>
 					</view>
 
 					<view class="vs-section">
@@ -48,7 +56,7 @@
 								/>
 							</view>
 						</view>
-						<text class="player-name">{{ player2Info.name || '玩家2' }}</text>
+						<text class="player-name">{{ player2Info.name || '选手2' }}</text>
 					</view>
 				</view>
 
@@ -74,7 +82,7 @@
 					</view>
 					<view class="stat-item">
 						<text class="stat-label">状态</text>
-						<text class="stat-value" :class="matchData.status === 2 ? 'status-finished' : 'status-ongoing'">{{ matchStatusText }}</text>
+						<text class="stat-value" :class="(matchData.status === 2 || matchData.status === 3) ? 'status-finished' : 'status-ongoing'">{{ matchStatusText }}</text>
 					</view>
 				</view>
 			</view>
@@ -97,7 +105,7 @@
 
 			<view class="detail-entry-row" v-if="showH2H || showRematch || showReplay">
 				<button v-if="showReplay" class="h2h-entry-button" @tap="handleOpenReplay">单场复盘</button>
-				<button v-if="showH2H" class="h2h-entry-button" @tap="handleOpenH2H">查看双方交锋记录</button>
+				<button v-if="showH2H" class="h2h-entry-button" @tap="handleOpenH2H">查看交锋记录</button>
 				<button v-if="showRematch" class="h2h-entry-button rematch-button" @tap="handleRematch">再约一场</button>
 			</view>
 
@@ -125,9 +133,8 @@
 				>
 					<view class="round-info">
 						<text class="round-date">第 {{ round.round_number }} 局</text>
-						<view class="round-meta">
-							<text class="round-game-type">{{ gameTypeName }}</text>
-							<text v-if="round.winTypeLabel" class="round-win-type">{{ round.winTypeLabel }}</text>
+						<view v-if="round.winTypeLabel" class="round-meta">
+							<text class="round-win-type">{{ round.winTypeLabel }}</text>
 						</view>
 					</view>
 					<view class="round-result">
@@ -175,6 +182,7 @@ import { resolveRefereeIdentityCard } from '@/utils/match-referee-view.js'
 
 // ========== 响应式数据 ==========
 const loading = ref(true)
+const loadError = ref('')
 const matchId = ref(null)
 const isSpectateMode = ref(false)
 const detailSource = ref('')
@@ -287,10 +295,10 @@ const showMatchGear = computed(() => shouldShowMatchGear({
 	isPlayer1: matchData.value.is_player1,
 	isSpectate: isSpectateMode.value
 }))
-// 再约一场：本人是选手且对手为平台用户时展示（扫码对局同样可用；仅旁观/裁判不显示）。
+// 再约一场：仅已结束对局、本人是选手且对手为平台用户时展示（扫码对局同样可用；仅旁观/裁判不显示）。
 const showRematch = computed(() => {
 	const detail = matchData.value
-	if (!detail || detail.viewer_role === 'referee') return false
+	if (!detail || detail.status !== 2 || detail.viewer_role === 'referee') return false
 	const isParticipant = detail.is_player1 || detail.viewer_role === 'player1' || detail.viewer_role === 'player2'
 	return isParticipant && Number(detail.opponent_id) > 0
 })
@@ -418,9 +426,12 @@ const refreshScoreBreakdown = async () => {
  */
 const loadMatchData = async () => {
 	if (!matchId.value) {
+		loadError.value = '缺少对局信息'
 		loading.value = false
 		return
 	}
+	loadError.value = ''
+	loading.value = true
 	// 整页读取后，之前发出的静默刷新响应不再回写。
 	scoreRefreshToken += 1
 	
@@ -453,10 +464,12 @@ const loadMatchData = async () => {
 			if (wsHandlersReady && matchData.value.status === 1 && !matchWS.isConnected()) {
 				connectWebSocket()
 			}
+		} else {
+			loadError.value = res.message || '加载失败，请稍后重试'
 		}
 	} catch (error) {
 		console.error('[MatchDetail] 加载对局详情失败', { matchId: matchId.value, error })
-		uni.showToast({ title: '加载失败', icon: 'none' })
+		loadError.value = error?.message || '加载失败，请稍后重试'
 	} finally {
 		loading.value = false
 	}
@@ -541,7 +554,7 @@ const handleMatchEnd = (data) => {
 	}
 	uni.showModal({
 		title: '对局结束',
-		content: `最终比分: ${data.player1_score ?? data.my_score} : ${data.player2_score ?? data.opponent_score}`,
+		content: `最终比分：${data.player1_score ?? data.my_score} : ${data.player2_score ?? data.opponent_score}`,
 		showCancel: false,
 		success: () => {
 			uni.navigateBack()

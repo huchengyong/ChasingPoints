@@ -80,6 +80,15 @@ export const buildEvidenceTextList = ({
   stats = {},
   recentHistory = []
 } = {}) => {
+  const hasTotalMatches = Object.prototype.hasOwnProperty.call(stats, 'total_matches')
+  const totalMatches = Number(stats.total_matches || 0)
+  if (
+    (hasTotalMatches && totalMatches <= 0 && recentHistory.length === 0) ||
+    (!hasTotalMatches && recentHistory.length === 0 && Number(stats.max_win_streak || 0) <= 0 && Number(stats.avg_score_diff || 0) === 0)
+  ) {
+    return []
+  }
+
   const recent = countHistoryResults(recentHistory.slice(0, 5))
   const items = []
 

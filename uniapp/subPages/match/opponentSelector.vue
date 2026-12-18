@@ -1,24 +1,19 @@
 <template>
 	<view class="opponent-selector" :class="{ 'dark-mode': isDarkMode }">
-		<view class="selector-intro">
-			<text class="selector-title">选择一位球友</text>
-			<text class="selector-copy">好友优先展示，最近对手按最近对局排序。点头像直接进入约球发起页。</text>
-		</view>
-
 		<view v-if="loading" class="selector-state">
 			<uni-icons type="spinner-cycle" size="38" color="#E0AE12"></uni-icons>
-			<text>加载球友中...</text>
+			<text>加载球友中…</text>
 		</view>
 
 		<view v-else-if="loadFailed" class="selector-state">
 			<text class="selector-empty-title">加载球友失败</text>
 			<text>{{ errorMessage }}</text>
-			<button class="selector-action-btn" @tap="loadOpponents">重新加载</button>
+			<button class="selector-action-btn" @tap="loadOpponents">重试</button>
 		</view>
 
 		<view v-else-if="opponents.length === 0" class="selector-state">
 			<text class="selector-empty-title">暂无可邀请的球友</text>
-			<text>先添加好友或完成一场平台注册对局后再试。</text>
+			<text>先添加好友或完成一场对局后再试</text>
 			<button class="selector-action-btn" @tap="goAddFriend">去添加好友</button>
 		</view>
 
@@ -31,10 +26,10 @@
 			>
 				<image class="opponent-avatar" :src="resolveAvatarUrl(item.avatar, item.user_id)" mode="aspectFill" />
 				<view class="opponent-copy">
-					<text class="opponent-name">{{ item.nickname }}</text>
+					<text class="opponent-name">{{ item.nickname || '球友' }}</text>
 					<text class="opponent-source">{{ item.source === 'friend' ? '好友' : '最近对手' }}</text>
 				</view>
-				<uni-icons type="right" size="20" color="#9A8C67"></uni-icons>
+				<uni-icons type="right" size="20" :color="isDarkMode ? '#9F926E' : '#9A8C67'"></uni-icons>
 			</view>
 		</view>
 	</view>

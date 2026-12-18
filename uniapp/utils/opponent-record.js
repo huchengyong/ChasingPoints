@@ -50,7 +50,7 @@ export const buildOpponentRecordViewModel = ({
       loginHint: '请登录后查看过往对手',
       searchPlaceholder: '搜索对手',
       emptyText: '暂无过往对手',
-      emptyHint: '快去发起一场PK吧！'
+      emptyHint: '快去发起一场 PK 吧'
     }
   }
 
@@ -62,8 +62,8 @@ export const buildOpponentRecordViewModel = ({
     navigationTitle: '对方战绩',
     loginHint: '请登录后查看对方战绩',
     searchPlaceholder: '搜索 TA 的对手',
-    emptyText: '暂无对方战绩',
-    emptyHint: `还没看到${resolvedTargetName} 的历史过往对手`
+    emptyText: '暂无过往对手',
+    emptyHint: ''
   }
 }
 
@@ -87,7 +87,7 @@ const buildRelationshipBadge = (advantageLevel = 'no_sample') => {
     slight_lead: '领先',
     slight_trail: '落后',
     clear_lead: '压制',
-    clear_trail: '复仇'
+    clear_trail: '被压制'
   }
 
   return map[advantageLevel] || '待交锋'
@@ -136,10 +136,10 @@ export const buildOpponentCardViewModels = ({
     winRateText: hasMatches
       ? `${Math.round(Number(opponent.win_rate || 0))}%${showWinRateLabel ? ' 胜率' : ''}`
       : '—',
-    recordText: `总交锋 ${wins} 胜 ${losses} 负`,
-    // 仍供 friendHomepage.vue 复用；过往对手页已不展示以下两项。
+    recordText: `${wins} 胜 ${losses} 负`,
+    // 仍供 friendHomepage.vue 复用；过往对手页已不展示 sampleText。
     sampleText: totalMatches > 0 ? `${totalMatches} 场交锋` : '等待首场交锋',
-    lastMatchText: opponent.last_match_at ? `上次对局 ${formatRelativeTime(opponent.last_match_at)}` : '还没交过手',
+    lastMatchText: opponent.last_match_at ? formatRelativeTime(opponent.last_match_at) : '还没交过手',
     relationshipText: buildRelationshipCopy({ advantageLevel, subjectName }),
     relationshipBadge: buildRelationshipBadge(advantageLevel),
     toneClass: buildToneClass(advantageLevel)

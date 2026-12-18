@@ -94,6 +94,7 @@ export const createQuickScan = ({
       mode: 'start',
       inviteToken: result.inviteToken,
       opponent: result.opponent,
+      vitalityGateEnabled: Boolean(result.vitalityGateEnabled),
       preset: rematch ? buildRematchPreset(rematch) : null,
       rematch
     }
@@ -179,13 +180,14 @@ export const createQuickScan = ({
   }
 
   // 承接页（入口链接）兑换成功后交接凭证，不走扫码；身份已变化时丢弃。
-  const handoffResolved = ({ identity, inviteToken, opponent } = {}) => {
+  const handoffResolved = ({ identity, inviteToken, opponent, vitalityGateEnabled = false } = {}) => {
     if (!inviteToken || !isCurrent(identity)) return false
     handoff = {
       identity: { userId: Number(identity.userId) || 0, authGeneration: Number(identity.authGeneration) },
       mode: 'start',
       inviteToken,
       opponent,
+      vitalityGateEnabled: Boolean(vitalityGateEnabled),
       preset: null,
       rematch: null
     }

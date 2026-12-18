@@ -16,7 +16,7 @@ test('buildPkReportHero keeps social copy short and screenshot-friendly', () => 
   })
 
   assert.equal(hero.title, '你对阿杰略占上风')
-  assert.match(hero.metaText, /近 5 场 4 胜 1 负/)
+  assert.equal(hero.metaText, '胜率 58%')
 })
 
 test('buildPkEvidenceList returns exactly two evidence rows for the MVP', () => {
@@ -63,5 +63,14 @@ test('resolvePkReportStatus separates poster failure from data readiness', () =>
     resolvePkReportStatus({ statsLoaded: true, historyLoaded: true, totalMatches: 6 }),
     'ready'
   )
+})
+
+test('buildPkEvidenceList returns empty array when total_matches is 0 and history is empty', () => {
+  const evidence = buildPkEvidenceList({
+    stats: { total_matches: 0, avg_score_diff: 0, max_win_streak: 0 },
+    history: []
+  })
+
+  assert.deepEqual(evidence, [])
 })
 

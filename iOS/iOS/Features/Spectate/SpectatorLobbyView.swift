@@ -59,12 +59,13 @@ struct SpectatorLobbyView: View {
                         .font(.system(size: 10, weight: .semibold))
                 }
                 .foregroundStyle(model.gameType == 0 ? palette.textSecondary : palette.brandStrong)
-                .frame(height: 30)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
             }
             .accessibilityLabel("球种筛选，当前\(model.selectedGameTypeLabel)")
         }
         .padding(.horizontal, 12)
-        .padding(.vertical, 8)
+        .padding(.vertical, 2)
         .background(palette.page)
     }
 
@@ -84,6 +85,8 @@ struct SpectatorLobbyView: View {
                         Capsule().stroke(palette.border)
                     }
                 }
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isActive ? .isSelected : [])
@@ -177,7 +180,7 @@ struct SpectatorLobbyView: View {
         .accessibilityElement(children: .combine)
         .accessibilityLabel(
             "\(card.metaText)，\(card.statusText)，"
-                + card.players.map { "\($0.name)\($0.score)" }.joined(separator: "，")
+                + card.players.map { "\($0.name)\($0.isMe ? "（我）" : "") \($0.score)分" }.joined(separator: "，")
         )
     }
 
@@ -263,7 +266,7 @@ struct SpectatorLobbyView: View {
         return StateMessageView(
             icon: "eye",
             title: state.title,
-            detail: state.subtitle,
+            detail: state.subtitle.isEmpty ? nil : state.subtitle,
             actionTitle: actionTitle
         ) {
             Task {
@@ -277,7 +280,7 @@ struct SpectatorLobbyView: View {
     }
 
     private func failureState(_ failure: LoadFailure) -> some View {
-        let feedback = failure.feedback(resource: "对局大厅")
+        let feedback = failure.feedback(resource: "观赛大厅")
         return StateMessageView(
             icon: "exclamationmark.triangle",
             title: feedback.title,
@@ -293,7 +296,7 @@ struct SpectatorLobbyView: View {
     }
 
     private func refreshBanner(_ failure: LoadFailure) -> some View {
-        let feedback = failure.feedback(resource: "对局大厅")
+        let feedback = failure.feedback(resource: "观赛大厅")
         return HStack(spacing: 8) {
             Text(feedback.description)
                 .font(.system(size: 12))

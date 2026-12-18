@@ -71,7 +71,8 @@ const buildStartMatch = (inviteToken, preview) => ({
     id: Number(preview.opponent_id),
     nickname: preview.opponent_name || '对手',
     avatar: preview.opponent_avatar || ''
-  }
+  },
+  vitalityGateEnabled: Boolean(preview.vitality_gate_enabled)
 })
 
 export const resolveMatchScanPayload = async ({

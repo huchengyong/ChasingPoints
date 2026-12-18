@@ -66,14 +66,14 @@ test('message entries point at the existing social pages and describe pending co
     '/subPages/social/challenges?tab=received'
   ])
   assert.deepEqual(entries.map((entry) => entry.countText), ['2', ''])
-  assert.equal(entries[0].desc, '2 条待处理')
-  assert.equal(entries[1].desc, '暂无待回应的邀请')
+  assert.equal(entries[0].desc, '待处理')
+  assert.equal(entries[1].desc, '')
 })
 
 test('message entries tolerate missing counts', () => {
   const entries = buildMessageEntries()
   assert.deepEqual(entries.map((entry) => entry.countText), ['', ''])
-  assert.equal(entries[0].desc, '暂无待处理申请')
+  assert.equal(entries[0].desc, '')
 })
 
 test('a count only counts for the identity its store belongs to', () => {
@@ -103,7 +103,8 @@ test('notification time formats same-day, yesterday, same-year and cross-year ti
 
 test('notification icon mapping returns linear uni-icons names and semantic tones with a safe fallback', () => {
   assert.deepEqual(resolveNotificationIcon('match_result'), { icon: 'flag', tone: 'info' })
-  assert.deepEqual(resolveNotificationIcon('challenge'), { icon: 'fire', tone: 'success' })
+  assert.deepEqual(resolveNotificationIcon('challenge'), { icon: 'fire', tone: 'brand' })
+  assert.deepEqual(resolveNotificationIcon('season_rollover'), { icon: 'refreshempty', tone: 'info' })
   assert.deepEqual(resolveNotificationIcon('friend_request'), { icon: 'personadd', tone: 'brand' })
   assert.deepEqual(resolveNotificationIcon('system'), { icon: 'sound', tone: 'neutral' })
   assert.deepEqual(resolveNotificationIcon('match_end_request'), { icon: 'notification', tone: 'brand' })

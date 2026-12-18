@@ -52,6 +52,9 @@ struct MatchDetailMatch: Equatable {
     let opponentAvatar: String
     let matchMode: String
     let isPlayer1: Bool
+    let vitalityChange: Int?
+    let vitalityReason: String?
+    let chasePoints: MatchChasePointsInfo?
 }
 
 struct MatchDetailViewData: Equatable {
@@ -76,11 +79,11 @@ enum MatchDetailRules {
         mode == "spectate"
     }
 
-    /// 「再约一场」：本人是选手且对手是平台用户；裁判与旁观不显示。
+    /// 「再约一场」：仅已完成对局、本人是选手且对手是平台用户；裁判与旁观不显示。
     /// 扫码对局同样可用，所以不看来源，只看详情里的参与者身份。
     static func rematchTarget(_ data: MatchDetailViewData) -> ChallengeComposeTarget? {
         let match = data.matchData
-        guard match.viewerRole != "referee" else { return nil }
+        guard match.status == 2, match.viewerRole != "referee" else { return nil }
         let isParticipant = match.isPlayer1 || match.viewerRole == "player1" || match.viewerRole == "player2"
         guard isParticipant, match.opponentId > 0 else { return nil }
         return ChallengeComposeTarget(
@@ -203,13 +206,16 @@ enum MatchDetailRules {
             opponentName: match.opponentName ?? "",
             opponentAvatar: match.opponentAvatar ?? "",
             matchMode: match.matchMode ?? "",
-            isPlayer1: match.isPlayer1 ?? false
+            isPlayer1: match.isPlayer1 ?? false,
+            vitalityChange: match.vitalityChange,
+            vitalityReason: match.vitalityReason,
+            chasePoints: match.chasePoints
         )
 
         let player1Info = MatchDetailSide(
             name: shouldSwapPerspective
-                ? firstNonEmpty(match.player2Name, match.opponentName, "玩家1")
-                : firstNonEmpty(match.player1Name, match.myName, "玩家1"),
+                ? firstNonEmpty(match.player2Name, match.opponentName, "选手1")
+                : firstNonEmpty(match.player1Name, match.myName, "选手1"),
             avatar: shouldSwapPerspective
                 ? firstNonEmpty(match.player2Avatar, match.opponentAvatar, "")
                 : firstNonEmpty(match.player1Avatar, match.myAvatar, ""),
@@ -222,8 +228,8 @@ enum MatchDetailRules {
         )
         let player2Info = MatchDetailSide(
             name: shouldSwapPerspective
-                ? firstNonEmpty(match.player1Name, match.myName, "玩家2")
-                : firstNonEmpty(match.player2Name, match.opponentName, "玩家2"),
+                ? firstNonEmpty(match.player1Name, match.myName, "选手2")
+                : firstNonEmpty(match.player2Name, match.opponentName, "选手2"),
             avatar: shouldSwapPerspective
                 ? firstNonEmpty(match.player1Avatar, match.myAvatar, "")
                 : firstNonEmpty(match.player2Avatar, match.opponentAvatar, ""),

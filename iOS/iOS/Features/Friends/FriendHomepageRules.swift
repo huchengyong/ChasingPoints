@@ -11,16 +11,12 @@ struct FriendHomepageSummary: Equatable {
     let emptyTitle: String
     let emptyDesc: String
     let battleSectionTitle: String
-    let battleSectionTip: String
     let hiddenTitle: String
-    let hiddenDesc: String
 }
 
 enum FriendHomepageRules {
     static let battleSectionTitle = "对方战绩"
-    static let battleSectionTip = "直接查看 TA 最近的过往对手"
     static let hiddenTitle = "对方已隐藏战绩"
-    static let hiddenDesc = "这位好友暂时没有公开自己的战绩列表"
 
     static func summary(
         totalMatches: Int,
@@ -40,9 +36,7 @@ enum FriendHomepageRules {
                 emptyTitle: "",
                 emptyDesc: "",
                 battleSectionTitle: battleSectionTitle,
-                battleSectionTip: battleSectionTip,
-                hiddenTitle: hiddenTitle,
-                hiddenDesc: hiddenDesc
+                hiddenTitle: hiddenTitle
             )
         }
         let matches = max(0, totalMatches)
@@ -53,21 +47,15 @@ enum FriendHomepageRules {
 
         return FriendHomepageSummary(
             hasMatches: hasMatches,
-            heroTitle: hasMatches
-                ? ""
-                : "这位球友还没有公开的对局样本",
-            heroDesc: hasMatches
-                ? ""
-                : "等 TA 完成更多真实对局后，这里会直接更新最新战绩列表。",
+            heroTitle: "",
+            heroDesc: "",
             totalMatchesText: "真实对局 \(String(matches)) 场",
             recordText: "累计胜场 \(String(wins)) 场",
             recentMatchText: "最近更新 \(recentMatchLabel)",
-            emptyTitle: hasMatches ? "" : "暂时还没有可展示的战绩",
-            emptyDesc: hasMatches ? "" : "等这位好友完成真实对局后，再回来看看",
+            emptyTitle: hasMatches ? "" : "暂无战绩",
+            emptyDesc: "",
             battleSectionTitle: battleSectionTitle,
-            battleSectionTip: battleSectionTip,
-            hiddenTitle: hiddenTitle,
-            hiddenDesc: hiddenDesc
+            hiddenTitle: hiddenTitle
         )
     }
 }

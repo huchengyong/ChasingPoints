@@ -9,7 +9,7 @@
 
     <view v-else-if="pageStatusWithRequestState === 'error'" class="loading-state error-state">
       <uni-icons type="info-filled" size="40" color="#9A8C67"></uni-icons>
-      <text class="loading-text">{{ reportPageError?.title || 'PK 报表加载失败' }}</text>
+      <text class="error-title">{{ reportPageError?.title || 'PK 报表加载失败' }}</text>
       <text class="error-description">{{ reportPageError?.description }}</text>
       <button class="retry-btn" @tap="handlePkReportErrorAction">
         <text>{{ reportPageError?.actionText || '重试' }}</text>
@@ -29,12 +29,11 @@
         <view class="player-row">
           <view class="player-card">
             <image v-if="myAvatar" class="avatar" :src="myAvatar" mode="aspectFill" />
-            <view v-else class="avatar placeholder"><text>我</text></view>
+            <view v-else class="avatar placeholder"><text>你</text></view>
             <text class="player-name">你</text>
           </view>
           <view class="vs-block">
             <text class="vs-title">VS</text>
-            <text class="vs-sub">PK 报表</text>
           </view>
           <view class="player-card">
             <image v-if="opponent.avatar" class="avatar" :src="opponent.avatar" mode="aspectFill" />
@@ -52,7 +51,6 @@
       <view class="section-card">
         <view class="section-header">
           <text class="section-title">核心证据</text>
-          <text class="section-tip">一眼看懂这份 PK 报表为什么成立</text>
         </view>
         <view v-if="evidenceList.length > 0" class="evidence-list">
           <view v-for="(item, index) in evidenceList" :key="item" class="evidence-item">
@@ -73,10 +71,9 @@
       <view class="section-card">
         <view class="section-header">
           <text class="section-title">分享海报</text>
-          <text class="section-tip">可保存到相册后发给好友</text>
         </view>
         <view v-if="posterPath" class="poster-preview">
-          <image class="poster-image" :src="posterPath" mode="widthFix" />
+          <image class="poster-image" :src="posterPath" mode="widthFix" aria-label="PK 报表海报" />
         </view>
         <view v-else class="empty-state">
           <text>{{ posterLoading ? '海报生成中...' : posterEmptyText }}</text>
@@ -86,13 +83,12 @@
       <view class="section-card actions-card">
         <view class="section-header">
           <text class="section-title">下一步</text>
-          <text class="section-tip">先保存结论，再决定要不要继续约战</text>
         </view>
         <view class="action-list">
-          <button class="primary-btn" @tap="savePoster">
+          <button class="primary-btn" :disabled="!statsData.total_matches || posterLoading" @tap="savePoster">
             <text>{{ posterLoading ? '生成海报中' : '保存海报' }}</text>
           </button>
-          <button class="secondary-btn" @tap="copyShareSummary">
+          <button class="secondary-btn" :disabled="!statsData.total_matches" @tap="copyShareSummary">
             <text>复制分享文案</text>
           </button>
           <button class="secondary-btn" @tap="goToH2H">
@@ -393,7 +389,7 @@ const savePoster = async () => {
     return
   }
   if (posterLoading.value) {
-    uni.showToast({ title: '海报生成中，请稍后', icon: 'none' })
+    uni.showToast({ title: '海报生成中，请稍候', icon: 'none' })
     return
   }
   if (!posterPath.value) {

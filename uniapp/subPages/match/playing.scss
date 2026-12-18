@@ -1188,7 +1188,7 @@ $danger: #EF4444;
 }
 
 .footer {
-	padding: 20rpx 24rpx 32rpx;
+	padding: 20rpx 24rpx calc(32rpx + env(safe-area-inset-bottom));
 	display: flex;
 	flex-direction: column;
 	gap: 18rpx;
@@ -1482,6 +1482,62 @@ $danger: #EF4444;
 	.finish-slider-note {
 		color: #D7C89B;
 	}
+
+	.last-action-banner,
+	.finish-confirmation-panel {
+		background: rgba(224, 174, 18, 0.16);
+		border-color: rgba(224, 174, 18, 0.34);
+	}
+
+	.last-action-banner__label,
+	.finish-countdown {
+		color: #F0C542;
+	}
+
+	.last-action-banner__text,
+	.finish-confirmation-panel__title {
+		color: $text-primary-dark;
+	}
+
+	.finish-confirmation-panel__desc {
+		color: $text-secondary-dark;
+	}
+
+	.finish-action {
+		background: $surface-dark;
+		border-color: $line-dark;
+		color: #F0C542;
+
+		&--primary {
+			background: $brand;
+			border-color: $brand;
+			color: #ffffff;
+		}
+	}
+
+	.finish-confirm-dialog {
+		background: $surface-dark;
+		border-color: $line-dark;
+		box-shadow: 0 24rpx 80rpx rgba(0, 0, 0, 0.5);
+
+		&__title {
+			color: $text-primary-dark;
+		}
+
+		&__desc {
+			color: $text-secondary-dark;
+		}
+
+		&__dispute {
+			background: #241D10;
+			border-color: $line-dark;
+			color: $text-primary-dark;
+		}
+	}
+
+	.finish-slider-track-label {
+		color: $text-secondary-dark;
+	}
 }
 
 .last-action-banner,
@@ -1497,16 +1553,16 @@ $danger: #EF4444;
 	display: flex;
 	align-items: center;
 	gap: 16rpx;
-	&__label { color: #a16207; font-size: 22rpx; }
-	&__text { color: #713f12; font-size: 24rpx; }
+	&__label { color: #C69200; font-size: 22rpx; font-weight: 600; }
+	&__text { color: $text-primary-light; font-size: 24rpx; }
 }
 
 .finish-confirmation-panel {
 	display: flex;
 	flex-direction: column;
 	gap: 12rpx;
-	&__title { font-size: 28rpx; font-weight: 700; color: #713f12; }
-	&__desc { font-size: 23rpx; color: #92400e; }
+	&__title { font-size: 28rpx; font-weight: 700; color: $text-primary-light; }
+	&__desc { font-size: 23rpx; color: $text-secondary-light; }
 	&__actions { display: flex; flex-wrap: wrap; gap: 12rpx; }
 }
 
@@ -1514,17 +1570,21 @@ $danger: #EF4444;
 	margin: 0;
 	height: 68rpx;
 	line-height: 68rpx;
-	padding: 0 24rpx;
-	border-radius: 18rpx;
+	padding: 0 28rpx;
+	border-radius: 999rpx;
+	border: 2rpx solid $line-light;
+	box-sizing: border-box;
 	background: #ffffff;
-	color: #92400e;
+	color: #C69200;
 	font-size: 24rpx;
+	font-weight: 600;
 	&::after { display: none; }
-	&--primary { background: #e0ae12; color: #ffffff; }
+	&--primary { background: #e0ae12; border-color: #e0ae12; color: #ffffff; }
+	&[disabled] { opacity: 0.48; }
 }
 
 .finish-countdown {
-	color: #a16207;
+	color: #C69200;
 	font-variant-numeric: tabular-nums;
 }
 
@@ -1557,19 +1617,21 @@ $danger: #EF4444;
 	gap: 24rpx;
 	padding: 40rpx 36rpx;
 	border-radius: 32rpx;
-	background: #1d180f;
-	box-shadow: 0 24rpx 80rpx rgba(0, 0, 0, 0.32);
+	border: 2rpx solid $line-light;
+	box-sizing: border-box;
+	background: #FFFFFF;
+	box-shadow: 0 24rpx 80rpx rgba(31, 26, 16, 0.16);
 
 	&__title {
 		font-size: 34rpx;
 		font-weight: 700;
-		color: #fff7e1;
+		color: $text-primary-light;
 	}
 
 	&__desc {
 		font-size: 26rpx;
 		line-height: 1.7;
-		color: rgba(255, 247, 225, 0.75);
+		color: $text-secondary-light;
 	}
 
 	&__dispute {
@@ -1578,10 +1640,14 @@ $danger: #EF4444;
 		height: 88rpx;
 		line-height: 88rpx;
 		border-radius: 18rpx;
-		background: rgba(255, 255, 255, 0.1);
-		color: #fff7e1;
+		border: 2rpx solid $line-light;
+		box-sizing: border-box;
+		background: $surface-light;
+		color: $text-secondary-light;
 		font-size: 28rpx;
+		font-weight: 600;
 		&::after { display: none; }
+		&[disabled] { opacity: 0.48; }
 	}
 }
 
@@ -1712,7 +1778,7 @@ $danger: #EF4444;
 		line-height: 96rpx;
 		text-align: center;
 		font-size: 28rpx;
-		color: #B8860B;
+		color: #6E6242;
 		font-weight: 600;
 		pointer-events: none;
 	}

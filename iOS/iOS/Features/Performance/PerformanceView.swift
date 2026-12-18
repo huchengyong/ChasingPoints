@@ -142,13 +142,13 @@ struct PerformanceView: View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(message)
                 .font(.system(size: 13))
-                .foregroundStyle(palette.textSecondary)
+                .foregroundStyle(AppTheme.danger)
             Spacer(minLength: 8)
             Button("重试") {
                 Task { await model.retry() }
             }
             .font(.system(size: 13, weight: .semibold))
-            .foregroundStyle(palette.brandStrong)
+            .foregroundStyle(AppTheme.danger)
         }
         .padding(12)
         .background(AppTheme.danger.opacity(0.1), in: RoundedRectangle(cornerRadius: 10))

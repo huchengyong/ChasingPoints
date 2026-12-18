@@ -340,6 +340,32 @@ test('match detail page replaces nine ball round stats with a silently refreshed
 		await settle()
 		assert.match(wrapper.find('.round-card').text(), /10 - 21/)
 		assert.match(wrapper.find('.round-card').text(), /负/)
+		// 进行中不展示「再约一场」，局记录不重复球种名。
+		assert.doesNotMatch(wrapper.text(), /再约一场/)
+		assert.equal(wrapper.find('.round-game-type').exists(), false)
+
+		// 加载失败展示重试页，点击重试后恢复。
+		globalThis.__DETAIL_PAGE__.hooks.onLoad.forEach((hook) => hook({ match_id: '9' }))
+		await settle()
+		requests[10].reject(new Error('网络不可用'))
+		await settle()
+		assert.equal(wrapper.find('.error-state').exists(), true)
+		assert.match(wrapper.text(), /网络不可用/)
+		await wrapper.find('.retry-button').trigger('tap')
+		await settle()
+		requests[11].resolve({
+			success: true,
+			match: {
+				...buildDetail({ player1Score: 3, player2Score: 1, status: 3 }),
+				game_type: 3,
+				opponent_id: 2
+			}
+		})
+		await settle()
+		assert.equal(wrapper.find('.error-state').exists(), false)
+		assert.equal(wrapper.find('.status-finished').exists(), true)
+		assert.equal(wrapper.find('.status-ongoing').exists(), false)
+		assert.doesNotMatch(wrapper.text(), /再约一场/)
 	} finally {
 		wrapper?.unmount()
 		delete globalThis.__DETAIL_PAGE__

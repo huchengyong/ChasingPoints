@@ -47,8 +47,8 @@ struct GearFriendView: View {
                     VStack(spacing: 10) {
                         ProgressView()
                         Text("加载装备中...")
-                            .font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(palette.textPrimary)
+                            .font(.system(size: 14))
+                            .foregroundStyle(palette.textSecondary)
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.top, 140)
@@ -67,7 +67,9 @@ struct GearFriendView: View {
                     }
                     .padding(.top, 100)
                 } else {
-                    ownerLine
+                    if !model.items.isEmpty || !model.mainRows.isEmpty {
+                        ownerLine
+                    }
                     if !model.mainRows.isEmpty {
                         mainCard
                     }
@@ -139,16 +141,11 @@ struct GearFriendView: View {
     }
 
     private var emptyCard: some View {
-        VStack(spacing: 6) {
-            Text("TA 还没有展示装备")
-                .font(.system(size: 15, weight: .bold))
-                .foregroundStyle(palette.textPrimary)
-            Text("TA 登记球杆后，会显示在这里。")
-                .font(.system(size: 13))
-                .foregroundStyle(palette.textSecondary)
-        }
-        .frame(maxWidth: .infinity)
-        .appCard(padding: 20)
+        Text("TA 还没有展示装备")
+            .font(.system(size: 15, weight: .bold))
+            .foregroundStyle(palette.textPrimary)
+            .frame(maxWidth: .infinity)
+            .appCard(padding: 20)
     }
 
     private var groupsContent: some View {

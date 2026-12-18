@@ -81,11 +81,21 @@ const mountMessage = async ({ api = {}, loggedIn = true, friends = 0, invites = 
     },
     user: reactive({ isLoggedIn: loggedIn, userId: loggedIn ? 7 : 0, authGeneration: 1 }),
     activity: { fetch: (...args) => { calls.activityFetch.push(args); return Promise.resolve({}) } },
-    notification: {
-      setUnreadCount: (...args) => calls.unread.push(['set', ...args]),
-      decrementUnread: (...args) => calls.unread.push(['decrement', ...args]),
-      clearUnread: (...args) => calls.unread.push(['clear', ...args])
-    },
+    notification: reactive({
+      unreadCount: 0,
+      setUnreadCount: (count, ...rest) => {
+        context.notification.unreadCount = Math.max(0, Number(count) || 0)
+        calls.unread.push(['set', count, ...rest])
+      },
+      decrementUnread: (...args) => {
+        if (context.notification.unreadCount > 0) context.notification.unreadCount -= 1
+        calls.unread.push(['decrement', ...args])
+      },
+      clearUnread: (...args) => {
+        context.notification.unreadCount = 0
+        calls.unread.push(['clear', ...args])
+      }
+    }),
     friendRequest: { fetchPendingCount: (...args) => calls.friendCount.push(args) },
     versions: reactive({ notification: 0 }),
     counts: { friends: ref(friends), invites: ref(invites) }
@@ -134,8 +144,8 @@ test('first show loads the first notification page once and takes counts from th
     // 两个入口的数量来自共享活动快照，页面不另发计数请求
     const entries = wrapper.findAll('.entry-item')
     assert.equal(entries.length, 2)
-    assert.match(entries[0].text(), /好友申请[\s\S]*2 条待处理/)
-    assert.match(entries[1].text(), /约球邀请[\s\S]*1 条待回应/)
+    assert.match(entries[0].text(), /好友申请[\s\S]*待处理/)
+    assert.match(entries[1].text(), /约球邀请[\s\S]*待回应/)
     assert.deepEqual(calls.activityFetch, [[{ userId: 7, authGeneration: 1 }, { silent: true }]], 'not forced: the store decides by TTL and dirty')
   } finally {
     await cleanup()
@@ -329,21 +339,53 @@ test('opening an unread notification marks it read, updates the shared counts an
 })
 
 test('mark all read and delete keep the unread counter consistent', async () => {
-  const { wrapper, flushPromises, calls, recorder, show, cleanup } = await mountMessage()
+  let markAllCalls = 0
+  const { wrapper, flushPromises, calls, recorder, show, cleanup } = await mountMessage({
+    api: {
+      getNotificationList: async (params) => {
+        calls.list.push(params)
+        return listResponse([note(1), note(2), note(3, { is_read: 1 })])
+      },
+      markAllAsRead: async () => {
+        markAllCalls += 1
+        return { success: true }
+      }
+    }
+  })
   try {
     await show()
     calls.unread.length = 0
 
+    assert.match(wrapper.findAll('.notification-item')[0].attributes('aria-label'), /^未读，/)
+    assert.match(wrapper.findAll('.notification-item')[2].attributes('aria-label'), /^已读，/)
+
     await wrapper.find('.item-delete').trigger('tap')
     await flushPromises()
     assert.deepEqual(calls.unread, [['decrement', { userId: 7, authGeneration: 1 }]], 'deleting an unread item lowers the count')
-    assert.equal(wrapper.findAll('.notification-item').length, 1)
+    assert.equal(wrapper.findAll('.notification-item').length, 2)
 
     calls.unread.length = 0
     await wrapper.find('.read-all-btn').trigger('tap')
     await flushPromises()
+    assert.equal(markAllCalls, 1)
     assert.deepEqual(calls.unread, [['clear', { userId: 7, authGeneration: 1 }]])
     assert.deepEqual(recorder.lastOf('showToast').options, { title: '全部标为已读', icon: 'success' })
+    assert.equal(wrapper.find('.read-all-btn').attributes('disabled') !== undefined, true)
+  } finally {
+    await cleanup()
+  }
+})
+
+test('top bar uses total unread count across pages and hides read-all when empty', async () => {
+  const { wrapper, show, cleanup } = await mountMessage({
+    api: {
+      getNotificationList: async () => listResponse([note(1, { is_read: 1 })], { unread_count: 5 })
+    }
+  })
+  try {
+    await show()
+    assert.match(wrapper.find('.page-subtitle').text(), /5 条未读/)
+    assert.equal(wrapper.find('.read-all-btn').text(), '全部已读')
   } finally {
     await cleanup()
   }
@@ -469,6 +511,8 @@ test('notification rows render formatted time, avoid raw emojis, and expose dele
     await wrapper.find('.item-delete').trigger('tap')
     await flushPromises()
     assert.equal(wrapper.findAll('.notification-item').length, 0)
+    assert.equal(wrapper.find('.empty-state').exists(), true, 'deleting the last notification switches to empty state')
+    assert.equal(wrapper.find('.read-all-btn').exists(), false, 'read-all button hides when list becomes empty')
   } finally {
     await cleanup()
   }

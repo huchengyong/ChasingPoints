@@ -62,8 +62,11 @@ struct AddFriendView: View {
                         Image(systemName: "xmark.circle.fill")
                             .font(.system(size: 15))
                             .foregroundStyle(palette.textMuted)
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .padding(.trailing, -12)
                     .accessibilityLabel("清空搜索")
                 }
             }
@@ -75,20 +78,15 @@ struct AddFriendView: View {
                 Task { await model.search() }
             } label: {
                 Text("搜索")
-                    .font(.system(size: 14))
+                    .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(.white)
                     .padding(.horizontal, 14)
                     .frame(height: 38)
-                    .background(
-                        LinearGradient(
-                            colors: [palette.gradientStart, palette.gradientEnd],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        ),
-                        in: Capsule()
-                    )
+                    .background(AppTheme.primary, in: Capsule())
             }
             .buttonStyle(.plain)
+            .disabled(model.phase == .searching)
+            .opacity(model.phase == .searching ? 0.6 : 1)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
@@ -153,8 +151,8 @@ struct AddFriendView: View {
     private var emptyState: some View {
         VStack {
             Text("未找到相关用户")
-                .font(.system(size: 14))
-                .foregroundStyle(palette.textMuted)
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(palette.textPrimary)
         }
         .frame(maxWidth: .infinity)
         .padding(.top, 100)
@@ -234,13 +232,7 @@ struct AddFriendView: View {
         case .pending:
             Capsule().fill(palette.subtle)
         case .addable:
-            Capsule().fill(
-                LinearGradient(
-                    colors: [palette.gradientStart, palette.gradientEnd],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
-            )
+            Capsule().fill(AppTheme.primary)
         }
     }
 

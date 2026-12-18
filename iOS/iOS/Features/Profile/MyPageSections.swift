@@ -53,7 +53,7 @@ struct MyProfileHeaderSection: View {
 
             Spacer(minLength: 8)
 
-            HStack(spacing: 6) {
+            HStack(spacing: 0) {
                 circularButton(symbol: "qrcode", label: "出示我的二维码") { onShowQRCode() }
                 circularButton(symbol: "gearshape", label: "设置") { navigator.open(.settings) }
             }
@@ -108,6 +108,8 @@ struct MyProfileHeaderSection: View {
                 .frame(width: 36, height: 36)
                 .background(palette.card, in: Circle())
                 .overlay { Circle().stroke(palette.border, lineWidth: 1) }
+                .frame(width: 44, height: 44)
+                .contentShape(Circle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
@@ -471,6 +473,7 @@ struct MyShortcutSection: View {
                     .foregroundStyle(palette.brandStrong)
                     .frame(width: 40, height: 40)
                     .background(palette.brandTint, in: RoundedRectangle(cornerRadius: 12))
+                    .accessibilityHidden(true)
                 Text(title)
                     .font(.system(size: 11, weight: .semibold))
                     .lineLimit(1)
@@ -739,6 +742,7 @@ private struct MyListRow: View {
                     .foregroundStyle(palette.brandStrong)
                     .frame(width: 28, height: 28)
                     .background(palette.brandTint, in: RoundedRectangle(cornerRadius: 8))
+                    .accessibilityHidden(true)
 
                 VStack(alignment: .leading, spacing: 3) {
                     Text(item.title)
@@ -763,6 +767,7 @@ private struct MyListRow: View {
                 Image(systemName: "chevron.right")
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(palette.textMuted)
+                    .accessibilityHidden(true)
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 10)

@@ -51,7 +51,7 @@ struct ScanConfirmView: View {
             toast.show(message)
         }
         .alert("你有未结束的对局", isPresented: selfOngoingBinding) {
-            Button("进入该对局") { model.confirmSelfOngoing() }
+            Button("进入对局") { model.confirmSelfOngoing() }
             Button("稍后处理", role: .cancel) { model.dismissSelfOngoing() }
         } message: {
             Text(model.selfOngoingPrompt?.message ?? "")
@@ -165,6 +165,13 @@ struct ScanConfirmView: View {
                     ForEach(Array(StartMatch.modeOptions.enumerated()), id: \.offset) { index, item in
                         modeOption(index: index, item: item)
                     }
+                }
+
+                if !model.rankedVitalityHint.isEmpty {
+                    Text(model.rankedVitalityHint)
+                        .font(.system(size: 11))
+                        .foregroundStyle(palette.textMuted)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
             .appCard(padding: 14)

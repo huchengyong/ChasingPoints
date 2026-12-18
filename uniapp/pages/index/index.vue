@@ -86,7 +86,7 @@
           >
             <view class="challenge-copy">
               <text class="challenge-title">{{ challengeCard.title }}</text>
-              <text class="challenge-sub">{{ challengeCard.subText }}</text>
+              <text v-if="challengeCard.subText" class="challenge-sub">{{ challengeCard.subText }}</text>
             </view>
             <view class="challenge-action">
               <text>{{ challengeCard.actionLabel }}</text>
@@ -283,16 +283,16 @@
         <view class="qr-header">
           <view>
             <text class="qr-title">出示我的匹配二维码</text>
-            <text class="qr-subtitle">请让对手使用发起对局扫码入口识别</text>
+            <text class="qr-subtitle">请让对手使用发起对局扫码或输入匹配码识别</text>
           </view>
-          <button class="qr-close" @tap="closeMatchQrModal">
+          <button class="qr-close" aria-label="关闭" @tap="closeMatchQrModal">
             <uni-icons type="closeempty" size="22" :color="mutedIconColor"></uni-icons>
           </button>
         </view>
         <view class="qr-body">
           <view v-if="matchQrLoading" class="qr-state">
             <uni-icons type="spinner-cycle" size="36" color="#E0AE12"></uni-icons>
-            <text>二维码生成中...</text>
+            <text>二维码生成中…</text>
           </view>
           <view v-if="!matchQrLoading && matchQrFailed" class="qr-state">
             <text class="qr-error">二维码加载失败</text>
@@ -303,6 +303,7 @@
             canvas-id="home-match-invite-qrcode"
             id="home-match-invite-qrcode"
             class="qr-image"
+            aria-label="我的匹配二维码"
             :class="{ 'is-loading': matchQrLoading }"
             :width="240"
             :height="240"
@@ -313,7 +314,7 @@
             <text class="qr-code-label">{{ matchQrInviteCode ? '匹配码' : '二维码内容' }}</text>
             <text class="qr-code-value" selectable>{{ matchQrCopyText }}</text>
           </view>
-          <button class="qr-copy-btn" @tap="copyMyMatchCode">复制</button>
+          <button class="qr-copy-btn" :aria-label="matchQrInviteCode ? '复制匹配码' : '复制二维码内容'" @tap="copyMyMatchCode">复制</button>
         </view>
       </view>
     </view>
@@ -443,7 +444,7 @@ const nearbyVenueFeedback = computed(() => {
 
 const hasContent = computed(() => {
   return Boolean(
-    currentMatch.value || topEventNews.value || leaderboardTopThree.value.length || liveMatchList.value.length || nearbyVenues.value.length
+    currentMatch.value || challengeCard.value || topEventNews.value || leaderboardTopThree.value.length || liveMatchList.value.length || nearbyVenues.value.length
   )
 })
 
@@ -768,7 +769,7 @@ const copyMyMatchCode = () => {
   uni.setClipboardData({
     data: matchQrCopyText.value,
     success: () => {
-      uni.showToast({ title: '已复制匹配码', icon: 'none' })
+      uni.showToast({ title: matchQrInviteCode.value ? '已复制匹配码' : '已复制二维码内容', icon: 'none' })
     }
   })
 }

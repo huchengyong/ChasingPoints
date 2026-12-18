@@ -1,34 +1,8 @@
 .opponent-selector {
 	min-height: 100vh;
-	padding: 28rpx 28rpx 300rpx;
+	padding: 28rpx 28rpx calc(48rpx + env(safe-area-inset-bottom));
 	box-sizing: border-box;
-	background: linear-gradient(180deg, #fff8df 0, #FAF8F2 360rpx);
-}
-
-.selector-intro {
-	padding: 30rpx;
-	border-radius: 24rpx;
-	background: #FFFFFF;
-	border: 1rpx solid #E9E2CF;
-	box-shadow: 0 2rpx 8rpx rgba(31, 26, 16, 0.05);
-}
-
-.selector-title,
-.selector-copy {
-	display: block;
-}
-
-.selector-title {
-	font-size: 38rpx;
-	font-weight: 800;
-	color: #231C0B;
-}
-
-.selector-copy {
-	margin-top: 12rpx;
-	font-size: 25rpx;
-	line-height: 1.6;
-	color: #6E6242;
+	background: #F7F4EC;
 }
 
 .selector-state {
@@ -45,7 +19,7 @@
 
 .selector-empty-title {
 	font-size: 34rpx;
-	font-weight: 750;
+	font-weight: 700;
 	color: #231C0B;
 }
 
@@ -70,7 +44,6 @@
 }
 
 .opponent-list {
-	margin-top: 26rpx;
 	display: flex;
 	flex-direction: column;
 	gap: 16rpx;
@@ -81,15 +54,9 @@
 	align-items: center;
 	gap: 20rpx;
 	padding: 22rpx;
-	border: 2rpx solid transparent;
-	border-radius: 22rpx;
-	background: #ffffff;
-	box-shadow: 0 8rpx 24rpx rgba(31, 26, 16, 0.06);
-
-	&.selected {
-		border-color: #e0ae12;
-		background: #fffaf0;
-	}
+	border: 1rpx solid #E9E2CF;
+	border-radius: 24rpx;
+	background: #FFFFFF;
 }
 
 .opponent-avatar {
@@ -113,6 +80,9 @@
 	font-size: 30rpx;
 	font-weight: 700;
 	color: #231C0B;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
 .opponent-source {
@@ -121,88 +91,28 @@
 	color: #9A8C67;
 }
 
-.selector-footer {
-	position: fixed;
-	left: 0;
-	right: 0;
-	bottom: 0;
-	z-index: 20;
-	padding: 24rpx 28rpx calc(24rpx + env(safe-area-inset-bottom));
-	box-sizing: border-box;
-	background: rgba(255, 255, 255, 0.96);
-	box-shadow: 0 -16rpx 44rpx rgba(31, 26, 16, 0.08);
-}
-
-.game-type-title {
-	display: block;
-	margin-bottom: 14rpx;
-	font-size: 25rpx;
-	font-weight: 700;
-	color: #6E6242;
-}
-
-.game-type-grid {
-	display: grid;
-	grid-template-columns: repeat(4, minmax(0, 1fr));
-	gap: 10rpx;
-}
-
-.game-type-button {
-	height: 64rpx;
-	line-height: 64rpx;
-	margin: 0;
-	padding: 0 8rpx;
-	border-radius: 14rpx;
-	background: #FAF8F2;
-	font-size: 22rpx;
-	color: #6E6242;
-
-	&::after { display: none; }
-
-	&.selected {
-		background: #e0ae12;
-		color: #ffffff;
-	}
-}
-
-.send-button {
-	width: 100%;
-	height: 84rpx;
-	line-height: 84rpx;
-	margin: 20rpx 0 0;
-	padding: 0;
-	border-radius: 18rpx;
-	background: #E0AE12;
-	font-size: 28rpx;
-	font-weight: 750;
-	color: #ffffff;
-
-	&::after { display: none; }
-
-	&[disabled] {
-		opacity: 0.58;
-		color: #ffffff;
-	}
-}
-
 .dark-mode {
-	background: linear-gradient(180deg, #2b210e 0, #141109 360rpx);
+	background: #141109;
 
-	.selector-intro {
+	.opponent-card {
 		background: #1E180D;
 		border-color: #3A2E16;
-		box-shadow: none;
 	}
-	.selector-title { color: #FFF7E1; }
-	.selector-copy { color: #D7C89B; }
-	.opponent-card,
-	.selector-footer { background: #1E180D; }
-	.opponent-card.selected { background: #30230b; }
+
+	.opponent-avatar {
+		background: #241D10;
+	}
+
 	.opponent-name,
-	.selector-empty-title { color: #fff7e1; }
-	.opponent-source,
-	.game-type-title,
-	.selector-state { color: #d7c89b; }
-	.game-type-button { background: rgba(255, 247, 225, 0.08); color: #d7c89b; }
-	.game-type-button.selected { background: #e0ae12; color: #ffffff; }
+	.selector-empty-title {
+		color: #FFF7E1;
+	}
+
+	.opponent-source {
+		color: #9F926E;
+	}
+
+	.selector-state {
+		color: #D7C89B;
+	}
 }

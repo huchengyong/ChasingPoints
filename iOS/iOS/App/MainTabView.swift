@@ -86,13 +86,14 @@ struct MainTabView: View {
         .toolbarBackground(.visible, for: .tabBar)
         .environmentObject(quickScan)
         .fullScreenCover(isPresented: $navigator.isScanPresented) {
-            QRScannerView { outcome in
+            QRScannerView(initialManualEntry: navigator.scanStartsManual) { outcome in
                 pendingScanOutcome = outcome
                 navigator.isScanPresented = false
             }
         }
         .onChange(of: navigator.isScanPresented) { _, isPresented in
             guard !isPresented else { return }
+            navigator.scanStartsManual = false
             guard let outcome = pendingScanOutcome else {
                 // 取消扫码时丢弃「再来一局」上下文，下一次普通扫码不受影响。
                 navigator.pendingRematch = nil

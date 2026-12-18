@@ -92,5 +92,22 @@ final class VitalityChaseRulesTests: XCTestCase {
             selectedGameType: 3
         )
         XCTAssertEqual(oppOutcome, .toastOpponentVitalityEmpty(message: "对方活力值不足"))
+
+        let defaultOpp = VitalityChaseRules.resolveGatePrompt(blockReason: "opponent_vitality_empty", message: nil)
+        XCTAssertEqual(defaultOpp?.message, "对方活力值不足，可改打练习赛。")
+
+        let defaultSelf = VitalityChaseRules.resolveGatePrompt(
+            blockReason: "self_vitality_empty",
+            message: nil,
+            hasReviveCard: false,
+            availableReviveCards: 0,
+            isMember: false
+        )
+        XCTAssertTrue(defaultSelf?.message.contains("练习赛不受限制") ?? false)
+        XCTAssertFalse(defaultSelf?.message.contains("业务日") ?? true)
+        let joinedRules = VitalityChaseRules.ruleSections.flatMap(\.items).joined(separator: "\n")
+        XCTAssertTrue(joinedRules.contains("球馆"))
+        XCTAssertFalse(joinedRules.contains("球房"))
+        XCTAssertFalse(joinedRules.contains("业务日"))
     }
 }

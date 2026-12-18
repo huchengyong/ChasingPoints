@@ -53,7 +53,7 @@ struct SettingsView: View {
                             .foregroundStyle(AppTheme.danger)
                             .frame(maxWidth: .infinity)
                             .frame(height: 52)
-                            .background(AppTheme.danger.opacity(0.08), in: RoundedRectangle(cornerRadius: 14))
+                            .background(AppTheme.danger.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
                     }
                 }
             }
@@ -109,14 +109,15 @@ struct SettingsView: View {
                 subtitle: "开启后，他人在公开场景看不到你的战绩",
                 symbol: "lock",
                 isOn: privacy.hideMatchRecord,
+                isSaving: privacy.isSavingHideMatch,
                 action: { await privacy.toggleHideMatch() }
             )
             SettingsDivider()
             privacyToggleRow(
                 title: "仅允许好友约球",
-                subtitle: "开启后，非好友无法向你发送约球邀请",
                 symbol: "person.2",
                 isOn: privacy.friendsOnlyChallenges,
+                isSaving: privacy.isSavingFriendsOnly,
                 action: { await privacy.toggleFriendsOnlyChallenges() }
             )
             SettingsDivider()
@@ -194,9 +195,10 @@ struct SettingsView: View {
 
     private func privacyToggleRow(
         title: String,
-        subtitle: String,
+        subtitle: String? = nil,
         symbol: String,
         isOn: Bool,
+        isSaving: Bool,
         action: @escaping () async -> String?
     ) -> some View {
         Button {
@@ -216,6 +218,7 @@ struct SettingsView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .disabled(isSaving)
         .accessibilityValue(Self.privacyAccessibilityValue(phase: privacy.phase, isOn: isOn))
     }
 
@@ -251,7 +254,7 @@ struct SettingsView: View {
             SettingsLabel(
                 symbol: "flag",
                 title: "常用球种",
-                subtitle: "「我的」段位卡优先展示，发起 PK 时自动预选"
+                subtitle: "「我的」段位卡优先展示，发起对局时自动预选"
             )
 
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
@@ -286,6 +289,7 @@ struct SettingsView: View {
                 }
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     private var deleteAccountRow: some View {
@@ -299,12 +303,11 @@ struct SettingsView: View {
                     title: "注销账号",
                     subtitle: "删除个人资料与关系，此操作不可恢复",
                     tint: AppTheme.danger,
+                    badgeBackground: AppTheme.danger.opacity(colorScheme == .dark ? 0.18 : 0.12),
                     titleColor: AppTheme.danger
                 )
                 Spacer(minLength: 8)
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(AppTheme.danger)
+                SettingsChevron(color: AppTheme.danger)
             }
             .padding(.horizontal, 12)
             .frame(minHeight: 56)

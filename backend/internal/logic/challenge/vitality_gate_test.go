@@ -85,6 +85,10 @@ func TestChallengeVitalityGate(t *testing.T) {
 	if _, cancelErr := NewCancelChallengeLogic(ctx301, svcCtx).CancelChallenge(&types.HandleChallengeReq{ChallengeId: sendPractice.ChallengeId}); cancelErr != nil {
 		t.Fatalf("cancel practice challenge failed: %v", cancelErr)
 	}
+	summaryResp, err := NewGetChallengeSummaryLogic(ctx301, svcCtx).GetChallengeSummary()
+	if err != nil || !summaryResp.Success || !summaryResp.VitalityGateEnabled {
+		t.Fatalf("expected challenge summary vitality_gate_enabled=true, got %+v err=%v", summaryResp, err)
+	}
 
 	// 3. 301 恢复后发排位约球，然后 302 耗尽活力再尝试 Accept/Enter 被拦
 	_ = svcCtx.DB.Model(&model.UserVitalityProfile{}).Where("user_id = 301").Update("current_vitality", 3).Error

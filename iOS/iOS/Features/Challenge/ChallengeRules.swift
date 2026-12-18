@@ -362,7 +362,7 @@ enum ChallengeRules {
             title: title,
             needsAction: needsAction,
             subText: subText,
-            actionLabel: matchId > 0 ? "继续比赛" : "进入"
+            actionLabel: matchId > 0 ? "继续对局" : "查看"
         )
     }
 
@@ -434,10 +434,13 @@ enum ChallengeRules {
         return name.isEmpty ? "球友" : name
     }
 
-    static func matchModeHint(_ value: String) -> String {
-        value == "ranked"
-            ? "排位赛公开展示并计入段位，双方进入后单方滑动即可结束"
-            : "练习赛不计段位，仅记录战绩"
+    static func matchModeHint(_ value: String, vitalityGateEnabled: Bool = false) -> String {
+        if value == "ranked" {
+            return vitalityGateEnabled
+                ? "排位赛公开展示并计入段位，负场扣 1 点活力（定级赛前 10 场不扣），双方进入后单方滑动即可结束"
+                : "排位赛公开展示并计入段位，双方进入后单方滑动即可结束"
+        }
+        return "练习赛不计段位，仅记录战绩，双方进入后即可开局"
     }
 
     // MARK: - 入口

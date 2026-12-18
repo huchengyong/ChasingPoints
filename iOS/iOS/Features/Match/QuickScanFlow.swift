@@ -50,6 +50,7 @@ struct ScanHandoff: Equatable, CustomStringConvertible {
     let inviteToken: String?
     let opponent: MatchScanOpponent?
     let refereeJoin: RefereeJoin?
+    var vitalityGateEnabled: Bool = false
     let preset: ScanRematchPreset?
     let rematch: ScanRematch?
 
@@ -123,7 +124,12 @@ final class QuickScanFlow: ObservableObject {
 
     /// 承接页（入口链接）兑换成功后交接凭证，不走扫码；身份已变化时丢弃。
     @discardableResult
-    func handoffResolved(identity: SessionIdentity?, inviteToken: String?, opponent: MatchScanOpponent) -> Bool {
+    func handoffResolved(
+        identity: SessionIdentity?,
+        inviteToken: String?,
+        opponent: MatchScanOpponent,
+        vitalityGateEnabled: Bool = false
+    ) -> Bool {
         guard let identity, currentIdentity() == identity else { return false }
         guard let inviteToken, !inviteToken.isEmpty else { return false }
         handoff = ScanHandoff(
@@ -132,6 +138,7 @@ final class QuickScanFlow: ObservableObject {
             inviteToken: inviteToken,
             opponent: opponent,
             refereeJoin: nil,
+            vitalityGateEnabled: vitalityGateEnabled,
             preset: nil,
             rematch: nil
         )
@@ -164,7 +171,7 @@ final class QuickScanFlow: ObservableObject {
                 rematch: nil
             )
             return .confirm(mode: .referee)
-        case .startMatch(let inviteToken, let opponent):
+        case .startMatch(let inviteToken, let opponent, let vitalityGateEnabled):
             let expectedOpponentId = rematch?.opponentId ?? 0
             if expectedOpponentId > 0, opponent.id > 0, opponent.id != expectedOpponentId {
                 return .mismatch
@@ -175,6 +182,7 @@ final class QuickScanFlow: ObservableObject {
                 inviteToken: inviteToken,
                 opponent: opponent,
                 refereeJoin: nil,
+                vitalityGateEnabled: vitalityGateEnabled,
                 preset: rematch.map(Self.buildRematchPreset),
                 rematch: rematch
             )

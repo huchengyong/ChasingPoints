@@ -209,7 +209,7 @@ enum HonorWallRules {
             ),
             HonorWallSummaryItem(
                 key: "specialty",
-                label: "\(specialtyLabel)专精",
+                label: "\(specialtyLabel)绝技",
                 value: "\(String(max(0, summary.specialtyUnlocked)))/\(String(max(0, summary.specialtyTotal)))"
             ),
             HonorWallSummaryItem(

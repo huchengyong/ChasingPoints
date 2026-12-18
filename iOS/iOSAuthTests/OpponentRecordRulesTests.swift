@@ -30,7 +30,7 @@ final class OpponentRecordRulesTests: XCTestCase {
                 loginHint: "请登录后查看过往对手",
                 searchPlaceholder: "搜索对手",
                 emptyText: "暂无过往对手",
-                emptyHint: "快去发起一场PK吧！"
+                emptyHint: "快去发起一场 PK 吧"
             )
         )
         XCTAssertEqual(
@@ -41,8 +41,8 @@ final class OpponentRecordRulesTests: XCTestCase {
                 navigationTitle: "对方战绩",
                 loginHint: "请登录后查看对方战绩",
                 searchPlaceholder: "搜索 TA 的对手",
-                emptyText: "暂无对方战绩",
-                emptyHint: "还没看到球友 B 的历史过往对手"
+                emptyText: "暂无过往对手",
+                emptyHint: ""
             )
         )
     }
@@ -95,9 +95,18 @@ final class OpponentRecordRulesTests: XCTestCase {
 
         XCTAssertEqual(card.relationshipText, "你略占上风")
         XCTAssertEqual(card.relationshipBadge, "领先")
-        XCTAssertEqual(card.recordText, "总交锋 7 胜 5 负")
+        XCTAssertEqual(card.recordText, "7 胜 5 负")
         XCTAssertEqual(card.winRateText, "58%")
         XCTAssertEqual(card.sampleText, "12 场交锋")
+    }
+
+    func testCardMapsClearTrailToSuppressedBadge() {
+        let card = OpponentRecordRules.card(
+            for: record(id: 19, name: "小李", totalMatches: 8, wins: 2, losses: 6, winRate: 25),
+            subjectName: "你"
+        )
+
+        XCTAssertEqual(card.relationshipBadge, "被压制")
     }
 
     func testCardMarksCurrentUserAndLabelsWinRateInFriendLists() {

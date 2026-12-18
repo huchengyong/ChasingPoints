@@ -4,7 +4,6 @@
 			<image class="opponent-avatar" :src="resolveAvatarUrl(opponent.avatar, opponent.id)" mode="aspectFill"></image>
 			<view class="opponent-info">
 				<text class="opponent-name">{{ opponent.nickname || '球友' }}</text>
-				<text class="opponent-sub">约好后双方各点一次进入，直接开局</text>
 			</view>
 			<view class="opponent-change" @tap="chooseOpponent">
 				<text>更换</text>
@@ -29,6 +28,7 @@
 					:key="item.value"
 					class="chip"
 					:class="{ active: gameType === item.value }"
+					:aria-selected="gameType === item.value ? 'true' : 'false'"
 					@tap="gameType = item.value"
 				>
 					<text>{{ item.label }}</text>
@@ -37,10 +37,10 @@
 
 			<text class="form-label">比赛类型</text>
 			<view class="chip-row">
-				<view class="chip" :class="{ active: matchMode === 'ranked' }" @tap="matchMode = 'ranked'">
+				<view class="chip" :class="{ active: matchMode === 'ranked' }" :aria-selected="matchMode === 'ranked' ? 'true' : 'false'" @tap="matchMode = 'ranked'">
 					<text>排位</text>
 				</view>
-				<view class="chip" :class="{ active: matchMode === 'practice' }" @tap="matchMode = 'practice'">
+				<view class="chip" :class="{ active: matchMode === 'practice' }" :aria-selected="matchMode === 'practice' ? 'true' : 'false'" @tap="matchMode = 'practice'">
 					<text>练习</text>
 				</view>
 			</view>
@@ -53,28 +53,29 @@
 					:key="item.value"
 					class="chip"
 					:class="{ active: activeDayOffset === item.value }"
+					:aria-selected="activeDayOffset === item.value ? 'true' : 'false'"
 					@tap="chooseDay(item.value)"
 				>
 					<text>{{ item.label }}</text>
 				</view>
 			</view>
 			<view class="hour-row">
-				<picker class="hour-picker" mode="selector" :range="startHourLabels" @change="onStartHourChange">
+				<picker class="hour-picker" mode="selector" :range="startHourLabels" aria-label="开始时间" @change="onStartHourChange">
 					<view class="hour-value"><text>{{ hourLabel(startHour) }}</text></view>
 				</picker>
 				<text class="hour-sep">到</text>
-				<picker class="hour-picker" mode="selector" :range="endLabels" @change="onEndHourChange">
+				<picker class="hour-picker" mode="selector" :range="endLabels" aria-label="结束时间" @change="onEndHourChange">
 					<view class="hour-value"><text>{{ endDisplayLabel }}</text></view>
 				</picker>
 			</view>
 			<text class="form-hint">预计时间按本机时区显示，到期 12 小时后自动失效</text>
 
 			<text class="form-label">附言（选填）</text>
-			<input class="message-input" v-model="message" placeholder-style="color: #9A8C67" placeholder="给对方捎句话" maxlength="200" />
+			<input class="message-input" v-model="message" aria-label="附言（选填）" :placeholder-style="isDarkMode ? 'color: #9F926E' : 'color: #9A8C67'" placeholder="给对方捎句话" maxlength="200" />
 			<text class="message-count">{{ message.length }}/200</text>
 		</view>
 
-		<button class="submit-btn" :disabled="submitting" @tap="submit">
+		<button class="submit-btn" :disabled="submitting || !opponent.id" @tap="submit">
 			<text>{{ submitting ? '发送中…' : '发送约球' }}</text>
 		</button>
 
@@ -123,6 +124,7 @@ const matchMode = ref('ranked')
 const message = ref('')
 const submitting = ref(false)
 const serverTime = ref('')
+const vitalityGateEnabled = ref(false)
 // 发送结果与时间基准按发起身份/页面生命周期隔离：切号或离开后旧回调不得弹窗、标脏或导航。
 let pageActive = false
 // 页面世代：onHide/onUnload 递增，防止隐藏后再次 onShow 让旧提交链路重新获得执行资格。
@@ -159,7 +161,14 @@ const endDisplayLabel = computed(() => {
 	if (matched) return matched.label
 	return formatTime(scheduledEndAt.value) || '17:00'
 })
-const matchModeHint = computed(() => (matchMode.value === 'ranked' ? '排位赛公开展示并计入段位，双方进入后单方滑动即可结束' : '练习赛不计段位，仅记录战绩'))
+const matchModeHint = computed(() => {
+	if (matchMode.value === 'ranked') {
+		return vitalityGateEnabled.value
+			? '排位赛公开展示并计入段位，负场扣 1 点活力（定级赛前 10 场不扣），双方进入后单方滑动即可结束'
+			: '排位赛公开展示并计入段位，双方进入后单方滑动即可结束'
+	}
+	return '练习赛不计段位，仅记录战绩，双方进入后即可开局'
+})
 
 const applyDefaultSlot = () => {
 	if (preservedWindow.value?.scheduledStartAt && preservedWindow.value?.scheduledEndAt) {
@@ -176,19 +185,23 @@ let serverTimeRequestSeq = 0
 const fetchServerTime = async () => {
 	// 只允许最新一次读取更新时间基准：乱序返回的旧响应不得回退日期。
 	const requestId = ++serverTimeRequestSeq
+	const identity = readIdentity()
 	let updated = false
 	try {
 		const res = await getChallengeSummary()
-		if (requestId === serverTimeRequestSeq && res?.success && res.server_time) {
-			serverTime.value = res.server_time
-			syncServerTime(res.server_time)
-			updated = true
+		if (requestId === serverTimeRequestSeq && isSameIdentity(identity) && res?.success) {
+			if (res.server_time) {
+				serverTime.value = res.server_time
+				syncServerTime(res.server_time)
+				updated = true
+			}
+			vitalityGateEnabled.value = Boolean(res.vitality_gate_enabled)
 		}
 	} catch (error) {
 		// 保留旧基准；提交时由服务端校验兜底。
 	}
-	// 被替换的旧响应不得做任何事（包括默认时段初始化）。
-	if (requestId !== serverTimeRequestSeq) return false
+	// 被替换的旧响应或身份已变更时不得做任何事（包括默认时段初始化）。
+	if (requestId !== serverTimeRequestSeq || !isSameIdentity(identity)) return false
 	if (!updated && !serverTime.value) {
 		serverTime.value = toLocalRFC3339(getServerNow())
 	}
@@ -236,6 +249,9 @@ onLoad((query = {}) => {
 
 onShow(() => {
 	pageActive = true
+	if (!userStore.isLoggedIn) {
+		vitalityGateEnabled.value = false
+	}
 	// 回到前台刷新服务端时间：保留实际预约起止时刻与用户输入，只重算相对展示与有效性。
 	loadServerTime()
 })
@@ -333,7 +349,7 @@ const submit = async () => {
 				uni.showModal({
 					title: '约球未发送',
 					content: res.message || '你发出的约球还在等待回应，请先处理',
-					confirmText: '查看并取消',
+					confirmText: '去查看',
 					cancelText: '稍后再说',
 					success: ({ confirm }) => {
 						if (confirm && pageActive && isSameIdentity(identity)) {

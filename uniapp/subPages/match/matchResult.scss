@@ -95,18 +95,45 @@ $shadow-dark: 0 24rpx 80rpx rgba(0, 0, 0, 0.5);
 	}
 }
 
-.loading-state {
+.loading-state,
+.error-state {
 	flex: 1;
 	display: flex;
 	flex-direction: column;
 	align-items: center;
 	justify-content: center;
 	padding: 80rpx 48rpx;
+	text-align: center;
 
-	.loading-text {
-		margin-top: 24rpx;
-		font-size: 28rpx;
+	.loading-text,
+	.error-desc {
+		margin-top: 20rpx;
+		font-size: 26rpx;
 		color: $text-secondary-light;
+	}
+
+	.error-title {
+		margin-top: 20rpx;
+		font-size: 30rpx;
+		font-weight: 700;
+		color: $text-primary-light;
+	}
+
+	.retry-btn {
+		margin: 28rpx 0 0;
+		min-width: 200rpx;
+		height: 72rpx;
+		line-height: 72rpx;
+		padding: 0 40rpx;
+		border-radius: 999rpx;
+		background: $primary;
+		color: #FFFFFF;
+		font-size: 26rpx;
+		font-weight: 600;
+
+		&::after {
+			display: none;
+		}
 	}
 }
 
@@ -710,11 +737,11 @@ $shadow-dark: 0 24rpx 80rpx rgba(0, 0, 0, 0.5);
 	line-height: 1;
 
 	&.is-positive {
-		color: #16a34a;
+		color: #18B05B;
 	}
 
 	&.is-negative {
-		color: #ef4444;
+		color: #EF4444;
 	}
 
 	&.is-zero {
@@ -793,7 +820,7 @@ $shadow-dark: 0 24rpx 80rpx rgba(0, 0, 0, 0.5);
 	}
 
 	&.slate {
-		background: linear-gradient(180deg, rgba(100, 116, 139, 0.14), rgba(100, 116, 139, 0.05));
+		background: #FAF8F2;
 	}
 }
 
@@ -993,14 +1020,15 @@ $shadow-dark: 0 24rpx 80rpx rgba(0, 0, 0, 0.5);
 	}
 
 	&.btn-secondary {
-		color: $primary;
-		background: rgba(224, 174, 18, 0.12);
+		color: #C69200;
+		background: #FAF8F2;
+		border: 2rpx solid $border-light;
 	}
 
 	&.btn-link {
-		height: 64rpx;
-		line-height: 64rpx;
-		color: $primary;
+		height: 72rpx;
+		line-height: 72rpx;
+		color: #C69200;
 		background: transparent;
 		font-size: 26rpx;
 	}
@@ -1012,15 +1040,17 @@ $shadow-dark: 0 24rpx 80rpx rgba(0, 0, 0, 0.5);
 		linear-gradient(180deg, #241d10 0%, $bg-dark 46%, #141109 100%);
 
 	.header {
-		background: rgba(15, 23, 18, 0.84);
+		background: rgba(20, 17, 9, 0.88);
 	}
 
-	.header-title {
+	.header-title,
+	.error-state .error-title {
 		color: $text-primary-dark;
 	}
 
 	.header-subtitle,
 	.loading-text,
+	.error-state .error-desc,
 	.section-caption,
 	.rank-card-label,
 	.rank-detail-label,
@@ -1151,7 +1181,7 @@ $shadow-dark: 0 24rpx 80rpx rgba(0, 0, 0, 0.5);
 	}
 
 	.rank-card-value.is-negative {
-		color: #F87171;
+		color: #EF4444;
 	}
 
 	.highlight-card,
@@ -1172,12 +1202,17 @@ $shadow-dark: 0 24rpx 80rpx rgba(0, 0, 0, 0.5);
 	}
 
 	.footer {
-		background: rgba(15, 23, 18, 0.94);
+		background: rgba(30, 24, 13, 0.94);
 		border-top-color: $border-dark;
 	}
 
 	.footer-btn.btn-secondary {
-		background: rgba(224, 174, 18, 0.16);
-		color: #FCD34D;
+		background: $surface-subtle-dark;
+		border-color: $border-dark;
+		color: #F0C542;
+	}
+
+	.footer-btn.btn-link {
+		color: #F0C542;
 	}
 }

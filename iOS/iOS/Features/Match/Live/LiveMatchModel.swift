@@ -492,7 +492,7 @@ final class LiveMatchModel: ObservableObject {
             LiveMatchMenuOption(kind: .settings, title: "对局设置"),
             LiveMatchMenuOption(
                 kind: isSnookerV2 ? .concedeMatch : .finishMatch,
-                title: isSnookerV2 ? "认输整场比赛" : "放弃对局"
+                title: isSnookerV2 ? "认输整场比赛" : "结束对局"
             ),
         ]
     }
@@ -1648,7 +1648,7 @@ final class LiveMatchModel: ObservableObject {
             kind: .offerSnookerConcession,
             title: scope == "match" ? "认输整场比赛" : "提出本局认输",
             message: scope == "match"
-                ? "对方接受后，本场比赛将立即结束。"
+                ? "对方接受后，本场比赛将立即结束，按负场结算，不可撤销。"
                 : "仅在需要对手犯规罚分才能反超时允许认输本局。",
             confirmTitle: "确认提出",
             cancelTitle: "取消"
@@ -2119,14 +2119,14 @@ final class LiveMatchModel: ObservableObject {
         }
 
         let message = action.action == "settle_and_finish_match"
-            ? "确定要结束本次对局吗？\n\n按当前局比分自动判定后结束"
-            : "确定要结束本次对局吗？"
+            ? "当前比分：\(myScore) : \(opponentScore)\n\n确认后将按当前局比分自动判定并立即结算，操作不可撤销。"
+            : "当前比分：\(myScore) : \(opponentScore)\n\n确认后将立即结算并结束本场对局，操作不可撤销。"
         confirm = LiveMatchConfirm(
             kind: .finishMatch,
             title: "确认结束",
             message: message,
-            confirmTitle: "确定",
-            cancelTitle: "取消"
+            confirmTitle: "确认结束",
+            cancelTitle: "继续比赛"
         )
     }
 
@@ -2298,10 +2298,10 @@ final class LiveMatchModel: ObservableObject {
     func requestBack() {
         confirm = LiveMatchConfirm(
             kind: .back,
-            title: "提示",
-            message: "对局进行中，确定要退出吗？",
-            confirmTitle: "退出",
-            cancelTitle: "继续"
+            title: "暂时离开对局",
+            message: "离开页面不会结束对局或判负，可随时返回继续。",
+            confirmTitle: "离开",
+            cancelTitle: "继续对局"
         )
     }
 

@@ -5,7 +5,8 @@ import {
   resolveAdvantageLevel,
   buildH2HTitle,
   buildH2HSubtitle,
-  buildPrimaryActionText
+  buildPrimaryActionText,
+  buildEvidenceTextList
 } from '../utils/h2h-copywriting.js'
 
 test('resolveAdvantageLevel downgrades copy for tiny samples', () => {
@@ -54,5 +55,15 @@ test('buildH2HSubtitle shows recent form without repeating total record', () => 
 
 test('buildPrimaryActionText maps balanced records to final match copy', () => {
   assert.equal(buildPrimaryActionText('balanced'), '约一场决胜局')
+})
+
+test('buildEvidenceTextList returns empty array when total_matches is 0 and recentHistory is empty', () => {
+  assert.deepEqual(
+    buildEvidenceTextList({
+      stats: { total_matches: 0, avg_score_diff: 0, max_win_streak: 0 },
+      recentHistory: []
+    }),
+    []
+  )
 })
 

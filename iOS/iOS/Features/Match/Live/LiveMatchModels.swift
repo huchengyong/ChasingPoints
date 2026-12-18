@@ -195,6 +195,9 @@ struct LiveMatchSnapshot: Decodable, Equatable {
     // 详情页的局记录与九球追分得分构成；公开详情与参与者详情都会返回。
     var rounds: [MatchRoundRecord]?
     var scoreBreakdown: ChasingScoreBreakdown?
+    var vitalityChange: Int?
+    var vitalityReason: String?
+    var chasePoints: MatchChasePointsInfo?
     // 比分推送专用
     var roundNumber: Int?
     var actionType: String?

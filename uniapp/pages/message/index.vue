@@ -20,7 +20,7 @@
 						</view>
 						<view class="entry-copy">
 							<text class="entry-title">{{ entry.title }}</text>
-							<text class="entry-desc" :class="{ 'is-highlight': Boolean(entry.countText) }">{{ entry.desc }}</text>
+							<text v-if="entry.desc" class="entry-desc" :class="{ 'is-highlight': Boolean(entry.countText) }">{{ entry.desc }}</text>
 						</view>
 						<view v-if="entry.countText" class="entry-count">
 							<text>{{ entry.countText }}</text>
@@ -31,11 +31,17 @@
 			</view>
 
 			<!-- 顶部操作栏 -->
-			<view class="top-bar">
+			<view v-if="notificationList.length > 0" class="top-bar">
 				<text class="page-subtitle">全部消息{{ unreadSummaryText }}</text>
-				<text class="read-all-btn" :class="{ 'is-muted': unreadInListCount === 0 }" @tap="handleReadAll">
-					{{ unreadInListCount > 0 ? '全部已读' : '已全部已读' }}
-				</text>
+				<button
+					v-if="canShowReadAll"
+					class="read-all-btn"
+					:class="{ 'is-muted': totalUnreadCount === 0 }"
+					:disabled="totalUnreadCount === 0 || readAllSubmitting"
+					@tap="handleReadAll"
+				>
+					{{ totalUnreadCount > 0 ? '全部已读' : '已全部已读' }}
+				</button>
 			</view>
 
 			<!-- 通知列表 -->
@@ -58,6 +64,7 @@
 								class="notification-item"
 								:class="{ unread: !item.is_read, 'is-read': Boolean(item.is_read) }"
 								:style="getNotificationItemStyle(item)"
+								:aria-label="`${item.is_read ? '已读' : '未读'}，${item.title}${item.content ? `，${item.content}` : ''}`"
 								@tap="handleNotificationRowTap(item)"
 								@touchstart="handleItemTouchStart(item, $event)"
 								@touchmove="handleItemTouchMove(item, $event)"
@@ -71,7 +78,7 @@
 									<view class="item-header">
 										<view class="item-title-row">
 											<text class="item-title">{{ item.title }}</text>
-											<view v-if="!item.is_read" class="unread-dot"></view>
+											<view v-if="!item.is_read" class="unread-dot" aria-label="未读"></view>
 										</view>
 										<text class="item-time">{{ formatTime(item.created_at) }}</text>
 									</view>
@@ -102,7 +109,7 @@
 			</view>
 
 			<!-- 加载中 -->
-			<view v-else-if="loading" class="loading-state">
+			<view v-else-if="loading" class="loading-state" aria-label="加载中">
 				<uni-icons type="spinner-cycle" size="28" color="#E0AE12"></uni-icons>
 			</view>
 
@@ -196,8 +203,16 @@ const currentIdentityKey = () => {
 	return `${identity.userId}:${identity.authGeneration}`
 }
 
+const readAllSubmitting = ref(false)
 const unreadInListCount = computed(() => notificationList.value.filter((item) => !item.is_read).length)
-const unreadSummaryText = computed(() => (unreadInListCount.value > 0 ? ` · ${unreadInListCount.value} 条未读` : ''))
+const totalUnreadCount = computed(() => {
+	const storeCount = Number(notificationStore.unreadCount)
+	return Number.isFinite(storeCount) && storeCount >= 0 ? Math.floor(storeCount) : unreadInListCount.value
+})
+const canShowReadAll = computed(() => (
+	notificationList.value.length > 0 && notificationState.value.status === ASYNC_PAGE_STATUS.READY
+))
+const unreadSummaryText = computed(() => (totalUnreadCount.value > 0 ? ` · ${totalUnreadCount.value} 条未读` : ''))
 
 const formatTime = (createdAt) => formatNotificationTime(createdAt)
 
@@ -206,7 +221,7 @@ const getTypeIconName = (type) => getTypeMeta(type).icon
 const getTypeToneClass = (type) => `tone-${getTypeMeta(type).tone}`
 const getTypeIconColor = (type) => {
 	const tone = getTypeMeta(type).tone
-	if (tone === 'info') return isDarkMode.value ? '#60A5FA' : '#2563EB'
+	if (tone === 'info') return isDarkMode.value ? '#60A5FA' : '#3B82F6'
 	if (tone === 'success') return isDarkMode.value ? '#22C55E' : '#18B05B'
 	if (tone === 'neutral') return mutedIconColor.value
 	return accentIconColor.value
@@ -401,7 +416,9 @@ const handleTapNotification = async (item) => {
 }
 
 const handleReadAll = async () => {
+	if (!canShowReadAll.value || totalUnreadCount.value === 0 || readAllSubmitting.value) return
 	const requestIdentityKey = currentIdentityKey()
+	readAllSubmitting.value = true
 	try {
 		await markAllAsRead()
 		if (currentIdentityKey() !== requestIdentityKey) return
@@ -413,6 +430,8 @@ const handleReadAll = async () => {
 	} catch (e) {
 		console.error('全部已读失败:', e)
 		uni.showToast({ title: '操作失败', icon: 'none' })
+	} finally {
+		readAllSubmitting.value = false
 	}
 }
 
@@ -430,6 +449,14 @@ const handleDelete = async (id) => {
 			notificationList.value.splice(idx, 1)
 		}
 		closeSwipeItem(id)
+		if (notificationList.value.length === 0) {
+			notificationState.value = {
+				...notificationState.value,
+				status: ASYNC_PAGE_STATUS.EMPTY,
+				data: [],
+				hasData: false
+			}
+		}
 		uni.showToast({ title: '已删除', icon: 'success' })
 	} catch (e) {
 		console.error('删除通知失败:', e)

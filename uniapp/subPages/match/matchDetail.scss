@@ -19,8 +19,12 @@ $text-secondary-dark: #D7C89B;
 $text-muted-dark: #9F926E;
 $border-color-dark: #3A2E16;
 
+$brand-strong-light: #C69200;
+$brand-strong-dark: #F0C542;
+
 // 状态颜色
 $win-color: #18B05B;
+$win-color-dark: #22C55E;
 $loss-color: #EF4444;
 
 // 页面容器
@@ -40,9 +44,19 @@ $loss-color: #EF4444;
             }
         }
 
+        .error-state {
+            .error-title {
+                color: $text-primary-dark;
+            }
+
+            .error-desc {
+                color: $text-secondary-dark;
+            }
+        }
+
         .spectate-badge {
-            background: linear-gradient(135deg, rgba(224, 174, 18, 0.28), rgba(245, 158, 11, 0.22));
-            border-color: rgba(224, 174, 18, 0.38);
+            background: rgba(224, 174, 18, 0.2);
+            border-color: rgba(224, 174, 18, 0.36);
 
             text {
                 color: $text-primary-dark;
@@ -51,7 +65,20 @@ $loss-color: #EF4444;
 
         .players-card {
             background-color: $card-bg-dark;
+            border-color: $border-color-dark;
             box-shadow: none;
+        }
+
+        .h2h-entry-button {
+            background: #241D10;
+            border-color: $border-color-dark;
+            color: $brand-strong-dark;
+
+            &.rematch-button {
+                background: $primary-color;
+                border-color: $primary-color;
+                color: #FFFFFF;
+            }
         }
 
         .player-info {
@@ -82,7 +109,7 @@ $loss-color: #EF4444;
         }
 
         .stat-item {
-            background-color: rgba(15, 23, 18, 0.6);
+            background-color: #241D10;
 
             .stat-label {
                 color: $text-muted-dark;
@@ -90,6 +117,14 @@ $loss-color: #EF4444;
 
             .stat-value {
                 color: $text-primary-dark;
+
+                &.status-ongoing {
+                    color: $win-color-dark;
+                }
+
+                &.status-finished {
+                    color: $text-muted-dark;
+                }
             }
         }
 
@@ -117,6 +152,7 @@ $loss-color: #EF4444;
 
         .empty-rounds {
             background-color: $card-bg-dark;
+            border-color: $border-color-dark;
             box-shadow: none;
 
             .empty-text {
@@ -126,7 +162,16 @@ $loss-color: #EF4444;
 
         .round-card {
             background-color: $card-bg-dark;
+            border-color: $border-color-dark;
             box-shadow: none;
+
+            &.win-round {
+                border-left-color: $win-color-dark;
+            }
+
+            &.loss-round {
+                border-left-color: $loss-color;
+            }
 
             &.neutral-round {
                 border-left-color: $text-muted-dark;
@@ -159,16 +204,32 @@ $loss-color: #EF4444;
     }
 }
 
+.detail-entry-row {
+	display: flex;
+	flex-direction: column;
+	gap: 16rpx;
+	margin-bottom: 24rpx;
+}
+
 .h2h-entry-button {
-	margin: 24rpx 32rpx 0;
-	width: calc(100% - 64rpx);
-	height: 78rpx;
-	line-height: 78rpx;
+	margin: 0;
+	width: 100%;
+	height: 80rpx;
+	line-height: 80rpx;
 	border-radius: 18rpx;
-	background: rgba(224, 174, 18, 0.12);
-	color: #a16207;
+	box-sizing: border-box;
+	background: #FAF8F2;
+	border: 1rpx solid $border-color-light;
+	color: $brand-strong-light;
 	font-size: 26rpx;
+	font-weight: 600;
 	&::after { display: none; }
+
+	&.rematch-button {
+		background: $primary-color;
+		border-color: $primary-color;
+		color: #FFFFFF;
+	}
 }
 
 .referee-card {
@@ -214,18 +275,42 @@ $loss-color: #EF4444;
 	text-overflow: ellipsis;
 }
 
-// ========== 加载状态 ==========
-.loading-container {
+// ========== 加载状态 / 失败态 ==========
+.loading-container,
+.error-state {
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     min-height: 60vh;
-    gap: 24rpx;
+    gap: 20rpx;
+    padding: 0 32rpx;
+    text-align: center;
 
-    .loading-text {
-        font-size: 28rpx;
+    .loading-text,
+    .error-desc {
+        font-size: 26rpx;
         color: $text-secondary-light;
+    }
+
+    .error-title {
+        font-size: 30rpx;
+        font-weight: 600;
+        color: $text-primary-light;
+    }
+
+    .retry-button {
+        margin: 12rpx 0 0;
+        min-width: 200rpx;
+        height: 72rpx;
+        line-height: 72rpx;
+        padding: 0 40rpx;
+        border-radius: 999rpx;
+        background: $primary-color;
+        color: #FFFFFF;
+        font-size: 26rpx;
+        font-weight: 600;
+        &::after { display: none; }
     }
 }
 
@@ -237,14 +322,14 @@ $loss-color: #EF4444;
     gap: 12rpx;
     padding: 16rpx 32rpx;
     margin-bottom: 24rpx;
-    background: linear-gradient(135deg, rgba(224, 174, 18, 0.14), rgba(245, 158, 11, 0.1));
+    background: rgba(224, 174, 18, 0.14);
     border-radius: 16rpx;
     border: 2rpx solid rgba(224, 174, 18, 0.26);
 
     text {
         font-size: 28rpx;
         font-weight: 600;
-        color: $primary-color;
+        color: $brand-strong-light;
     }
 }
 
@@ -255,9 +340,11 @@ $loss-color: #EF4444;
     gap: 32rpx;
     padding: 40rpx 32rpx;
     background-color: $card-bg-light;
+    border: 1rpx solid $border-color-light;
+    box-sizing: border-box;
     border-radius: 24rpx;
     margin-bottom: 24rpx;
-    box-shadow: 0 4rpx 16rpx rgba(0, 0, 0, 0.06);
+    box-shadow: 0 4rpx 16rpx rgba(0, 0, 0, 0.04);
 }
 
 // 头像区域
@@ -409,8 +496,9 @@ $loss-color: #EF4444;
     justify-content: center;
     padding: 64rpx 32rpx;
     background-color: $card-bg-light;
+    border: 1rpx solid $border-color-light;
+    box-sizing: border-box;
     border-radius: 20rpx;
-    box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.04);
 
     .empty-text {
         font-size: 28rpx;
@@ -424,9 +512,10 @@ $loss-color: #EF4444;
     justify-content: space-between;
     padding: 28rpx 24rpx;
     background-color: $card-bg-light;
+    border: 1rpx solid $border-color-light;
+    border-left-width: 8rpx;
+    box-sizing: border-box;
     border-radius: 20rpx;
-    border-left: 8rpx solid transparent;
-    box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.04);
 
     &.win-round {
         border-left-color: $win-color;

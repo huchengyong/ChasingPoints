@@ -6,6 +6,7 @@ struct SettingsIconBadge: View {
 
     let symbol: String
     var tint: Color = AppTheme.primary
+    var background: Color? = nil
 
     private var palette: AppPalette { AppTheme.palette(for: colorScheme) }
 
@@ -14,7 +15,7 @@ struct SettingsIconBadge: View {
             .font(.system(size: 15))
             .foregroundStyle(tint)
             .frame(width: 32, height: 32)
-            .background(palette.brandTint, in: RoundedRectangle(cornerRadius: 9))
+            .background(background ?? palette.brandTint, in: RoundedRectangle(cornerRadius: 9))
             .accessibilityHidden(true)
     }
 }
@@ -26,13 +27,14 @@ struct SettingsLabel: View {
     let title: String
     var subtitle: String?
     var tint: Color = AppTheme.primary
+    var badgeBackground: Color? = nil
     var titleColor: Color?
 
     private var palette: AppPalette { AppTheme.palette(for: colorScheme) }
 
     var body: some View {
         HStack(spacing: 10) {
-            SettingsIconBadge(symbol: symbol, tint: tint)
+            SettingsIconBadge(symbol: symbol, tint: tint, background: badgeBackground)
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(title)
@@ -51,11 +53,12 @@ struct SettingsLabel: View {
 
 struct SettingsChevron: View {
     @Environment(\.colorScheme) private var colorScheme
+    var color: Color? = nil
 
     var body: some View {
         Image(systemName: "chevron.right")
             .font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(AppTheme.palette(for: colorScheme).textMuted)
+            .foregroundStyle(color ?? AppTheme.palette(for: colorScheme).textMuted)
             .accessibilityHidden(true)
     }
 }
@@ -63,6 +66,7 @@ struct SettingsChevron: View {
 /// 只展示开关状态，点击由所在行处理。
 struct SettingsSwitch: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.isEnabled) private var isEnabled
 
     let isOn: Bool
 
@@ -79,6 +83,7 @@ struct SettingsSwitch: View {
                     .padding(2)
                     .shadow(color: .black.opacity(0.16), radius: 2, y: 1)
             }
+            .opacity(isEnabled ? 1 : 0.55)
             .animation(.easeInOut(duration: 0.2), value: isOn)
             .accessibilityHidden(true)
     }

@@ -223,7 +223,7 @@
 				<view class="qr-header">
 					<view>
 						<text class="qr-title">出示我的匹配二维码</text>
-						<text class="qr-subtitle">请让对手使用发起对局扫码入口识别</text>
+						<text class="qr-subtitle">请让对手使用发起对局扫码或输入匹配码识别</text>
 					</view>
 					<button class="qr-close" aria-label="关闭" @click="closeMatchQrModal">
 						<uni-icons type="closeempty" size="22" :color="mutedIconColor"></uni-icons>
@@ -232,7 +232,7 @@
 				<view class="qr-body">
 					<view v-if="matchQrLoading" class="qr-state">
 						<uni-icons type="spinner-cycle" size="36" color="#E0AE12"></uni-icons>
-						<text>二维码生成中...</text>
+						<text>二维码生成中…</text>
 					</view>
 					<view v-if="!matchQrLoading && matchQrFailed" class="qr-state">
 						<text class="qr-error">二维码加载失败</text>
@@ -243,6 +243,7 @@
 						canvas-id="user-match-invite-qrcode"
 						id="user-match-invite-qrcode"
 						class="qr-image"
+						aria-label="我的匹配二维码"
 						:class="{ 'is-loading': matchQrLoading }"
 						:width="240"
 						:height="240"
@@ -253,7 +254,7 @@
 						<text class="qr-code-label">{{ matchQrInviteCode ? '匹配码' : '二维码内容' }}</text>
 						<text class="qr-code-value" selectable>{{ matchQrCopyText }}</text>
 					</view>
-					<button class="qr-copy-btn" aria-label="复制匹配码" @click="copyMyMatchCode">复制</button>
+					<button class="qr-copy-btn" :aria-label="matchQrInviteCode ? '复制匹配码' : '复制二维码内容'" @click="copyMyMatchCode">复制</button>
 				</view>
 			</view>
 		</view>
@@ -424,11 +425,11 @@ const quickActions = [
 	{ label: '对局记录', icon: 'list', handler: () => openRoute('/subPages/user/matchHistory') },
 	{ label: '过往对手', icon: 'contact', handler: () => openRoute('/subPages/user/opponentRecord') },
 	{ label: '荣誉墙', icon: 'medal', handler: () => handleAchievement() },
-	{ label: '好友', icon: 'person', handler: () => openRoute('/subPages/social/friendList') }
+	{ label: '好友', icon: 'staff', handler: () => openRoute('/subPages/social/friendList') }
 ]
 
 const serviceLinks = computed(() => ([
-	{ title: '约球记录', icon: 'list', value: '', handler: () => openRoute('/subPages/social/challenges?tab=history') },
+	{ title: '约球记录', icon: 'calendar', value: '', handler: () => openRoute('/subPages/social/challenges?tab=history') },
 	{ title: 'VIP中心', icon: 'vip', value: memberEntry.value.text, handler: handleOpenMemberCenter },
 	{ title: '装备', icon: 'tune', value: '', handler: () => openRoute('/subPages/gear/index') },
 	{ title: '赛季', icon: 'calendar', value: '', handler: () => openRoute('/subPages/season/index') },
@@ -439,6 +440,7 @@ const serviceLinks = computed(() => ([
 const guestLinks = [
 	{ title: '排行榜', desc: '', icon: 'medal', handler: () => openRoute('/pages/ranking/index') },
 	{ title: '规则百科', desc: '', icon: 'help', handler: () => openRoute('/subPages/rules/index') },
+	{ title: '设置', desc: '', icon: 'gear', handler: () => handleSettings() },
 	{ title: '帮助、投诉与举报', desc: '无需登录即可提交问题与反馈', icon: 'chatbubble', handler: () => handleHelp() }
 ]
 
@@ -644,7 +646,7 @@ const copyMyMatchCode = () => {
 	uni.setClipboardData({
 		data: matchQrCopyText.value,
 		success: () => {
-			uni.showToast({ title: '已复制匹配码', icon: 'none' })
+			uni.showToast({ title: matchQrInviteCode.value ? '已复制匹配码' : '已复制二维码内容', icon: 'none' })
 		}
 	})
 }

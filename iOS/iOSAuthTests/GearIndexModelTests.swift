@@ -165,7 +165,7 @@ final class GearFriendModelTests: XCTestCase {
         await model.load()
 
         XCTAssertEqual(model.failure?.title, "仅好友可以查看")
-        XCTAssertEqual(model.failure?.description, "加为好友后，就能看到 TA 的装备。")
+        XCTAssertEqual(model.failure?.description, "加为好友后，就能看到 TA 的装备")
         XCTAssertEqual(model.failure?.retryable, false)
     }
 
@@ -177,7 +177,7 @@ final class GearFriendModelTests: XCTestCase {
         await model.load()
 
         XCTAssertEqual(model.failure?.title, "用户不存在")
-        XCTAssertEqual(model.failure?.description, "请返回后重新进入。")
+        XCTAssertEqual(model.failure?.description, "请返回后重新进入")
         XCTAssertEqual(model.failure?.retryable, false)
         XCTAssertEqual(server.requestCount(userPath), 0)
     }

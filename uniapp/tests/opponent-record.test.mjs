@@ -56,7 +56,7 @@ test('buildOpponentRecordViewModel keeps current copy for self mode', () => {
       loginHint: '请登录后查看过往对手',
       searchPlaceholder: '搜索对手',
       emptyText: '暂无过往对手',
-      emptyHint: '快去发起一场PK吧！'
+      emptyHint: '快去发起一场 PK 吧'
     }
   )
 })
@@ -73,8 +73,8 @@ test('buildOpponentRecordViewModel switches to friend-focused copy in target mod
       navigationTitle: '对方战绩',
       loginHint: '请登录后查看对方战绩',
       searchPlaceholder: '搜索 TA 的对手',
-      emptyText: '暂无对方战绩',
-      emptyHint: '还没看到球友 B 的历史过往对手'
+      emptyText: '暂无过往对手',
+      emptyHint: ''
     }
   )
 })
@@ -109,8 +109,25 @@ test('buildOpponentCardViewModels converts raw records into replay-friendly card
 
   assert.equal(card.relationshipText, '你略占上风')
   assert.equal(card.relationshipBadge, '领先')
-  assert.equal(card.recordText, '总交锋 7 胜 5 负')
+  assert.equal(card.recordText, '7 胜 5 负')
   assert.equal(card.winRateText, '58%')
+  assert.doesNotMatch(card.lastMatchText, /^上次对局 /)
+})
+
+test('buildOpponentCardViewModels maps clear_trail to 被压制', () => {
+  const [card] = buildOpponentCardViewModels({
+    subjectName: '你',
+    opponents: [{
+      id: 19,
+      name: '小李',
+      total_matches: 8,
+      wins: 2,
+      losses: 6,
+      win_rate: 25
+    }]
+  })
+
+  assert.equal(card.relationshipBadge, '被压制')
 })
 
 test('buildOpponentCardViewModels marks the current user in friend opponent lists and labels win rate', () => {
@@ -197,6 +214,8 @@ test('opponent record page keeps search state on refresh and uses card view mode
   assert.match(source, /totalWinsText/)
   assert.match(source, /retry-btn/)
   assert.match(source, /<uni-icons type="right"/)
+  assert.match(source, /:aria-label="viewModel\.searchPlaceholder"/)
+  assert.match(source, /换个昵称试试/)
   assert.doesNotMatch(source, /stats-title|stats-subtitle|opponent-summary|查看交锋/)
   assert.doesNotMatch(source, /searchKeyword\.value = ''/)
 })

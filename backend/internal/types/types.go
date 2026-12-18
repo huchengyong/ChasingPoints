@@ -1681,6 +1681,7 @@ type GetChallengeSummaryResp struct {
 	CurrentChallenge     *ChallengeInfo `json:"current_challenge"`
 	ReceivedPendingCount int            `json:"received_pending_count"`
 	ServerTime           string         `json:"server_time"` // 服务端当前绝对时刻（RFC3339 UTC）
+	VitalityGateEnabled  bool           `json:"vitality_gate_enabled,optional"`
 }
 
 type GetChasePointsAccountResp struct {
@@ -2868,10 +2869,11 @@ type MatchFoulReq struct {
 }
 
 type MatchInvitePreviewInfo struct {
-	OpponentId     int64  `json:"opponent_id"`
-	OpponentName   string `json:"opponent_name"`
-	OpponentAvatar string `json:"opponent_avatar"`
-	ExpiresAt      string `json:"expires_at"`
+	OpponentId          int64  `json:"opponent_id"`
+	OpponentName        string `json:"opponent_name"`
+	OpponentAvatar      string `json:"opponent_avatar"`
+	ExpiresAt           string `json:"expires_at"`
+	VitalityGateEnabled bool   `json:"vitality_gate_enabled,optional"`
 }
 
 type MatchInvitePreviewReq struct {

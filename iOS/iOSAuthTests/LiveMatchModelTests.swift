@@ -691,7 +691,7 @@ final class LiveMatchModelTests: XCTestCase {
 
         model.finishMatch()
         XCTAssertEqual(model.confirm?.title, "确认结束")
-        XCTAssertEqual(model.confirm?.message, "确定要结束本次对局吗？")
+        XCTAssertEqual(model.confirm?.message, "当前比分：0 : 0\n\n确认后将立即结算并结束本场对局，操作不可撤销。")
         XCTAssertNil(server.requests("/api/match/finish").first)
 
         model.cancelConfirm()
@@ -992,10 +992,10 @@ final class LiveMatchModelTests: XCTestCase {
         await model.start()
 
         model.requestBack()
-        XCTAssertEqual(model.confirm?.title, "提示")
-        XCTAssertEqual(model.confirm?.message, "对局进行中，确定要退出吗？")
-        XCTAssertEqual(model.confirm?.confirmTitle, "退出")
-        XCTAssertEqual(model.confirm?.cancelTitle, "继续")
+        XCTAssertEqual(model.confirm?.title, "暂时离开对局")
+        XCTAssertEqual(model.confirm?.message, "离开页面不会结束对局或判负，可随时返回继续。")
+        XCTAssertEqual(model.confirm?.confirmTitle, "离开")
+        XCTAssertEqual(model.confirm?.cancelTitle, "继续对局")
 
         model.acceptConfirm()
         XCTAssertTrue(model.shouldDismiss)
@@ -1006,7 +1006,7 @@ final class LiveMatchModelTests: XCTestCase {
         stubDetail(server, detailJSON())
         let (model, _) = await makeModel(server: server)
         await model.start()
-        XCTAssertEqual(model.menuOptions.map(\.title), ["对局设置", "放弃对局"])
+        XCTAssertEqual(model.menuOptions.map(\.title), ["对局设置", "结束对局"])
 
         server.stub("GET", "/api/match/detail", .json(["success": true, "match": detailJSON(challengeId: 7)]))
         await model.retry()
@@ -1417,7 +1417,7 @@ final class LiveMatchModelTests: XCTestCase {
 
         model.offerSnookerConcession(scope: "match")
         XCTAssertEqual(model.confirm?.title, "认输整场比赛")
-        XCTAssertEqual(model.confirm?.message, "对方接受后，本场比赛将立即结束。")
+        XCTAssertEqual(model.confirm?.message, "对方接受后，本场比赛将立即结束，按负场结算，不可撤销。")
 
         model.cancelConfirm()
         XCTAssertEqual(server.requestCount("/api/match/snooker/frame-action"), 0)

@@ -13,6 +13,12 @@
 	}
 }
 
+.loading-text {
+	margin-top: 16rpx;
+	font-size: 28rpx;
+	color: var(--ui-text-secondary);
+}
+
 .owner-line {
 	display: flex;
 	align-items: baseline;

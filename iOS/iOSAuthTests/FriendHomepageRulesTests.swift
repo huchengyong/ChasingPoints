@@ -24,7 +24,6 @@ final class FriendHomepageRulesTests: XCTestCase {
         XCTAssertEqual(summary.emptyTitle, "")
         XCTAssertEqual(summary.emptyDesc, "")
         XCTAssertEqual(summary.battleSectionTitle, "对方战绩")
-        XCTAssertEqual(summary.battleSectionTip, "直接查看 TA 最近的过往对手")
     }
 
     func testSummaryFallsBackToCalmEmptyState() {
@@ -36,13 +35,13 @@ final class FriendHomepageRulesTests: XCTestCase {
         )
 
         XCTAssertFalse(summary.hasMatches)
-        XCTAssertEqual(summary.heroTitle, "这位球友还没有公开的对局样本")
-        XCTAssertEqual(summary.heroDesc, "等 TA 完成更多真实对局后，这里会直接更新最新战绩列表。")
+        XCTAssertEqual(summary.heroTitle, "")
+        XCTAssertEqual(summary.heroDesc, "")
         XCTAssertEqual(summary.totalMatchesText, "真实对局 0 场")
         XCTAssertEqual(summary.recordText, "累计胜场 0 场")
         XCTAssertEqual(summary.recentMatchText, "最近更新 暂无记录")
-        XCTAssertEqual(summary.emptyTitle, "暂时还没有可展示的战绩")
-        XCTAssertEqual(summary.emptyDesc, "等这位好友完成真实对局后，再回来看看")
+        XCTAssertEqual(summary.emptyTitle, "暂无战绩")
+        XCTAssertEqual(summary.emptyDesc, "")
     }
 
     func testSummaryKeepsCopyFreeFromMySideComparison() {
@@ -66,7 +65,6 @@ final class FriendHomepageRulesTests: XCTestCase {
         let summary = FriendHomepageRules.summary(totalMatches: 9, totalWins: 4, lastMatchAt: "", now: now)
 
         XCTAssertEqual(summary.hiddenTitle, "对方已隐藏战绩")
-        XCTAssertEqual(summary.hiddenDesc, "这位好友暂时没有公开自己的战绩列表")
     }
 
     func testNegativeTotalsClampToZero() {
@@ -93,6 +91,5 @@ final class FriendHomepageRulesTests: XCTestCase {
         XCTAssertEqual(summary.recordText, "")
         XCTAssertEqual(summary.recentMatchText, "")
         XCTAssertEqual(summary.hiddenTitle, "对方已隐藏战绩")
-        XCTAssertEqual(summary.hiddenDesc, "这位好友暂时没有公开自己的战绩列表")
     }
 }

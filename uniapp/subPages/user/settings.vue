@@ -6,30 +6,32 @@
 				<view class="menu-item theme-menu-item">
 					<view class="menu-left">
 						<view class="icon-wrapper gold">
-							<uni-icons type="starhalf" size="24" color="#E0AE12"></uni-icons>
+							<uni-icons type="starhalf" size="24" :color="brandStrongColor"></uni-icons>
 						</view>
 						<text class="menu-text">主题模式</text>
 					</view>
-					<view class="theme-options">
+					<view class="theme-options" role="radiogroup" aria-label="主题模式">
 						<view
 							v-for="option in themeOptions"
 							:key="option.value"
 							class="theme-option"
 							:class="{ active: themeMode === option.value }"
+							role="radio"
+							:aria-checked="themeMode === option.value"
 							@click="setThemeMode(option.value)"
 						>
 							<text>{{ option.label }}</text>
 						</view>
 					</view>
 				</view>
-				<view class="menu-item preference-menu-item">
+				<view v-if="isLoggedIn" class="menu-item preference-menu-item">
 					<view class="menu-left">
 						<view class="icon-wrapper gold">
-							<uni-icons type="medal-filled" size="24" color="#E0AE12"></uni-icons>
+							<uni-icons type="medal-filled" size="24" :color="brandStrongColor"></uni-icons>
 						</view>
 						<view class="menu-copy">
 							<text class="menu-text">常用球种</text>
-							<text class="menu-description">「我的」段位卡优先展示，发起 PK 时自动预选</text>
+							<text class="menu-description">「我的」段位卡优先展示，发起对局时自动预选</text>
 						</view>
 					</view>
 					<view class="preference-options">
@@ -38,66 +40,82 @@
 							:key="option.value"
 							class="preference-option"
 							:class="{ active: defaultGameType === option.value }"
+							:aria-pressed="defaultGameType === option.value"
 							@click="setDefaultGameType(option.value)"
 						>
 							{{ option.label }}
 						</button>
 					</view>
 				</view>
-				<view class="menu-item" @click="handleNotifications">
+				<view v-if="isLoggedIn" class="menu-item" @click="handleNotifications">
 					<view class="menu-left">
 						<view class="icon-wrapper green">
-							<uni-icons type="notification-filled" size="24" color="#E0AE12"></uni-icons>
+							<uni-icons type="notification-filled" size="24" :color="brandStrongColor"></uni-icons>
 						</view>
 						<text class="menu-text">通知管理</text>
 					</view>
 					<view class="menu-right">
-						<uni-icons type="right" size="20" :color="isDarkMode ? '#c6b78c' : '#9A8C67'"></uni-icons>
+						<uni-icons type="right" size="20" :color="mutedArrowColor"></uni-icons>
 					</view>
 				</view>
 			</view>
 
 			<!-- 隐私 -->
-			<view class="menu-group">
+			<view v-if="isLoggedIn" class="menu-group">
 				<view class="menu-item" @click="toggleHideMatch">
 					<view class="menu-left">
 						<view class="icon-wrapper amber">
-							<uni-icons type="locked-filled" size="24" color="#c69200"></uni-icons>
+							<uni-icons type="locked-filled" size="24" :color="brandStrongColor"></uni-icons>
 						</view>
 						<view class="menu-copy">
 							<text class="menu-text">隐藏战绩</text>
 							<text class="menu-description">开启后，他人在公开场景看不到你的战绩</text>
 						</view>
 					</view>
-					<view v-if="privacyReady" class="privacy-switch" :class="{ active: isHideMatch }">
+					<view
+						v-if="privacyReady"
+						class="privacy-switch"
+						:class="{ active: isHideMatch, 'is-disabled': hideMatchLoading }"
+						role="switch"
+						:aria-checked="isHideMatch"
+						:aria-disabled="hideMatchLoading"
+						aria-label="隐藏战绩"
+					>
 						<view class="privacy-switch-thumb" :class="{ active: isHideMatch }"></view>
 					</view>
-					<text v-else class="menu-description">{{ privacyLoading ? '读取中…' : '读取失败，点击重试' }}</text>
+					<text v-else class="privacy-status" :class="{ 'is-error': !privacyLoading }">{{ privacyLoading ? '读取中…' : '读取失败，点击重试' }}</text>
 				</view>
 				<view class="menu-item" @click="toggleFriendsOnlyChallenges">
 					<view class="menu-left">
 						<view class="icon-wrapper amber">
-							<uni-icons type="person-filled" size="24" color="#c69200"></uni-icons>
+							<uni-icons type="person-filled" size="24" :color="brandStrongColor"></uni-icons>
 						</view>
 						<view class="menu-copy">
 							<text class="menu-text">仅允许好友约球</text>
-							<text class="menu-description">开启后，非好友无法向你发送约球邀请</text>
 						</view>
 					</view>
-					<view v-if="privacyReady" class="privacy-switch" :class="{ active: isFriendsOnlyChallenges }">
+					<view
+						v-if="privacyReady"
+						class="privacy-switch"
+						:class="{ active: isFriendsOnlyChallenges, 'is-disabled': friendsOnlyLoading }"
+						role="switch"
+						:aria-checked="isFriendsOnlyChallenges"
+						:aria-disabled="friendsOnlyLoading"
+						aria-label="仅允许好友约球"
+					>
 						<view class="privacy-switch-thumb" :class="{ active: isFriendsOnlyChallenges }"></view>
 					</view>
-					<text v-else class="menu-description">{{ privacyLoading ? '读取中…' : '读取失败，点击重试' }}</text>
+					<text v-else class="privacy-status" :class="{ 'is-error': !privacyLoading }">{{ privacyLoading ? '读取中…' : '读取失败，点击重试' }}</text>
 				</view>
 				<view class="menu-item" @click="handleBlacklist">
 					<view class="menu-left">
 						<view class="icon-wrapper rose">
-							<uni-icons type="clear" size="24" color="#c69200"></uni-icons>
+							<uni-icons type="clear" size="24" :color="brandStrongColor"></uni-icons>
 						</view>
 						<text class="menu-text">黑名单</text>
 					</view>
 					<view class="menu-right">
-						<uni-icons type="right" size="20" :color="isDarkMode ? '#c6b78c' : '#9A8C67'"></uni-icons>
+						<uni-icons type="right" size="20" :color="mutedArrowColor"></uni-icons>
 					</view>
 				</view>
 			</view>
@@ -107,44 +125,44 @@
 				<view class="menu-item" @click="handlePrivacy">
 					<view class="menu-left">
 						<view class="icon-wrapper rose">
-							<uni-icons type="auth-filled" size="24" color="#d97706"></uni-icons>
+							<uni-icons type="auth-filled" size="24" :color="brandStrongColor"></uni-icons>
 						</view>
 						<text class="menu-text">隐私政策</text>
 					</view>
 					<view class="menu-right">
-						<uni-icons type="right" size="20" :color="isDarkMode ? '#c6b78c' : '#9A8C67'"></uni-icons>
+						<uni-icons type="right" size="20" :color="mutedArrowColor"></uni-icons>
 					</view>
 				</view>
 				<view class="menu-item" @click="handleAgreement">
 					<view class="menu-left">
 						<view class="icon-wrapper gold-soft">
-							<uni-icons type="flag-filled" size="24" color="#c69200"></uni-icons>
+							<uni-icons type="flag-filled" size="24" :color="brandStrongColor"></uni-icons>
 						</view>
 						<text class="menu-text">用户协议</text>
 					</view>
 					<view class="menu-right">
-						<uni-icons type="right" size="20" :color="isDarkMode ? '#c6b78c' : '#9A8C67'"></uni-icons>
+						<uni-icons type="right" size="20" :color="mutedArrowColor"></uni-icons>
 					</view>
 				</view>
 				<view class="menu-item" @click="handleHelp">
 					<view class="menu-left">
 						<view class="icon-wrapper blue">
-							<uni-icons type="chat" size="24" color="#E0AE12"></uni-icons>
+							<uni-icons type="chat" size="24" :color="brandStrongColor"></uni-icons>
 						</view>
 						<text class="menu-text">帮助、投诉与举报</text>
 					</view>
 					<view class="menu-right">
-						<uni-icons type="right" size="20" :color="isDarkMode ? '#c6b78c' : '#9A8C67'"></uni-icons>
+						<uni-icons type="right" size="20" :color="mutedArrowColor"></uni-icons>
 					</view>
 				</view>
 			</view>
 
 			<!-- 账号 -->
-			<view class="menu-group">
+			<view v-if="isLoggedIn" class="menu-group">
 				<view class="menu-item danger-menu-item" @click="openDeleteAccountDialog">
 					<view class="menu-left">
-						<view class="icon-wrapper rose">
-							<uni-icons type="trash" size="24" color="#dc2626"></uni-icons>
+						<view class="icon-wrapper danger">
+							<uni-icons type="trash" size="24" color="#EF4444"></uni-icons>
 						</view>
 						<view class="menu-copy">
 							<text class="menu-text danger-text">注销账号</text>
@@ -152,11 +170,11 @@
 						</view>
 					</view>
 					<view class="menu-right">
-						<uni-icons type="right" size="20" :color="isDarkMode ? '#fca5a5' : '#dc2626'"></uni-icons>
+						<uni-icons type="right" size="20" color="#EF4444"></uni-icons>
 					</view>
 				</view>
 			</view>
-			<view class="page-actions">
+			<view v-if="isLoggedIn" class="page-actions">
 				<button class="logout-btn" @click="handleLogout">
 					<text>退出登录</text>
 				</button>
@@ -224,6 +242,9 @@ const themeOptions = [
 const defaultGameTypeOptions = DEFAULT_GAME_TYPE_OPTIONS
 
 // ========== 响应式数据 ==========
+const isLoggedIn = computed(() => userStore.isLoggedIn)
+const brandStrongColor = computed(() => (isDarkMode.value ? '#F0C542' : '#C69200'))
+const mutedArrowColor = computed(() => (isDarkMode.value ? '#c6b78c' : '#9A8C67'))
 const hasBoundPhone = computed(() => Boolean(userStore.userInfo?.phone))
 const defaultGameType = ref(0)
 const isHideMatch = ref(false)
@@ -248,6 +269,17 @@ const deleteAccountSubmitting = ref(false)
 // ========== 生命周期 ==========
 onShow(() => {
 	defaultGameType.value = readDefaultGameType(uni, userStore.userId)
+	if (!userStore.isLoggedIn) {
+		privacyRequestId++
+		privacyLoading.value = false
+		privacyReady.value = false
+		privacyDirty.value = true
+		isHideMatch.value = false
+		isFriendsOnlyChallenges.value = false
+		privacyOwnerId.value = 0
+		privacyOwnerGeneration.value = userStore.authGeneration
+		return
+	}
 	if (privacyOwnerId.value !== userStore.userId || privacyOwnerGeneration.value !== userStore.authGeneration) {
 		privacyRequestId++
 		privacyLoading.value = false
@@ -260,6 +292,7 @@ onShow(() => {
 })
 
 const loadUserPrivacy = async ({ force = false } = {}) => {
+	if (!userStore.isLoggedIn) return
 	if (privacyLoading.value || (!force && !privacyDirty.value && Date.now() - privacyLoadedAt.value < PRIVACY_CACHE_TTL)) return
 	const userId = userStore.userId
 	const generation = userStore.authGeneration
@@ -304,7 +337,7 @@ const handleBlacklist = () => {
 }
 
 const toggleFriendsOnlyChallenges = async () => {
-	if (friendsOnlyLoading.value) return
+	if (!userStore.isLoggedIn || friendsOnlyLoading.value) return
 	if (!privacyReady.value) return loadUserPrivacy({ force: true })
 	const nextValue = !isFriendsOnlyChallenges.value
 	const userId = userStore.userId
@@ -337,7 +370,7 @@ const setDefaultGameType = (gameType) => {
 }
 
 const toggleHideMatch = async () => {
-	if (hideMatchLoading.value) return
+	if (!userStore.isLoggedIn || hideMatchLoading.value) return
 	if (!privacyReady.value) return loadUserPrivacy({ force: true })
 
 	const userId = userStore.userId

@@ -29,7 +29,7 @@ final class HonorWallRulesTests: XCTestCase {
             HonorWallRules.careerSummaryItems(summary, gameType: 3, gameTypeLabel: "中式八球"),
             [
                 HonorWallSummaryItem(key: "universal", label: "通用成就", value: "8/15"),
-                HonorWallSummaryItem(key: "specialty", label: "中式八球专精", value: "2/3"),
+                HonorWallSummaryItem(key: "specialty", label: "中式八球绝技", value: "2/3"),
                 HonorWallSummaryItem(key: "season", label: "赛季荣誉", value: "4"),
                 HonorWallSummaryItem(key: "tournament", label: "赛事荣誉", value: "5"),
             ]

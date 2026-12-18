@@ -78,7 +78,7 @@
 	display: block;
 	margin-top: 6rpx;
 	font-size: 36rpx;
-	font-weight: 750;
+	font-weight: 700;
 	line-height: 1.3;
 	color: #231C0B;
 	word-break: break-word;
@@ -128,7 +128,7 @@
 	display: block;
 	margin-top: 5rpx;
 	font-size: 34rpx;
-	font-weight: 750;
+	font-weight: 700;
 	line-height: 1.3;
 	color: #ffffff;
 	word-break: break-word;
@@ -213,7 +213,7 @@
 
 .section-title {
 	font-size: 30rpx;
-	font-weight: 750;
+	font-weight: 700;
 	line-height: 1.4;
 	color: #231C0B;
 }
@@ -382,7 +382,7 @@
 
 .honor-tab text {
 	font-size: 24rpx;
-	font-weight: 650;
+	font-weight: 600;
 	color: #6E6242;
 }
 
@@ -560,7 +560,7 @@
 
 .game-type-chip.active text,
 .archive-season-chip.active text {
-	font-weight: 650;
+	font-weight: 600;
 	color: #805b08;
 }
 
@@ -578,7 +578,7 @@
 	display: block;
 	margin-top: 8rpx;
 	font-size: 34rpx;
-	font-weight: 750;
+	font-weight: 700;
 	line-height: 1.35;
 	color: #ffffff;
 	word-break: break-word;
@@ -640,14 +640,14 @@
 
 .challenge-progress {
 	font-size: 22rpx;
-	font-weight: 650;
+	font-weight: 600;
 	color: #6E6242;
 	flex-shrink: 0;
 }
 
 .challenge-progress.complete,
 .archive-challenge-progress.complete {
-	color: #b17d00;
+	color: #18B05B;
 }
 
 .season-progress-track {
@@ -673,7 +673,7 @@
 .intermission-title {
 	margin-top: 20rpx;
 	font-size: 32rpx;
-	font-weight: 750;
+	font-weight: 700;
 	color: #231C0B;
 }
 
@@ -734,7 +734,7 @@
 
 .load-more text {
 	font-size: 23rpx;
-	font-weight: 650;
+	font-weight: 600;
 	color: #8a6506;
 }
 
@@ -811,7 +811,7 @@
 
 .title-selector-title {
 	font-size: 32rpx;
-	font-weight: 750;
+	font-weight: 700;
 	line-height: 1.4;
 	color: #231C0B;
 }
@@ -954,18 +954,14 @@
 	width: 80rpx;
 	height: 80rpx;
 	border-radius: 24rpx;
-	background: #fff8df;
-	color: #b77908;
+	background: #fff7e1;
+	color: #C69200;
 }
 
-.title-option-icon.season {
-	background: #f3f0ff;
-	color: #7c3aed;
-}
-
+.title-option-icon.season,
 .title-option-icon.tournament {
-	background: #eef8f5;
-	color: #0f766e;
+	background: #fff7e1;
+	color: #C69200;
 }
 
 .title-option-icon.default,
@@ -1033,7 +1029,7 @@
 .state-title {
 	margin-top: 18rpx;
 	font-size: 31rpx;
-	font-weight: 750;
+	font-weight: 700;
 	color: #231C0B;
 }
 
@@ -1059,7 +1055,7 @@
 
 .retry-button text {
 	font-size: 27rpx;
-	font-weight: 650;
+	font-weight: 600;
 	color: #ffffff;
 }
 
@@ -1127,22 +1123,14 @@
 
 	.challenge-progress.complete,
 	.archive-challenge-progress.complete {
-		color: #F0C542;
+		color: #22C55E;
 	}
 
-	.title-option-icon {
+	.title-option-icon,
+	.title-option-icon.season,
+	.title-option-icon.tournament {
 		background: rgba(224, 174, 18, 0.18);
 		color: #F0C542;
-	}
-
-	.title-option-icon.season {
-		background: rgba(167, 139, 250, 0.18);
-		color: #c4b5fd;
-	}
-
-	.title-option-icon.tournament {
-		background: rgba(45, 212, 191, 0.16);
-		color: #5eead4;
 	}
 
 	.honor-hero-card,
@@ -1156,6 +1144,10 @@
 
 	.honor-hero-card {
 		background: linear-gradient(180deg, rgba(224, 174, 18, 0.18) 0%, #1e180d 42%, #19140b 100%);
+	}
+
+	.summary-grid {
+		border-top-color: #3a2e16;
 	}
 
 	.summary-item,
@@ -1236,6 +1228,10 @@
 
 	.title-option-check {
 		border-color: #5a4f36;
+	}
+
+	.title-option.selected .title-option-check {
+		border-color: #E0AE12;
 	}
 
 	.title-selector-empty-icon {

@@ -19,7 +19,7 @@ struct FriendRequestsView: View {
     private var palette: AppPalette { AppTheme.palette(for: colorScheme) }
     private var isDark: Bool { colorScheme == .dark }
     private var cardBorderColor: Color {
-        isDark ? Color(hex: 0xF0C542, opacity: 0.10) : Color(hex: 0xECE5D5)
+        palette.border
     }
 
     var body: some View {
@@ -52,7 +52,7 @@ struct FriendRequestsView: View {
             ),
             presenting: pendingBlacklist
         ) { request in
-            Button("确认拉黑") {
+            Button("确认拉黑", role: .destructive) {
                 blacklist(request)
             }
             Button("取消", role: .cancel) {}
@@ -120,10 +120,12 @@ struct FriendRequestsView: View {
                             .foregroundStyle(palette.textMuted)
                             .lineLimit(1)
                     }
-                    Text(message.text)
-                        .font(.system(size: 12))
-                        .foregroundStyle(message.isMuted ? palette.textMuted : palette.textSecondary)
-                        .lineLimit(1)
+                    if let message {
+                        Text(message)
+                            .font(.system(size: 12))
+                            .foregroundStyle(palette.textSecondary)
+                            .lineLimit(1)
+                    }
                 }
             }
 
@@ -139,9 +141,12 @@ struct FriendRequestsView: View {
                         Image(systemName: "ellipsis")
                             .font(.system(size: 15))
                             .foregroundStyle(palette.textMuted)
-                            .frame(width: 32, height: 32)
+                            .frame(width: 44, height: 44)
                             .contentShape(Rectangle())
                     }
+                    .padding(.leading, -10)
+                    .disabled(busy)
+                    .opacity(busy ? 0.6 : 1)
                     .accessibilityLabel("更多操作")
 
                     Spacer(minLength: 0)
@@ -186,13 +191,7 @@ struct FriendRequestsView: View {
                 .frame(height: 32)
                 .background {
                     if filled {
-                        Capsule().fill(
-                            LinearGradient(
-                                colors: [palette.gradientStart, palette.gradientEnd],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
+                        Capsule().fill(AppTheme.primary)
                     } else {
                         Capsule()
                             .fill(palette.subtle)
@@ -260,18 +259,10 @@ struct FriendRequestsView: View {
                 .foregroundStyle(palette.textPrimary)
                 .padding(.top, 16)
 
-            Button {
+            Button("添加好友") {
                 navigator.open(.addFriend)
-            } label: {
-                Text("去添加球友")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(palette.brandStrong)
-                    .padding(.horizontal, 18)
-                    .frame(height: 34)
-                    .background(palette.brandTint, in: Capsule())
-                    .overlay(Capsule().stroke(ringBorder, lineWidth: 1))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.appPill)
             .padding(.top, 18)
         }
         .frame(maxWidth: .infinity)
@@ -282,18 +273,18 @@ struct FriendRequestsView: View {
         HStack(spacing: 8) {
             Text(message)
                 .font(.system(size: 12))
-                .foregroundStyle(palette.textSecondary)
+                .foregroundStyle(AppTheme.danger)
                 .lineLimit(2)
             Spacer(minLength: 0)
             Button("重试") {
                 Task { await model.retry() }
             }
             .font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(palette.brandStrong)
+            .foregroundStyle(AppTheme.danger)
         }
         .padding(.horizontal, 11)
         .padding(.vertical, 9)
-        .background(palette.brandTint, in: RoundedRectangle(cornerRadius: 9))
+        .background(AppTheme.danger.opacity(0.1), in: RoundedRectangle(cornerRadius: 9))
     }
 
     private func accept(_ request: FriendRequestInfo) {

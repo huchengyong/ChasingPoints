@@ -2,7 +2,7 @@
 	<view class="notification-container" :class="{ 'dark-mode': isDarkMode }">
 		<view v-if="notificationSettingsState.status === ASYNC_PAGE_STATUS.IDLE || notificationSettingsState.status === ASYNC_PAGE_STATUS.LOADING" class="loading-state">
 			<uni-icons type="spinner-cycle" size="38" color="#E0AE12"></uni-icons>
-			<text>正在加载通知偏好...</text>
+			<text>正在加载通知偏好…</text>
 		</view>
 
 		<view v-else-if="notificationSettingsPageError" class="error-state">
@@ -18,83 +18,109 @@
 				<text class="refresh-error-action" @tap="retryNotificationSettings">重试</text>
 			</view>
 			<view class="settings-list">
-			<view class="settings-item">
+			<view
+				class="settings-item"
+				:class="{ 'is-disabled': isSaving || notificationSettingsState.status !== ASYNC_PAGE_STATUS.READY }"
+				@tap="togglePreferenceRow('match_result_enabled')"
+			>
 				<view class="item-left">
-					<view class="icon-wrapper green">
-						<uni-icons type="tune-filled" size="24" color="#E0AE12"></uni-icons>
+					<view class="icon-wrapper">
+						<uni-icons type="flag" size="24" :color="brandStrongColor"></uni-icons>
 					</view>
-					<text class="item-text">对局结果</text>
+					<text class="item-text">对局结果提醒</text>
 				</view>
 				<switch
+					aria-label="对局结果提醒"
 					:checked="preferences.match_result_enabled"
 					:disabled="isSaving || notificationSettingsState.status !== ASYNC_PAGE_STATUS.READY"
+					@tap.stop
 					@change="(e) => togglePreference('match_result_enabled', e)"
 					color="#E0AE12"
-					style="transform:scale(0.8)"
 				/>
 			</view>
 
-			<view class="settings-item">
+			<view
+				class="settings-item"
+				:class="{ 'is-disabled': isSaving || notificationSettingsState.status !== ASYNC_PAGE_STATUS.READY }"
+				@tap="togglePreferenceRow('friend_request_enabled')"
+			>
 				<view class="item-left">
-					<view class="icon-wrapper blue">
-						<uni-icons type="staff-filled" size="24" color="#E0AE12"></uni-icons>
+					<view class="icon-wrapper">
+						<uni-icons type="staff-filled" size="24" :color="brandStrongColor"></uni-icons>
 					</view>
-					<text class="item-text">好友申请</text>
+					<text class="item-text">好友申请提醒</text>
 				</view>
 				<switch
+					aria-label="好友申请提醒"
 					:checked="preferences.friend_request_enabled"
 					:disabled="isSaving || notificationSettingsState.status !== ASYNC_PAGE_STATUS.READY"
+					@tap.stop
 					@change="(e) => togglePreference('friend_request_enabled', e)"
 					color="#E0AE12"
-					style="transform:scale(0.8)"
 				/>
 			</view>
 
-			<view class="settings-item">
+			<view
+				class="settings-item"
+				:class="{ 'is-disabled': isSaving || notificationSettingsState.status !== ASYNC_PAGE_STATUS.READY }"
+				@tap="togglePreferenceRow('challenge_enabled')"
+			>
 				<view class="item-left">
-					<view class="icon-wrapper purple">
-						<uni-icons type="calendar" size="24" color="#E0AE12"></uni-icons>
+					<view class="icon-wrapper">
+						<uni-icons type="calendar" size="24" :color="brandStrongColor"></uni-icons>
 					</view>
 					<text class="item-text">约球提醒</text>
 				</view>
 				<switch
+					aria-label="约球提醒"
 					:checked="preferences.challenge_enabled"
 					:disabled="isSaving || notificationSettingsState.status !== ASYNC_PAGE_STATUS.READY"
+					@tap.stop
 					@change="(e) => togglePreference('challenge_enabled', e)"
 					color="#E0AE12"
-					style="transform:scale(0.8)"
 				/>
 			</view>
 
-			<view class="settings-item">
+			<view
+				class="settings-item"
+				:class="{ 'is-disabled': isSaving || notificationSettingsState.status !== ASYNC_PAGE_STATUS.READY }"
+				@tap="togglePreferenceRow('tournament_enabled')"
+			>
 				<view class="item-left">
-					<view class="icon-wrapper orange">
-						<uni-icons type="medal-filled" size="24" color="#E0AE12"></uni-icons>
+					<view class="icon-wrapper">
+						<uni-icons type="medal-filled" size="24" :color="brandStrongColor"></uni-icons>
 					</view>
 					<text class="item-text">赛事报名提醒</text>
 				</view>
 				<switch
+					aria-label="赛事报名提醒"
 					:checked="preferences.tournament_enabled"
 					:disabled="isSaving || notificationSettingsState.status !== ASYNC_PAGE_STATUS.READY"
+					@tap.stop
 					@change="(e) => togglePreference('tournament_enabled', e)"
 					color="#E0AE12"
-					style="transform:scale(0.8)"
 				/>
 			</view>
 
-			<view v-if="showFollowPreference" class="settings-item">
+			<view
+				v-if="showFollowPreference"
+				class="settings-item"
+				:class="{ 'is-disabled': isSaving || notificationSettingsState.status !== ASYNC_PAGE_STATUS.READY }"
+				@tap="togglePreferenceRow('follow_enabled')"
+			>
 				<view class="item-left">
-					<view class="icon-wrapper gold">
-						<uni-icons type="star-filled" size="24" color="#E0AE12"></uni-icons>
+					<view class="icon-wrapper">
+						<uni-icons type="star-filled" size="24" :color="brandStrongColor"></uni-icons>
 					</view>
 					<text class="item-text">新关注提醒</text>
 				</view>
 				<switch
+					aria-label="新关注提醒"
 					:checked="preferences.follow_enabled"
 					:disabled="isSaving || notificationSettingsState.status !== ASYNC_PAGE_STATUS.READY"
+					@tap.stop
 					@change="(e) => togglePreference('follow_enabled', e)"
 					color="#E0AE12"
-					style="transform:scale(0.8)"
 				/>
 			</view>
 			</view>
@@ -125,6 +151,7 @@ import {
 import { createRequestError } from '@/utils/request-errors.js'
 
 const { isDarkMode } = usePageTheme()
+const brandStrongColor = computed(() => (isDarkMode.value ? '#F0C542' : '#C69200'))
 const userStore = useUserStore()
 // 合规模式下产品没有关注入口，隐藏该项但仍按原值保存，避免改写服务端偏好。
 const showFollowPreference = canShowSocialPublishing()
@@ -214,7 +241,7 @@ const loadNotificationSettings = async () => {
 	try {
 		const res = await getNotificationPreferences()
 		if (currentIdentityKey() !== requestIdentityKey || notificationSettingsState.value.requestId !== pageRequest.requestId || notificationSettingsState.value.authGeneration !== pageRequest.authGeneration) return
-		if (!res || res.success === false) throw createRequestError({ message: res?.message || '加载通知设置失败', category: 'business' })
+		if (!res || res.success === false) throw createRequestError({ message: res?.message || '加载通知偏好失败', category: 'business' })
 		if (!hasValidPreferences(res)) throw createRequestError({ message: '通知偏好数据格式异常', category: 'business' })
 		applyPreferences(res)
 		notificationSettingsState.value = resolveAsyncPageLoad(notificationSettingsState.value, pageRequest, {
@@ -237,11 +264,11 @@ const handleNotificationSettingsErrorAction = () => {
 	retryNotificationSettings()
 }
 
-const togglePreference = async (key, event) => {
-	if (isSaving.value) return
+const savePreferenceValue = async (key, nextValue) => {
+	if (isSaving.value || notificationSettingsState.value.status !== ASYNC_PAGE_STATUS.READY) return
 
 	const previousValue = preferences[key]
-	preferences[key] = event.detail.value
+	preferences[key] = nextValue
 	isSaving.value = true
 
 	try {
@@ -260,6 +287,10 @@ const togglePreference = async (key, event) => {
 		isSaving.value = false
 	}
 }
+
+const togglePreferenceRow = (key) => savePreferenceValue(key, !preferences[key])
+
+const togglePreference = (key, event) => savePreferenceValue(key, Boolean(event?.detail?.value))
 </script>
 
 <style lang="scss" scoped>

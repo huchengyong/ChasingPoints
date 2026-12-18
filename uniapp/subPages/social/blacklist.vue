@@ -35,8 +35,8 @@
 				</button>
 			</view>
 
-			<view v-if="hasMore" class="load-more">
-				<text class="load-more-text">上拉加载更多</text>
+			<view v-if="hasMore" class="load-more" @tap="loadMore">
+				<text class="load-more-text">{{ isLoadingMore ? '加载中...' : '加载更多' }}</text>
 			</view>
 		</view>
 
@@ -48,7 +48,7 @@
 		</view>
 
 		<view v-else-if="pageState.status === ASYNC_PAGE_STATUS.EMPTY" class="empty-state">
-			<text class="empty-icon">🚫</text>
+			<text class="empty-icon" aria-hidden="true">🚫</text>
 			<text class="empty-text">黑名单是空的</text>
 		</view>
 	</view>
@@ -107,6 +107,7 @@ const refreshError = computed(() => (
 		? resolveAsyncPageErrorFeedback(pageState.value.refreshError, { resource: '黑名单' })
 		: null
 ))
+const isLoadingMore = computed(() => pageState.value.status === ASYNC_PAGE_STATUS.REFRESHING && page.value > 1)
 
 const currentIdentityKey = () => `${userStore.userId}:${userStore.authGeneration}`
 
@@ -165,7 +166,7 @@ const loadData = async (isRefresh = false) => {
 }
 
 const loadMore = () => {
-	if (!hasMore.value || loading.value) return
+	if (!hasMore.value || loading.value || pageState.value.status === ASYNC_PAGE_STATUS.REFRESHING) return
 	page.value++
 	loadData(false)
 }
@@ -186,6 +187,7 @@ const showRemoveConfirm = (item) => {
 	uni.showModal({
 		title: '移出黑名单',
 		content: buildUnblacklistConfirmCopy(item.nickname),
+		confirmText: '移出',
 		success: async ({ confirm }) => {
 			if (!confirm) return
 			await handleRemove(item, userId)
@@ -245,6 +247,8 @@ onReachBottom(() => {
 <style lang="scss" scoped>
 .blacklist-page {
 	min-height: 100vh;
+	padding-bottom: env(safe-area-inset-bottom);
+	box-sizing: border-box;
 	background: #F7F4EC;
 }
 
@@ -262,7 +266,7 @@ onReachBottom(() => {
 }
 
 .blacklist-list {
-	padding: 20rpx 24rpx;
+	padding: 20rpx 24rpx calc(20rpx + env(safe-area-inset-bottom));
 
 	.blacklist-item {
 		display: flex;
@@ -272,7 +276,7 @@ onReachBottom(() => {
 		border-radius: 24rpx;
 		padding: 24rpx;
 		margin-bottom: 18rpx;
-		border: 1rpx solid rgba(224, 174, 18, 0.14);
+		border: 1rpx solid #E9E2CF;
 		box-shadow: 0 12rpx 32rpx rgba(31, 26, 16, 0.06);
 		box-sizing: border-box;
 	}
@@ -354,14 +358,15 @@ onReachBottom(() => {
 	}
 
 	.empty-text {
-		font-size: 28rpx;
-		color: #9A8C67;
+		font-size: 32rpx;
+		font-weight: 600;
+		color: #231C0B;
 	}
 
 	.empty-hint {
 		margin-top: 12rpx;
 		font-size: 24rpx;
-		color: #9A8C67;
+		color: #6E6242;
 	}
 }
 
@@ -414,7 +419,7 @@ onReachBottom(() => {
 		}
 
 		.remove-btn {
-			background: #2a2110;
+			background: #241D10;
 			border-color: #3a2e16;
 
 			text {
@@ -426,9 +431,12 @@ onReachBottom(() => {
 	.loading-text,
 	.item-time,
 	.load-more-text,
-	.empty-text,
 	.empty-hint {
 		color: #9f926e;
+	}
+
+	.empty-text {
+		color: #FFF7E1;
 	}
 }
 </style>

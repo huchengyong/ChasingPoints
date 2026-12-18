@@ -83,7 +83,7 @@ enum VitalityChaseRules {
             title: "三个核心概念（互不混淆）",
             items: [
                 "排位分（V2）：只衡量个人实力、段位与榜单名次，赢加输扣，不可消费或兑换。",
-                "活力值：参加排位赛的每日资格，全局各球种共用，输一场有效排位扣 1 点，每业务日自动回满；会员“成长值”仅用于VIP等级展示，与活力值完全独立。",
+                "活力值：参加排位赛的每日资格，全局各球种共用，输一场有效排位扣 1 点，每日自动回满；会员“成长值”仅用于VIP等级展示，与活力值完全独立。",
                 "追分值（积分）：可兑换平台会员天数；仅当双方都完成定级后，你的排位分刷新本赛季最高时发放超出部分。"
             ]
         ),
@@ -93,7 +93,7 @@ enum VitalityChaseRules {
             items: [
                 "定级赛保护：某球种 V2 已计分不足 10 场时，输球不扣活力值，保障新人完成定级。",
                 "开局门槛：仅排位赛要求双方活力值 ≥ 1；练习赛不受活力值限制。",
-                "复活卡补充：活力值为 0 时可用复活卡回满（会员每日可领 1 张当日有效卡；非会员连续签到满 3 天可领 1 张限时卡）。"
+                "复活卡补充：活力值为 0 时可用复活卡回满（会员每日可领 1 张当日有效卡；连续签到达到指定天数也可领 1 张限时卡，具体天数见活力中心）。"
             ]
         ),
         VitalityChaseRuleSection(
@@ -101,7 +101,7 @@ enum VitalityChaseRules {
             title: "追分值核验与隔离底线",
             items: [
                 "追分线按“用户 × 球种 × 赛季”独立记录，只升不降；掉分后再打回未超出部分不重复发放。",
-                "对局产生的追分值先进入“待核验”，需在 48 小时内上传真实球房付费开台订单截图，核验通过后转为可用。",
+                "对局产生的追分值先进入“待核验”，需在 48 小时内上传真实球馆付费开台订单截图，核验通过后转为可用。",
                 "无论核验是否通过或超时作废，追分线均照常抬升；输方永远不扣追分值，活力值与追分值之间无任何换算或购买通道。"
             ]
         )
@@ -190,7 +190,7 @@ enum VitalityChaseRules {
             return VitalityGatePrompt(
                 kind: .opponentEmpty,
                 title: "无法开始排位",
-                message: (message?.isEmpty == false) ? message! : "对方活力值不足，暂时无法开始排位",
+                message: (message?.isEmpty == false) ? message! : "对方活力值不足，可改打练习赛。",
                 hasReviveCard: false,
                 availableReviveCards: 0,
                 isMember: false,
@@ -201,8 +201,8 @@ enum VitalityChaseRules {
         let hasCard = hasReviveCard == true
         let member = isMember == true
         let defaultMsg = hasCard
-            ? "活力值已耗尽，可使用复活卡立即回满。"
-            : "当前业务日活力值已耗尽，下一业务日自动回满。"
+            ? "今日活力值已耗尽，可使用复活卡回满，或改打练习赛（不受限制）。"
+            : "今日活力值已耗尽，次日自动回满，练习赛不受限制。"
         let confirmTitle = hasCard ? "去用复活卡" : (member ? "前往活力中心" : "去签到领卡")
         return VitalityGatePrompt(
             kind: .selfEmpty,

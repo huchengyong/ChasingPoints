@@ -305,17 +305,17 @@ struct RankingView: View {
         return HStack(spacing: 10) {
             Text(feedback.description)
                 .font(.system(size: 12))
-                .foregroundStyle(palette.textSecondary)
+                .foregroundStyle(AppTheme.danger)
             Spacer(minLength: 8)
             Button("重试") {
                 Task { await model.refresh() }
             }
             .font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(palette.brandStrong)
+            .foregroundStyle(AppTheme.danger)
         }
         .padding(.horizontal, 11)
         .padding(.vertical, 9)
-        .background(palette.brandTint, in: RoundedRectangle(cornerRadius: 7))
+        .background(AppTheme.danger.opacity(0.1), in: RoundedRectangle(cornerRadius: 7))
     }
 
     private func failureState(_ failure: LoadFailure) -> some View {

@@ -82,14 +82,17 @@ final class FriendRulesTests: XCTestCase {
 
     func testConfirmCopyFallsBackToBallFriend() {
         XCTAssertEqual(FriendRules.displayName(""), "球友")
-        XCTAssertEqual(FriendRules.deleteConfirmMessage("球友 B"), "确定删除好友「球友 B」吗？")
+        XCTAssertEqual(
+            FriendRules.deleteConfirmMessage("球友 B"),
+            "确定删除好友「球友 B」吗？删除后将解除好友关系，需重新申请才能添加。"
+        )
         XCTAssertEqual(
             FriendRules.blacklistConfirmMessage("球友 B"),
             "确定将「球友 B」加入黑名单吗？加入后会自动删除好友，并阻止彼此再次搜索和添加。可在 设置 - 黑名单 中移出。"
         )
         XCTAssertEqual(
             FriendRules.rejectAndBlacklistConfirmMessage(""),
-            "确定拒绝并拉黑「球友」吗？拉黑后对方将无法再搜索或添加你。"
+            "确定拒绝并拉黑「球友」吗？拉黑后对方将无法再搜索或添加你。可在 设置 - 黑名单 中移出。"
         )
         XCTAssertEqual(
             FriendRules.unblacklistConfirmMessage("球友 B"),
@@ -98,10 +101,9 @@ final class FriendRulesTests: XCTestCase {
     }
 
     func testRequestMessageAndStatusCopy() {
-        XCTAssertEqual(FriendRules.requestMessage("").text, "请求添加你为好友")
-        XCTAssertTrue(FriendRules.requestMessage("").isMuted)
-        XCTAssertEqual(FriendRules.requestMessage("一起打球").text, "一起打球")
-        XCTAssertFalse(FriendRules.requestMessage("一起打球").isMuted)
+        XCTAssertNil(FriendRules.requestMessage(""))
+        XCTAssertNil(FriendRules.requestMessage("   "))
+        XCTAssertEqual(FriendRules.requestMessage("一起打球"), "一起打球")
         XCTAssertEqual(FriendRules.requestStatusText(1), "已接受")
         XCTAssertEqual(FriendRules.requestStatusText(2), "已拒绝")
     }

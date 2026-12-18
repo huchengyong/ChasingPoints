@@ -20,9 +20,10 @@ $border-color-dark: #3A2E16;
 // 页面容器
 .notification-container {
   min-height: 100vh;
+  box-sizing: border-box;
   background-color: $bg-light;
   transition: background-color 0.3s ease;
-  padding: 32rpx;
+  padding: 32rpx 32rpx calc(32rpx + env(safe-area-inset-bottom));
 }
 
 .loading-state,
@@ -88,7 +89,9 @@ $border-color-dark: #3A2E16;
 // 设置列表
 .settings-list {
   background-color: $card-bg-light;
+  border: 1rpx solid $border-color-light;
   border-radius: 24rpx;
+  box-sizing: border-box;
   overflow: hidden;
   transition: background-color 0.3s ease;
 }
@@ -98,9 +101,14 @@ $border-color-dark: #3A2E16;
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 20rpx;
   padding: 32rpx 24rpx;
   border-bottom: 1rpx solid $border-color-light;
-  transition: border-color 0.3s ease;
+  transition: border-color 0.3s ease, opacity 0.2s ease;
+
+  &.is-disabled {
+    opacity: 0.55;
+  }
 
   &:last-child {
     border-bottom: none;
@@ -110,27 +118,19 @@ $border-color-dark: #3A2E16;
     display: flex;
     align-items: center;
     gap: 24rpx;
+    min-width: 0;
+    flex: 1;
 
     .icon-wrapper {
       width: 72rpx;
       height: 72rpx;
+      flex-shrink: 0;
       display: flex;
       align-items: center;
       justify-content: center;
       border-radius: 16rpx;
+      background-color: rgba(224, 174, 18, 0.14);
       transition: background-color 0.3s ease;
-
-      &.green {
-        background-color: rgba(224, 174, 18, 0.12);
-      }
-
-      &.blue {
-        background-color: rgba(59, 130, 246, 0.1);
-      }
-
-      &.purple {
-        background-color: rgba(99, 102, 241, 0.1);
-      }
     }
 
     .item-text {
@@ -143,6 +143,7 @@ $border-color-dark: #3A2E16;
 
 // 说明文字
 .description-text {
+  display: block;
   margin-top: 32rpx;
   padding: 0 16rpx;
   font-size: 24rpx;
@@ -157,6 +158,7 @@ $border-color-dark: #3A2E16;
 
   .settings-list {
     background-color: $card-bg-dark;
+    border-color: $border-color-dark;
   }
 
   .settings-item {
@@ -164,17 +166,7 @@ $border-color-dark: #3A2E16;
 
     .item-left {
       .icon-wrapper {
-        &.green {
-          background-color: rgba(224, 174, 18, 0.18);
-        }
-
-        &.blue {
-          background-color: rgba(59, 130, 246, 0.2);
-        }
-
-        &.purple {
-          background-color: rgba(99, 102, 241, 0.2);
-        }
+        background-color: rgba(224, 174, 18, 0.20);
       }
 
       .item-text {

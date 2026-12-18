@@ -64,10 +64,10 @@ struct FriendHomepageView: View {
                         if !model.target.rankName.isEmpty {
                             Text(model.target.rankName)
                                 .font(.system(size: 11))
-                                .foregroundStyle(AppTheme.warning)
+                                .foregroundStyle(palette.brandStrong)
                                 .padding(.horizontal, 7)
                                 .padding(.vertical, 2)
-                                .background(AppTheme.warning.opacity(0.12), in: Capsule())
+                                .background(palette.brandTint, in: Capsule())
                         }
                     }
                     Text("ID: \(model.target.userId > 0 ? String(model.target.userId) : "--")")
@@ -114,7 +114,7 @@ struct FriendHomepageView: View {
                 .buttonStyle(.appPrimary)
 
                 NavigationLink(value: AppRoute.friendHonorWall(userId: model.target.userId)) {
-                    Text("查看荣誉墙")
+                    Text("荣誉墙")
                 }
                 .buttonStyle(.appSecondary)
 
@@ -167,17 +167,12 @@ struct FriendHomepageView: View {
         let summary = model.summary
 
         return VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(summary.battleSectionTitle)
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(palette.textPrimary)
-                Text(summary.battleSectionTip)
-                    .font(.system(size: 12))
-                    .foregroundStyle(palette.textMuted)
-            }
+            Text(summary.battleSectionTitle)
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(palette.textPrimary)
 
             if model.hidden {
-                battleEmpty(title: summary.hiddenTitle, detail: summary.hiddenDesc)
+                battleEmpty(title: summary.hiddenTitle)
             } else if model.cards.isEmpty {
                 battleEmpty(title: summary.emptyTitle, detail: summary.emptyDesc)
             } else {
@@ -195,14 +190,16 @@ struct FriendHomepageView: View {
         .appCard()
     }
 
-    private func battleEmpty(title: String, detail: String) -> some View {
+    private func battleEmpty(title: String, detail: String = "") -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title)
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(palette.textPrimary)
-            Text(detail)
-                .font(.system(size: 12))
-                .foregroundStyle(palette.textMuted)
+            if !detail.isEmpty {
+                Text(detail)
+                    .font(.system(size: 12))
+                    .foregroundStyle(palette.textMuted)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
@@ -210,7 +207,7 @@ struct FriendHomepageView: View {
     }
 
     private func battleRow(_ card: OpponentCard) -> some View {
-        HStack(alignment: .top, spacing: 10) {
+        HStack(alignment: .center, spacing: 10) {
             battleAvatar(card)
 
             VStack(alignment: .leading, spacing: 4) {
@@ -234,10 +231,6 @@ struct FriendHomepageView: View {
                         .padding(.vertical, 1)
                         .background(toneColor(card.tone).opacity(0.14), in: Capsule())
                 }
-                Text(card.relationshipText)
-                    .font(.system(size: 11))
-                    .foregroundStyle(palette.textSecondary)
-                    .lineLimit(1)
                 HStack(spacing: 6) {
                     metaText(card.recordText)
                     metaText(card.lastMatchText)
@@ -246,16 +239,14 @@ struct FriendHomepageView: View {
 
             Spacer(minLength: 0)
 
-            VStack(alignment: .trailing, spacing: 4) {
+            HStack(spacing: 6) {
                 Text(card.winRateText)
                     .font(.system(size: 13, weight: .bold).monospacedDigit())
                     .foregroundStyle(toneColor(card.tone))
-                Text(card.sampleText)
-                    .font(.system(size: 10))
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(palette.textMuted)
-                Text("查看交锋")
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(palette.brandStrong)
+                    .accessibilityHidden(true)
             }
         }
         .padding(10)
@@ -295,7 +286,7 @@ struct FriendHomepageView: View {
         switch tone {
         case .lead: palette.success
         case .trail: AppTheme.danger
-        case .balanced: palette.brandStrong
+        case .balanced: palette.info
         case .waiting: palette.textSecondary
         }
     }
@@ -312,7 +303,7 @@ struct FriendHomepageView: View {
     private var loadingState: some View {
         VStack(spacing: 10) {
             ProgressView()
-            Text("加载好友主页中...")
+            Text("加载中…")
                 .font(.system(size: 14))
                 .foregroundStyle(palette.textMuted)
         }
@@ -341,17 +332,17 @@ struct FriendHomepageView: View {
         HStack(spacing: 8) {
             Text(message)
                 .font(.system(size: 12))
-                .foregroundStyle(palette.textSecondary)
+                .foregroundStyle(AppTheme.danger)
                 .lineLimit(2)
             Spacer(minLength: 0)
             Button("重试") {
                 Task { await model.refresh() }
             }
             .font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(palette.brandStrong)
+            .foregroundStyle(AppTheme.danger)
         }
         .padding(.horizontal, 11)
         .padding(.vertical, 9)
-        .background(palette.brandTint, in: RoundedRectangle(cornerRadius: 9))
+        .background(AppTheme.danger.opacity(0.1), in: RoundedRectangle(cornerRadius: 9))
     }
 }

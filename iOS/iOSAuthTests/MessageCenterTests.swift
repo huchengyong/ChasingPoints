@@ -163,15 +163,15 @@ final class MessageCenterTests: XCTestCase {
         XCTAssertEqual(entries.map(\.id), ["friend-requests", "challenge-invites"])
         XCTAssertEqual(entries.map(\.route), [.friendRequests, .challenges(tab: .received)])
         XCTAssertEqual(entries.map(\.countText), ["2", ""])
-        XCTAssertEqual(entries[0].desc, "2 条待处理")
-        XCTAssertEqual(entries[1].desc, "暂无待回应的邀请")
+        XCTAssertEqual(entries[0].desc, "待处理")
+        XCTAssertNil(entries[1].desc)
     }
 
     func testEntriesTolerateMissingCounts() {
         let entries = MessageCenterRules.buildMessageEntries()
 
         XCTAssertEqual(entries.map(\.countText), ["", ""])
-        XCTAssertEqual(entries[0].desc, "暂无待处理申请")
+        XCTAssertNil(entries[0].desc)
     }
 
     // MARK: - 通知跳转（搬 pages/message/index.vue 的 navigateByNotification）
@@ -239,8 +239,8 @@ final class MessageCenterTests: XCTestCase {
         XCTAssertEqual(server.requests("/api/notification/list").first?.query["page_size"], "20")
         XCTAssertEqual(model.items.count, 2)
         XCTAssertEqual(activity.unreadCount, 1)
-        XCTAssertEqual(model.entries[0].desc, "2 条待处理")
-        XCTAssertEqual(model.entries[1].desc, "1 条待回应")
+        XCTAssertEqual(model.entries[0].desc, "待处理")
+        XCTAssertEqual(model.entries[1].desc, "待回应")
     }
 
     func testShowingAgainWithoutChangeDoesNotReload() async {

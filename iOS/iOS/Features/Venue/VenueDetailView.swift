@@ -175,17 +175,17 @@ struct VenueDetailView: View {
         HStack(spacing: 8) {
             Text(message)
                 .font(.system(size: 12.5))
-                .foregroundStyle(palette.textSecondary)
+                .foregroundStyle(AppTheme.danger)
             Spacer(minLength: 8)
             Button("重试") {
                 Task { await model.retry() }
             }
             .font(.system(size: 12.5, weight: .semibold))
-            .foregroundStyle(palette.brandStrong)
+            .foregroundStyle(AppTheme.danger)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
-        .background(palette.brandTint, in: RoundedRectangle(cornerRadius: 12))
+        .background(AppTheme.danger.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
     }
 
     private func gallerySection(_ urls: [URL]) -> some View {

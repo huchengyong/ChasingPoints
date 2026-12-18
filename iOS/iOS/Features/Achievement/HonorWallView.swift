@@ -142,10 +142,12 @@ struct HonorWallView: View {
                     size: 54
                 )
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(model.profileKicker)
-                        .font(.system(size: 11, weight: .semibold))
-                        .tracking(1)
-                        .foregroundStyle(palette.brandStrong)
+                    if !model.profileKicker.isEmpty {
+                        Text(model.profileKicker)
+                            .font(.system(size: 11, weight: .semibold))
+                            .tracking(1)
+                            .foregroundStyle(palette.brandStrong)
+                    }
                     Text(model.profileName)
                         .font(.system(size: 18, weight: .bold))
                         .foregroundStyle(palette.textPrimary)
@@ -160,44 +162,17 @@ struct HonorWallView: View {
                 Spacer(minLength: 0)
             }
 
-            Button {
-                guard model.isSelf else { return }
-                isTitleSelectorPresented = true
-                Task { await model.prepareTitleSelector() }
-            } label: {
-                HStack(spacing: 10) {
-                    Image(systemName: "medal.fill")
-                        .font(.system(size: 20))
-                        .foregroundStyle(palette.brandStrong)
-                        .frame(width: 38, height: 38)
-                        .background(palette.brandTint, in: RoundedRectangle(cornerRadius: 10))
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("当前称号")
-                            .font(.system(size: 11))
-                            .foregroundStyle(palette.textMuted)
-                        Text(model.equippedTitleName)
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(palette.textPrimary)
-                            .lineLimit(1)
-                        if !model.equippedTitleSource.isEmpty {
-                            Text(model.equippedTitleSource)
-                                .font(.system(size: 11))
-                                .foregroundStyle(palette.textSecondary)
-                                .lineLimit(1)
-                        }
-                    }
-                    Spacer(minLength: 4)
-                    if model.isSelf {
-                        Text(model.activeTitleActionText)
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(palette.brandStrong)
-                    }
+            if model.isSelf {
+                Button {
+                    isTitleSelectorPresented = true
+                    Task { await model.prepareTitleSelector() }
+                } label: {
+                    equippedTitleCardContent
                 }
-                .padding(10)
-                .background(palette.subtle, in: RoundedRectangle(cornerRadius: 12))
+                .buttonStyle(.plain)
+            } else {
+                equippedTitleCardContent
             }
-            .buttonStyle(.plain)
-            .disabled(!model.isSelf)
 
             HStack(spacing: 0) {
                 ForEach(model.summaryItems) { item in
@@ -223,13 +198,46 @@ struct HonorWallView: View {
         .appCard(padding: 14)
     }
 
+    private var equippedTitleCardContent: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "medal.fill")
+                .font(.system(size: 20))
+                .foregroundStyle(palette.brandStrong)
+                .frame(width: 38, height: 38)
+                .background(palette.brandTint, in: RoundedRectangle(cornerRadius: 10))
+            VStack(alignment: .leading, spacing: 2) {
+                Text("当前称号")
+                    .font(.system(size: 11))
+                    .foregroundStyle(palette.textMuted)
+                Text(model.equippedTitleName)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(palette.textPrimary)
+                    .lineLimit(1)
+                if !model.equippedTitleSource.isEmpty {
+                    Text(model.equippedTitleSource)
+                        .font(.system(size: 11))
+                        .foregroundStyle(palette.textSecondary)
+                        .lineLimit(1)
+                }
+            }
+            Spacer(minLength: 4)
+            if model.isSelf {
+                Text(model.activeTitleActionText)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(palette.brandStrong)
+            }
+        }
+        .padding(10)
+        .background(palette.subtle, in: RoundedRectangle(cornerRadius: 12))
+    }
+
     private var recentSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("最近荣誉")
                 .font(.system(size: 14, weight: .bold))
                 .foregroundStyle(palette.textPrimary)
             if model.recentHonors.isEmpty {
-                Text("完成第一项成就后，最近荣誉会出现在这里")
+                Text(model.isSelf ? "完成第一项成就后，最近荣誉会出现在这里" : "TA 暂无最近荣誉")
                     .font(.system(size: 12))
                     .foregroundStyle(palette.textSecondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -299,19 +307,22 @@ struct HonorWallView: View {
 
     private var careerPanel: some View {
         VStack(spacing: 12) {
-            sectionHeading("生涯成就", description: "永久累计，不随赛季清零；球种绝技独立展示")
+            sectionHeading("生涯成就", description: "永久累计，不随赛季清零")
 
             if model.isSelf && !model.upcomingSection.hidden {
                 upcomingCard
             }
 
             sectionHeading(
-                "通用里程碑",
-                description: "对局、胜场、连胜与赛事历程跨球种累计",
+                "通用成就",
+                description: "跨球种累计",
                 count: "\(String(model.wall?.summary.universalUnlocked ?? 0))/\(String(model.wall?.summary.universalTotal ?? 0))"
             )
             if model.universalGroups.isEmpty {
-                emptyCard(title: "暂无通用里程碑", detail: "完成有效比赛后，通用进度会自动更新")
+                emptyCard(
+                    title: model.isSelf ? "暂无通用成就" : "TA 暂无通用成就",
+                    detail: model.isSelf ? "完成有效比赛后，通用进度会自动更新" : nil
+                )
             } else {
                 ForEach(model.universalGroups) { group in
                     groupCard(group)
@@ -320,7 +331,7 @@ struct HonorWallView: View {
 
             sectionHeading(
                 "球种绝技",
-                description: "只计算当前球种，不要求跨球种集齐",
+                description: "只计算当前球种",
                 count: "\(String(model.wall?.summary.specialtyUnlocked ?? 0))/\(String(model.wall?.summary.specialtyTotal ?? 0))"
             )
             gameTypeChips
@@ -376,26 +387,13 @@ struct HonorWallView: View {
         Group {
             if model.specialtyAchievements.isEmpty {
                 emptyCard(
-                    title: "暂无\(model.currentGameTypeLabel)绝技",
-                    detail: model.isSelf ? "完成该球种的特殊战绩后会在这里点亮" : "TA 尚未解锁该球种绝技"
+                    title: model.isSelf ? "暂无\(model.currentGameTypeLabel)绝技" : "TA 暂未解锁\(model.currentGameTypeLabel)绝技",
+                    detail: model.isSelf ? "完成该球种的特殊战绩后会在这里点亮" : nil
                 )
             } else {
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack(spacing: 6) {
-                        Text(AchievementPageRules.fallbackEmoji(model.specialtyAchievements[0]))
-                            .font(.system(size: 16))
-                        Text("\(model.currentGameTypeLabel)绝技")
-                            .font(.system(size: 14, weight: .bold))
-                            .foregroundStyle(palette.textPrimary)
-                        Spacer(minLength: 8)
-                        Text("\(String(model.specialtyAchievements.count)) 项")
-                            .font(.system(size: 11))
-                            .foregroundStyle(palette.textMuted)
-                    }
-                    VStack(spacing: 10) {
-                        ForEach(model.specialtyAchievements) { item in
-                            achievementRow(item, showUnlockedTag: true, interactive: model.isSelf, showsChevron: model.isSelf)
-                        }
+                VStack(spacing: 10) {
+                    ForEach(model.specialtyAchievements) { item in
+                        achievementRow(item, showUnlockedTag: true, interactive: model.isSelf, showsChevron: model.isSelf)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -427,6 +425,7 @@ struct HonorWallView: View {
             Image(systemName: "chevron.right")
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(palette.textMuted)
+                .accessibilityHidden(true)
         }
         .contentShape(Rectangle())
 
@@ -535,6 +534,7 @@ struct HonorWallView: View {
                 Image(systemName: "chevron.right")
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(palette.textMuted)
+                    .accessibilityHidden(true)
             }
         }
         .contentShape(Rectangle())
@@ -551,7 +551,7 @@ struct HonorWallView: View {
 
     private var seasonPanel: some View {
         VStack(spacing: 12) {
-            sectionHeading("当前赛季", description: "每个赛季、每种球类独立累计")
+            sectionHeading("当前赛季", description: "每个赛季、每个球种独立累计")
             gameTypeChips
 
             if model.currentSeasonState.mode != .active {
@@ -652,7 +652,10 @@ struct HonorWallView: View {
             }
 
             if model.historyHonors.isEmpty {
-                emptyCard(title: "暂无历届荣誉", detail: "赛季排名或赛事名次产生后，会永久陈列在这里")
+                emptyCard(
+                    title: model.isSelf ? "暂无历届荣誉" : "TA 暂无历届荣誉",
+                    detail: model.isSelf ? "赛季排名或赛事名次产生后，会永久陈列在这里" : nil
+                )
             } else {
                 historyCard
             }
@@ -662,7 +665,7 @@ struct HonorWallView: View {
     private var archiveCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             compactHeading("往届挑战记录", hint: "只读快照")
-            HStack(spacing: 6) {
+            WrappingLayout(spacing: 6) {
                 ForEach(model.historySeasonOptions) { season in
                     let isActive = model.selectedHistorySeasonId == season.id
                     Button {
@@ -677,8 +680,8 @@ struct HonorWallView: View {
                             .background(isActive ? AppTheme.primary : palette.subtle, in: Capsule())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityAddTraits(isActive ? .isSelected : [])
                 }
-                Spacer(minLength: 0)
             }
 
             if let season = model.wall?.history.challengeSeason {
@@ -704,7 +707,7 @@ struct HonorWallView: View {
                                         .lineLimit(2)
                                 }
                                 Spacer(minLength: 4)
-                                Text("\(String(item.progress))/\(String(item.threshold))")
+                                Text(item.completed ? "已完成 · \(String(item.progress))/\(String(item.threshold))" : "\(String(item.progress))/\(String(item.threshold))")
                                     .font(.system(size: 11, weight: .semibold))
                                     .foregroundStyle(item.completed ? palette.success : palette.textSecondary)
                             }
@@ -732,10 +735,13 @@ struct HonorWallView: View {
                                 .font(.system(size: 13, weight: .semibold))
                                 .foregroundStyle(palette.textPrimary)
                                 .lineLimit(1)
-                            Text(historyDescription(item))
-                                .font(.system(size: 11))
-                                .foregroundStyle(palette.textSecondary)
-                                .lineLimit(2)
+                            let description = historyDescription(item)
+                            if !description.isEmpty {
+                                Text(description)
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(palette.textSecondary)
+                                    .lineLimit(2)
+                            }
                             if !item.earnedAt.isEmpty {
                                 Text(item.earnedAt)
                                     .font(.system(size: 10))
@@ -777,7 +783,7 @@ struct HonorWallView: View {
     private func historyDescription(_ item: HonorItem) -> String {
         if let description = item.description, !description.isEmpty { return description }
         if let name = item.sourceRefName, !name.isEmpty { return name }
-        return "永久荣誉"
+        return ""
     }
 
     // MARK: - 通用组件
@@ -818,15 +824,17 @@ struct HonorWallView: View {
         }
     }
 
-    private func emptyCard(title: String, detail: String) -> some View {
+    private func emptyCard(title: String, detail: String?) -> some View {
         VStack(spacing: 5) {
             Text(title)
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(palette.textPrimary)
-            Text(detail)
-                .font(.system(size: 12))
-                .foregroundStyle(palette.textSecondary)
-                .multilineTextAlignment(.center)
+            if let detail, !detail.isEmpty {
+                Text(detail)
+                    .font(.system(size: 12))
+                    .foregroundStyle(palette.textSecondary)
+                    .multilineTextAlignment(.center)
+            }
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 8)
@@ -871,14 +879,9 @@ struct HonorWallView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("选择佩戴称号")
-                            .font(.system(size: 18, weight: .bold))
-                            .foregroundStyle(palette.textPrimary)
-                        Text("选择后立即生效，仅改变对外展示")
-                            .font(.system(size: 12))
-                            .foregroundStyle(palette.textSecondary)
-                    }
+                    Text("选择后立即生效，仅改变对外展示")
+                        .font(.system(size: 12))
+                        .foregroundStyle(palette.textSecondary)
 
                     if model.isTitleListLoading {
                         titleSelectorState(title: "正在加载已获称号", detail: nil, showsSpinner: true)
@@ -891,14 +894,14 @@ struct HonorWallView: View {
                         Button("重新加载称号") {
                             Task { await model.loadTitles() }
                         }
-                        .buttonStyle(.appSecondary)
+                        .buttonStyle(.appPill)
                     } else if model.isTitleListLoaded && model.titleList.isEmpty {
                         titleSelectorState(
                             title: "暂无可佩戴称号",
                             detail: "解锁生涯成就或获得赛季、赛事荣誉后，称号会出现在这里",
                             showsSpinner: false
                         )
-                        noneOptionText("已获称号为空，当前没有对外展示的称号")
+                        noneOptionText(nil)
                     } else {
                         VStack(spacing: 8) {
                             ForEach(model.titleOptions) { title in
@@ -979,9 +982,10 @@ struct HonorWallView: View {
         }
         .buttonStyle(.plain)
         .disabled(model.isTitleSubmitting)
+        .accessibilityAddTraits(title.equipped ? .isSelected : [])
     }
 
-    private func noneOptionText(_ detail: String) -> some View {
+    private func noneOptionText(_ detail: String?) -> some View {
         Button {
             Task {
                 if await model.selectNoTitle() { isTitleSelectorPresented = false }
@@ -997,10 +1001,12 @@ struct HonorWallView: View {
                     Text("不佩戴称号")
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(palette.textPrimary)
-                    Text(detail)
-                        .font(.system(size: 11))
-                        .foregroundStyle(palette.textSecondary)
-                        .lineLimit(2)
+                    if let detail, !detail.isEmpty {
+                        Text(detail)
+                            .font(.system(size: 11))
+                            .foregroundStyle(palette.textSecondary)
+                            .lineLimit(2)
+                    }
                 }
                 Spacer(minLength: 4)
                 if model.currentTitleId == 0 {
@@ -1018,5 +1024,6 @@ struct HonorWallView: View {
         }
         .buttonStyle(.plain)
         .disabled(model.isTitleSubmitting)
+        .accessibilityAddTraits(model.currentTitleId == 0 ? .isSelected : [])
     }
 }

@@ -36,6 +36,12 @@ struct ChallengeComposeView: View {
             VStack(spacing: 12) {
                 opponentCard
                 formCard
+                if let validationMessage = model.validationMessage, !validationMessage.isEmpty {
+                    Text(validationMessage)
+                        .font(.system(size: 12))
+                        .foregroundStyle(AppTheme.danger)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
                 submitButton
             }
             .padding(.horizontal, 16)
@@ -74,7 +80,7 @@ struct ChallengeComposeView: View {
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing) {
                         Button("关闭") { isSelectingOpponent = false }
-                            .foregroundStyle(palette.brandStrong)
+                            .foregroundStyle(palette.textSecondary)
                     }
                 }
             }
@@ -112,21 +118,19 @@ struct ChallengeComposeView: View {
         if let opponent = model.opponent, opponent.userId > 0 {
             HStack(spacing: 12) {
                 AvatarView(avatar: model.opponentAvatar, userId: opponent.userId, size: 46)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(model.opponentName)
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(palette.textPrimary)
-                        .lineLimit(1)
-                    Text("约好后双方各点一次进入，直接开局")
-                        .font(.system(size: 12))
-                        .foregroundStyle(palette.textMuted)
-                }
+                Text(model.opponentName)
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(palette.textPrimary)
+                    .lineLimit(1)
                 Spacer(minLength: 8)
                 Button("更换") {
                     isSelectingOpponent = true
                 }
-                .font(.system(size: 13, weight: .semibold))
+                .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(palette.brandStrong)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(palette.brandTint, in: Capsule())
                 .buttonStyle(.plain)
             }
             .appCard()
@@ -211,6 +215,7 @@ struct ChallengeComposeView: View {
 
             label("附言（选填）")
             TextField("给对方捎句话", text: $model.message, axis: .vertical)
+                .accessibilityLabel("附言（选填）")
                 .font(.system(size: 14))
                 .lineLimit(1...4)
                 .padding(.horizontal, 12)
@@ -253,9 +258,8 @@ struct ChallengeComposeView: View {
     }
 
     private func chipRow<Content: View>(@ViewBuilder content: () -> Content) -> some View {
-        HStack(spacing: 8) {
+        WrappingLayout(spacing: 8) {
             content()
-            Spacer(minLength: 0)
         }
     }
 
@@ -272,6 +276,7 @@ struct ChallengeComposeView: View {
                 }
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(active ? .isSelected : [])
     }
 
     private func hourMenu(_ choices: [Int], current: Int, select: @escaping (Int) -> Void) -> some View {
@@ -287,6 +292,7 @@ struct ChallengeComposeView: View {
                 Image(systemName: "chevron.down")
                     .font(.system(size: 10, weight: .semibold))
                     .foregroundStyle(palette.textMuted)
+                    .accessibilityHidden(true)
             }
             .padding(.horizontal, 14)
             .frame(height: 36)
@@ -295,6 +301,7 @@ struct ChallengeComposeView: View {
                 RoundedRectangle(cornerRadius: 9).stroke(palette.border)
             }
         }
+        .accessibilityLabel("开始时间")
     }
 
     private func endMenu(_ choices: [ChallengeRules.EndDurationOption], currentLabel: String, select: @escaping (String) -> Void) -> some View {
@@ -310,6 +317,7 @@ struct ChallengeComposeView: View {
                 Image(systemName: "chevron.down")
                     .font(.system(size: 10, weight: .semibold))
                     .foregroundStyle(palette.textMuted)
+                    .accessibilityHidden(true)
             }
             .padding(.horizontal, 14)
             .frame(height: 36)
@@ -318,6 +326,7 @@ struct ChallengeComposeView: View {
                 RoundedRectangle(cornerRadius: 9).stroke(palette.border)
             }
         }
+        .accessibilityLabel("结束时间")
     }
 
     // MARK: - 提交

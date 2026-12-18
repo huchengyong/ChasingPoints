@@ -104,7 +104,12 @@ final class ChallengeWaitingModel: ObservableObject {
     var metaHint: String {
         guard let challenge else { return "" }
         if expiredNow { return "已失效" }
-        if challenge.status == 1 { return "返回或锁屏后仍会等待；暂时不打，可以退出等待" }
+        if challenge.status == 1 {
+            if isWaiting(myUserId) {
+                return "返回或锁屏后仍会等待；暂时不打，可以退出等待"
+            }
+            return ChallengeRules.expiry(challenge, serverTime: serverTime)
+        }
         if challenge.status == 0 { return ChallengeRules.expiry(challenge, serverTime: serverTime) }
         return ""
     }
@@ -112,10 +117,10 @@ final class ChallengeWaitingModel: ObservableObject {
     var statusLabel: String {
         guard let challenge else { return "" }
         switch challenge.status {
-        case 2: return "对方这次不了"
+        case 2: return "已拒绝"
         case 3: return "已失效"
         case 4: return "约球已取消"
-        case 5: return "对方已放弃，本次约球已结束"
+        case 5: return "本次约球已放弃"
         case 7: return "已完成"
         case 8: return "对局已取消"
         default: return ChallengeRules.statusLabel(challenge, userId: myUserId)

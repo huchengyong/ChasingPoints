@@ -62,6 +62,7 @@ test('a guest sees the inviter first and exchanges only after logging in', async
   assert.equal(calls.exchange, 1)
   assert.equal(calls.handoff[0].inviteToken, 'signed.token')
   assert.deepEqual(calls.handoff[0].opponent, { id: 9, nickname: '邀请人', avatar: 'a.png' })
+  assert.equal(calls.handoff[0].vitalityGateEnabled, false)
 })
 
 test('an already logged in visitor exchanges immediately without previewing', async () => {

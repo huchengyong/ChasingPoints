@@ -1,7 +1,7 @@
 .waiting-page {
 	min-height: 100vh;
 	background: #F7F4EC;
-	padding: 40rpx 32rpx 60rpx;
+	padding: 40rpx 32rpx calc(60rpx + env(safe-area-inset-bottom));
 	box-sizing: border-box;
 
 	.state-block {
@@ -22,14 +22,26 @@
 	.vs-row {
 		display: flex;
 		align-items: center;
-		gap: 60rpx;
+		gap: 40rpx;
 		margin: 40rpx 0 10rpx;
 
 		.player {
 			display: flex;
 			flex-direction: column;
 			align-items: center;
-			gap: 18rpx; // 头像底部的 VIP 标识向下探出约 8rpx，留出间距避免压到状态文字
+			gap: 14rpx; // 头像底部的 VIP 标识向下探出约 8rpx，留出间距避免压到昵称和状态文字
+			min-width: 0;
+			width: 210rpx;
+		}
+
+		.player-name {
+			max-width: 100%;
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+			font-size: 28rpx;
+			font-weight: 600;
+			color: #231C0B;
 		}
 
 		.player-state {
@@ -37,7 +49,7 @@
 			color: #9A8C67;
 
 			&.active {
-				color: #B8860B;
+				color: #18B05B;
 				font-weight: 600;
 			}
 		}
@@ -47,6 +59,7 @@
 		font-size: 32rpx;
 		font-weight: 700;
 		color: #C6B78C;
+		flex-shrink: 0;
 	}
 
 	.meta-line {
@@ -62,9 +75,15 @@
 		line-height: 1.6;
 	}
 
+	.state-title {
+		font-size: 32rpx;
+		font-weight: 600;
+		color: #231C0B;
+	}
+
 	.state-text {
 		font-size: 28rpx;
-		color: #6C6146;
+		color: #6E6242;
 	}
 
 	.action-column {
@@ -80,13 +99,16 @@
 		line-height: 92rpx;
 		border-radius: 18rpx;
 		background: #E0AE12;
+		color: #ffffff;
+		font-size: 30rpx;
+		font-weight: 600;
 		margin: 0;
 		padding: 0;
 		width: 100%;
 		box-sizing: border-box;
 
 		&::after {
-			border: none;
+			display: none;
 		}
 
 		text {
@@ -96,7 +118,9 @@
 		}
 
 		&[disabled] {
-			opacity: 0.6;
+			opacity: 0.5;
+			background: #E0AE12;
+			color: #ffffff;
 		}
 	}
 
@@ -105,18 +129,60 @@
 		line-height: 88rpx;
 		border-radius: 18rpx;
 		background: transparent;
+		border: 1rpx solid #E9E2CF;
+		color: #6E6242;
+		font-size: 28rpx;
 		margin: 0;
 		padding: 0;
 		width: 100%;
 		box-sizing: border-box;
 
 		&::after {
-			border: none;
+			display: none;
 		}
 
 		text {
-			color: #9A8C67;
+			color: #6E6242;
 			font-size: 28rpx;
+		}
+
+		&[disabled] {
+			opacity: 0.5;
+			background: transparent;
+			border-color: #E9E2CF;
+			color: #6E6242;
+		}
+	}
+
+	.danger-btn {
+		height: 88rpx;
+		line-height: 88rpx;
+		border-radius: 18rpx;
+		background: #FFFFFF;
+		border: 1rpx solid #E9E2CF;
+		color: #EF4444;
+		font-size: 28rpx;
+		font-weight: 600;
+		margin: 0;
+		padding: 0;
+		width: 100%;
+		box-sizing: border-box;
+
+		&::after {
+			display: none;
+		}
+
+		text {
+			color: #EF4444;
+			font-size: 28rpx;
+			font-weight: 600;
+		}
+
+		&[disabled] {
+			opacity: 0.5;
+			background: #FFFFFF;
+			border-color: #E9E2CF;
+			color: #EF4444;
 		}
 	}
 
@@ -125,16 +191,26 @@
 		line-height: 80rpx;
 		border-radius: 999rpx;
 		background: #E0AE12;
+		color: #ffffff;
+		font-size: 26rpx;
+		font-weight: 600;
 		margin: 0;
 		padding: 0 48rpx;
 
 		&::after {
-			border: none;
+			display: none;
 		}
 
 		text {
 			color: #ffffff;
 			font-size: 26rpx;
+			font-weight: 600;
+		}
+
+		&[disabled] {
+			opacity: 0.5;
+			background: #E0AE12;
+			color: #ffffff;
 		}
 	}
 }
@@ -142,9 +218,14 @@
 .waiting-page.dark-mode {
 	background: #141109;
 
+	.player-name,
 	.meta-line,
-	.state-text {
+	.state-title {
 		color: #FFF7E1;
+	}
+
+	.state-text {
+		color: #D7C89B;
 	}
 
 	.meta-hint,
@@ -153,6 +234,33 @@
 	}
 
 	.player-state.active {
-		color: #E0AE12;
+		color: #22C55E;
+	}
+
+	.ghost-btn {
+		border-color: #3A2E16;
+		color: #D7C89B;
+
+		text {
+			color: #D7C89B;
+		}
+
+		&[disabled] {
+			background: transparent;
+			border-color: #3A2E16;
+			color: #D7C89B;
+		}
+	}
+
+	.danger-btn {
+		background: #1E180D;
+		border-color: #3A2E16;
+		color: #EF4444;
+
+		&[disabled] {
+			background: #1E180D;
+			border-color: #3A2E16;
+			color: #EF4444;
+		}
 	}
 }

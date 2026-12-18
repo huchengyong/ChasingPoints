@@ -54,12 +54,12 @@ test('buildSpectatorMatchListParams omits status for friend scope and keeps game
   )
 })
 
-test('getSpectatorEmptyState separates hall, finished, friend and game type copy', () => {
+test('getSpectatorEmptyState separates hall, finished, friend and game type copy without redundant subtitles', () => {
   assert.deepEqual(
     getSpectatorEmptyState({ scope: 'hall', status: 1, gameType: 0 }),
     {
       title: '暂无正在进行的对局',
-      subtitle: '公开对局开打后会出现在这里'
+      subtitle: ''
     }
   )
 
@@ -67,7 +67,7 @@ test('getSpectatorEmptyState separates hall, finished, friend and game type copy
     getSpectatorEmptyState({ scope: 'hall', status: 2, gameType: 0 }),
     {
       title: '暂无已结束对局',
-      subtitle: '有新的完赛记录后会出现在这里'
+      subtitle: ''
     }
   )
 
@@ -75,7 +75,7 @@ test('getSpectatorEmptyState separates hall, finished, friend and game type copy
     getSpectatorEmptyState({ scope: 'friends', status: 1, gameType: 2 }),
     {
       title: '暂无九球追分好友对局',
-      subtitle: '好友参与该球种的对局会集中展示在这里'
+      subtitle: ''
     }
   )
 })

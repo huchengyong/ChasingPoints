@@ -527,6 +527,8 @@
 						:class="{ dragging: slideDragging }"
 						:style="{ transform: `translateX(${slideThumbOffsetPx}px)` }"
 						tabindex="0"
+						role="button"
+						:aria-label="finishSliderAriaLabel"
 						@touchstart="handleSlideTouchStart"
 						@touchmove.stop.prevent="handleSlideTouchMove"
 						@touchend="handleSlideTouchEnd"
@@ -536,7 +538,7 @@
 					>
 						<text>→</text>
 					</view>
-					<text class="finish-slider-track-label">向右滑动结束对局 ››</text>
+					<text class="finish-slider-track-label">{{ finishSliderLabel }}</text>
 				</view>
 				<text v-if="isChallengeMatchFinishSlider" class="finish-slider-note">{{ finishSlideNote }}</text>
 				<button v-if="!isChallengeMatchFinishSlider && viewerUi.showFinishButton" class="footer-btn btn-primary full-width" @click="handleFinishMatch">{{ finishButtonLabel }}</button>
@@ -559,6 +561,7 @@
 						:class="{ dragging: slideDragging }"
 						:style="{ transform: `translateX(${slideThumbOffsetPx}px)` }"
 						tabindex="0"
+						role="button"
 						aria-label="滑动确认结束对局"
 						@touchstart="handleSlideTouchStart"
 						@touchmove.stop.prevent="handleSlideTouchMove"
@@ -1675,6 +1678,8 @@ const saveMatchFormat = async () => {
 const isChallengeMatchFinishSlider = computed(() => challengeId.value > 0 &&
 	finishState.value !== 'pending_confirmation' &&
 	(viewerUi.value.showFinishButton || viewerUi.value.showFinishRequestButton))
+const finishSliderLabel = computed(() => (canRequestFinish.value ? '向右滑动发起结束 ››' : '向右滑动结束对局 ››'))
+const finishSliderAriaLabel = computed(() => (canRequestFinish.value ? '向右滑动发起结束' : '向右滑动结束对局'))
 const finishSlideNote = computed(() => buildFinishSlideNote({
 	ranked: canRequestFinish.value,
 	opponentName: opponentInfo.value?.nickname,
@@ -2502,7 +2507,7 @@ const handleOfferSnookerConcession = (scope) => {
 	if (!actor) return
 	uni.showModal({
 		title: scope === 'match' ? '认输整场比赛' : '提出本局认输',
-		content: scope === 'match' ? '对方接受后，本场比赛将立即结束。' : '仅在需要对手犯规罚分才能反超时允许认输本局。',
+		content: scope === 'match' ? '对方接受后，本场比赛将立即结束，按负场结算，不可撤销。' : '仅在需要对手犯规罚分才能反超时允许认输本局。',
 		confirmText: '确认提出',
 		success: async ({ confirm }) => {
 			if (!confirm) return
@@ -2996,11 +3001,13 @@ const handleFinishMatch = () => {
 
 		// 选手视角：普通确认
 		const finishContent = finishAction.action === 'settle_and_finish_match'
-			? '确定要结束本次对局吗？\n\n按当前局比分自动判定后结束'
-			: '确定要结束本次对局吗？'
+			? `当前比分：${myScore.value} : ${opponentScore.value}\n\n确认后将按当前局比分自动判定并立即结算，操作不可撤销。`
+			: `当前比分：${myScore.value} : ${opponentScore.value}\n\n确认后将立即结算并结束本场对局，操作不可撤销。`
 		uni.showModal({
 			title: '确认结束',
 			content: finishContent,
+			confirmText: '确认结束',
+			cancelText: '继续比赛',
 			success: async ({ confirm }) => {
 				if (!confirm) return
 				await executeFinishMatch(finishAction)
@@ -3013,8 +3020,10 @@ const handleFinishMatch = () => {
  */
 const handleBack = () => {
 	uni.showModal({
-		title: '提示',
-		content: '对局进行中，确定要退出吗？',
+		title: '暂时离开对局',
+		content: '离开页面不会结束对局或判负，可随时返回继续。',
+		confirmText: '离开',
+		cancelText: '继续对局',
 		success: (res) => {
 			if (res.confirm) {
 				uni.navigateBack()
@@ -3029,7 +3038,7 @@ const handleBack = () => {
 const showMenu = () => {
 	const challengeSlider = isChallengeMatchFinishSlider.value
 	uni.showActionSheet({
-		itemList: challengeSlider ? ['对局设置'] : ['对局设置', isSnookerV2.value ? '认输整场比赛' : '放弃对局'],
+		itemList: challengeSlider ? ['对局设置'] : ['对局设置', isSnookerV2.value ? '认输整场比赛' : '结束对局'],
 		success: (res) => {
 			if (challengeSlider) return
 			if (res.tapIndex === 1) {

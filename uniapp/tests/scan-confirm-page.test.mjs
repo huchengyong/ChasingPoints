@@ -500,3 +500,18 @@ test('a referee code that fails at join time switches to the error state', async
     await cleanup()
   }
 })
+
+test('ranked mode shows vitality deduction hint only when vitalityGateEnabled is true', async () => {
+  const { wrapper, flushPromises, cleanup } = await mountConfirm({
+    handoff: startHandoff({ vitalityGateEnabled: true })
+  })
+  try {
+    assert.doesNotMatch(wrapper.text(), /排位负场扣 1 点活力/)
+    await tap(wrapper.findAll('.mode-option')[2], flushPromises)
+    assert.match(wrapper.text(), /排位负场扣 1 点活力（定级赛前 10 场不扣），练习赛不限/)
+    await tap(wrapper.findAll('.mode-option')[0], flushPromises)
+    assert.doesNotMatch(wrapper.text(), /排位负场扣 1 点活力/)
+  } finally {
+    await cleanup()
+  }
+})

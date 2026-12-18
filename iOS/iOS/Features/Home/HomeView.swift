@@ -17,6 +17,8 @@ struct HomeView: View {
     @State private var appearToken = 0
     @State private var scrollViewportHeight: CGFloat = 0
     @State private var nearbySectionMinY: CGFloat = .infinity
+    @State private var isStartMenuPresented = false
+    @State private var isQRCodePresented = false
 
     init(session: SessionStore, model: HomeModel? = nil) {
         _model = StateObject(wrappedValue: model ?? HomeModel(session: session))
@@ -131,6 +133,24 @@ struct HomeView: View {
         .onChange(of: activity.userDataRevision) { _, revision in
             Task { await model.handleUserDataRevisionChanged(revision, isVisible: isVisible) }
         }
+        .confirmationDialog("发起对局", isPresented: $isStartMenuPresented, titleVisibility: .visible) {
+            Button("扫描对手二维码") {
+                navigator.requestScan(isSignedIn: true)
+            }
+            Button("出示我的二维码") {
+                isQRCodePresented = true
+            }
+            Button("选择好友或最近对手") {
+                navigator.open(.opponentSelector)
+            }
+            Button("输入匹配码") {
+                navigator.requestScan(isSignedIn: true, manual: true)
+            }
+            Button("取消", role: .cancel) {}
+        }
+        .sheet(isPresented: $isQRCodePresented) {
+            MatchQRCodeSheet(session: session)
+        }
     }
 
     // MARK: - 开局卡
@@ -201,8 +221,8 @@ struct HomeView: View {
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity)
-                    .frame(height: 38)
-                    .background(AppTheme.primary, in: Capsule())
+                    .frame(height: 44)
+                    .background(AppTheme.primary, in: RoundedRectangle(cornerRadius: 12))
             }
             .buttonStyle(.plain)
         }
@@ -232,7 +252,7 @@ struct HomeView: View {
     private var startCard: some View {
         HStack(spacing: 8) {
             Button {
-                navigator.requestScan(isSignedIn: true)
+                isStartMenuPresented = true
             } label: {
                 playButtonLabel("发起对局", ghost: false)
             }
@@ -263,8 +283,8 @@ struct HomeView: View {
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity)
-                    .frame(height: 38)
-                    .background(AppTheme.primary, in: Capsule())
+                    .frame(height: 44)
+                    .background(AppTheme.primary, in: RoundedRectangle(cornerRadius: 12))
             }
             .buttonStyle(.plain)
             .padding(.top, 6)
@@ -277,11 +297,11 @@ struct HomeView: View {
             .font(.system(size: 14, weight: .semibold))
             .foregroundStyle(ghost ? palette.brandStrong : .white)
             .frame(maxWidth: .infinity)
-            .frame(height: 38)
-            .background(ghost ? palette.subtle : AppTheme.primary, in: Capsule())
+            .frame(height: 44)
+            .background(ghost ? palette.subtle : AppTheme.primary, in: RoundedRectangle(cornerRadius: 12))
             .overlay {
                 if ghost {
-                    Capsule().stroke(palette.border)
+                    RoundedRectangle(cornerRadius: 12).stroke(palette.border)
                 }
             }
     }

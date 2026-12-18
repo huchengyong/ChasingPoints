@@ -44,10 +44,20 @@ test('friend requests page keeps request time on one line and gives actions a po
 test('friend requests empty state uses linear icon, unified copy, and add-friend guidance', () => {
   assert.doesNotMatch(friendRequestsSource, /📬/)
   assert.match(friendRequestsSource, /暂无好友申请/)
-  assert.match(friendRequestsSource, /去添加球友/)
+  assert.match(friendRequestsSource, /@tap="goToAddFriend">添加好友</)
   assert.match(friendRequestsSource, /\/subPages\/social\/addFriend/)
 })
 
-test('friend requests more button exposes an accessibility label', () => {
-  assert.match(friendRequestsSource, /class="request-more"[^>]*aria-label="更多操作"/)
+test('friend requests more button exposes an accessibility label and busy state', () => {
+  assert.match(friendRequestsSource, /class="request-more"[\s\S]*?aria-label="更多操作"/)
+  assert.match(friendRequestsSource, /:aria-disabled="isItemBusy\(item\)"/)
+})
+
+test('friend requests page hides empty message, uses solid brand buttons, and marks blacklist destructive', () => {
+  assert.doesNotMatch(friendRequestsSource, /请求添加你为好友/)
+  assert.match(friendRequestsSource, /v-if="item\.message && item\.message\.trim\(\)"/)
+  assert.match(friendRequestsSource, /可在 设置 - 黑名单 中移出/)
+  assert.match(friendRequestsSource, /confirmColor: '#EF4444'/)
+  assert.doesNotMatch(friendRequestsSource, /linear-gradient/)
+  assert.match(friendRequestsSource, /env\(safe-area-inset-bottom\)/)
 })

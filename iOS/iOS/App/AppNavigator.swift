@@ -20,6 +20,7 @@ enum MainTab: Int, CaseIterable, Hashable {
 final class AppNavigator: ObservableObject {
     @Published private(set) var selectedTab: MainTab = .home
     @Published var isScanPresented = false
+    @Published var scanStartsManual = false
     /// 赛果页「再来一局」带入的上下文，扫码流程取走后立即清空。
     @Published var pendingRematch: ScanRematch?
     @Published private var paths: [MainTab: NavigationPath] = [:]
@@ -80,11 +81,13 @@ final class AppNavigator: ObservableObject {
         open(.login, in: .me)
     }
 
-    /// 扫码入口：未登录 → openLogin()；已登录 → isScanPresented = true。
-    func requestScan(isSignedIn: Bool) {
+    /// 扫码入口：未登录 → openLogin()；已登录 → isScanPresented = true（可选直接打开手动输入匹配码）。
+    func requestScan(isSignedIn: Bool, manual: Bool = false) {
         if isSignedIn {
+            scanStartsManual = manual
             isScanPresented = true
         } else {
+            scanStartsManual = false
             openLogin()
         }
     }
@@ -98,6 +101,7 @@ final class AppNavigator: ObservableObject {
     func reset() {
         paths = [:]
         isScanPresented = false
+        scanStartsManual = false
         pendingRematch = nil
     }
 }

@@ -458,11 +458,82 @@ final class MatchDetailRulesTests: XCTestCase {
         ]))
         XCTAssertNil(MatchDetailRules.rematchTarget(noOpponent))
 
+        // 进行中的对局不显示「再约一场」。
+        let inProgress = MatchDetailRules.normalize(try snapshot([
+            "status": 1, "is_player1": true, "viewer_role": "player1", "opponent_id": 2,
+        ]))
+        XCTAssertNil(MatchDetailRules.rematchTarget(inProgress))
+
         // 比赛类型缺省按排位赛发起。
         let ranked = MatchDetailRules.normalize(try snapshot([
             "status": 2, "is_player1": true, "viewer_role": "player1", "opponent_id": 2,
         ]))
         XCTAssertEqual(MatchDetailRules.rematchTarget(ranked)?.matchMode, "ranked")
+    }
+
+    func testNormalizeMapsVitalityAndChasePointsAndCardRules() throws {
+        let plain = MatchDetailRules.normalize(try snapshot(["status": 2]))
+        XCTAssertNil(plain.matchData.vitalityChange)
+        XCTAssertNil(plain.matchData.vitalityReason)
+        XCTAssertNil(plain.matchData.chasePoints)
+        XCTAssertFalse(MatchVitalityChaseCardView.shouldShow(
+            viewerRole: plain.matchData.viewerRole,
+            vitalityChange: plain.matchData.vitalityChange,
+            vitalityReason: plain.matchData.vitalityReason,
+            chasePoints: plain.matchData.chasePoints
+        ))
+
+        let enriched = MatchDetailRules.normalize(try snapshot([
+            "status": 2,
+            "viewer_role": "player1",
+            "vitality_change": 1,
+            "vitality_reason": "ranked_win_bonus",
+            "chase_points": [
+                "points": 0,
+                "status": "pending_voucher",
+                "reason_code": "below_line",
+                "chase_line_before": 100,
+                "chase_line_after": 110,
+            ],
+        ]))
+        XCTAssertEqual(enriched.matchData.vitalityChange, 1)
+        XCTAssertEqual(enriched.matchData.vitalityReason, "ranked_win_bonus")
+        let chase = try XCTUnwrap(enriched.matchData.chasePoints)
+        XCTAssertEqual(chase.status, "pending_voucher")
+        XCTAssertTrue(MatchVitalityChaseCardView.shouldShow(
+            viewerRole: "player1",
+            vitalityChange: enriched.matchData.vitalityChange,
+            vitalityReason: enriched.matchData.vitalityReason,
+            chasePoints: chase
+        ))
+        XCTAssertFalse(MatchVitalityChaseCardView.shouldShow(
+            viewerRole: "referee",
+            vitalityChange: enriched.matchData.vitalityChange,
+            vitalityReason: enriched.matchData.vitalityReason,
+            chasePoints: chase
+        ))
+        XCTAssertEqual(MatchVitalityChaseCardView.unearnedReasonLabel(for: chase), "")
+        XCTAssertTrue(MatchVitalityChaseCardView.allowsVoucherUpload(for: chase, isSpectating: false))
+        XCTAssertFalse(MatchVitalityChaseCardView.allowsVoucherUpload(for: chase, isSpectating: true))
+
+        let noneData = try JSONSerialization.data(withJSONObject: [
+            "points": 0,
+            "status": "none",
+            "reason_code": "below_line",
+        ])
+        let noneDecoder = JSONDecoder()
+        noneDecoder.keyDecodingStrategy = .convertFromSnakeCase
+        let noneChase = try noneDecoder.decode(MatchChasePointsInfo.self, from: noneData)
+        XCTAssertFalse(MatchVitalityChaseCardView.unearnedReasonLabel(for: noneChase).isEmpty)
+    }
+
+    func testNormalizeFallsBackToContestantLabelsWhenNamesAreMissing() throws {
+        let detail = MatchDetailRules.normalize(try snapshot([
+            "player1_id": 1,
+            "player2_id": 2,
+        ]))
+        XCTAssertEqual(detail.player1Info.name, "选手1")
+        XCTAssertEqual(detail.player2Info.name, "选手2")
     }
 }
 

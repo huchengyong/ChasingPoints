@@ -18,6 +18,9 @@
 			<button v-if="loadErrorState?.showRetry" class="retry-button" @tap="loadData">
 				<text>重新加载</text>
 			</button>
+			<button v-else-if="loadErrorState?.kind === 'permission'" class="retry-button" @tap="goBack">
+				<text>返回</text>
+			</button>
 		</view>
 
 		<view v-else class="honor-wall-content">
@@ -30,7 +33,7 @@
 				<view class="profile-row">
 					<image class="profile-avatar" :src="profileAvatar" mode="aspectFill"></image>
 					<view class="profile-copy">
-						<text class="profile-kicker">{{ isSelf ? '我的荣誉墙' : '好友公开荣誉' }}</text>
+						<text v-if="!isSelf" class="profile-kicker">好友公开荣誉</text>
 						<text class="profile-name">{{ wall.profile.nickname || (isSelf ? '我的荣誉' : '球友') }}</text>
 						<text v-if="!isSelf" class="profile-note">仅展示已获得成就与永久荣誉</text>
 					</view>
@@ -73,7 +76,7 @@
 						</view>
 					</view>
 					<view v-else class="inline-empty">
-						<text>完成第一项成就后，最近荣誉会出现在这里</text>
+						<text>{{ isSelf ? '完成第一项成就后，最近荣誉会出现在这里' : 'TA 暂无最近荣誉' }}</text>
 					</view>
 				</view>
 			</view>
@@ -84,6 +87,8 @@
 					:key="tab.key"
 					class="honor-tab"
 					:class="{ active: activeTab === tab.key }"
+					role="tab"
+					:aria-selected="activeTab === tab.key"
 					@tap="switchTab(tab.key)"
 				>
 					<text>{{ tab.label }}</text>
@@ -94,7 +99,7 @@
 				<view class="section-heading page-section-heading">
 					<view class="heading-copy">
 						<text class="section-title">生涯成就</text>
-						<text class="section-description">永久累计，不随赛季清零；球种绝技独立展示</text>
+						<text class="section-description">永久累计，不随赛季清零</text>
 					</view>
 				</view>
 
@@ -134,8 +139,8 @@
 
 				<view class="section-heading page-section-heading career-section-heading">
 					<view class="heading-copy">
-						<text class="section-title">通用里程碑</text>
-						<text class="section-description">对局、胜场、连胜与赛事历程跨球种累计</text>
+						<text class="section-title">通用成就</text>
+						<text class="section-description">跨球种累计</text>
 					</view>
 					<text class="section-count">{{ wall.summary.universal_unlocked || 0 }}/{{ wall.summary.universal_total || 0 }}</text>
 				</view>
@@ -175,14 +180,14 @@
 					</view>
 				</view>
 				<view v-else class="content-card state-panel compact-state">
-					<text class="state-title">暂无通用里程碑</text>
-					<text class="state-description">完成有效比赛后，通用进度会自动更新</text>
+					<text class="state-title">{{ isSelf ? '暂无通用成就' : 'TA 暂无通用成就' }}</text>
+					<text v-if="isSelf" class="state-description">完成有效比赛后，通用进度会自动更新</text>
 				</view>
 
 				<view class="section-heading page-section-heading career-section-heading">
 					<view class="heading-copy">
 						<text class="section-title">球种绝技</text>
-						<text class="section-description">只计算当前球种，不要求跨球种集齐</text>
+						<text class="section-description">只计算当前球种</text>
 					</view>
 					<text class="section-count">{{ wall.summary.specialty_unlocked || 0 }}/{{ wall.summary.specialty_total || 0 }}</text>
 				</view>
@@ -192,19 +197,13 @@
 						:key="item.value"
 						class="game-type-chip"
 						:class="{ active: currentGameType === item.value }"
+						:aria-pressed="currentGameType === item.value"
 						@tap="handleGameTypeChange(item.value)"
 					>
 						<text>{{ item.label }}</text>
 					</view>
 				</view>
 				<view v-if="specialtyAchievements.length" class="content-card specialty-card">
-					<view class="group-header">
-						<view class="group-title-wrap">
-							<text class="group-emoji">{{ getFallbackEmoji(specialtyAchievements[0]) }}</text>
-							<text class="group-title">{{ currentGameTypeLabel }}绝技</text>
-						</view>
-						<text class="group-count">{{ specialtyAchievements.length }} 项</text>
-					</view>
 					<view
 						v-for="item in specialtyAchievements"
 						:key="item.id"
@@ -231,8 +230,8 @@
 					</view>
 				</view>
 				<view v-else class="content-card state-panel compact-state">
-					<text class="state-title">暂无{{ currentGameTypeLabel }}绝技</text>
-					<text class="state-description">{{ isSelf ? '完成该球种的特殊战绩后会在这里点亮' : 'TA 尚未解锁该球种绝技' }}</text>
+					<text class="state-title">{{ isSelf ? `暂无${currentGameTypeLabel}绝技` : `TA 暂未解锁${currentGameTypeLabel}绝技` }}</text>
+					<text v-if="isSelf" class="state-description">完成该球种的特殊战绩后会在这里点亮</text>
 				</view>
 			</view>
 
@@ -240,7 +239,7 @@
 				<view class="section-heading page-section-heading">
 					<view class="heading-copy">
 						<text class="section-title">当前赛季</text>
-						<text class="section-description">每个赛季、每种球类独立累计</text>
+						<text class="section-description">每个赛季、每个球种独立累计</text>
 					</view>
 				</view>
 
@@ -250,6 +249,7 @@
 						:key="item.value"
 						class="game-type-chip"
 						:class="{ active: currentGameType === item.value }"
+						:aria-pressed="currentGameType === item.value"
 						@tap="handleGameTypeChange(item.value)"
 					>
 						<text>{{ item.label }}</text>
@@ -320,6 +320,7 @@
 							:key="season.id"
 							class="archive-season-chip"
 							:class="{ active: selectedHistorySeasonId === season.id }"
+							:aria-pressed="selectedHistorySeasonId === season.id"
 							@tap="selectHistorySeason(season.id)"
 						>
 							<text>{{ season.label }}</text>
@@ -337,7 +338,7 @@
 									<text class="archive-challenge-name">{{ item.name }}</text>
 									<text class="archive-challenge-description">{{ item.description }}</text>
 								</view>
-								<text class="archive-challenge-progress" :class="{ complete: item.completed }">{{ item.progress }}/{{ item.threshold }}</text>
+								<text class="archive-challenge-progress" :class="{ complete: item.completed }">{{ item.completed ? `已完成 · ${item.progress}/${item.threshold}` : `${item.progress}/${item.threshold}` }}</text>
 							</view>
 						</view>
 						<text v-else class="archive-empty-text">该赛季没有可回看的挑战记录</text>
@@ -350,7 +351,7 @@
 							<view class="history-icon"><text>{{ getHonorEmoji(item) }}</text></view>
 							<view class="history-copy">
 								<text class="history-name">{{ item.name }}</text>
-								<text class="history-description">{{ item.description || item.source_ref_name || '永久荣誉' }}</text>
+								<text v-if="item.description || item.source_ref_name" class="history-description">{{ item.description || item.source_ref_name }}</text>
 								<text v-if="item.earned_at" class="history-time">{{ item.earned_at }}</text>
 							</view>
 							<text class="history-type">{{ item.source_type === 'season' ? '赛季' : '赛事' }}</text>
@@ -362,8 +363,8 @@
 					</view>
 				</view>
 				<view v-else class="content-card state-panel compact-state">
-					<text class="state-title">暂无历届荣誉</text>
-					<text class="state-description">赛季排名或赛事名次产生后，会永久陈列在这里</text>
+					<text class="state-title">{{ isSelf ? '暂无历届荣誉' : 'TA 暂无历届荣誉' }}</text>
+					<text v-if="isSelf" class="state-description">赛季排名或赛事名次产生后，会永久陈列在这里</text>
 				</view>
 			</view>
 			</view>
@@ -377,7 +378,7 @@
 							<text class="title-selector-title">选择佩戴称号</text>
 							<text class="title-selector-description">选择后立即生效，仅改变对外展示</text>
 						</view>
-						<view class="title-selector-close" @tap="closeTitleSelector">
+						<view class="title-selector-close" aria-label="关闭" @tap="closeTitleSelector">
 							<uni-icons type="closeempty" size="20" :color="isDarkMode ? '#b9aa83' : '#6E6242'"></uni-icons>
 						</view>
 					</view>
@@ -404,12 +405,12 @@
 							<view
 								class="title-option none-option selected"
 								:class="{ disabled: titleSubmitting }"
+								:aria-disabled="titleSubmitting"
 								@tap="selectNoTitle"
 							>
 								<view class="title-option-icon none"><text>—</text></view>
 								<view class="title-option-copy">
 									<text class="title-option-name">不佩戴称号</text>
-									<text class="title-option-source">已获称号为空，当前没有对外展示的称号</text>
 								</view>
 								<view class="title-option-check">
 									<uni-icons type="checkmarkempty" size="14" color="#ffffff"></uni-icons>
@@ -425,6 +426,7 @@
 								:key="item.id"
 								class="title-option"
 								:class="{ selected: item.equipped, disabled: titleSubmitting }"
+								:aria-disabled="titleSubmitting"
 								@tap="selectTitle(item)"
 							>
 								<view class="title-option-icon" :class="getTitleSourceClass(item.source_type || item.source)">
@@ -442,6 +444,7 @@
 							<view
 								class="title-option none-option"
 								:class="{ selected: currentTitleId === 0, disabled: titleSubmitting }"
+								:aria-disabled="titleSubmitting"
 								@tap="selectNoTitle"
 							>
 								<view class="title-option-icon none"><text>—</text></view>
@@ -607,7 +610,7 @@ const currentGameTypeLabel = computed(() => (
 const profileAvatar = computed(() => resolveAvatarUrl(wall.value.profile.avatar, wall.value.profile.user_id))
 const equippedTitleSource = computed(() => {
 	const title = wall.value.equipped_title
-	if (!title) return isSelf.value ? '选择一个已获称号进行展示' : ''
+	if (!title) return ''
 	return getTitleSourceDescription(title)
 })
 const summaryItems = computed(() => buildCareerSummaryItems(
@@ -787,6 +790,10 @@ const showLatestRollover = () => {
 const switchTab = (tab) => {
 	if (activeTab.value === tab) return
 	activeTab.value = tab
+}
+
+const goBack = () => {
+	uni.navigateBack({ fail: () => uni.switchTab({ url: '/pages/user/index' }) })
 }
 
 const handleGameTypeChange = (gameType) => {

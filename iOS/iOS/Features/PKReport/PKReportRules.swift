@@ -30,7 +30,6 @@ enum PKReportRules {
         let myWins = stats?.myWins ?? 0
         let opponentWins = stats?.opponentWins ?? 0
         let name = opponentName.isEmpty ? "对手" : opponentName
-        let recent = countResults(history)
 
         return PKReportHero(
             title: H2HRules.title(
@@ -40,11 +39,14 @@ enum PKReportRules {
                 opponentName: name
             ),
             scoreText: "\(String(myWins)) : \(String(opponentWins))",
-            metaText: "胜率 \(percent(stats?.winRate ?? 0))% · 近 \(String(min(history.count, 5))) 场 \(String(recent.wins)) 胜 \(String(recent.losses)) 负"
+            metaText: "胜率 \(percent(stats?.winRate ?? 0))%"
         )
     }
 
     static func evidence(stats: H2HStats?, history: [MatchListItem]) -> [String] {
+        guard (stats?.totalMatches ?? 0) > 0 || !history.isEmpty else {
+            return []
+        }
         let recent = countResults(history)
         var items: [String] = []
         if !history.isEmpty {

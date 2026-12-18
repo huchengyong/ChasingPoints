@@ -31,7 +31,7 @@ final class PKReportRulesTests: XCTestCase {
 
         XCTAssertEqual(hero.title, "你对阿杰略占上风")
         XCTAssertEqual(hero.scoreText, "7 : 5")
-        XCTAssertEqual(hero.metaText, "胜率 58% · 近 5 场 4 胜 1 负")
+        XCTAssertEqual(hero.metaText, "胜率 58%")
     }
 
     func testEvidenceReturnsExactlyTwoRowsForTheMVP() {
@@ -55,6 +55,19 @@ final class PKReportRulesTests: XCTestCase {
         let evidence = PKReportRules.evidence(stats: noStreak, history: [])
 
         XCTAssertEqual(evidence, ["平均分差 -0.4"])
+    }
+
+    func testEvidenceReturnsEmptyWhenNoMatchesPlayed() {
+        let empty = H2HStats(
+            totalMatches: 0,
+            myWins: 0,
+            opponentWins: 0,
+            winRate: 0,
+            avgScoreDiff: 0,
+            maxWinStreak: 0
+        )
+
+        XCTAssertEqual(PKReportRules.evidence(stats: empty, history: []), [])
     }
 
     func testPosterPayloadKeepsSummaryAndWinRateHumanized() {

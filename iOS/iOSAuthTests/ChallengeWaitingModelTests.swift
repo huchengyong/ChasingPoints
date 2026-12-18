@@ -79,13 +79,23 @@ final class ChallengeWaitingModelTests: XCTestCase {
         let server = MockHTTPServer()
         server.stub("GET", "/api/challenge/summary", .json(ChallengeFixtures.summary(serverTime: AppFormat.formatISO8601(now1))))
         server.stub("GET", "/api/challenge/detail", .json(ChallengeFixtures.detail(ChallengeFixtures.challenge(
-            id: 7, status: 1, expiresAt: AppFormat.formatISO8601(expTomorrow)
+            id: 7, status: 1, waitingUserId: 1, expiresAt: AppFormat.formatISO8601(expTomorrow)
         ))))
         let (waiting, _, _) = await makeModel(server)
         await waiting.load()
 
         XCTAssertFalse(waiting.expiredNow)
         XCTAssertEqual(waiting.metaHint, "返回或锁屏后仍会等待；暂时不打，可以退出等待")
+
+        let notWaitingServer = MockHTTPServer()
+        notWaitingServer.stub("GET", "/api/challenge/summary", .json(ChallengeFixtures.summary(serverTime: AppFormat.formatISO8601(now1))))
+        notWaitingServer.stub("GET", "/api/challenge/detail", .json(ChallengeFixtures.detail(ChallengeFixtures.challenge(
+            id: 10, status: 1, expiresAt: AppFormat.formatISO8601(expTomorrow)
+        ))))
+        let (notWaiting, _, _) = await makeModel(notWaitingServer)
+        await notWaiting.load()
+
+        XCTAssertEqual(notWaiting.metaHint, "明天 05:00 失效")
 
         let expiredServer = MockHTTPServer()
         expiredServer.stub("GET", "/api/challenge/summary", .json(ChallengeFixtures.summary(serverTime: AppFormat.formatISO8601(expiredNow))))
@@ -118,7 +128,7 @@ final class ChallengeWaitingModelTests: XCTestCase {
         let (model, _, _) = await makeModel(server)
         await model.load()
 
-        XCTAssertEqual(model.statusLabel, "对方已放弃，本次约球已结束")
+        XCTAssertEqual(model.statusLabel, "本次约球已放弃")
     }
 
     func testAcceptNeedsCloseOwnPrompt() async {

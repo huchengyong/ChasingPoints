@@ -142,7 +142,12 @@ struct LiveMatchView: View {
 
             Menu {
                 ForEach(model.menuOptions) { option in
-                    Button(option.title) { model.selectMenu(option) }
+                    Button(
+                        option.title,
+                        role: option.kind == .settings ? nil : .destructive
+                    ) {
+                        model.selectMenu(option)
+                    }
                 }
             } label: {
                 Image(systemName: "ellipsis")
@@ -1142,8 +1147,8 @@ struct LiveMatchView: View {
 
             if model.isChallengeMatchFinishSlider {
                 SlideToConfirmView(
-                    label: "向右滑动结束对局 ››",
-                    accessibilityLabelText: "向右滑动结束对局"
+                    label: model.canRequestFinish ? "向右滑动发起结束 ››" : "向右滑动结束对局 ››",
+                    accessibilityLabelText: model.canRequestFinish ? "向右滑动发起结束" : "向右滑动结束对局"
                 ) {
                     Task { await model.commitSlide() }
                 }

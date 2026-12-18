@@ -2,9 +2,7 @@ import { formatRelativeTime } from './format.js'
 import { normalizeVipLevel } from './member-identity.js'
 
 const HIDDEN_TITLE = '对方已隐藏战绩'
-const HIDDEN_DESC = '这位好友暂时没有公开自己的战绩列表'
 const BATTLE_SECTION_TITLE = '对方战绩'
-const BATTLE_SECTION_TIP = '直接查看 TA 最近的过往对手'
 
 const decodeQueryValue = (value = '') => {
   if (!value) return ''
@@ -42,9 +40,7 @@ export const buildFriendHomepageSummary = ({
       emptyTitle: '',
       emptyDesc: '',
       battleSectionTitle: BATTLE_SECTION_TITLE,
-      battleSectionTip: BATTLE_SECTION_TIP,
-      hiddenTitle: HIDDEN_TITLE,
-      hiddenDesc: HIDDEN_DESC
+      hiddenTitle: HIDDEN_TITLE
     }
   }
 
@@ -65,26 +61,18 @@ export const buildFriendHomepageSummary = ({
   const relativeTime = lastMatchAt ? relativeFormatter(lastMatchAt) : ''
   const recentMatchLabel = relativeTime || '暂无记录'
   const hasMatches = totalMatches > 0
-  const heroTitle = hasMatches
-    ? ''
-    : '这位球友还没有公开的对局样本'
-  const heroDesc = hasMatches
-    ? ''
-    : '等 TA 完成更多真实对局后，这里会直接更新最新战绩列表。'
 
   return {
     hasMatches,
-    heroTitle,
-    heroDesc,
+    heroTitle: '',
+    heroDesc: '',
     totalMatchesText: `真实对局 ${totalMatches} 场`,
     recordText: `累计胜场 ${totalWins} 场`,
     recentMatchText: `最近更新 ${recentMatchLabel}`,
-    emptyTitle: hasMatches ? '' : '暂时还没有可展示的战绩',
-    emptyDesc: hasMatches ? '' : '等这位好友完成真实对局后，再回来看看',
+    emptyTitle: hasMatches ? '' : '暂无战绩',
+    emptyDesc: '',
     battleSectionTitle: BATTLE_SECTION_TITLE,
-    battleSectionTip: BATTLE_SECTION_TIP,
-    hiddenTitle: HIDDEN_TITLE,
-    hiddenDesc: HIDDEN_DESC
+    hiddenTitle: HIDDEN_TITLE
   }
 }
 
