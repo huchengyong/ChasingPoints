@@ -164,11 +164,17 @@ set -u
 SITE=$1; MODE=$2; shift 2
 failed=0
 for path in "$@"; do
-    if [ "$MODE" = resolve ]; then
-        code=$(curl -s -o /dev/null -w '%{http_code}' --retry 5 --retry-delay 1 --retry-connrefused --resolve "$SITE:443:127.0.0.1" "https://$SITE$path")
-    else
-        code=$(curl -s -o /dev/null -w '%{http_code}' --retry 5 --retry-delay 1 --retry-connrefused -H "Host: $SITE" "http://127.0.0.1$path")
-    fi
+    code=""
+    # 生产服务器 curl 较旧，不支持 --retry-connrefused，改用循环等待 nginx 重启完成
+    for attempt in 1 2 3 4 5 6; do
+        if [ "$MODE" = resolve ]; then
+            code=$(curl -s --max-time 10 -o /dev/null -w '%{http_code}' --resolve "$SITE:443:127.0.0.1" "https://$SITE$path")
+        else
+            code=$(curl -s --max-time 10 -o /dev/null -w '%{http_code}' -H "Host: $SITE" "http://127.0.0.1$path")
+        fi
+        [ "$code" = 200 ] && break
+        [ "$attempt" -lt 6 ] && sleep 1
+    done
     echo "$code $path"
     [ "$code" = 200 ] || failed=1
 done
