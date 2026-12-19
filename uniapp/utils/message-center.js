@@ -39,7 +39,7 @@ export const buildMessageEntries = ({ friendRequestCount = 0, challengeCount = 0
       icon: 'personadd',
       url: '/subPages/social/friendRequests',
       countText: formatEntryCount(friends),
-      desc: friends > 0 ? '待处理' : ''
+      accessibilityLabel: friends > 0 ? `好友申请，${formatEntryCount(friends)} 条待处理` : '好友申请'
     },
     {
       key: 'challenge-invites',
@@ -47,7 +47,7 @@ export const buildMessageEntries = ({ friendRequestCount = 0, challengeCount = 0
       icon: 'email',
       url: '/subPages/social/challenges?tab=received',
       countText: formatEntryCount(invites),
-      desc: invites > 0 ? '待回应' : ''
+      accessibilityLabel: invites > 0 ? `约球邀请，${formatEntryCount(invites)} 条待回应` : '约球邀请'
     }
   ]
 }

@@ -115,6 +115,7 @@ test('a guest sees the login prompt and nothing is requested', async () => {
     await show()
 
     assert.match(wrapper.text(), /登录后查看消息/)
+    assert.doesNotMatch(wrapper.text(), /都会在这里/, '标题已说明下一步，不再复述页面用途')
     assert.equal(wrapper.find('.entry-card').exists(), false)
     assert.equal(calls.list.length, 0)
     assert.equal(calls.activityFetch.length, 0)
@@ -144,8 +145,10 @@ test('first show loads the first notification page once and takes counts from th
     // 两个入口的数量来自共享活动快照，页面不另发计数请求
     const entries = wrapper.findAll('.entry-item')
     assert.equal(entries.length, 2)
-    assert.match(entries[0].text(), /好友申请[\s\S]*待处理/)
-    assert.match(entries[1].text(), /约球邀请[\s\S]*待回应/)
+    assert.equal(entries[0].text().replace(/\s+/g, ''), '好友申请2', '角标已表达待处理，不再叠加说明文字')
+    assert.equal(entries[1].text().replace(/\s+/g, ''), '约球邀请1')
+    assert.equal(entries[0].attributes('aria-label'), '好友申请，2 条待处理')
+    assert.equal(entries[1].attributes('aria-label'), '约球邀请，1 条待回应')
     assert.deepEqual(calls.activityFetch, [[{ userId: 7, authGeneration: 1 }, { silent: true }]], 'not forced: the store decides by TTL and dirty')
   } finally {
     await cleanup()
@@ -370,13 +373,13 @@ test('mark all read and delete keep the unread counter consistent', async () => 
     assert.equal(markAllCalls, 1)
     assert.deepEqual(calls.unread, [['clear', { userId: 7, authGeneration: 1 }]])
     assert.deepEqual(recorder.lastOf('showToast').options, { title: '全部标为已读', icon: 'success' })
-    assert.equal(wrapper.find('.read-all-btn').attributes('disabled') !== undefined, true)
+    assert.equal(wrapper.find('.top-bar').exists(), false, 'no unread left: the whole bar goes away instead of a disabled button')
   } finally {
     await cleanup()
   }
 })
 
-test('top bar uses total unread count across pages and hides read-all when empty', async () => {
+test('top bar uses total unread count across pages and only shows while something is unread', async () => {
   const { wrapper, show, cleanup } = await mountMessage({
     api: {
       getNotificationList: async () => listResponse([note(1, { is_read: 1 })], { unread_count: 5 })
@@ -384,8 +387,9 @@ test('top bar uses total unread count across pages and hides read-all when empty
   })
   try {
     await show()
-    assert.match(wrapper.find('.page-subtitle').text(), /5 条未读/)
+    assert.equal(wrapper.find('.unread-summary').text(), '5 条未读')
     assert.equal(wrapper.find('.read-all-btn').text(), '全部已读')
+    assert.doesNotMatch(wrapper.text(), /全部消息|已全部已读/)
   } finally {
     await cleanup()
   }
@@ -512,6 +516,7 @@ test('notification rows render formatted time, avoid raw emojis, and expose dele
     await flushPromises()
     assert.equal(wrapper.findAll('.notification-item').length, 0)
     assert.equal(wrapper.find('.empty-state').exists(), true, 'deleting the last notification switches to empty state')
+    assert.equal(wrapper.find('.empty-state .empty-hint').exists(), false, '空态标题已足够，不再解释区域用途')
     assert.equal(wrapper.find('.read-all-btn').exists(), false, 'read-all button hides when list becomes empty')
   } finally {
     await cleanup()

@@ -57,7 +57,7 @@ test('count formatting caps at 99+', () => {
   assert.equal(formatEntryCount('x'), '')
 })
 
-test('message entries point at the existing social pages and describe pending counts', () => {
+test('message entries point at the existing social pages and voice pending counts only to screen readers', () => {
   const entries = buildMessageEntries({ friendRequestCount: 2, challengeCount: 0 })
 
   assert.deepEqual(entries.map((entry) => entry.key), ['friend-requests', 'challenge-invites'])
@@ -66,14 +66,17 @@ test('message entries point at the existing social pages and describe pending co
     '/subPages/social/challenges?tab=received'
   ])
   assert.deepEqual(entries.map((entry) => entry.countText), ['2', ''])
-  assert.equal(entries[0].desc, '待处理')
-  assert.equal(entries[1].desc, '')
+  // 角标数字已表达「待处理」，不再另起可见说明；读屏仍需完整含义
+  assert.equal(entries.some((entry) => 'desc' in entry), false)
+  assert.equal(entries[0].accessibilityLabel, '好友申请，2 条待处理')
+  assert.equal(entries[1].accessibilityLabel, '约球邀请')
+  assert.equal(buildMessageEntries({ challengeCount: 120 })[1].accessibilityLabel, '约球邀请，99+ 条待回应')
 })
 
 test('message entries tolerate missing counts', () => {
   const entries = buildMessageEntries()
   assert.deepEqual(entries.map((entry) => entry.countText), ['', ''])
-  assert.equal(entries[0].desc, '')
+  assert.equal(entries[0].accessibilityLabel, '好友申请')
 })
 
 test('a count only counts for the identity its store belongs to', () => {

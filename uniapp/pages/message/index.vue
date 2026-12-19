@@ -5,7 +5,6 @@
 				<uni-icons type="chat" size="32" :color="mutedIconColor"></uni-icons>
 			</view>
 			<text class="guest-title">登录后查看消息</text>
-			<text class="guest-desc">好友申请、约球邀请和比赛提醒都会在这里</text>
 			<button class="login-btn" @tap="goLogin">登录 / 注册</button>
 		</view>
 
@@ -14,14 +13,11 @@
 			<view class="entry-card">
 				<template v-for="(entry, index) in entries" :key="entry.key">
 					<view v-if="index > 0" class="entry-divider"></view>
-					<view class="entry-item" @tap="openEntry(entry)">
+					<view class="entry-item" :aria-label="entry.accessibilityLabel" @tap="openEntry(entry)">
 						<view class="entry-icon">
 							<uni-icons :type="entry.icon" size="21" :color="accentIconColor"></uni-icons>
 						</view>
-						<view class="entry-copy">
-							<text class="entry-title">{{ entry.title }}</text>
-							<text v-if="entry.desc" class="entry-desc" :class="{ 'is-highlight': Boolean(entry.countText) }">{{ entry.desc }}</text>
-						</view>
+						<text class="entry-title">{{ entry.title }}</text>
 						<view v-if="entry.countText" class="entry-count">
 							<text>{{ entry.countText }}</text>
 						</view>
@@ -30,18 +26,10 @@
 				</template>
 			</view>
 
-			<!-- 顶部操作栏 -->
-			<view v-if="notificationList.length > 0" class="top-bar">
-				<text class="page-subtitle">全部消息{{ unreadSummaryText }}</text>
-				<button
-					v-if="canShowReadAll"
-					class="read-all-btn"
-					:class="{ 'is-muted': totalUnreadCount === 0 }"
-					:disabled="totalUnreadCount === 0 || readAllSubmitting"
-					@tap="handleReadAll"
-				>
-					{{ totalUnreadCount > 0 ? '全部已读' : '已全部已读' }}
-				</button>
+			<!-- 未读操作栏：没有未读时整行不显示 -->
+			<view v-if="canShowReadAll" class="top-bar">
+				<text class="unread-summary">{{ totalUnreadCount }} 条未读</text>
+				<button class="read-all-btn" :disabled="readAllSubmitting" @tap="handleReadAll">全部已读</button>
 			</view>
 
 			<!-- 通知列表 -->
@@ -105,7 +93,6 @@
 					</view>
 				</view>
 				<text class="empty-text">暂无消息通知</text>
-				<text class="empty-hint">对局战报、约球提醒与赛事通知都会汇聚在这里</text>
 			</view>
 
 			<!-- 加载中 -->
@@ -210,9 +197,10 @@ const totalUnreadCount = computed(() => {
 	return Number.isFinite(storeCount) && storeCount >= 0 ? Math.floor(storeCount) : unreadInListCount.value
 })
 const canShowReadAll = computed(() => (
-	notificationList.value.length > 0 && notificationState.value.status === ASYNC_PAGE_STATUS.READY
+	notificationList.value.length > 0
+	&& notificationState.value.status === ASYNC_PAGE_STATUS.READY
+	&& totalUnreadCount.value > 0
 ))
-const unreadSummaryText = computed(() => (totalUnreadCount.value > 0 ? ` · ${totalUnreadCount.value} 条未读` : ''))
 
 const formatTime = (createdAt) => formatNotificationTime(createdAt)
 
@@ -416,7 +404,7 @@ const handleTapNotification = async (item) => {
 }
 
 const handleReadAll = async () => {
-	if (!canShowReadAll.value || totalUnreadCount.value === 0 || readAllSubmitting.value) return
+	if (!canShowReadAll.value || readAllSubmitting.value) return
 	const requestIdentityKey = currentIdentityKey()
 	readAllSubmitting.value = true
 	try {

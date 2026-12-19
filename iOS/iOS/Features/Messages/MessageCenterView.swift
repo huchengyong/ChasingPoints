@@ -65,12 +65,6 @@ struct MessageCenterView: View {
                 .foregroundStyle(palette.textPrimary)
                 .padding(.top, 14)
 
-            Text("好友申请、约球邀请和比赛提醒都会在这里")
-                .font(.system(size: 13))
-                .foregroundStyle(palette.textSecondary)
-                .multilineTextAlignment(.center)
-                .padding(.top, 6)
-
             Button("登录 / 注册") {
                 navigator.openLogin()
             }
@@ -87,13 +81,13 @@ struct MessageCenterView: View {
     private var notificationList: some View {
         List {
             entryCard
-                .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 4, trailing: 16))
+                .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
                 .listRowSeparator(.hidden)
                 .listRowBackground(Color.clear)
 
-            if !model.items.isEmpty {
+            if model.phase == .loaded && !model.items.isEmpty && activity.unreadCount > 0 {
                 topBar
-                    .listRowInsets(EdgeInsets(top: 8, leading: 20, bottom: 4, trailing: 20))
+                    .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 4, trailing: 20))
                     .listRowSeparator(.hidden)
                     .listRowBackground(Color.clear)
             }
@@ -157,6 +151,9 @@ struct MessageCenterView: View {
                     entryRow(entry)
                 }
                 .buttonStyle(.plain)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(entry.accessibilityLabel)
+                .accessibilityAddTraits(.isButton)
             }
         }
         .background(palette.card, in: RoundedRectangle(cornerRadius: 14))
@@ -174,16 +171,9 @@ struct MessageCenterView: View {
                 .background(palette.brandTint, in: Circle())
                 .accessibilityHidden(true)
 
-            VStack(alignment: .leading, spacing: 3) {
-                Text(entry.title)
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(palette.textPrimary)
-                if let desc = entry.desc, !desc.isEmpty {
-                    Text(desc)
-                        .font(.system(size: 12))
-                        .foregroundStyle(entry.countText.isEmpty ? palette.textMuted : palette.brandStrong)
-                }
-            }
+            Text(entry.title)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(palette.textPrimary)
 
             Spacer(minLength: 8)
 
@@ -206,28 +196,24 @@ struct MessageCenterView: View {
         .contentShape(Rectangle())
     }
 
+    /// 仅在有未读时出现；标记全部已读后整行随未读数归零消失。
     private var topBar: some View {
-        let unreadCount = activity.unreadCount
-        let canMarkAllRead = model.phase == .loaded && !model.items.isEmpty && unreadCount > 0
-        return HStack {
-            Text(unreadCount > 0 ? "全部消息 · \(String(unreadCount)) 条未读" : "全部消息")
+        HStack {
+            Text("\(String(activity.unreadCount)) 条未读")
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(palette.textSecondary)
             Spacer()
-            if model.phase == .loaded && !model.items.isEmpty {
-                Button(unreadCount > 0 ? "全部已读" : "已全部已读") {
-                    Task {
-                        if await model.markAllRead() {
-                            toast.show("全部标为已读")
-                        } else {
-                            toast.show("操作失败")
-                        }
+            Button("全部已读") {
+                Task {
+                    if await model.markAllRead() {
+                        toast.show("全部标为已读")
+                    } else {
+                        toast.show("操作失败")
                     }
                 }
-                .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(unreadCount > 0 ? palette.brandStrong : palette.textMuted)
-                .disabled(!canMarkAllRead)
             }
+            .font(.system(size: 13, weight: .medium))
+            .foregroundStyle(palette.brandStrong)
         }
     }
 
@@ -382,12 +368,6 @@ struct MessageCenterView: View {
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(palette.textPrimary)
                 .padding(.top, 16)
-
-            Text("对局战报、约球提醒与赛事通知都会汇聚在这里")
-                .font(.system(size: 12))
-                .foregroundStyle(palette.textSecondary)
-                .multilineTextAlignment(.center)
-                .padding(.top, 6)
         }
         .frame(maxWidth: .infinity)
         .padding(.top, 72)

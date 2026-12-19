@@ -69,13 +69,6 @@
 	color: var(--ms-text);
 }
 
-.guest-desc {
-	margin-top: 12rpx;
-	font-size: 26rpx;
-	line-height: 1.6;
-	color: var(--ms-text-secondary);
-}
-
 .login-btn {
 	min-width: 280rpx;
 	height: 84rpx;
@@ -95,6 +88,7 @@
 
 // ========== 待处理事项入口 ==========
 .entry-card {
+	margin-bottom: 24rpx;
 	border: 1rpx solid var(--ms-border);
 	border-radius: 24rpx;
 	box-sizing: border-box;
@@ -131,27 +125,12 @@
 	background: var(--ms-brand-tint);
 }
 
-.entry-copy {
-	display: flex;
+.entry-title {
 	flex: 1;
 	min-width: 0;
-	flex-direction: column;
-	gap: 6rpx;
-}
-
-.entry-title {
 	font-size: 30rpx;
 	font-weight: 600;
 	color: var(--ms-text);
-}
-
-.entry-desc {
-	font-size: 24rpx;
-	color: var(--ms-text-muted);
-
-	&.is-highlight {
-		color: var(--ms-brand-strong);
-	}
 }
 
 .entry-count {
@@ -179,9 +158,9 @@
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	padding: 30rpx 8rpx 16rpx;
+	padding: 6rpx 8rpx 16rpx;
 
-	.page-subtitle {
+	.unread-summary {
 		font-size: 26rpx;
 		font-weight: 600;
 		color: var(--ms-text-secondary);
@@ -201,7 +180,6 @@
 			display: none;
 		}
 
-		&.is-muted,
 		&[disabled] {
 			background: transparent;
 			color: var(--ms-text-muted);
