@@ -73,7 +73,46 @@ export const getSnookerV2PhaseLabel = (state = {}) => {
 
 export const getSnookerV2BallOnLabel = (state = {}) => {
   if (state.ballOn === 'color_choice') return '自选彩球'
-  return SNOOKER_BALLS.find(item => item.key === state.ballOn)?.label || '等待裁判确认'
+  return SNOOKER_BALLS.find(item => item.key === state.ballOn)?.label || '待确定'
+}
+
+export const getSnookerV2RemainingPoints = (state = {}) => {
+  switch (state.phase) {
+    case 'reds': {
+      const reds = Math.max(0, Number(state.redsRemaining) || 0)
+      return reds * 8 + 27 + (state.freeBallAvailable ? 8 : 0)
+    }
+    case 'color_after_red': {
+      const reds = Math.max(0, Number(state.redsRemaining) || 0)
+      return reds * 8 + 34
+    }
+    case 'colors': {
+      const value = snookerBallOnValue(state)
+      if (!value) return 0
+      let points = 0
+      for (let score = value; score <= 7; score += 1) {
+        points += score
+      }
+      if (state.freeBallAvailable) {
+        points += value
+      }
+      return points
+    }
+    case 'respotted_black_pending':
+    case 'respotted_black':
+      return 7
+    default:
+      return 0
+  }
+}
+
+export const canOfferSnookerFrameConcession = (state = {}, actor = 0, actorScore = 0, opponentScore = 0) => {
+  const normalizedActor = Number(actor)
+  if (normalizedActor !== 1 && normalizedActor !== 2) return false
+  if (!state.currentFrameStarted || state.status === 2 || state.phase === 'ended') return false
+  const mine = Number(actorScore) || 0
+  const theirs = Number(opponentScore) || 0
+  return theirs > mine && theirs - mine > getSnookerV2RemainingPoints(state)
 }
 
 export const buildSnookerV2PotPayload = ({ state = {}, actor, ballOnValue = 0, pottedReds = 0, freeBallValue = 0, freeBallPotted = false, ballOnPotted = false } = {}) => ({

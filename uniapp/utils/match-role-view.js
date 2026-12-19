@@ -40,7 +40,7 @@ export const resolvePlayingViewerUi = ({
     return withFinishCapabilities({
       leftIdentity: '选手1',
       rightIdentity: '选手2',
-      subtitleSuffix: '左选手1右选手2',
+      subtitleSuffix: '选手1 / 选手2',
       roleLabel: '观赛视角',
       showActionPanel: false,
       showUndoButton: false,
@@ -53,7 +53,7 @@ export const resolvePlayingViewerUi = ({
     return withFinishCapabilities({
       leftIdentity: '选手1',
       rightIdentity: '选手2',
-      subtitleSuffix: '左选手1右选手2',
+      subtitleSuffix: '选手1 / 选手2',
       roleLabel: '裁判视角',
       showActionPanel: !!canScore,
       showUndoButton: !!canUndo,
@@ -65,7 +65,7 @@ export const resolvePlayingViewerUi = ({
   return withFinishCapabilities({
     leftIdentity: '我方',
     rightIdentity: '对手',
-    subtitleSuffix: '左我右敌',
+    subtitleSuffix: '我方 / 对手',
     roleLabel: '选手视角',
     showActionPanel: !!canScore,
     showUndoButton: !!canUndo,

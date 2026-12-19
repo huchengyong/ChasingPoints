@@ -7,11 +7,13 @@ import {
   buildSnookerV2FoulPayload,
   buildSnookerV2NoScorePayload,
   buildSnookerV2PotPayload,
+  canOfferSnookerFrameConcession,
   getSnookerV2BallOnLabel,
   getSnookerV2FreeBallOptions,
   getSnookerV2MinimumPenalty,
   getSnookerV2PhaseLabel,
   getSnookerV2PotOptions,
+  getSnookerV2RemainingPoints,
   isSnookerRulesV2,
   normalizeSnookerV2State
 } from '../utils/snooker-v2.js'
@@ -117,6 +119,26 @@ test('foul builder keeps only decisions valid for the selected resolution', () =
 test('phase and target copy are derived from authoritative state', () => {
   assert.equal(getSnookerV2PhaseLabel({ phase: 'respotted_black' }), '重置黑球决胜')
   assert.equal(getSnookerV2BallOnLabel({ ballOn: 'color_choice' }), '自选彩球')
+  assert.equal(getSnookerV2BallOnLabel({ ballOn: '' }), '待确定')
+})
+
+test('frame concession eligibility matches remaining table points', () => {
+  const snookeredReds = { currentFrameStarted: true, status: 1, phase: 'reds', ballOn: 'red', redsRemaining: 5, freeBallAvailable: false }
+  assert.equal(getSnookerV2RemainingPoints(snookeredReds), 67)
+  assert.equal(canOfferSnookerFrameConcession(snookeredReds, 2, 0, 67), false)
+  assert.equal(canOfferSnookerFrameConcession(snookeredReds, 2, 0, 68), true)
+  assert.equal(canOfferSnookerFrameConcession(snookeredReds, 1, 84, 0), false)
+
+  const freeBallReds = { ...snookeredReds, freeBallAvailable: true }
+  assert.equal(getSnookerV2RemainingPoints(freeBallReds), 75)
+  assert.equal(canOfferSnookerFrameConcession(freeBallReds, 2, 0, 75), false)
+
+  const colorsBlue = { currentFrameStarted: true, status: 1, phase: 'colors', ballOn: 'blue', freeBallAvailable: true }
+  assert.equal(getSnookerV2RemainingPoints(colorsBlue), 23)
+  assert.equal(canOfferSnookerFrameConcession(colorsBlue, 2, 10, 34), true)
+  assert.equal(canOfferSnookerFrameConcession({ ...snookeredReds, phase: 'ended' }, 2, 0, 100), false)
+  assert.equal(canOfferSnookerFrameConcession({ ...snookeredReds, currentFrameStarted: false }, 2, 0, 100), false)
+  assert.equal(canOfferSnookerFrameConcession(snookeredReds, 0, 0, 100), false)
 })
 
 test('playing page contains version split and all referee-assisted v2 actions', () => {

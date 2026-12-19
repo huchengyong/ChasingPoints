@@ -125,6 +125,7 @@
 						v-if="draftSnookerFormat === SNOOKER_FORMAT_RACE_TO"
 						class="snooker-target-picker"
 						:value="[draftSnookerTargetWins - 1]"
+						indicator-style="height: 44px;"
 						indicator-class="snooker-target-picker__indicator"
 						@change="handleSnookerTargetChange"
 					>
@@ -160,6 +161,7 @@
 						v-if="draftMatchFormat === POOL_MATCH_FORMAT_RACE_TO"
 						class="snooker-target-picker"
 						:value="[draftTargetWins - 1]"
+						indicator-style="height: 44px;"
 						indicator-class="snooker-target-picker__indicator"
 						@change="handleMatchTargetChange"
 					>
@@ -212,17 +214,20 @@
 						<view class="snooker-v2-status__row">
 							<text class="snooker-v2-status__phase">{{ snookerV2PhaseLabel }}</text>
 						</view>
-						<view class="snooker-v2-status__target">
-							<text>当前击球：{{ snookerV2StrikerLabel }}</text>
-							<text>目标球：{{ snookerV2BallOnLabel }}</text>
-						</view>
-						<view class="snooker-v2-status__meta">
-							<text>红球剩余 {{ snookerV2State.redsRemaining }}</text>
-							<text>第 {{ snookerV2State.visitNo }} 次上手 · 单杆 {{ snookerV2State.currentBreak }}</text>
-						</view>
-						<text v-if="snookerV2State.freeBallAvailable" class="snooker-v2-alert">裁判已宣告自由球</text>
-						<text v-if="snookerV2State.cueBallInHand" class="snooker-v2-alert">母球为D区手中球</text>
-						<text v-if="snookerV2State.missWarningActive" class="snooker-v2-alert is-danger">连续 Miss 警告：再次符合条件的失败将判负本局</text>
+						<template v-if="currentFrameStarted && snookerV2State.phase !== 'ended'">
+							<view class="snooker-v2-status__target">
+								<text>当前击球：{{ snookerV2StrikerLabel }}</text>
+								<text>目标球：{{ snookerV2BallOnLabel }}</text>
+							</view>
+							<view class="snooker-v2-status__meta">
+								<text>红球剩余 {{ snookerV2State.redsRemaining }}</text>
+								<text>第 {{ snookerV2State.visitNo }} 次上手 · 单杆 {{ snookerV2State.currentBreak }}</text>
+							</view>
+							<text v-if="snookerV2State.freeBallAvailable" class="snooker-v2-alert">{{ isReferee || refereeBound ? '裁判已宣告自由球' : '当前已宣告自由球' }}</text>
+							<text v-if="snookerV2State.cueBallInHand" class="snooker-v2-alert">母球为D区手中球</text>
+							<text v-if="snookerV2State.missWarningActive" class="snooker-v2-alert is-danger">连续 Miss 警告：再次符合条件的失败将判负本局</text>
+						</template>
+						<text v-else class="snooker-v2-idle-hint">{{ snookerV2State.status === 2 ? '本场对局已结束' : '本局已结算，等待开始下一局' }}</text>
 					</view>
 
 					<view v-if="snookerV2State.respottedBlackPending && !snookerV2State.pendingConcessionActor" class="snooker-v2-section">
@@ -259,7 +264,7 @@
 						<view v-if="snookerV2State.ballOn === 'color_choice'" class="snooker-v2-field">
 							<text class="snooker-v2-field__label">本杆目标彩球</text>
 							<view class="snooker-v2-chips">
-								<button v-for="item in snookerColorOptions" :key="item.value" :class="['snooker-v2-chip', { active: snookerFoulBallOnValue === item.value }]" @click="snookerFoulBallOnValue = item.value">{{ item.label }}</button>
+								<button v-for="item in snookerColorOptions" :key="item.value" :class="['snooker-v2-chip', { active: snookerFoulBallOnValue === item.value }]" @click="selectSnookerFoulBallOn(item.value)">{{ item.label }}</button>
 							</view>
 						</view>
 						<view class="snooker-v2-field">
@@ -304,7 +309,8 @@
 					<view v-else-if="currentFrameStarted && !snookerV2State.respottedBlackPending" class="snooker-v2-section">
 						<text class="snooker-v2-section__title">局与比赛决定</text>
 						<view class="snooker-v2-actions">
-							<button v-if="!isReferee" class="snooker-v2-action" @click="handleOfferSnookerConcession('frame')">提出本局认输</button>
+							<button v-if="!isReferee" class="snooker-v2-action" :disabled="!canOfferCurrentFrameConcession" @click="handleOfferSnookerConcession('frame')">提出本局认输</button>
+							<text v-if="!isReferee && !canOfferCurrentFrameConcession" class="snooker-v2-hint">当前无需罚分即可反超，暂不能认输本局</text>
 							<button v-if="!isReferee" class="snooker-v2-action is-danger" @click="handleOfferSnookerConcession('match')">认输整场比赛</button>
 							<button v-if="isReferee" class="snooker-v2-action" @click="handleRefereeAwardFrame(1)">判给选手1</button>
 							<button v-if="isReferee" class="snooker-v2-action" @click="handleRefereeAwardFrame(2)">判给选手2</button>
@@ -650,6 +656,7 @@ import {
 	buildSnookerV2FoulPayload,
 	buildSnookerV2NoScorePayload,
 	buildSnookerV2PotPayload,
+	canOfferSnookerFrameConcession,
 	getSnookerV2BallOnLabel,
 	getSnookerV2FreeBallOptions,
 	getSnookerV2MinimumPenalty,
@@ -1007,6 +1014,12 @@ const canRespondToSnookerConcession = computed(() => {
 	const pendingActor = snookerV2State.value.pendingConcessionActor
 	return pendingActor > 0 && (isReferee.value || viewerFixedActor.value === (pendingActor === 1 ? 2 : 1))
 })
+const canOfferCurrentFrameConcession = computed(() => canOfferSnookerFrameConcession(
+	snookerV2State.value,
+	viewerFixedActor.value,
+	currentFrameMyScore.value,
+	currentFrameOpponentScore.value
+))
 const isRoundWinMode = computed(() => gameType.value === 3 || gameType.value === 4)
 const refereeActors = [1, 2]
 
@@ -2461,6 +2474,14 @@ const handleSnookerV2NoScore = async () => {
 		actor: state.striker,
 		ballOnValue
 	}), '上手已结束')
+}
+
+const selectSnookerFoulBallOn = (value) => {
+	snookerFoulBallOnValue.value = value
+	snookerFoulPenalty.value = Math.max(
+		snookerFoulPenalty.value,
+		getSnookerV2MinimumPenalty(snookerV2State.value, value)
+	)
 }
 
 const adjustSnookerFoulReds = (change) => {

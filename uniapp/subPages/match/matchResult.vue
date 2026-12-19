@@ -207,6 +207,7 @@
 							</view>
 							<text class="highlight-value">{{ item.value }}</text>
 							<text class="highlight-label">{{ item.label }}</text>
+							<text v-if="item.desc" class="highlight-desc">{{ item.desc }}</text>
 						</view>
 					</view>
 					<view v-else class="empty-state">

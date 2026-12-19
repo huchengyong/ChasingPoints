@@ -503,6 +503,24 @@ test('match result page omits redundant captions and positive/negative rank note
 	assert.doesNotMatch(zero.text, /对手本场排位分保持不变/)
 })
 
+test('match result page renders highlight descriptions to clarify career cap vs match stats', async () => {
+	const result = await mountResultPage({
+		game_type: 1,
+		match_mode: 'practice',
+		status: 2,
+		viewer_role: 'player1',
+		is_player1: true,
+		my_score: 3,
+		opponent_score: 0,
+		summary_highlights: [
+			{ label: '本场最高单杆', value: '75 分', desc: '本场个人单杆最高得分', icon: 'flag', tone: 'emerald' },
+			{ label: '50+次数', value: '1 次', desc: '本场个人打出 50+ 的杆数', icon: 'fire', tone: 'gold' }
+		]
+	})
+	const descs = [...result.wrapper.element.querySelectorAll('.highlight-desc')].map((node) => node.textContent.trim())
+	assert.deepEqual(descs, ['本场个人单杆最高得分', '本场个人打出 50+ 的杆数'])
+})
+
 function heroAvatarUserIds(wrapper) {
 	return [...wrapper.element.querySelectorAll('.member-avatar-stub')]
 		.map((node) => node.getAttribute('data-user-id'))

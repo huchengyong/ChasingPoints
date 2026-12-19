@@ -637,15 +637,18 @@ $danger: #EF4444;
 }
 
 .snooker-target-picker {
-	height: 220rpx;
+	height: 132px;
 	border-radius: 18rpx;
 	background: rgba(224, 174, 18, 0.08);
 	overflow: hidden;
 }
 
 .snooker-target-picker__item {
-	height: 72rpx;
-	line-height: 72rpx;
+	height: 44px;
+	line-height: 44px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
 	text-align: center;
 	font-size: 28rpx;
 	font-weight: 700;
@@ -653,7 +656,7 @@ $danger: #EF4444;
 }
 
 .snooker-target-picker__indicator {
-	height: 72rpx;
+	height: 44px;
 }
 
 .snooker-format-save {
@@ -664,6 +667,22 @@ $danger: #EF4444;
 	&[disabled] {
 		opacity: 0.55;
 	}
+}
+
+.snooker-v2-idle-hint {
+	display: block;
+	margin-top: 12rpx;
+	font-size: 22rpx;
+	line-height: 1.5;
+	color: $text-secondary-light;
+}
+
+.snooker-v2-hint {
+	display: block;
+	margin-top: -6rpx;
+	font-size: 20rpx;
+	line-height: 1.4;
+	color: $text-secondary-light;
 }
 
 .snooker-v2-alert {
@@ -679,6 +698,10 @@ $danger: #EF4444;
 	&.is-danger {
 		background: rgba(239, 68, 68, 0.12);
 		color: #b91c1c;
+	}
+
+	&[disabled] {
+		opacity: 0.48;
 	}
 }
 
@@ -765,6 +788,10 @@ $danger: #EF4444;
 	&.is-danger {
 		background: rgba(239, 68, 68, 0.12);
 		color: #b91c1c;
+	}
+
+	&[disabled] {
+		opacity: 0.48;
 	}
 }
 
@@ -1418,6 +1445,11 @@ $danger: #EF4444;
 
 	.snooker-target-picker__item {
 		color: $text-primary-dark;
+	}
+
+	.snooker-v2-idle-hint,
+	.snooker-v2-hint {
+		color: $text-secondary-dark;
 	}
 
 	.snooker-v2-pot {

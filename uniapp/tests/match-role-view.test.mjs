@@ -15,7 +15,7 @@ test('resolvePlayingViewerUi keeps referee as the sole writer', () => {
     {
       leftIdentity: '选手1',
       rightIdentity: '选手2',
-      subtitleSuffix: '左选手1右选手2',
+      subtitleSuffix: '选手1 / 选手2',
       roleLabel: '裁判视角',
       showActionPanel: true,
       showUndoButton: true,
@@ -37,7 +37,7 @@ test('resolvePlayingViewerUi turns players into readonly viewers after referee b
     {
       leftIdentity: '我方',
       rightIdentity: '对手',
-      subtitleSuffix: '左我右敌',
+      subtitleSuffix: '我方 / 对手',
       roleLabel: '选手视角',
       showActionPanel: false,
       showUndoButton: false,
@@ -62,7 +62,7 @@ test('resolvePlayingViewerUi exposes ranked finish actions from server capabilit
     {
       leftIdentity: '我方',
       rightIdentity: '对手',
-      subtitleSuffix: '左我右敌',
+      subtitleSuffix: '我方 / 对手',
       roleLabel: '选手视角',
       showActionPanel: false,
       showUndoButton: false,
