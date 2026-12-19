@@ -704,7 +704,9 @@ func (m *MatchModel) ListByUserId(
 
 func (m *MatchModel) ListCompletedWithPerspectiveByUserId(userId int64, gameType int) ([]MatchWithOpponentAvatar, error) {
 	baseWhere := "(matches.user_id = ? OR matches.opponent_id = ?) AND matches.status = 2 AND matches.deleted_at IS NULL"
-	args := []interface{}{userId, userId}
+	baseWhere += " AND (matches.match_mode = ? OR matches.match_mode = '' OR matches.match_mode IS NULL)"
+	baseWhere += " AND matches.result IN (1, 2)"
+	args := []interface{}{userId, userId, MatchModeRanked}
 	if gameType > 0 {
 		baseWhere += " AND matches.game_type = ?"
 		args = append(args, gameType)

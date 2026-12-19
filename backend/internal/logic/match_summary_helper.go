@@ -45,8 +45,8 @@ func buildSnookerSummary(myActor int, myWinRate float64, opponentWinRate float64
 	myBreakStats, opponentBreakStats := calculateSnookerBreakStatsForActors(actions, myActor)
 
 	highlights := []types.MatchSummaryItem{}
-	if myMaxScore > 0 {
-		highlights = append(highlights, buildSummaryItem("最高单杆", fmt.Sprintf("%d 分", myMaxScore), "当前个人单杆得分上限", "flag", "emerald"))
+	if myBreakStats.Highest > 0 {
+		highlights = append(highlights, buildSummaryItem("本场最高单杆", fmt.Sprintf("%d 分", myBreakStats.Highest), "本场个人单杆最高得分", "flag", "emerald"))
 	}
 	if myBreakStats.FiftyPlus > 0 {
 		highlights = append(highlights, buildSummaryItem("50+次数", fmt.Sprintf("%d 次", myBreakStats.FiftyPlus), "本场个人打出 50+ 的杆数", "fire", "gold"))

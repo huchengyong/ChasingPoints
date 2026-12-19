@@ -86,8 +86,8 @@ func TestBuildMatchSummaryForSnookerUsesCurrentCompetitiveProfiles(t *testing.T)
 		types.MatchAchievement{},
 	)
 
-	if !hasSummaryItem(highlights, "最高单杆", "81 分") {
-		t.Fatalf("expected snooker highlights to use the current competitive profile, got %#v", highlights)
+	if !hasSummaryItem(highlights, "本场最高单杆", "16 分") {
+		t.Fatalf("expected snooker highlights to use this match's highest break, got %#v", highlights)
 	}
 	if !hasSummaryItem(stats, "我的最高单杆", "81 分") {
 		t.Fatalf("expected snooker stats to use the current competitive profile, got %#v", stats)
@@ -110,8 +110,8 @@ func TestBuildMatchSummaryForSnookerUsesCurrentCompetitiveProfiles(t *testing.T)
 	if hasSummaryLabel(highlights, "我的红球进球") || hasSummaryLabel(stats, "我的红球进球") {
 		t.Fatalf("snooker summary should no longer expose red-ball pot counts, highlights=%#v stats=%#v", highlights, stats)
 	}
-	if hasSummaryItem(highlights, "最高单杆", "16 分") || hasSummaryItem(stats, "对手最高单杆", "48 分") {
-		t.Fatalf("snooker summary must not replace current profile values with this match's breaks, highlights=%#v stats=%#v", highlights, stats)
+	if hasSummaryItem(highlights, "本场最高单杆", "81 分") || hasSummaryItem(stats, "我的最高单杆", "16 分") || hasSummaryItem(stats, "对手最高单杆", "48 分") {
+		t.Fatalf("snooker summary must keep career cap in stats and current match break in highlights, highlights=%#v stats=%#v", highlights, stats)
 	}
 }
 
@@ -145,10 +145,10 @@ func TestBuildMatchSummaryForSnookerIgnoresUnfinishedFrameActions(t *testing.T) 
 		types.MatchAchievement{},
 	)
 
-	if !hasSummaryItem(highlights, "最高单杆", "16 分") {
+	if !hasSummaryItem(highlights, "本场最高单杆", "16 分") {
 		t.Fatalf("expected settled-frame break in highlights, got %#v", highlights)
 	}
-	if hasSummaryItem(highlights, "最高单杆", "100 分") {
+	if hasSummaryItem(highlights, "本场最高单杆", "100 分") {
 		t.Fatalf("unfinished frame break should not leak into highlights, got %#v", highlights)
 	}
 	if !hasSummaryItem(stats, "我的最高单杆", "16 分") {
@@ -240,7 +240,7 @@ func TestBuildMatchSummaryForSnookerTracksFiftyPlusAndCenturies(t *testing.T) {
 		types.MatchAchievement{},
 	)
 
-	if !hasSummaryItem(highlights, "最高单杆", "147 分") {
+	if !hasSummaryItem(highlights, "本场最高单杆", "147 分") {
 		t.Fatalf("expected snooker highlights to show current actor highest break, got %#v", highlights)
 	}
 	if !hasSummaryItem(highlights, "50+次数", "2 次") {
