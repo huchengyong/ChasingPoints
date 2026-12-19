@@ -1,0 +1,313 @@
+package cn.dianzaozao.zhuifen.app
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import cn.dianzaozao.zhuifen.core.domain.ChallengeComposeTarget
+import cn.dianzaozao.zhuifen.core.domain.Coordinate
+import cn.dianzaozao.zhuifen.core.domain.FriendHomepageTarget
+import cn.dianzaozao.zhuifen.core.domain.OpponentRecordTarget
+import cn.dianzaozao.zhuifen.ui.components.AppCard
+import cn.dianzaozao.zhuifen.ui.theme.LocalAppPalette
+
+/**
+ * 约球页的三个分栏，对应 `challenges?tab=received|sent|history`。
+ */
+enum class ChallengeTab {
+    RECEIVED,
+    SENT,
+    HISTORY,
+}
+
+/**
+ * 应用内全部 56 个页面路由，与 `iOS/iOS/App/AppRoute.swift` 与小程序 `pages.json` 一一对应。
+ */
+sealed interface AppRoute {
+    data object Login : AppRoute
+    data object Settings : AppRoute
+    data object EditProfile : AppRoute
+    data object EditNickname : AppRoute
+    data object MatchHistory : AppRoute
+    data class MatchReport(val matchId: Long) : AppRoute
+    data class ShareResult(val matchId: Long) : AppRoute
+    data class LinkEntry(val url: String) : AppRoute
+    data class MatchDetail(
+        val matchId: Long,
+        val source: String? = null,
+        val perspectiveUserId: Long? = null,
+    ) : AppRoute
+    data object Ranking : AppRoute
+    data object SpectatorLobby : AppRoute
+    data class LiveMatch(val matchId: Long) : AppRoute
+    data class PublicMatchDetail(val matchId: Long) : AppRoute
+    data class RankExplain(val gameType: Int) : AppRoute
+    data object NotificationSettings : AppRoute
+    data class OpponentRecord(val target: OpponentRecordTarget? = null) : AppRoute
+    data class H2hRecord(
+        val opponentId: Long,
+        val targetUserId: Long,
+        val targetName: String,
+        val targetAvatar: String,
+        val opponentName: String,
+    ) : AppRoute
+    data object MemberCenter : AppRoute
+    data object Reputation : AppRoute
+    data class StatsDetail(val gameType: Int) : AppRoute
+    data class Performance(val gameType: Int) : AppRoute
+    data class MatchReplay(val matchId: Long) : AppRoute
+    data class ChallengeCompose(val target: ChallengeComposeTarget? = null) : AppRoute
+    data class ChallengeWaiting(val challengeId: Long) : AppRoute
+    data class Challenges(val tab: ChallengeTab) : AppRoute
+    data class Feedback(val prefill: String? = null) : AppRoute
+    data object UserAgreement : AppRoute
+    data object PrivacyPolicy : AppRoute
+    data class AchievementWall(val gameType: Int) : AppRoute
+    data class AchievementDetail(val achievementId: Long) : AppRoute
+    data object FriendList : AppRoute
+    data class FriendHomepage(val target: FriendHomepageTarget) : AppRoute
+    data object AddFriend : AppRoute
+    data object FriendRequests : AppRoute
+    data object Blacklist : AppRoute
+    data class FriendHonorWall(val userId: Long) : AppRoute
+    data class FriendPkReport(val target: FriendHomepageTarget) : AppRoute
+    data class TournamentDetail(val id: Long) : AppRoute
+    data object VenueList : AppRoute
+    data class VenueDetail(val id: Long, val coordinate: Coordinate? = null) : AppRoute
+    data object VenueSubmit : AppRoute
+    data object RulesIndex : AppRoute
+    data class RuleDetail(val category: String) : AppRoute
+    data object Glossary : AppRoute
+    data object SeasonIndex : AppRoute
+    data class SeasonHistory(val gameType: Int) : AppRoute
+    data class SeasonReport(val seasonId: Long, val gameType: Int) : AppRoute
+    data object GearIndex : AppRoute
+    data class GearAdd(val category: String, val pickToken: String? = null) : AppRoute
+    data class GearItem(val id: Long) : AppRoute
+    data class GearFriend(val userId: Long, val name: String) : AppRoute
+    data object ScanConfirm : AppRoute
+    data object OpponentSelector : AppRoute
+    data object VitalityCenter : AppRoute
+    data object ChasePoints : AppRoute
+    data object VitalityChaseRules : AppRoute
+
+    /** 导航栏标题，取自 iOS `AppRoute.title` 与小程序 `pages.json`。 */
+    val title: String
+        get() = when (this) {
+            Login -> "登录"
+            Settings -> "设置"
+            EditProfile -> "编辑资料"
+            EditNickname -> "编辑昵称"
+            MatchHistory -> "对局记录"
+            is MatchReport -> "对局详情"
+            is ShareResult -> "战绩海报"
+            is LinkEntry -> "追分邀请"
+            is MatchDetail -> "对局详情"
+            Ranking -> "排行榜"
+            SpectatorLobby -> "观赛大厅"
+            is LiveMatch -> "对局"
+            is PublicMatchDetail -> "对局详情"
+            is RankExplain -> "段位说明"
+            NotificationSettings -> "通知管理"
+            is OpponentRecord -> "过往对手"
+            is H2hRecord -> "交锋记录"
+            MemberCenter -> "VIP中心"
+            Reputation -> "信誉明细"
+            is StatsDetail -> "竞技分析"
+            is Performance -> "表现分析"
+            is MatchReplay -> "单场复盘"
+            is ChallengeCompose -> "发起约球"
+            is ChallengeWaiting -> "等待对手"
+            is Challenges -> "约球"
+            is Feedback -> "帮助、投诉与举报"
+            UserAgreement -> "用户协议"
+            PrivacyPolicy -> "隐私政策"
+            is AchievementWall -> "荣誉墙"
+            is AchievementDetail -> "成就详情"
+            FriendList -> "好友列表"
+            is FriendHomepage -> "好友主页"
+            AddFriend -> "添加好友"
+            FriendRequests -> "好友申请"
+            Blacklist -> "黑名单"
+            is FriendHonorWall -> "荣誉墙"
+            is FriendPkReport -> "PK 报表"
+            is TournamentDetail -> "赛事详情"
+            VenueList -> "球馆"
+            is VenueDetail -> "球馆详情"
+            VenueSubmit -> "添加球馆"
+            RulesIndex -> "规则百科"
+            is RuleDetail -> "规则详情"
+            Glossary -> "术语词典"
+            SeasonIndex -> "赛季"
+            is SeasonHistory -> "历届赛季"
+            is SeasonReport -> "赛季报告"
+            GearIndex -> "我的装备"
+            is GearAdd -> "添加装备"
+            is GearItem -> "装备详情"
+            is GearFriend -> "TA 的装备"
+            ScanConfirm -> "确认对局"
+            OpponentSelector -> "选择球友"
+            VitalityCenter -> "活力中心"
+            ChasePoints -> "追分值"
+            VitalityChaseRules -> "活力与追分说明"
+        }
+}
+
+/**
+ * 路由 → 页面注册表。`when (route)` 严格穷举全部 56 个路由（不写 `else` 分支），
+ * 新增或迁移路由时由编译器强制要求在此登记。Phase 0 统一展示简洁占位页。
+ */
+@Composable
+fun AppRouteDestination(
+    route: AppRoute,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    when (route) {
+        AppRoute.Login -> RoutePlaceholderScreen(route.title, "Phase 1 · 认证与账号", onBack, modifier)
+        AppRoute.Settings -> RoutePlaceholderScreen(route.title, "Phase 1 · 设置与资料", onBack, modifier)
+        AppRoute.EditProfile -> RoutePlaceholderScreen(route.title, "Phase 1 · 设置与资料", onBack, modifier)
+        AppRoute.EditNickname -> RoutePlaceholderScreen(route.title, "Phase 1 · 设置与资料", onBack, modifier)
+        AppRoute.NotificationSettings -> RoutePlaceholderScreen(route.title, "Phase 1 · 设置与资料", onBack, modifier)
+        AppRoute.UserAgreement -> RoutePlaceholderScreen(route.title, "Phase 1 · 协议与帮助", onBack, modifier)
+        AppRoute.PrivacyPolicy -> RoutePlaceholderScreen(route.title, "Phase 1 · 协议与帮助", onBack, modifier)
+        is AppRoute.Feedback -> RoutePlaceholderScreen(route.title, "Phase 1 · 协议与帮助", onBack, modifier)
+        AppRoute.MatchHistory -> RoutePlaceholderScreen(route.title, "Phase 2 · 战绩与数据", onBack, modifier)
+        is AppRoute.MatchReport -> RoutePlaceholderScreen(route.title, "Phase 2 · 战绩与数据", onBack, modifier)
+        is AppRoute.ShareResult -> RoutePlaceholderScreen(route.title, "Phase 2 · 战绩与数据", onBack, modifier)
+        is AppRoute.MatchDetail -> RoutePlaceholderScreen(route.title, "Phase 2 · 战绩与数据", onBack, modifier)
+        is AppRoute.PublicMatchDetail -> RoutePlaceholderScreen(route.title, "Phase 2 · 战绩与数据", onBack, modifier)
+        is AppRoute.MatchReplay -> RoutePlaceholderScreen(route.title, "Phase 2 · 战绩与数据", onBack, modifier)
+        AppRoute.Ranking -> RoutePlaceholderScreen(route.title, "Phase 2 · 排行与段位", onBack, modifier)
+        is AppRoute.RankExplain -> RoutePlaceholderScreen(route.title, "Phase 2 · 排行与段位", onBack, modifier)
+        is AppRoute.OpponentRecord -> RoutePlaceholderScreen(route.title, "Phase 2 · 战绩与数据", onBack, modifier)
+        is AppRoute.H2hRecord -> RoutePlaceholderScreen(route.title, "Phase 2 · 战绩与数据", onBack, modifier)
+        is AppRoute.StatsDetail -> RoutePlaceholderScreen(route.title, "Phase 2 · 战绩与数据", onBack, modifier)
+        is AppRoute.Performance -> RoutePlaceholderScreen(route.title, "Phase 2 · 战绩与数据", onBack, modifier)
+        AppRoute.MemberCenter -> RoutePlaceholderScreen(route.title, "Phase 2 · 会员与信誉", onBack, modifier)
+        AppRoute.Reputation -> RoutePlaceholderScreen(route.title, "Phase 2 · 会员与信誉", onBack, modifier)
+        AppRoute.SpectatorLobby -> RoutePlaceholderScreen(route.title, "Phase 3 · 实时对局与观赛", onBack, modifier)
+        is AppRoute.LiveMatch -> RoutePlaceholderScreen(route.title, "Phase 3 · 实时对局与观赛", onBack, modifier)
+        AppRoute.ScanConfirm -> RoutePlaceholderScreen(route.title, "Phase 3 · 扫码开局", onBack, modifier)
+        AppRoute.OpponentSelector -> RoutePlaceholderScreen(route.title, "Phase 3 · 扫码开局", onBack, modifier)
+        is AppRoute.LinkEntry -> RoutePlaceholderScreen(route.title, "Phase 3 · 外链与扫码入口", onBack, modifier)
+        is AppRoute.ChallengeCompose -> RoutePlaceholderScreen(route.title, "Phase 4 · 约球与社交", onBack, modifier)
+        is AppRoute.ChallengeWaiting -> RoutePlaceholderScreen(route.title, "Phase 4 · 约球与社交", onBack, modifier)
+        is AppRoute.Challenges -> RoutePlaceholderScreen(route.title, "Phase 4 · 约球与社交", onBack, modifier)
+        AppRoute.FriendList -> RoutePlaceholderScreen(route.title, "Phase 4 · 好友与社交", onBack, modifier)
+        is AppRoute.FriendHomepage -> RoutePlaceholderScreen(route.title, "Phase 4 · 好友与社交", onBack, modifier)
+        AppRoute.AddFriend -> RoutePlaceholderScreen(route.title, "Phase 4 · 好友与社交", onBack, modifier)
+        AppRoute.FriendRequests -> RoutePlaceholderScreen(route.title, "Phase 4 · 好友与社交", onBack, modifier)
+        AppRoute.Blacklist -> RoutePlaceholderScreen(route.title, "Phase 4 · 好友与社交", onBack, modifier)
+        is AppRoute.FriendHonorWall -> RoutePlaceholderScreen(route.title, "Phase 4 · 好友与社交", onBack, modifier)
+        is AppRoute.FriendPkReport -> RoutePlaceholderScreen(route.title, "Phase 4 · 好友与社交", onBack, modifier)
+        is AppRoute.AchievementWall -> RoutePlaceholderScreen(route.title, "Phase 5 · 荣誉与赛季", onBack, modifier)
+        is AppRoute.AchievementDetail -> RoutePlaceholderScreen(route.title, "Phase 5 · 荣誉与赛季", onBack, modifier)
+        is AppRoute.TournamentDetail -> RoutePlaceholderScreen(route.title, "Phase 5 · 赛讯与球馆", onBack, modifier)
+        AppRoute.VenueList -> RoutePlaceholderScreen(route.title, "Phase 5 · 赛讯与球馆", onBack, modifier)
+        is AppRoute.VenueDetail -> RoutePlaceholderScreen(route.title, "Phase 5 · 赛讯与球馆", onBack, modifier)
+        AppRoute.VenueSubmit -> RoutePlaceholderScreen(route.title, "Phase 5 · 赛讯与球馆", onBack, modifier)
+        AppRoute.RulesIndex -> RoutePlaceholderScreen(route.title, "Phase 5 · 规则百科", onBack, modifier)
+        is AppRoute.RuleDetail -> RoutePlaceholderScreen(route.title, "Phase 5 · 规则百科", onBack, modifier)
+        AppRoute.Glossary -> RoutePlaceholderScreen(route.title, "Phase 5 · 规则百科", onBack, modifier)
+        AppRoute.SeasonIndex -> RoutePlaceholderScreen(route.title, "Phase 5 · 荣誉与赛季", onBack, modifier)
+        is AppRoute.SeasonHistory -> RoutePlaceholderScreen(route.title, "Phase 5 · 荣誉与赛季", onBack, modifier)
+        is AppRoute.SeasonReport -> RoutePlaceholderScreen(route.title, "Phase 5 · 荣誉与赛季", onBack, modifier)
+        AppRoute.GearIndex -> RoutePlaceholderScreen(route.title, "Phase 5 · 装备与活力", onBack, modifier)
+        is AppRoute.GearAdd -> RoutePlaceholderScreen(route.title, "Phase 5 · 装备与活力", onBack, modifier)
+        is AppRoute.GearItem -> RoutePlaceholderScreen(route.title, "Phase 5 · 装备与活力", onBack, modifier)
+        is AppRoute.GearFriend -> RoutePlaceholderScreen(route.title, "Phase 5 · 装备与活力", onBack, modifier)
+        AppRoute.VitalityCenter -> RoutePlaceholderScreen(route.title, "Phase 5 · 装备与活力", onBack, modifier)
+        AppRoute.ChasePoints -> RoutePlaceholderScreen(route.title, "Phase 5 · 装备与活力", onBack, modifier)
+        AppRoute.VitalityChaseRules -> RoutePlaceholderScreen(route.title, "Phase 5 · 装备与活力", onBack, modifier)
+    }
+}
+
+@Composable
+private fun RoutePlaceholderScreen(
+    title: String,
+    phaseLabel: String,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val palette = LocalAppPalette.current
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(palette.page)
+            .statusBarsPadding(),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(52.dp)
+                .background(palette.card)
+                .padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = "返回",
+                    tint = palette.textPrimary,
+                )
+            }
+            Text(
+                text = title,
+                fontSize = 17.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = palette.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        HorizontalDivider(thickness = 1.dp, color = palette.border)
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            AppCard(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = title,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = palette.textPrimary,
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = phaseLabel,
+                    fontSize = 14.sp,
+                    color = palette.textSecondary,
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "路由已接入原生 Android 导航骨架，将在对应阶段替换为完整页面。",
+                    fontSize = 13.sp,
+                    color = palette.textMuted,
+                )
+            }
+        }
+    }
+}

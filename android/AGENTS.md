@@ -1,0 +1,59 @@
+# NATIVE ANDROID GUIDE
+
+适用于 `android/` 原生 Kotlin + Jetpack Compose 用户端，同时遵循[仓库指南](../AGENTS.md)。最低支持版本保持 **minSdk 26（Android 8.0）**，`compileSdk = 36` / `targetSdk = 36`，JVM 字节码目标 17；不要把 UniApp 的 JS、rpx、WXSS 或页面生命周期规则套到原生端。
+
+## 关键入口
+| 任务 | 位置 |
+| --- | --- |
+| 构建脚本、版本目录与 R8 混淆 | [app/build.gradle.kts](app/build.gradle.kts)、[gradle/libs.versions.toml](gradle/libs.versions.toml)、[app/proguard-rules.pro](app/proguard-rules.pro) |
+| 应用清单与资源（主题、文案、图标、Drawable） | [app/src/main/AndroidManifest.xml](app/src/main/AndroidManifest.xml)、[app/src/main/res/](app/src/main/res/) |
+| 应用入口、依赖容器与 Edge-to-Edge 宿主 | [ChasingPointsApp.kt](app/src/main/java/cn/dianzaozao/zhuifen/ChasingPointsApp.kt)、[MainActivity.kt](app/src/main/java/cn/dianzaozao/zhuifen/MainActivity.kt) |
+| 构建环境与合规开关 | [core/config/](app/src/main/java/cn/dianzaozao/zhuifen/core/config/)（`AppConfiguration`、`AppFlags`） |
+| HTTP 客户端、错误映射与查询串编码 | [core/network/](app/src/main/java/cn/dianzaozao/zhuifen/core/network/)（`ApiClient`、`ApiError`、`ApiQuery`） |
+| 会话、Keystore + DataStore 凭据与认证请求 | [core/session/](app/src/main/java/cn/dianzaozao/zhuifen/core/session/)（`SessionStore`、`KeystoreDataStoreCredentialStore`） |
+| 状态加载、分页历史与失败反馈 | [core/state/](app/src/main/java/cn/dianzaozao/zhuifen/core/state/)（`ResourceLoader`、`PagedHistoryList`、`LoadFailure`） |
+| 领域规则、时间、CDN 与会员身份 | [core/domain/](app/src/main/java/cn/dianzaozao/zhuifen/core/domain/)（`AppFormat`、`ServerClock`、`CdnAsset`、`GameTypeCatalog`、`DefaultAvatar`、`MemberIdentity`） |
+| 路由、5-Tab 导航壳与活动角标状态 | [app/](app/src/main/java/cn/dianzaozao/zhuifen/app/)（`AppRoute.kt`、`AppNavigator.kt`、`MainTabScaffold.kt`、`ActivityStore.kt`） |
+| 主题色板、外观偏好与共享 Compose 组件 | [ui/theme/](app/src/main/java/cn/dianzaozao/zhuifen/ui/theme/)、[ui/components/](app/src/main/java/cn/dianzaozao/zhuifen/ui/components/) |
+| 可控 JVM 单元测试 | [app/src/test/java/cn/dianzaozao/zhuifen/](app/src/test/java/cn/dianzaozao/zhuifen/) |
+
+## 会话与资料边界
+- 认证请求统一复用 `SessionStore.authorizedRequest` / `authorizedPost`，访客可读接口用 `optionalAuthRequest`，查询串走 `ApiQuery.path`；页面不自建 OkHttp 请求路径、手动拼接 token 或重复实现刷新/全局失效导航。
+- 保留普通 401 的单飞刷新与一次重放、明确 `SESSION_INVALID` 的清理规则，以及暂时性网络/5xx 失败不误清会话的行为。
+- 凭据使用 Android Keystore AES-GCM + DataStore Preferences（`KeystoreDataStoreCredentialStore`）并按 `CREDENTIAL_SLOT` 隔离；不引入已弃用的 `EncryptedSharedPreferences`，清单保持 `android:allowBackup="false"` 避免加密会话被异常备份恢复。
+- `SessionStore.user` 是共享资料来源；写入响应经会话层校验并持久化成功后发布。草稿与异步结果绑定 `SessionIdentity`（`userId` + `generation`），退出或切号后旧结果不得更改新用户资料、提示与导航。
+- 昵称长度按 Unicode code point 数（`codePointCount(0, length)`）校验 2–12 字符，与 iOS / 后端保持一致。
+- 普通 Tab 切换、设置/编辑页进出复用会话资料，不在组合副作用中新增无条件资料 GET。接口字段以 [backend/chasing_points.api](../backend/chasing_points.api) 为准，认证与资料行为语义参见 [认证规格](../openspec/specs/native-ios-auth-integration/spec.md) 与 [资料规格](../openspec/specs/native-ios-profile-basics/spec.md)。
+
+## 页面迁移约定
+- 页面与小程序、原生 iOS 一一对应，业务规则与 `iOS/` 及 `uniapp/utils` 保持 1:1 对齐；合规开关（`AppFlags`）与小程序 `utils/compliance-mode.js` 同值。
+- 页面跳转走 `AppRoute` 与 `AppNavigator`；新页面必须在 `AppRouteDestination` 的穷举 `when (route)` 中登记，禁止使用 `else` 分支兜底，确保路由增删受编译期约束。
+- 远程图片统一复用 `ChasingPointsApp` 提供的 Coil 3 `ImageLoader` 与 `RemoteImage`（自动携带 `ChasingPoints-Android/<versionName>` User-Agent），默认头像按 `DefaultAvatar` 映射到 `R.drawable.default_avatar_01..15`。
+- 权限按业务 Phase 渐进声明，不在 [AndroidManifest.xml](app/src/main/AndroidManifest.xml) 提前声明未落地的相机、定位等敏感权限。
+- JSON 模型统一使用 `kotlinx.serialization`（`JsonNamingStrategy.SnakeCase`、`ignoreUnknownKeys = true`）；Release 构建启用 R8（`isMinifyEnabled = true`），新增反射或动态序列化入口时同步核对 [proguard-rules.pro](app/proguard-rules.pro)。
+
+## 主题、环境与测试隔离
+- 品牌与状态语义遵循 [DESIGN.md](../DESIGN.md)；颜色走 `LocalAppPalette` / `ChasingPointsTheme`，外观偏好沿用 `theme_mode` / `ThemeMode`，布局、导航与系统栏适配采用 Compose 与 `enableEdgeToEdge()` 原生能力。
+- Debug / Release 的 `API_BASE_URL`、`WS_BASE_URL`、`CDN_BASE_URL` 与 `CREDENTIAL_SLOT` 在 [app/build.gradle.kts](app/build.gradle.kts) 中按 `buildTypes` 区分，不共用凭据存储，不为联调把 Release 配置改为测试地址；签名密钥（`*.keystore` / `*.jks`）严禁入库。
+- 单元测试使用 JUnit 4 + `kotlinx-coroutines-test` + OkHttp `MockWebServer` 与内存替身（如 `InMemoryCredentialStore`），纯 JVM 执行且不访问真实后端、短信或真实凭据；`testOptions.unitTests.isReturnDefaultValues = true` 仅用于屏蔽少量未接入的 Android 静态返回值。
+- 真实后端或真机/模拟器人工验收须另行授权，并与模拟响应/单测结果分开记录。
+
+## 验证命令
+在 `android/` 目录执行，需准备 JDK 17–21 与已安装 `platforms/android-36` 及对应 Build-Tools 的 Android SDK：
+
+```bash
+# 在 android/ 目录执行；按本机路径配置 JAVA_HOME 与 ANDROID_HOME
+export JAVA_HOME="${JAVA_HOME:-/Applications/Android Studio.app/Contents/jbr/Contents/Home}"
+export ANDROID_HOME="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
+
+# 检查 Gradle Wrapper 与运行环境
+./gradlew --version
+
+# 运行全部 JVM 单元测试
+./gradlew :app:testDebugUnitTest
+
+# 编译 Debug 与 Release（含 R8 混淆）
+./gradlew assembleDebug assembleRelease
+```
+
+业务与基础层改动先运行最小单测，再执行上述全量单测与 Debug/Release 编译；UI 表现、系统返回、深浅色切换及真实后端联调另做模拟器或真机人工验收。验收记录模板与既有证据见 [docs/testing/](../docs/testing/)，历史通过不代表本次已执行。
