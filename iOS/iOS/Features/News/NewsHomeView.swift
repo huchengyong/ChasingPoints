@@ -431,10 +431,12 @@ struct NewsHomeView: View {
             Text(model.emptyTitle)
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(palette.textPrimary)
-            Text(model.emptyDescription)
-                .font(.system(size: 12))
-                .foregroundStyle(palette.textSecondary)
-                .multilineTextAlignment(.center)
+            if let description = model.emptyDescription {
+                Text(description)
+                    .font(.system(size: 12))
+                    .foregroundStyle(palette.textSecondary)
+                    .multilineTextAlignment(.center)
+            }
             if model.hasNarrowFilter {
                 Button("查看全部赛事") {
                     Task { await model.resetNarrowFilter() }

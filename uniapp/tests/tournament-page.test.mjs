@@ -118,4 +118,11 @@ test('list and detail adhere to concise UI guidelines without redundant placehol
   assert.ok(tagsBlock)
   assert.doesNotMatch(tagsBlock, /sourceText/)
   assert.match(detailSource, /数据来源：\{\{\s*eventView\.sourceText\s*\}\}/)
+
+  // 空态说明只写原因或下一步：不复述区域用途、不写与按钮去向不符的引导
+  assert.doesNotMatch(pageSource, /新赛程公布后会第一时间更新|可以先看看即将开始的赛事/)
+  assert.match(pageSource, /<text v-if="emptyCopy\.desc" class="state-text">/)
+  assert.match(pageSource, /换个年份或球种看看/)
+  assert.doesNotMatch(detailSource, /在此更新/)
+  assert.match(detailSource, /赛程待公布/)
 })

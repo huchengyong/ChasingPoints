@@ -126,7 +126,7 @@
           <uni-icons type="calendar" size="30" :color="brandStrongColor"></uni-icons>
         </view>
         <text class="state-title">{{ emptyCopy.title }}</text>
-        <text class="state-text">{{ emptyCopy.desc }}</text>
+        <text v-if="emptyCopy.desc" class="state-text">{{ emptyCopy.desc }}</text>
         <button v-if="hasNarrowFilter" class="state-btn" @tap="resetNarrowFilter">查看全部赛事</button>
       </view>
     </scroll-view>
@@ -181,8 +181,9 @@ const GAME_TYPE_OPTIONS = [
 ]
 const EMPTY_COPY = {
   [-1]: { title: '这一年还没有赛讯', desc: '换个年份看看，或稍后下拉刷新。' },
-  1: { title: '当前没有进行中的赛事', desc: '可以先看看即将开始的赛事。' },
-  0: { title: '暂无即将开始的赛事', desc: '新赛程公布后会第一时间更新。' },
+  // 说明只写原因或下一步；没有可说的就只留标题，下一步交给「查看全部赛事」按钮
+  1: { title: '当前没有进行中的赛事', desc: '' },
+  0: { title: '暂无即将开始的赛事', desc: '' },
   2: { title: '暂无已结束的赛事', desc: '换个年份或球种看看。' }
 }
 

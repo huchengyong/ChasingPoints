@@ -78,7 +78,7 @@ struct NewsDetailView: View {
         scheduleHeaderRow(detail)
 
         if detail.rounds.isEmpty {
-            scheduleEmptyCard("赛程公布后将在此更新")
+            scheduleEmptyCard("赛程待公布")
         } else if model.showScheduleTabs {
             scheduleAnchorTracker
             Section {

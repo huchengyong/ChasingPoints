@@ -150,8 +150,17 @@ final class SaiXunListModelTests: XCTestCase {
         await model.selectStatus(1)
 
         XCTAssertEqual(model.emptyTitle, "当前没有进行中的赛事")
-        XCTAssertEqual(model.emptyDescription, "可以先看看即将开始的赛事。")
+        XCTAssertNil(model.emptyDescription, "下一步由「查看全部赛事」按钮承担，不再另写说明")
         XCTAssertTrue(model.hasNarrowFilter)
+
+        await model.selectStatus(0)
+
+        XCTAssertEqual(model.emptyTitle, "暂无即将开始的赛事")
+        XCTAssertNil(model.emptyDescription, "既不是原因也不是下一步的说明不再显示")
+
+        await model.selectStatus(2)
+
+        XCTAssertEqual(model.emptyDescription, "换个年份或球种看看。")
     }
 
     func testInitialFailureShowsFeedbackAndRetryReloads() async {
