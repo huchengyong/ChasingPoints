@@ -14,8 +14,8 @@
 				<uni-icons type="personadd" size="22" :color="isDarkMode ? '#F0C542' : '#C69200'"></uni-icons>
 			</view>
 			<view class="opponent-info">
+				<!-- 候选范围由弹窗内每人的「好友 / 最近对手」标签表达，这里不再复述 -->
 				<text class="opponent-name">选择球友</text>
-				<text class="opponent-sub">好友和最近对手都可以约</text>
 			</view>
 			<uni-icons class="opponent-arrow" type="right" size="16" :color="isDarkMode ? '#9F926E' : '#9A8C67'"></uni-icons>
 		</view>

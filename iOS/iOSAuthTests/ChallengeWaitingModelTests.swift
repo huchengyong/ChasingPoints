@@ -85,7 +85,7 @@ final class ChallengeWaitingModelTests: XCTestCase {
         await waiting.load()
 
         XCTAssertFalse(waiting.expiredNow)
-        XCTAssertEqual(waiting.metaHint, "返回或锁屏后仍会等待；暂时不打，可以退出等待")
+        XCTAssertEqual(waiting.metaHint, "返回或锁屏后仍会等待")
 
         let notWaitingServer = MockHTTPServer()
         notWaitingServer.stub("GET", "/api/challenge/summary", .json(ChallengeFixtures.summary(serverTime: AppFormat.formatISO8601(now1))))

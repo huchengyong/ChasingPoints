@@ -106,7 +106,7 @@ final class ChallengeWaitingModel: ObservableObject {
         if expiredNow { return "已失效" }
         if challenge.status == 1 {
             if isWaiting(myUserId) {
-                return "返回或锁屏后仍会等待；暂时不打，可以退出等待"
+                return "返回或锁屏后仍会等待"
             }
             return ChallengeRules.expiry(challenge, serverTime: serverTime)
         }

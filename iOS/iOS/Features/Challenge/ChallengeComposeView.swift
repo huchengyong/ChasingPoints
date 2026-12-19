@@ -149,14 +149,10 @@ struct ChallengeComposeView: View {
                         }
                         .accessibilityHidden(true)
 
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("选择球友")
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(palette.textPrimary)
-                        Text("好友和最近对手都可以约")
-                            .font(.system(size: 12))
-                            .foregroundStyle(palette.textMuted)
-                    }
+                    // 候选范围由弹窗内每人的「好友 / 最近对手」标签表达，这里不再复述
+                    Text("选择球友")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(palette.textPrimary)
 
                     Spacer(minLength: 8)
 

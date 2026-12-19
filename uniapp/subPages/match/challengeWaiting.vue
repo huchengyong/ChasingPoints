@@ -27,7 +27,7 @@
 			<text class="meta-line">{{ gameTypeLabel }} · {{ matchModeLabel }}</text>
 			<text class="meta-line">{{ scheduleLabel }}</text>
 			<text class="meta-hint" v-if="expiredNow">已失效</text>
-			<text class="meta-hint" v-else-if="challenge.status === 1 && challenge.waiting_user_id === myUserId">返回或锁屏后仍会等待；暂时不打，可以退出等待</text>
+			<text class="meta-hint" v-else-if="challenge.status === 1 && challenge.waiting_user_id === myUserId">返回或锁屏后仍会等待</text>
 			<text class="meta-hint" v-else-if="(challenge.status === 0 || challenge.status === 1) && expiryHint">{{ expiryHint }}</text>
 
 			<view class="action-column">

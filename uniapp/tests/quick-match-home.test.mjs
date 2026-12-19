@@ -138,9 +138,17 @@ test('发起页「选择球友」空态复用 .opponent-info 且保留提交按�
   const style = readAppFile('subPages/match/challengeCompose.scss')
   assert.match(
     compose,
-    /class="opponent-card empty"[\s\S]*?opponent-avatar is-empty[\s\S]*?class="opponent-info"[\s\S]*?class="opponent-name"[\s\S]*?class="opponent-sub"[\s\S]*?type="right"/
+    /class="opponent-card empty"[\s\S]*?opponent-avatar is-empty[\s\S]*?class="opponent-info"[\s\S]*?class="opponent-name"[\s\S]*?type="right"/
   )
+  // 候选范围由弹窗标签表达，入口卡不再复述
+  assert.doesNotMatch(compose, /好友和最近对手都可以约/)
   const submitBlock = style.match(/\.submit-btn\s*\{[\s\S]*?^\t\}/m)?.[0] || ''
   assert.match(submitBlock, /margin:\s*40rpx 0 0;/)
   assert.doesNotMatch(submitBlock, /margin:\s*0;/)
+})
+
+test('等待页提示不复述下方「退出等待」按钮', () => {
+  const waiting = readAppFile('subPages/match/challengeWaiting.vue')
+  assert.match(waiting, />返回或锁屏后仍会等待<\/text>/)
+  assert.doesNotMatch(waiting, /暂时不打，可以退出等待/)
 })
