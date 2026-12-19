@@ -363,8 +363,8 @@
 					</view>
 				</view>
 				<view v-else class="content-card state-panel compact-state">
+					<!-- 来源与保留规则已在区块说明里，空态只留标题 -->
 					<text class="state-title">{{ isSelf ? '暂无历届荣誉' : 'TA 暂无历届荣誉' }}</text>
-					<text v-if="isSelf" class="state-description">赛季排名或赛事名次产生后，会永久陈列在这里</text>
 				</view>
 			</view>
 			</view>

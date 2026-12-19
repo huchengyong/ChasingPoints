@@ -149,8 +149,11 @@
 							{{ item.change_amount > 0 ? `+${item.change_amount}` : item.change_amount }}
 						</text>
 					</view>
-					<view v-if="logs.length > 0" class="load-more">
-						<text>{{ hasMoreLogs ? '上拉加载更多' : '没有更多记录了' }}</text>
+					<view v-if="logs.length > 0 && hasMoreLogs" class="load-more" @tap="handleLoadMore">
+						<text>{{ logsLoading ? '加载中…' : '加载更多' }}</text>
+					</view>
+					<view v-else-if="logs.length > 0" class="load-more">
+						<text>没有更多记录了</text>
 					</view>
 				</view>
 			</template>

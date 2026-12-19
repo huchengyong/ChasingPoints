@@ -652,9 +652,10 @@ struct HonorWallView: View {
             }
 
             if model.historyHonors.isEmpty {
+                // 来源与保留规则已在区块说明里，空态只留标题。
                 emptyCard(
                     title: model.isSelf ? "暂无历届荣誉" : "TA 暂无历届荣誉",
-                    detail: model.isSelf ? "赛季排名或赛事名次产生后，会永久陈列在这里" : nil
+                    detail: nil
                 )
             } else {
                 historyCard

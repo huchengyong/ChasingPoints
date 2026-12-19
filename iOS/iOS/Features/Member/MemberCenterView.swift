@@ -70,10 +70,12 @@ struct MemberCenterView: View {
             Text(model.summary.title)
                 .font(.system(size: 24, weight: .bold))
                 .foregroundStyle(palette.textPrimary)
-            Text(model.summary.description)
-                .font(.system(size: 13))
-                .foregroundStyle(palette.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
+            if !model.summary.description.isEmpty {
+                Text(model.summary.description)
+                    .font(.system(size: 13))
+                    .foregroundStyle(palette.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .appCard(padding: 18)

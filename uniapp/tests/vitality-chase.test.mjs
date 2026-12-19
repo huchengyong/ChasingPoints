@@ -207,3 +207,13 @@ test('new vitality/chase UniApp pages keep mini-program-safe CSS rules and rule 
   assert.match(vcSrc, /cardSummarySub/)
   assert.doesNotMatch(vcSrc, /可用复活卡 \{\{ status\.available_revive_cards \}\} 张/)
 })
+
+test('vitality and chase lists use a tappable load-more footer instead of a pull-up hint', () => {
+  for (const rel of ['subPages/user/vitalityCenter.vue', 'subPages/user/chasePoints.vue']) {
+    const source = readAppFile(rel)
+    assert.doesNotMatch(source, /上拉加载更多/)
+    assert.match(source, /class="load-more" @tap="handleLoadMore"/)
+    assert.match(source, /'加载中…' : '加载更多'/)
+    assert.match(source, /没有更多记录了/)
+  }
+})

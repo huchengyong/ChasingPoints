@@ -224,7 +224,7 @@ export const resolveMemberCenterSummary = (memberStatus = {}, now = new Date(), 
       return {
         statusText: 'VIP权益中',
         title: '获赠VIP权益已生效',
-        description: `当前有效期至 ${expiresAtText}，新的系统奖励或活动奖励也会继续同步到这里。`,
+        description: `当前有效期至 ${expiresAtText}`,
         primaryActionText: '查看权益'
       }
     }
@@ -233,7 +233,7 @@ export const resolveMemberCenterSummary = (memberStatus = {}, now = new Date(), 
       return {
         statusText: '已结束',
         title: '获赠VIP权益已结束',
-        description: `上次获赠VIP有效期到 ${expiresAtText}，如后续继续发放，会在这里展示最新状态。`,
+        description: `上次获赠VIP有效期到 ${expiresAtText}`,
         primaryActionText: '查看权益'
       }
     }
@@ -241,7 +241,8 @@ export const resolveMemberCenterSummary = (memberStatus = {}, now = new Date(), 
     return {
       statusText: '暂无权益',
       title: '暂未获得VIP权益',
-      description: '活动奖励到账后，无需订阅或支付，会自动更新这里的状态。',
+      // 发放方式由下方「权益说明」交代，顶部只写状态
+      description: '',
       primaryActionText: '查看权益'
     }
   }
