@@ -316,3 +316,10 @@ test('home live preview request stays inside the lobby hall query contract', () 
     { scope: 'hall', status: 1, page: 1, page_size: pageSize }
   )
 })
+
+test('spectator lobby footer is a tappable load-more instead of a pull-up hint', () => {
+  const pageSource = readFileSync(new URL('../pages/match/index.vue', import.meta.url), 'utf8')
+  assert.doesNotMatch(pageSource, /上拉加载更多/)
+  assert.match(pageSource, /class="load-more" @tap="loadMore"/)
+  assert.match(pageSource, /loadingMore \? '加载中…' : '加载更多'/)
+})

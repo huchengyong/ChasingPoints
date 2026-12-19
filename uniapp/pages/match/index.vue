@@ -93,8 +93,8 @@
 					</view>
 				</view>
 			</view>
-			<view v-if="hasMore" class="load-more">
-				<text>{{ loadingMore ? '正在加载...' : '上拉加载更多' }}</text>
+			<view v-if="hasMore" class="load-more" @tap="loadMore">
+				<text>{{ loadingMore ? '加载中…' : '加载更多' }}</text>
 			</view>
 			<view v-else-if="total > PAGE_SIZE" class="load-more">
 				<view class="load-more-line"></view>

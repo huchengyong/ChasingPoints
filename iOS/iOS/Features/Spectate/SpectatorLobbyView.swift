@@ -223,7 +223,7 @@ struct SpectatorLobbyView: View {
 
             Spacer(minLength: 6)
 
-            Text("\(player.score)")
+            Text(String(player.score))
                 .font(.system(size: 17, weight: .bold).monospacedDigit())
                 .foregroundStyle(isLoser ? palette.textMuted : (isWinner ? palette.brandStrong : palette.textPrimary))
         }
@@ -233,11 +233,19 @@ struct SpectatorLobbyView: View {
     @ViewBuilder
     private var footer: some View {
         if model.hasMore {
-            Text(model.isLoadingMore ? "正在加载..." : "上拉加载更多")
-                .font(.system(size: 11))
-                .foregroundStyle(palette.textMuted)
-                .frame(maxWidth: .infinity)
-                .padding(.top, 18)
+            // 滑到最后一张卡会自动加载；最后一张不可点时不会触发，这里也能手动加载。
+            Button {
+                Task { await model.loadMore() }
+            } label: {
+                Text(model.isLoadingMore ? "加载中…" : "加载更多")
+                    .font(.system(size: 11))
+                    .foregroundStyle(palette.textMuted)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 18)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(model.isLoadingMore)
         } else if model.total > SpectatorLobbyRules.pageSize {
             HStack(spacing: 8) {
                 line
