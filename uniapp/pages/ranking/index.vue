@@ -36,7 +36,6 @@
 			<view class="empty-state" v-if="isEmpty">
 			    <uni-icons type="medal" size="128" :color="isDarkMode ? '#9F926E' : '#9A8C67'" class="empty-icon"></uni-icons>
 			    <text class="empty-title">暂无排行数据</text>
-			    <text class="empty-subtitle">快去对战提升排名吧！</text>
 			    <button class="start-button" @click="handleStartMatch">
 			        <text>发起PK</text>
 			    </button>
@@ -135,7 +134,7 @@
 							<text class="item-rank-name">{{ item.rank_name }} | {{ item.rank_score }}分</text>
 						</view>
 					</view>
-					<text class="item-winrate">胜率: {{ item.win_rate }}%</text>
+					<text class="item-winrate">胜率 {{ item.win_rate }}%</text>
 				</view>
 				</view>
 			</scroll-view>
@@ -148,10 +147,11 @@
 					<memberAvatar :avatar="myRanking.avatar" :user-id="myRanking.user_id" :vip-level="myRanking.vip_level" :rank-level="myRanking.rank_level" :size="80" reserve-frame />
 					<view class="my-details">
 						<text class="my-label">{{ myRanking.rank > 0 ? '我的排名' : '暂未上榜' }}</text>
-						<text class="my-rank-name">{{ myRanking.rank > 0 ? myRanking.rank_name : '完成首场该模式对局后入榜' }}</text>
+						<text class="my-rank-name">{{ myRanking.rank > 0 ? myRanking.rank_name : '打一场排位赛即可上榜' }}</text>
 					</view>
 				</view>
-				<text class="my-score">{{ myRanking.rank > 0 ? `${myRanking.rank_score}分` : '未记录榜单分数' }}</text>
+				<!-- 未上榜时左侧已写「暂未上榜」，右侧不再重复 -->
+				<text v-if="myRanking.rank > 0" class="my-score">{{ myRanking.rank_score }}分</text>
 			</view>
 	</view>
 </template>
