@@ -84,6 +84,30 @@ const summarizeSocketError = (error) => ({
   statusCode: Number(error?.statusCode || error?.status || 0) || undefined
 })
 
+const resolveSocketOrigin = () => {
+  let origin = ''
+  // Android 5+App（okhttp）未显式传 Origin 时会默认发送 http://localhost，会被服务端 WS 白名单拒绝。
+  // 仅在 App-Plus 端显式声明当前环境的 HTTP 来源，避免影响小程序/鸿蒙/H5 且不在后端放行 localhost。
+  // #ifdef APP-PLUS
+  origin = NETWORK_CONFIG.httpBaseUrl || ''
+  // #endif
+  return origin
+}
+
+export const buildSocketConnectOptions = (url, origin = resolveSocketOrigin()) => {
+  const options = {
+    url,
+    complete: () => {}
+  }
+  const normalizedOrigin = typeof origin === 'string' ? origin.trim() : ''
+  if (normalizedOrigin) {
+    options.header = {
+      Origin: normalizedOrigin
+    }
+  }
+  return options
+}
+
 class ManagedWebSocket {
   constructor({ log, errorLog }) {
     this.log = log
@@ -245,10 +269,9 @@ class ManagedWebSocket {
           return
         }
 
-        const socketTask = uni.connectSocket({
-          url: this.buildSocketUrl(target, ticket),
-          complete: () => {}
-        })
+        const socketTask = uni.connectSocket(
+          buildSocketConnectOptions(this.buildSocketUrl(target, ticket))
+        )
         this.socket = socketTask
 
         socketTask.onOpen(() => {
