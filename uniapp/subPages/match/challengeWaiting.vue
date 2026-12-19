@@ -427,7 +427,7 @@ const cancelChallengeConfirm = () => {
 		title: '取消本次约球？',
 		content: '取消后需要重新邀约才能再打。',
 		confirmText: '取消约球',
-		confirmColor: '#EF4444',
+		confirmColor: '#DC2626',
 		cancelText: '暂不',
 		success: async ({ confirm }) => {
 			if (!confirm || !pageActive || acting.value || !isSameIdentity(identity)) return
@@ -463,7 +463,7 @@ const abandonConfirm = () => {
 		title: '放弃本次约球？',
 		content: '对方将退出等待，约球结束。不会产生比赛和战绩。',
 		confirmText: '确认放弃',
-		confirmColor: '#EF4444',
+		confirmColor: '#DC2626',
 		cancelText: '暂不',
 		success: async ({ confirm }) => {
 			if (!confirm || !pageActive || acting.value || !isSameIdentity(identity)) return

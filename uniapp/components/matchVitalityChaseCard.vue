@@ -581,7 +581,7 @@ const handleSubmitVoucher = async () => {
 
 .vc-btn-primary {
 	background: #E0AE12;
-	color: #FFFFFF;
+	color: var(--ui-brand-on-primary);
 
 	&.is-disabled {
 		background: #E9E2CF;

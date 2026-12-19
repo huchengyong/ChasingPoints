@@ -892,13 +892,13 @@
 	border: 0;
 	border-radius: 999rpx;
 	background: #E0AE12;
-	color: #ffffff;
+	color: var(--ui-brand-on-primary);
 }
 
 .title-selector-retry text {
 	font-size: 24rpx;
 	font-weight: 700;
-	color: #ffffff;
+	color: var(--ui-brand-on-primary);
 }
 
 .title-selector-retry::after {
@@ -955,13 +955,13 @@
 	height: 80rpx;
 	border-radius: 24rpx;
 	background: #fff7e1;
-	color: #C69200;
+	color: var(--ui-brand-strong);
 }
 
 .title-option-icon.season,
 .title-option-icon.tournament {
 	background: #fff7e1;
-	color: #C69200;
+	color: var(--ui-brand-strong);
 }
 
 .title-option-icon.default,
@@ -1050,13 +1050,13 @@
 	box-sizing: border-box;
 	border-radius: 999rpx;
 	background: #E0AE12;
-	color: #ffffff;
+	color: var(--ui-brand-on-primary);
 }
 
 .retry-button text {
 	font-size: 27rpx;
 	font-weight: 600;
-	color: #ffffff;
+	color: var(--ui-brand-on-primary);
 }
 
 .retry-button::after {

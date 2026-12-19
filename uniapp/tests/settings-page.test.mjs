@@ -102,6 +102,6 @@ test('settings page uses non-duplicate uni-icons across all menu items and prope
   assert.match(template, /<uni-icons type="auth-filled"[^>]*>[\s\S]*?<text class="menu-text">隐私政策<\/text>/)
   assert.match(template, /role="switch"[\s\S]*?:aria-checked="isHideMatch"[\s\S]*?aria-label="隐藏战绩"/)
   assert.match(template, /class="icon-wrapper danger"[\s\S]*?color="#EF4444"/)
-  assert.match(settingsScssSource, /\.privacy-status[\s\S]*?&\.is-error[\s\S]*?#EF4444/)
+  assert.match(settingsScssSource, /\.privacy-status[\s\S]*?&\.is-error[\s\S]*?var\(--ui-danger\)/)
   assert.match(settingsScssSource, /env\(safe-area-inset-bottom\)/)
 })

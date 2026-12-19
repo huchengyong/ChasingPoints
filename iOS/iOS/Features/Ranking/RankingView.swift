@@ -307,13 +307,13 @@ struct RankingView: View {
         return HStack(spacing: 10) {
             Text(feedback.description)
                 .font(.system(size: 12))
-                .foregroundStyle(AppTheme.danger)
+                .foregroundStyle(palette.danger)
             Spacer(minLength: 8)
             Button("重试") {
                 Task { await model.refresh() }
             }
             .font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(AppTheme.danger)
+            .foregroundStyle(palette.danger)
         }
         .padding(.horizontal, 11)
         .padding(.vertical, 9)

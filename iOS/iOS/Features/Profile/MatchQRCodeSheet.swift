@@ -134,7 +134,7 @@ struct MatchQRCodeContent: View {
                     VStack(spacing: 10) {
                         Text("二维码加载失败")
                             .font(.system(size: 13))
-                            .foregroundStyle(AppTheme.danger)
+                            .foregroundStyle(palette.danger)
                         Button {
                             Task { await model.load() }
                         } label: {

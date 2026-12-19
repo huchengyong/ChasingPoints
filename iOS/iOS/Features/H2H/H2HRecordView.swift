@@ -274,7 +274,7 @@ struct H2HRecordView: View {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(message)
                         .font(.system(size: 13))
-                        .foregroundStyle(AppTheme.danger)
+                        .foregroundStyle(palette.danger)
                     Spacer(minLength: 8)
                     Button("重新加载") {
                         Task {
@@ -283,7 +283,7 @@ struct H2HRecordView: View {
                         }
                     }
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(AppTheme.danger)
+                    .foregroundStyle(palette.danger)
                 }
                 .padding(12)
                 .background(AppTheme.danger.opacity(0.1), in: RoundedRectangle(cornerRadius: 10))

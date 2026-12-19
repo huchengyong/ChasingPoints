@@ -204,7 +204,7 @@
 
 .btn-primary {
 	background: linear-gradient(135deg, var(--ui-brand-gradient-start, #D9A617) 0%, var(--ui-brand-gradient-end, #BB8400) 100%);
-	color: #ffffff;
+	color: var(--ui-brand-on-primary);
 	box-shadow: 0 14rpx 28rpx rgba(201, 151, 0, 0.18);
 	transition: opacity 0.2s ease;
 
@@ -219,7 +219,7 @@
 
 	&[disabled] {
 		opacity: 0.58;
-		color: #ffffff !important;
+		color: var(--ui-brand-on-primary) !important;
 		box-shadow: none;
 	}
 }
@@ -247,7 +247,7 @@
 	height: 68rpx;
 	line-height: 68rpx;
 	background: transparent;
-	color: #8a8274;
+	color: var(--ui-text-secondary);
 	font-size: 24rpx;
 	font-weight: 600;
 }
@@ -414,10 +414,6 @@
 		border-color: rgba(224, 174, 18, 0.42);
 		background: rgba(255, 255, 255, 0.04);
 		color: #efd476;
-	}
-
-	.btn-tertiary {
-		color: #aaa087;
 	}
 
 	.auth-feedback-card {

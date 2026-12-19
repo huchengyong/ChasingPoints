@@ -173,7 +173,7 @@ onLoad(() => {
 		.term-tag {
 			font-size: 22rpx;
 			background: rgba(224, 174, 18, 0.12);
-			color: #C69200;
+			color: var(--ui-brand-strong);
 			padding: 4rpx 16rpx;
 			border-radius: 999rpx;
 		}
@@ -212,7 +212,7 @@ onLoad(() => {
 	padding: 0 32rpx;
 	border-radius: 38rpx;
 	background: #E0AE12;
-	color: #ffffff;
+	color: var(--ui-brand-on-primary);
 	font-size: 28rpx;
 	font-weight: 600;
 }

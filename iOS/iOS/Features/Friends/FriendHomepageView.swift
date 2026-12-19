@@ -332,14 +332,14 @@ struct FriendHomepageView: View {
         HStack(spacing: 8) {
             Text(message)
                 .font(.system(size: 12))
-                .foregroundStyle(AppTheme.danger)
+                .foregroundStyle(palette.danger)
                 .lineLimit(2)
             Spacer(minLength: 0)
             Button("重试") {
                 Task { await model.refresh() }
             }
             .font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(AppTheme.danger)
+            .foregroundStyle(palette.danger)
         }
         .padding(.horizontal, 11)
         .padding(.vertical, 9)

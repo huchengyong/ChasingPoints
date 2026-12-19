@@ -127,7 +127,7 @@ $shadow-dark: 0 24rpx 80rpx rgba(0, 0, 0, 0.5);
 		padding: 0 40rpx;
 		border-radius: 999rpx;
 		background: $primary;
-		color: #FFFFFF;
+		color: var(--ui-brand-on-primary);
 		font-size: 26rpx;
 		font-weight: 600;
 
@@ -669,7 +669,7 @@ $shadow-dark: 0 24rpx 80rpx rgba(0, 0, 0, 0.5);
 	background: rgba(224, 174, 18, 0.12);
 	font-size: 24rpx;
 	font-weight: 700;
-	color: #92400e;
+	color: var(--ui-brand-strong);
 
 	&::after {
 		display: none;
@@ -741,7 +741,7 @@ $shadow-dark: 0 24rpx 80rpx rgba(0, 0, 0, 0.5);
 	}
 
 	&.is-negative {
-		color: #EF4444;
+		color: var(--ui-danger);
 	}
 
 	&.is-zero {
@@ -1014,13 +1014,13 @@ $shadow-dark: 0 24rpx 80rpx rgba(0, 0, 0, 0.5);
 	}
 
 	&.btn-primary {
-		color: #ffffff;
+		color: var(--ui-brand-on-primary);
 		background: #E0AE12;
 		box-shadow: 0 8rpx 32rpx rgba(224, 174, 18, 0.22);
 	}
 
 	&.btn-secondary {
-		color: #C69200;
+		color: var(--ui-brand-strong);
 		background: #FAF8F2;
 		border: 2rpx solid $border-light;
 	}
@@ -1028,7 +1028,7 @@ $shadow-dark: 0 24rpx 80rpx rgba(0, 0, 0, 0.5);
 	&.btn-link {
 		height: 72rpx;
 		line-height: 72rpx;
-		color: #C69200;
+		color: var(--ui-brand-strong);
 		background: transparent;
 		font-size: 26rpx;
 	}
@@ -1181,7 +1181,7 @@ $shadow-dark: 0 24rpx 80rpx rgba(0, 0, 0, 0.5);
 	}
 
 	.rank-card-value.is-negative {
-		color: #EF4444;
+		color: var(--ui-danger);
 	}
 
 	.highlight-card,

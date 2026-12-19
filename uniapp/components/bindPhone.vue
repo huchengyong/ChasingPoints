@@ -576,7 +576,7 @@ $dark-input-bg: #241D10;
 		padding: 0 24rpx;
 		font-size: 28rpx;
 		font-weight: 500;
-		color: #c69200;
+		color: var(--ui-brand-strong);
 		background: transparent;
 		border: none;
 		border-radius: 18rpx;
@@ -600,7 +600,7 @@ $dark-input-bg: #241D10;
 	.error-text {
 		display: block;
 		font-size: 24rpx;
-		color: #ef4444;
+		color: var(--ui-danger);
 		margin-top: 8rpx;
 	}
 
@@ -637,7 +637,7 @@ $dark-input-bg: #241D10;
 
 		&.active {
 			background: #E0AE12;
-			color: #ffffff;
+			color: var(--ui-brand-on-primary);
 		}
 
 		&[disabled] {
@@ -683,7 +683,7 @@ $dark-input-bg: #241D10;
 		justify-content: center;
 		padding: 0;
 		background: transparent;
-		color: #C69200;
+		color: var(--ui-brand-strong);
 		font-size: 26rpx;
 		font-weight: 600;
 		border: none;
@@ -813,7 +813,7 @@ $dark-input-bg: #241D10;
 
 			&.active {
 				background: #E0AE12;
-				color: #ffffff;
+				color: var(--ui-brand-on-primary);
 			}
 		}
 

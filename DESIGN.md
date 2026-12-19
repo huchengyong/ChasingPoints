@@ -45,9 +45,10 @@
 | 角色 | 亮色 | 客户端暗色 | 用途 |
 |---|---|---|---|
 | `brand-primary` | `#E0AE12` | `#E0AE12` | 功能主操作、选中态 |
-| `brand-strong` | `#C69200` | `#F0C542` | 品牌文字、重点数字 |
+| `brand-on-primary` | `#231C0B` | `#231C0B` | 品牌金底（含渐变）上的文字 |
+| `brand-strong` | `#8A6200` | `#F0C542` | 品牌文字、重点数字、次要按钮文字 |
 | `brand-gradient-start` | `#D9A617` | `#E0AE12` | 营销 / 重点 CTA 渐变起点 |
-| `brand-gradient-end` | `#BB8400` | `#A97500` | 营销 / 重点 CTA 渐变终点 |
+| `brand-gradient-end` | `#BB8400` | `#BB8400` | 营销 / 重点 CTA 渐变终点 |
 | `brand-tint` | `rgba(224,174,18,0.14)` | `rgba(224,174,18,0.20)` | 轻强调背景 |
 | `surface-page` | `#F7F4EC` | `#141109` | 页面底色 |
 | `surface-card` | `#FFFFFF` | `#1E180D` | 卡片、弹层 |
@@ -58,10 +59,11 @@
 | `border-default` | `#E9E2CF` | `#3A2E16` | 卡片、输入框边界 |
 | `success` | `#18B05B` | `#22C55E` | 成功、在线、正向状态 |
 | `warning` | `#F97316` | `#F97316` | 警告 |
-| `danger` | `#EF4444` | `#EF4444` | 错误、破坏性操作 |
+| `danger` | `#B91C1C` | `#F87171` | 错误文字、破坏性操作的文字与描边（含浅红提示条上的文字） |
+| `danger-solid` | `#DC2626` | `#DC2626` | 实心破坏性按钮底色（白字） |
 | `info` | `#3B82F6` | `#60A5FA` | 信息提示 |
 
-主品牌按钮文字统一使用 `#FFFFFF`。
+按钮文字与按钮背景的对比度在亮、暗两种主题下都不低于 **4.5:1**（WCAG AA 正文标准），规则见 9.1。品牌金 `#E0AE12` 配白字只有 2.05:1，所以品牌金底上的文字统一使用 `brand-on-primary`。
 
 ### 3.2 高价值 / 重点表面
 
@@ -77,7 +79,7 @@
 ### 3.3 实现映射
 
 - UniApp：在 `uniapp/App.vue` 的 `page` 与 `.dark-mode` 中提供 `--ui-*` CSS 变量；`uniapp/theme.json` 负责原生主题替换；`uniapp/utils/theme-application.js` 负责运行时导航栏与鸿蒙原生 TabBar，小程序自定义 TabBar 的主题由 `uniapp/utils/use-main-tab-bar.js` 在各 Tab 页下发；`uniapp/uni.scss` 保留 UniApp 默认变量。
-- 原生 iOS：通过 `iOS/iOS/AppTheme.swift` 的 `AppTheme` / `AppPalette` 消费颜色语义；`theme_mode` / `ThemeMode` 管理外观偏好，不引入 CSS 变量或 rpx 映射。
+- 原生 iOS：通过 `iOS/iOS/AppTheme.swift` 的 `AppTheme` / `AppPalette` 消费颜色语义；资源目录的 `AccentColor` 设为 `brand-primary`，系统弹窗、操作菜单等系统控件随之使用品牌色；`theme_mode` / `ThemeMode` 管理外观偏好，不引入 CSS 变量或 rpx 映射。
 - 官网：在 `website/assets/styles/main.css` 的 `:root` 中提供同名 `--ui-*` 变量，组件通过变量消费视觉角色。
 
 ## 4. 亮暗主题
@@ -169,10 +171,16 @@
 
 ### 9.1 按钮
 
-- 普通主操作：实色 `brand-primary`，白字。
-- 营销 / 重点 CTA（官网、欢迎页、高价值入口）：可用 `brand-gradient-start → brand-gradient-end` 渐变，白字。
+- 普通主操作：实色 `brand-primary`，`brand-on-primary` 文字。
+- 营销 / 重点 CTA（官网、欢迎页、高价值入口）：可用 `brand-gradient-start → brand-gradient-end` 渐变，`brand-on-primary` 文字。
 - 次要操作：透明或 `surface-subtle` 背景 + `border-default` + `text-secondary` / `brand-strong` 文字。
-- 破坏性操作：`danger`，不与普通主操作同形。
+- 破坏性操作：实心用 `danger-solid` 底 + 白字，描边型用 `danger` 文字；不与普通主操作同形。
+- 对比度：
+  - 可用状态的按钮文字与背景在亮、暗主题下都不低于 4.5:1；背景是渐变时按最浅的一端计算，半透明背景按叠在所在表面上的实际颜色计算。
+  - 按钮颜色一律走语义 Token，暗色主题必须有对应取值，不允许亮色写死、暗色缺失。
+  - `text-muted` 对比度不足 4.5:1，不用作可点击按钮的文字，只用于禁用态与弱提示。
+  - 禁用态不受 4.5:1 约束，但要保持可读，且不能与可用态混淆。
+  - 唯一例外：微信登录按钮沿用微信官方绿 `#07C160` 配白字，保证用户能认出微信入口；其他按钮不得援引此例外。
 - 圆角按形态选择，不按页面或重要程度：
   - 撑满容器宽度的块级按钮（底部操作栏、表单提交、登录 / 欢迎页、弹层与抽屉内的确认按钮、计分面板）用 `radius-md`。
   - 宽度随文字的紧凑按钮（状态页重试 / 空态引导 / 去登录、卡片内行内操作）用 `radius-pill`。
@@ -182,7 +190,7 @@
   - 隐藏 `button::after`。
   - `line-height` 与 `height` 一致，保证文字垂直居中。
   - 禁用态使用 `[disabled]` 属性选择器，禁止 `&:disabled` 伪类。
-  - 主题色按钮文字使用 `#FFFFFF`。
+  - 品牌金按钮文字使用 `var(--ui-brand-on-primary)`，不写死颜色值。
 
 ### 9.2 卡片
 
@@ -199,7 +207,7 @@
 
 ### 9.4 Chip / 标签
 
-- 胶囊 `radius-pill`，选中态 `brand-primary` 白字或 `brand-tint` + `brand-strong` 文字。
+- 胶囊 `radius-pill`，选中态 `brand-primary` + `brand-on-primary` 文字，或 `brand-tint` + `brand-strong` 文字。
 - 状态标签使用语义色（success / warning / danger / info），不与品牌金混用。
 
 ### 9.5 导航与 TabBar
@@ -234,7 +242,7 @@
 - 官网在移动端与桌面端均可正常浏览，无横向溢出；导航、栅格、卡片与 CTA 组按断点重排。
 - 官网交互元素提供可见 `:focus-visible` 状态。
 - 状态信息不能仅靠颜色传达，必要时补充文字。
-- 正文与背景保持足够对比度；禁用态保持可读。
+- 正文与背景保持足够对比度；按钮文字与背景不低于 4.5:1（见 9.1）；禁用态保持可读。
 - App / 小程序触控目标与安全区遵循平台规范，自定义导航栏与系统高度 / 返回行为保持一致。
 - 动效短促、克制（150–400ms），用于反馈而非装饰。
 
@@ -254,7 +262,7 @@
 
 新增或改动公开页面时，按目标平台与本次改动逐项确认：
 
-1. 主操作使用品牌金，白字，禁用态清晰。
+1. 主操作使用品牌金 + `brand-on-primary` 深色字，按钮文字对比度亮暗主题均 ≥ 4.5:1，禁用态清晰。
 2. 绿色仅用于成功 / 在线 / 进行中 / 正向 / 微信登录语义。
 3. 页面、卡片、输入框、弹层使用暖中性表面 Token。
 4. 亮暗主题均由共享主题机制驱动，暗色使用暖黑金。

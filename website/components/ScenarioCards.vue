@@ -72,7 +72,7 @@ defineProps<{
   height: 72px;
   border-radius: 20px;
   background: linear-gradient(135deg, var(--ui-brand-gradient-start), var(--ui-brand-gradient-end));
-  color: #fff;
+  color: var(--ui-brand-on-primary);
   font-size: 1.2rem;
   font-weight: 700;
 }

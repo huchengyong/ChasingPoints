@@ -278,7 +278,7 @@ struct VenueSubmitView: View {
             } label: {
                 Text(model.isSubmitting ? "提交中..." : "添加球馆")
                     .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(AppTheme.onPrimary)
                     .padding(.horizontal, 16)
                     .frame(height: 40)
                     .background(AppTheme.primary, in: RoundedRectangle(cornerRadius: 10))

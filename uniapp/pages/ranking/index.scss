@@ -119,7 +119,7 @@
         text {
             font-size: 32rpx;
             font-weight: 700;
-            color: #ffffff;
+            color: var(--ui-brand-on-primary);
         }
     }
 }
@@ -133,13 +133,13 @@
     padding: 18rpx 22rpx;
     border-radius: 14rpx;
     background: rgba(239, 68, 68, 0.1);
-    color: #EF4444;
+    color: var(--ui-danger);
     font-size: 24rpx;
 }
 
 .refresh-error-action {
     flex-shrink: 0;
-    color: #EF4444;
+    color: var(--ui-danger);
     font-weight: 600;
 }
 
@@ -538,11 +538,11 @@
 
     .refresh-error-banner {
         background: rgba(239, 68, 68, 0.16);
-        color: #EF4444;
+        color: var(--ui-danger);
     }
 
     .refresh-error-action {
-        color: #EF4444;
+        color: var(--ui-danger);
     }
 
     .podium-base {
@@ -559,7 +559,7 @@
         }
 
         .podium-block.first {
-            background: linear-gradient(135deg, #E0AE12 0%, #A97500 100%);
+            background: linear-gradient(135deg, var(--ui-brand-gradient-start) 0%, var(--ui-brand-gradient-end) 100%);
         }
 
         .podium-block.third {

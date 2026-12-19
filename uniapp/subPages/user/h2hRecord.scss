@@ -607,7 +607,7 @@ $border-color-dark: #3A2E16;
         }
 
         text {
-            color: #ffffff;
+            color: var(--ui-brand-on-primary);
             font-size: 28rpx;
             font-weight: 600;
         }
@@ -632,7 +632,7 @@ $border-color-dark: #3A2E16;
 
     .error-banner-link {
         font-size: 24rpx;
-        color: $loss-red;
+        color: var(--ui-danger);
         font-weight: 600;
     }
 }
@@ -697,7 +697,7 @@ $border-color-dark: #3A2E16;
     }
 
     text {
-        color: #ffffff;
+        color: var(--ui-brand-on-primary);
         font-size: 30rpx;
         font-weight: 700;
     }

@@ -134,7 +134,7 @@ const handleClose = () => {
 	margin: 32rpx 0 0;
 	border-radius: 18rpx;
 	background: linear-gradient(135deg, var(--ui-brand-gradient-start, #D9A617) 0%, var(--ui-brand-gradient-end, #BB8400) 100%);
-	color: #ffffff;
+	color: var(--ui-brand-on-primary);
 	font-size: 32rpx;
 	font-weight: 700;
 	box-shadow: 0 16rpx 32rpx rgba(224, 174, 18, 0.22);

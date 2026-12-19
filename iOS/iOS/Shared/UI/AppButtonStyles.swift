@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 块级主按钮：撑满宽度、高 48、圆角 12、品牌金背景、白字。
+/// 块级主按钮：撑满宽度、高 48、圆角 12、品牌金背景、onPrimary 深色字。
 struct PrimaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         StyledBody(configuration: configuration)
@@ -13,7 +13,7 @@ struct PrimaryButtonStyle: ButtonStyle {
         var body: some View {
             configuration.label
                 .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(AppTheme.onPrimary)
                 .frame(maxWidth: .infinity)
                 .frame(height: 48)
                 .background(AppTheme.primary, in: RoundedRectangle(cornerRadius: 12))
@@ -50,7 +50,7 @@ struct SecondaryButtonStyle: ButtonStyle {
     }
 }
 
-/// 紧凑胶囊按钮：高 36、水平内边距 20、品牌金背景、白字 14 semibold。
+/// 紧凑胶囊按钮：高 36、水平内边距 20、品牌金背景、onPrimary 深色字 14 semibold。
 struct PillButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         StyledBody(configuration: configuration)
@@ -63,7 +63,7 @@ struct PillButtonStyle: ButtonStyle {
         var body: some View {
             configuration.label
                 .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(AppTheme.onPrimary)
                 .padding(.horizontal, 20)
                 .frame(height: 36)
                 .background(AppTheme.primary, in: Capsule())
@@ -88,7 +88,7 @@ struct DangerButtonStyle: ButtonStyle {
 
             configuration.label
                 .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(AppTheme.danger)
+                .foregroundStyle(palette.danger)
                 .frame(maxWidth: .infinity)
                 .frame(height: 48)
                 .background(palette.card, in: RoundedRectangle(cornerRadius: 12))

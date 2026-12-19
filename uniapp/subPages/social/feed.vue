@@ -176,7 +176,7 @@
 
 		<!-- 发布按钮 FAB -->
 		<view v-if="socialEnabled" class="fab-btn" @tap="goToCreate">
-			<uni-icons type="plusempty" size="28" color="#fff"></uni-icons>
+			<uni-icons type="plusempty" size="28" color="#231C0B"></uni-icons>
 		</view>
 	</view>
 </template>
@@ -614,7 +614,7 @@ onShow(() => {
 		position: relative;
 
 		&.active {
-			color: #C69200;
+			color: var(--ui-brand-strong);
 			font-weight: 600;
 
 			&::after {
@@ -653,13 +653,13 @@ onShow(() => {
 	padding: 18rpx 22rpx;
 	border-radius: 14rpx;
 	background: rgba(239, 68, 68, 0.1);
-	color: #EF4444;
+	color: var(--ui-danger);
 	font-size: 24rpx;
 }
 
 .refresh-error-action {
 	flex-shrink: 0;
-	color: #EF4444;
+	color: var(--ui-danger);
 	font-weight: 600;
 }
 
@@ -671,7 +671,7 @@ onShow(() => {
 	padding: 0 32rpx;
 	border-radius: 38rpx;
 	background: #E0AE12;
-	color: #ffffff;
+	color: var(--ui-brand-on-primary);
 	font-size: 28rpx;
 	font-weight: 600;
 }
@@ -790,7 +790,7 @@ onShow(() => {
 				color: #9A8C67;
 
 				&.liked {
-					color: #ef4444;
+					color: var(--ui-danger);
 				}
 			}
 		}
@@ -806,7 +806,7 @@ onShow(() => {
 			text {
 				font-size: 22rpx;
 				font-weight: 500;
-				color: #C69200;
+				color: var(--ui-brand-strong);
 			}
 		}
 	}
@@ -829,7 +829,7 @@ onShow(() => {
 			.comment-user {
 				font-size: 24rpx;
 				font-weight: 500;
-				color: #C69200;
+				color: var(--ui-brand-strong);
 				margin-right: 8rpx;
 			}
 			.comment-text {
@@ -866,7 +866,7 @@ onShow(() => {
 				border-radius: 999rpx;
 				text {
 					font-size: 26rpx;
-					color: #FFFFFF;
+					color: var(--ui-brand-on-primary);
 				}
 			}
 		}
@@ -903,7 +903,7 @@ onShow(() => {
 
 	text {
 		font-size: 24rpx;
-		color: #ffffff;
+		color: var(--ui-brand-on-primary);
 	}
 }
 

@@ -116,7 +116,7 @@ defineProps<{
 
 .hero__primary {
   background: linear-gradient(135deg, var(--ui-brand-gradient-start), var(--ui-brand-gradient-end));
-  color: #fff;
+  color: var(--ui-brand-on-primary);
   box-shadow: var(--ui-shadow-primary);
 }
 

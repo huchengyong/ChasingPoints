@@ -92,13 +92,13 @@ struct MatchReplayView: View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(message)
                 .font(.system(size: 13))
-                .foregroundStyle(AppTheme.danger)
+                .foregroundStyle(palette.danger)
             Spacer(minLength: 8)
             Button("重试") {
                 Task { await model.retry() }
             }
             .font(.system(size: 13, weight: .semibold))
-            .foregroundStyle(AppTheme.danger)
+            .foregroundStyle(palette.danger)
         }
         .padding(12)
         .background(AppTheme.danger.opacity(0.1), in: RoundedRectangle(cornerRadius: 10))

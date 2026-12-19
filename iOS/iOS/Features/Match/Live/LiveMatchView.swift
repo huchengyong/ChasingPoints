@@ -448,7 +448,7 @@ struct LiveMatchView: View {
             if !model.snookerFormatError.isEmpty {
                 Text(model.snookerFormatError)
                     .font(.system(size: 11))
-                    .foregroundStyle(AppTheme.danger)
+                    .foregroundStyle(palette.danger)
             }
             Button(model.isSnookerFormatSaving ? "保存中..." : "保存赛制") {
                 Task { await model.saveSnookerFormat() }
@@ -517,7 +517,7 @@ struct LiveMatchView: View {
             if !model.formatError.isEmpty {
                 Text(model.formatError)
                     .font(.system(size: 11))
-                    .foregroundStyle(AppTheme.danger)
+                    .foregroundStyle(palette.danger)
             }
             Button(model.isFormatSaving ? "保存中..." : "保存赛制") {
                 Task { await model.saveMatchFormat() }
@@ -959,7 +959,7 @@ struct LiveMatchView: View {
             }
             if model.snookerV2State.missWarningActive {
                 Text("连续 Miss 警告：再次符合条件的失败将判负本局")
-                    .foregroundStyle(AppTheme.danger)
+                    .foregroundStyle(palette.danger)
             }
         }
         .font(.system(size: 11))
@@ -1099,7 +1099,7 @@ struct LiveMatchView: View {
         Button(action: action) {
             Text(title)
                 .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(danger ? AppTheme.danger : (highlighted ? palette.brandStrong : palette.textPrimary))
+                .foregroundStyle(danger ? palette.danger : (highlighted ? palette.brandStrong : palette.textPrimary))
                 .frame(maxWidth: .infinity)
                 .frame(height: 38)
                 .background(
@@ -1209,7 +1209,7 @@ struct LiveMatchView: View {
                         Task { await model.disputeFinish() }
                     }
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(AppTheme.danger)
+                    .foregroundStyle(palette.danger)
                     .buttonStyle(.plain)
                 }
             }
@@ -1249,7 +1249,7 @@ struct LiveMatchView: View {
                 } else if !model.refereeQRCodeError.isEmpty {
                     Text(model.refereeQRCodeError)
                         .font(.system(size: 13))
-                        .foregroundStyle(AppTheme.danger)
+                        .foregroundStyle(palette.danger)
                     Button("刷新二维码") {
                         Task { await model.refreshRefereeQRCode() }
                     }

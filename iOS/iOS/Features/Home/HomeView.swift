@@ -219,7 +219,7 @@ struct HomeView: View {
             } label: {
                 Text(card.actionLabel)
                     .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(AppTheme.onPrimary)
                     .frame(maxWidth: .infinity)
                     .frame(height: 44)
                     .background(AppTheme.primary, in: RoundedRectangle(cornerRadius: 12))
@@ -281,7 +281,7 @@ struct HomeView: View {
             } label: {
                 Text("登录 / 注册")
                     .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(AppTheme.onPrimary)
                     .frame(maxWidth: .infinity)
                     .frame(height: 44)
                     .background(AppTheme.primary, in: RoundedRectangle(cornerRadius: 12))
@@ -329,7 +329,7 @@ struct HomeView: View {
                 Spacer(minLength: 8)
                 Text(card.actionLabel)
                     .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(AppTheme.onPrimary)
                     .padding(.horizontal, 14)
                     .frame(height: 28)
                     .background(AppTheme.primary, in: Capsule())
@@ -813,7 +813,7 @@ struct HomeView: View {
             } label: {
                 Text(action.text)
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(AppTheme.onPrimary)
                     .padding(.horizontal, 18)
                     .frame(height: 34)
                     .background(AppTheme.primary, in: Capsule())

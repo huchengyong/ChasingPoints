@@ -19,7 +19,7 @@ $text-secondary-dark: #D7C89B;
 $text-muted-dark: #9F926E;
 $border-color-dark: #3A2E16;
 
-$brand-strong-light: #C69200;
+$brand-strong-light: #8A6200;
 $brand-strong-dark: #F0C542;
 
 // 状态颜色
@@ -77,7 +77,7 @@ $loss-color: #EF4444;
             &.rematch-button {
                 background: $primary-color;
                 border-color: $primary-color;
-                color: #FFFFFF;
+                color: var(--ui-brand-on-primary);
             }
         }
 
@@ -228,7 +228,7 @@ $loss-color: #EF4444;
 	&.rematch-button {
 		background: $primary-color;
 		border-color: $primary-color;
-		color: #FFFFFF;
+		color: var(--ui-brand-on-primary);
 	}
 }
 
@@ -307,7 +307,7 @@ $loss-color: #EF4444;
         padding: 0 40rpx;
         border-radius: 999rpx;
         background: $primary-color;
-        color: #FFFFFF;
+        color: var(--ui-brand-on-primary);
         font-size: 26rpx;
         font-weight: 600;
         &::after { display: none; }
@@ -627,7 +627,7 @@ $loss-color: #EF4444;
         padding: 0 48rpx;
         border-radius: 34rpx;
         background: $primary-color;
-        color: #ffffff;
+        color: var(--ui-brand-on-primary);
         font-size: 28rpx;
         font-weight: 600;
 

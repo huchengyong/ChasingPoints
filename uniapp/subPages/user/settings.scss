@@ -182,7 +182,7 @@ $border-color-dark: #3A2E16;
 	color: $text-secondary-light;
 
 	&.is-error {
-		color: #EF4444;
+		color: var(--ui-danger);
 	}
 }
 
@@ -285,7 +285,7 @@ $border-color-dark: #3A2E16;
 
 .danger-menu-item {
 	.danger-text {
-		color: #EF4444;
+		color: var(--ui-danger);
 	}
 }
 
@@ -370,8 +370,8 @@ $border-color-dark: #3A2E16;
 	padding: 0 12rpx;
 	box-sizing: border-box;
 	border-radius: 18rpx;
-	background: rgba(224, 174, 18, 0.14);
-	color: #8a6510;
+	background: var(--ui-brand-tint);
+	color: var(--ui-brand-strong);
 	font-size: 24rpx;
 
 	&::after {
@@ -413,12 +413,12 @@ $border-color-dark: #3A2E16;
 }
 
 .dialog-secondary-btn {
-	background: #F0ECE1;
-	color: $text-secondary-light;
+	background: var(--ui-surface-subtle);
+	color: var(--ui-text-secondary);
 }
 
 .dialog-danger-btn {
-	background: #EF4444;
+	background: var(--ui-danger-solid);
 	color: #ffffff;
 }
 
@@ -432,11 +432,13 @@ $border-color-dark: #3A2E16;
     justify-content: center;
     padding: 0;
     border-radius: 18rpx;
-    background: rgba(239,68,68,0.08);
+    border: 1rpx solid var(--ui-border-default);
+    background: var(--ui-surface-card);
+    box-sizing: border-box;
     /* box-shadow removed */
 
     text {
-                                color: #ef4444;
+                                color: var(--ui-danger);
         font-size: 30rpx;
         font-weight: 700;
     }
@@ -526,7 +528,7 @@ $border-color-dark: #3A2E16;
 		color: $text-secondary-dark;
 
 		&.is-error {
-			color: #EF4444;
+			color: var(--ui-danger);
 		}
 	}
 
@@ -540,7 +542,7 @@ $border-color-dark: #3A2E16;
 
 	.danger-menu-item {
 		.danger-text {
-			color: #EF4444;
+			color: var(--ui-danger);
 		}
 	}
 
@@ -567,9 +569,6 @@ $border-color-dark: #3A2E16;
 	}
 
 	.deletion-send-code-btn {
-		background: rgba(224, 174, 18, 0.18);
-		color: #f3d77c;
-
 		&[disabled] {
 			background: rgba(255, 247, 225, 0.06);
 			color: #92886f;
@@ -577,9 +576,6 @@ $border-color-dark: #3A2E16;
 	}
 
 	.dialog-secondary-btn {
-		background: rgba(255, 247, 225, 0.08);
-		color: $text-secondary-dark;
-
 		&[disabled] {
 			background: rgba(255, 247, 225, 0.05);
 			color: #92886f;

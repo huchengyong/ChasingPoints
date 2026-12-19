@@ -215,17 +215,17 @@
 }
 
 .modal-button-secondary {
-	border: 1rpx solid #e5d7ba;
+	border: 1rpx solid var(--ui-border-default);
 	background: transparent;
-	color: #806a37;
+	color: var(--ui-text-secondary);
 }
 
 .modal-button-primary {
 	background: #E0AE12;
-	color: #ffffff;
+	color: var(--ui-brand-on-primary);
 }
 
 .modal-button-primary[disabled] {
 	opacity: 0.58;
-	color: #ffffff !important;
+	color: var(--ui-brand-on-primary) !important;
 }

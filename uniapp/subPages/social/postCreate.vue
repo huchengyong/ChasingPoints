@@ -190,8 +190,7 @@ const handlePublish = async () => {
 			background: #1e180d;
 		}
 
-		.content-input,
-		.type-tag.active {
+		.content-input {
 			color: #fff7e1;
 		}
 
@@ -313,7 +312,7 @@ const handlePublish = async () => {
 
 			&.active {
 				background: #E0AE12;
-				color: #ffffff;
+				color: var(--ui-brand-on-primary);
 			}
 		}
 	}
@@ -324,7 +323,7 @@ const handlePublish = async () => {
 		margin: 0;
 		width: 100%;
 		background: #E0AE12;
-		color: #ffffff;
+		color: var(--ui-brand-on-primary);
 		border-radius: 18rpx;
 		height: 88rpx;
 		line-height: 88rpx;
@@ -333,8 +332,8 @@ const handlePublish = async () => {
 		border: none;
 
 		&[disabled] {
-			background: #E9E2CF;
-			color: #6E6242;
+			background: var(--ui-border-default);
+			color: var(--ui-text-secondary);
 		}
 
 		&::after {

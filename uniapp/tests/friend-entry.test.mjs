@@ -143,7 +143,7 @@ test('friend list handles empty transition after removal, longpress fallback, an
   assert.match(friendListSource, /if \(!friendList\.value\.length\)[\s\S]*?resolveAsyncPageLoad\(/)
   assert.match(friendListSource, /删除后将解除好友关系，需重新申请才能添加/)
   assert.match(friendListSource, /confirmText: '删除'/)
-  assert.match(friendListSource, /confirmColor: '#EF4444'/)
+  assert.match(friendListSource, /confirmColor: '#DC2626'/)
   assert.doesNotMatch(friendListSource, /confirmColor: '#6E6242'/)
   assert.match(friendListSource, /选择好友生成 PK 报表/)
   assert.doesNotMatch(friendListSource, /去添加好友，一起打球吧/)

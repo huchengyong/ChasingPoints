@@ -79,7 +79,7 @@ struct AddFriendView: View {
             } label: {
                 Text("搜索")
                     .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(AppTheme.onPrimary)
                     .padding(.horizontal, 14)
                     .frame(height: 38)
                     .background(AppTheme.primary, in: Capsule())

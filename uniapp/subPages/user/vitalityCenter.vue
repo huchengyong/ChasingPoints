@@ -608,7 +608,7 @@ const openRules = () => {
 	padding: 0 22rpx;
 	border-radius: 999rpx;
 	background: #E0AE12;
-	color: #FFFFFF;
+	color: var(--ui-brand-on-primary);
 	font-size: 24rpx;
 	font-weight: 700;
 	border: none;
@@ -727,7 +727,7 @@ const openRules = () => {
 	padding: 0 32rpx;
 	border-radius: 999rpx;
 	background: #E0AE12;
-	color: #FFFFFF;
+	color: var(--ui-brand-on-primary);
 	font-size: 26rpx;
 	font-weight: 700;
 	border: none;

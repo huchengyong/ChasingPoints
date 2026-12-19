@@ -159,7 +159,7 @@ struct FriendListView: View {
             } label: {
                 Image(systemName: "person.crop.circle.fill")
                     .font(.system(size: 24))
-                    .foregroundStyle(AppTheme.primary)
+                    .foregroundStyle(palette.brandStrong)
                     .overlay(alignment: .topTrailing) {
                         if let badge = FriendRules.pendingBadgeText(model.pendingCount) {
                             Text(badge)
@@ -307,14 +307,14 @@ struct FriendListView: View {
         HStack(spacing: 8) {
             Text(message)
                 .font(.system(size: 12))
-                .foregroundStyle(AppTheme.danger)
+                .foregroundStyle(palette.danger)
                 .lineLimit(2)
             Spacer(minLength: 0)
             Button("重试") {
                 Task { await model.retry() }
             }
             .font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(AppTheme.danger)
+            .foregroundStyle(palette.danger)
         }
         .padding(.horizontal, 11)
         .padding(.vertical, 9)

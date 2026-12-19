@@ -113,7 +113,7 @@ struct ScanConfirmView: View {
                     .foregroundStyle(palette.textPrimary)
                 Text(model.errorMessage)
                     .font(.system(size: 14))
-                    .foregroundStyle(AppTheme.danger)
+                    .foregroundStyle(palette.danger)
                     .multilineTextAlignment(.center)
             }
             Button("重新扫码") { isRescanPresented = true }
@@ -179,7 +179,7 @@ struct ScanConfirmView: View {
             if !model.errorMessage.isEmpty {
                 Text(model.errorMessage)
                     .font(.system(size: 12))
-                    .foregroundStyle(AppTheme.danger)
+                    .foregroundStyle(palette.danger)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity)
             }

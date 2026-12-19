@@ -41,7 +41,7 @@ struct NicknameEditView: View {
                 if let validationMessage {
                     Text(validationMessage)
                         .font(.system(size: 12))
-                        .foregroundStyle(AppTheme.danger)
+                        .foregroundStyle(palette.danger)
                         .padding(.top, 6)
                 }
 
@@ -54,7 +54,7 @@ struct NicknameEditView: View {
                         .frame(maxWidth: .infinity)
                         .frame(height: 52)
                 }
-                .foregroundStyle(.white)
+                .foregroundStyle(AppTheme.onPrimary)
                 .background(AppTheme.primary, in: RoundedRectangle(cornerRadius: 12))
                 .disabled(!canSave)
                 .opacity(canSave ? 1 : 0.55)
@@ -63,7 +63,7 @@ struct NicknameEditView: View {
                 if let errorMessage {
                     Text(errorMessage)
                         .font(.system(size: 13))
-                        .foregroundStyle(AppTheme.danger)
+                        .foregroundStyle(palette.danger)
                         .padding(.top, 14)
                         .accessibilityAddTraits(.updatesFrequently)
                 }

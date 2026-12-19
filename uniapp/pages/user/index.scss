@@ -1091,7 +1091,7 @@
 	.rank-tab.active {
 		background: #E0AE12;
 
-		text { color: #FFFFFF; }
+		text { color: var(--ui-brand-on-primary); }
 	}
 
 	.rank-picker {

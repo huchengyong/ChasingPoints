@@ -23,6 +23,8 @@ struct AppPalette {
     let border: Color
     let brandStrong: Color
     let brandTint: Color
+    /// 文字、描边用的破坏性语义色（DESIGN.md `danger`）；实心破坏性按钮用 `AppTheme.danger`。
+    let danger: Color
     let success: Color
     let info: Color
     let gradientStart: Color
@@ -54,7 +56,10 @@ enum ThemeMode: String, CaseIterable {
 
 enum AppTheme {
     static let primary = Color(red: 224.0 / 255, green: 174.0 / 255, blue: 18.0 / 255)
-    static let danger = Color(red: 239.0 / 255, green: 68.0 / 255, blue: 68.0 / 255)
+    /// 品牌金底上的文字（DESIGN.md 3.1 `brand-on-primary`），对比度 ≥ 4.5:1。
+    static let onPrimary = Color(hex: 0x231C0B)
+    /// 实心破坏性按钮底色（配白字，DESIGN.md `danger-solid`）；文字与描边用 `palette.danger`。
+    static let danger = Color(hex: 0xDC2626)
     static let warning = Color(hex: 0xF97316)
 
     /// 榜单前三名次徽章背景色（DESIGN.md 3.2：金 / 冷银渐变 / 铜）。
@@ -92,10 +97,11 @@ enum AppTheme {
                 border: Color(red: 58.0 / 255, green: 46.0 / 255, blue: 22.0 / 255),
                 brandStrong: Color(hex: 0xF0C542),
                 brandTint: Color(hex: 0xE0AE12, opacity: 0.20),
+                danger: Color(hex: 0xF87171),
                 success: Color(hex: 0x22C55E),
                 info: Color(hex: 0x60A5FA),
                 gradientStart: Color(hex: 0xE0AE12),
-                gradientEnd: Color(hex: 0xA97500),
+                gradientEnd: Color(hex: 0xBB8400),
                 heroColors: [Color(hex: 0x1E180D), Color(hex: 0x241D10)]
             )
         }
@@ -108,8 +114,9 @@ enum AppTheme {
             textSecondary: Color(red: 110.0 / 255, green: 98.0 / 255, blue: 66.0 / 255),
             textMuted: Color(hex: 0x9A8C67),
             border: Color(red: 233.0 / 255, green: 226.0 / 255, blue: 207.0 / 255),
-            brandStrong: Color(hex: 0xC69200),
+            brandStrong: Color(hex: 0x8A6200),
             brandTint: Color(hex: 0xE0AE12, opacity: 0.14),
+            danger: Color(hex: 0xB91C1C),
             success: Color(hex: 0x18B05B),
             info: Color(hex: 0x3B82F6),
             gradientStart: Color(hex: 0xD9A617),

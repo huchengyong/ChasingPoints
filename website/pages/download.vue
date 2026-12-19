@@ -132,7 +132,7 @@ usePageSeo({
   padding: 0 18px;
   border-radius: var(--ui-radius-pill);
   background: linear-gradient(135deg, var(--ui-brand-gradient-start), var(--ui-brand-gradient-end));
-  color: #fff;
+  color: var(--ui-brand-on-primary);
   font-weight: 700;
   box-shadow: var(--ui-shadow-primary);
 }

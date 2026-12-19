@@ -50,7 +50,7 @@ struct SettingsView: View {
                     } label: {
                         Text("退出登录")
                             .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(AppTheme.danger)
+                            .foregroundStyle(palette.danger)
                             .frame(maxWidth: .infinity)
                             .frame(height: 52)
                             .background(AppTheme.danger.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
@@ -245,7 +245,7 @@ struct SettingsView: View {
         case .failed:
             Text("读取失败，点击重试")
                 .font(.system(size: 12))
-                .foregroundStyle(AppTheme.danger)
+                .foregroundStyle(palette.danger)
         }
     }
 
@@ -302,12 +302,12 @@ struct SettingsView: View {
                     symbol: "trash",
                     title: "注销账号",
                     subtitle: "删除个人资料与关系，此操作不可恢复",
-                    tint: AppTheme.danger,
+                    tint: palette.danger,
                     badgeBackground: AppTheme.danger.opacity(colorScheme == .dark ? 0.18 : 0.12),
-                    titleColor: AppTheme.danger
+                    titleColor: palette.danger
                 )
                 Spacer(minLength: 8)
-                SettingsChevron(color: AppTheme.danger)
+                SettingsChevron(color: palette.danger)
             }
             .padding(.horizontal, 12)
             .frame(minHeight: 56)

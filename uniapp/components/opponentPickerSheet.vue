@@ -313,7 +313,7 @@ onUnmounted(() => {
 	padding: 0 44rpx;
 	border-radius: 999rpx;
 	background: #E0AE12;
-	color: #FFFFFF;
+	color: var(--ui-brand-on-primary);
 	font-size: 28rpx;
 	font-weight: 600;
 

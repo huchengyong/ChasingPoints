@@ -99,7 +99,7 @@ struct PKReportView: View {
         HStack(spacing: 8) {
             Text(failure.feedback(resource: "PK 报表").description)
                 .font(.system(size: 12))
-                .foregroundStyle(AppTheme.danger)
+                .foregroundStyle(palette.danger)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Button("重试") {
                 Task {
@@ -108,7 +108,7 @@ struct PKReportView: View {
                 }
             }
             .font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(AppTheme.danger)
+            .foregroundStyle(palette.danger)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)

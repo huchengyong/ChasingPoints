@@ -839,7 +839,7 @@ test('约球列表支持进行中分栏、99+ 角标、放弃约球与按钮防�
     await abandonBtn.trigger('tap')
     assert.equal(modals.length, 1)
     assert.equal(modals[0].confirmText, '确认放弃')
-    assert.equal(modals[0].confirmColor, '#EF4444')
+    assert.equal(modals[0].confirmColor, '#DC2626')
     assert.match(modals[0].content, /对方将退出等待，约球结束。不会产生比赛和战绩。/)
     modals[0].success({ confirm: true })
     await page.flushPromises()

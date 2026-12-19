@@ -134,11 +134,15 @@ const parseFlatRules = (css) => {
   return rules
 }
 
-test('brand gold buttons and active tabs keep white text instead of dark text', () => {
+// 品牌金 #E0AE12 配白字只有 2.05:1，达不到 DESIGN.md 9.1 的 4.5:1，金底按钮与选中态统一用 brand-on-primary 深色字。
+// 名次奖牌与身份徽章按 DESIGN.md 3.2 单独约定，不属于按钮，排除在外。
+const NON_BUTTON_GOLD_SELECTOR = /medal|rank-badge|rank-num|badge|avatar-text|winner-me|member-tier-current/
+
+test('brand gold buttons and active tabs use the brand-on-primary token instead of white text', () => {
   const goldSolidBgRe =
     /background(?:-color)?\s*:[^;]*(?:#(?:E0AE12|F0C542|D9A617|BB8400|C69200|E5B928|F7D86A|F59E0B|F4C430)|--ui-brand-primary|--ui-brand-gradient|\$primary-color|\$brand\b)/i
   const darkHeroRe = /#(?:3C2B08|2B2210|1E180D|241C0B|191308|141109|1B170F)/i
-  const whiteTextRe = /#fff(?:fff)?\b|white\b|#fff7e1\b/i
+  const onPrimaryRe = /^var\(--ui-brand-on-primary\)(?:\s*!important)?$/i
   const offenders = []
 
   for (const file of listFiles(appRoot)) {
@@ -146,6 +150,7 @@ test('brand gold buttons and active tabs keep white text instead of dark text', 
     const source = readFileSync(file, 'utf8')
     for (const css of extractStyleBlocks(file, source)) {
       for (const { sel, decl } of parseFlatRules(css)) {
+        if (NON_BUTTON_GOLD_SELECTOR.test(sel)) continue
         const bgs = decl.match(/background(?:-color)?\s*:[^;]+/gi) || []
         const hasSolidGold = bgs.some(
           (bg) => goldSolidBgRe.test(bg) && !/background(?:-color)?\s*:\s*rgba\(/i.test(bg)
@@ -153,14 +158,14 @@ test('brand gold buttons and active tabs keep white text instead of dark text', 
         const isDarkHero = bgs.some((bg) => darkHeroRe.test(bg))
         if (!hasSolidGold || isDarkHero) continue
         const colorMatch = decl.match(/(?:^|[;\s])color\s*:\s*([^;]+)/i)
-        if (colorMatch && !whiteTextRe.test(colorMatch[1].trim())) {
+        if (colorMatch && !onPrimaryRe.test(colorMatch[1].trim())) {
           offenders.push(`${relative} [${sel}] -> color: ${colorMatch[1].trim()}`)
         }
       }
     }
   }
 
-  assert.deepEqual(offenders, [], 'dark text on brand gold background found:\n' + offenders.join('\n'))
+  assert.deepEqual(offenders, [], 'brand gold background without brand-on-primary text found:\n' + offenders.join('\n'))
 })
 
 test('off-token blue CTAs, cool slate glass bars, and off-token gold button gradients do not reappear', () => {
@@ -308,13 +313,13 @@ test('showModal literal confirmText and cancelText stay within four characters a
   assert.deepEqual(offenders, [], 'showModal button text longer than 4 chars:\n' + offenders.join('\n'))
 })
 
-test('challengeWaiting secondary-btn declares white color directly on the button rule', () => {
+test('challengeWaiting secondary-btn declares brand-on-primary color directly on the button rule', () => {
   const scss = readFileSync(join(appRoot, 'subPages/match/challengeWaiting.scss'), 'utf8')
   const secondaryRule = parseFlatRules(scss).find(({ sel }) => /(?:^| > )\.secondary-btn$/.test(sel))
   assert.ok(secondaryRule, 'challengeWaiting.scss should define .secondary-btn')
   assert.match(
     secondaryRule.decl,
-    /(?:^|[;\s])color\s*:\s*#fff(?:fff)?\b/i,
-    '.secondary-btn should declare color: #ffffff directly instead of relying only on nested text'
+    /(?:^|[;\s])color\s*:\s*var\(--ui-brand-on-primary\)/i,
+    '.secondary-btn should declare color: var(--ui-brand-on-primary) directly instead of relying only on nested text'
   )
 })

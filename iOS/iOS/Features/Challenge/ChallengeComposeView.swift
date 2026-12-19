@@ -39,7 +39,7 @@ struct ChallengeComposeView: View {
                 if let validationMessage = model.validationMessage, !validationMessage.isEmpty {
                     Text(validationMessage)
                         .font(.system(size: 12))
-                        .foregroundStyle(AppTheme.danger)
+                        .foregroundStyle(palette.danger)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 submitButton

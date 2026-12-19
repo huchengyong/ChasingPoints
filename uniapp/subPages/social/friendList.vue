@@ -430,7 +430,7 @@ const showDeleteConfirm = (item) => {
 		title: '删除好友',
 		content: `确定删除好友「${item.nickname || '球友'}」吗？删除后将解除好友关系，需重新申请才能添加。`,
 		confirmText: '删除',
-		confirmColor: '#EF4444',
+		confirmColor: '#DC2626',
 		success: async (res) => {
 			if (res.confirm) {
 				try {
@@ -457,7 +457,7 @@ const showBlacklistConfirm = (item) => {
 		title: '加入黑名单',
 		content: `确定将「${item.nickname || '球友'}」加入黑名单吗？加入后会自动删除好友，并阻止彼此再次搜索和添加。可在 设置 - 黑名单 中移出。`,
 		confirmText: '确认拉黑',
-		confirmColor: '#EF4444',
+		confirmColor: '#DC2626',
 		success: async (res) => {
 			if (res.confirm) {
 				try {
@@ -507,7 +507,7 @@ onPullDownRefresh(() => {
 	text {
 		font-size: 24rpx;
 		line-height: 1.6;
-		color: #C69200;
+		color: var(--ui-brand-strong);
 	}
 }
 
@@ -624,7 +624,7 @@ onPullDownRefresh(() => {
 			}
 
 			&.delete {
-				background: #ef4444;
+				background: var(--ui-danger-solid);
 			}
 		}
 	}
@@ -660,7 +660,7 @@ onPullDownRefresh(() => {
 				}
 				.friend-rank {
 					font-size: 22rpx;
-					color: #C69200;
+					color: var(--ui-brand-strong);
 					background: rgba(224, 174, 18, 0.14);
 					padding: 4rpx 14rpx;
 					border-radius: 999rpx;
@@ -711,7 +711,7 @@ onPullDownRefresh(() => {
 	.add-btn {
 		margin: 24rpx 0 0;
 		background: #E0AE12;
-		color: #ffffff;
+		color: var(--ui-brand-on-primary);
 		border-radius: 999rpx;
 		padding: 0 60rpx;
 		height: 80rpx;
@@ -734,13 +734,13 @@ onPullDownRefresh(() => {
 	padding: 18rpx 22rpx;
 	border-radius: 14rpx;
 	background: rgba(239, 68, 68, 0.1);
-	color: #EF4444;
+	color: var(--ui-danger);
 	font-size: 24rpx;
 }
 
 .refresh-error-action {
 	flex-shrink: 0;
-	color: #EF4444;
+	color: var(--ui-danger);
 	font-weight: 600;
 }
 

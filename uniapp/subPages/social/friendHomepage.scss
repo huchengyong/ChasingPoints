@@ -81,7 +81,7 @@
 			}
 
 			&.trail text {
-				color: #EF4444;
+				color: var(--ui-danger);
 			}
 
 			&.balanced text {
@@ -101,7 +101,7 @@
 			}
 
 			&.trail {
-				color: #EF4444;
+				color: var(--ui-danger);
 			}
 
 			&.balanced {
@@ -152,12 +152,12 @@
 	border: none;
 	font-size: 28rpx;
 	font-weight: 600;
-	color: #ffffff;
+	color: var(--ui-brand-on-primary);
 
 	text {
 		font-size: 28rpx;
 		font-weight: 600;
-		color: #ffffff;
+		color: var(--ui-brand-on-primary);
 	}
 
 	&::after {
@@ -174,13 +174,13 @@
 	padding: 18rpx 22rpx;
 	border-radius: 14rpx;
 	background: rgba(239, 68, 68, 0.1);
-	color: #EF4444;
+	color: var(--ui-danger);
 	font-size: 24rpx;
 }
 
 .refresh-error-action {
 	flex-shrink: 0;
-	color: #EF4444;
+	color: var(--ui-danger);
 	font-weight: 600;
 }
 
@@ -235,7 +235,7 @@
 		text {
 			font-size: 40rpx;
 			font-weight: 700;
-			color: #C69200;
+			color: var(--ui-brand-strong);
 		}
 	}
 }
@@ -261,7 +261,7 @@
 .friend-rank {
 	font-size: 22rpx;
 	font-weight: 500;
-	color: #C69200;
+	color: var(--ui-brand-strong);
 	background: rgba(224, 174, 18, 0.14);
 	padding: 4rpx 14rpx;
 	border-radius: 999rpx;
@@ -383,12 +383,12 @@
 	border-radius: 18rpx;
 	border: 1rpx solid #E9E2CF;
 	background: #FAF8F2;
-	color: #C69200;
+	color: var(--ui-brand-strong);
 
 	text {
 		font-size: 27rpx;
 		font-weight: 600;
-		color: #C69200;
+		color: var(--ui-brand-strong);
 	}
 
 	&::after {
@@ -398,10 +398,10 @@
 
 .primary-btn {
 	background: #E0AE12;
-	color: #ffffff;
+	color: var(--ui-brand-on-primary);
 
 	text {
-		color: #ffffff;
+		color: var(--ui-brand-on-primary);
 	}
 }
 
@@ -479,7 +479,7 @@
 	text {
 		font-size: 28rpx;
 		font-weight: 700;
-		color: #C69200;
+		color: var(--ui-brand-strong);
 	}
 }
 
@@ -537,7 +537,7 @@
 
 .battle-badge.trail {
 	text {
-		color: #EF4444;
+		color: var(--ui-danger);
 	}
 }
 
@@ -591,7 +591,7 @@
 }
 
 .battle-win-rate.trail {
-	color: #EF4444;
+	color: var(--ui-danger);
 }
 
 .battle-win-rate.balanced {
@@ -606,5 +606,5 @@
 .battle-link {
 	font-size: 22rpx;
 	font-weight: 600;
-	color: #C69200;
+	color: var(--ui-brand-strong);
 }

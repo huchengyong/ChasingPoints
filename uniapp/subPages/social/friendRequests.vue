@@ -290,7 +290,7 @@ const showRequestBlacklistConfirm = (item) => {
 		title: '加入黑名单',
 		content: `确定拒绝并拉黑「${item.nickname || '球友'}」吗？拉黑后对方将无法再搜索或添加你。可在 设置 - 黑名单 中移出。`,
 		confirmText: '确认拉黑',
-		confirmColor: '#EF4444',
+		confirmColor: '#DC2626',
 		success: async ({ confirm }) => {
 			if (!confirm) return
 			await handleRequestBlacklist(item, applicantId)
@@ -501,7 +501,7 @@ onPullDownRefresh(() => {
 
 			.action-accept {
 				background: #E0AE12;
-				color: #ffffff;
+				color: var(--ui-brand-on-primary);
 				box-shadow: 0 8rpx 24rpx rgba(224, 174, 18, 0.22);
 			}
 		}
@@ -592,7 +592,7 @@ onPullDownRefresh(() => {
 		box-sizing: border-box;
 		border: none;
 		background: #E0AE12;
-		color: #ffffff;
+		color: var(--ui-brand-on-primary);
 		font-size: 28rpx;
 		font-weight: 600;
 
@@ -610,7 +610,7 @@ onPullDownRefresh(() => {
 	padding: 0 32rpx;
 	border-radius: 999rpx;
 	background: #E0AE12;
-	color: #ffffff;
+	color: var(--ui-brand-on-primary);
 	font-size: 28rpx;
 	font-weight: 600;
 }
@@ -628,13 +628,13 @@ onPullDownRefresh(() => {
 	padding: 18rpx 22rpx;
 	border-radius: 14rpx;
 	background: rgba(239, 68, 68, 0.1);
-	color: #EF4444;
+	color: var(--ui-danger);
 	font-size: 24rpx;
 }
 
 .refresh-error-action {
 	flex-shrink: 0;
-	color: #EF4444;
+	color: var(--ui-danger);
 	font-weight: 600;
 }
 

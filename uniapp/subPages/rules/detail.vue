@@ -201,7 +201,7 @@ onLoad((options) => {
 
 		&.active {
 			background: #E0AE12;
-			color: #FFFFFF;
+			color: var(--ui-brand-on-primary);
 		}
 	}
 }
@@ -232,7 +232,7 @@ onLoad((options) => {
 				height: 48rpx;
 				border-radius: 50%;
 				background: rgba(224, 174, 18, 0.12);
-				color: #C69200;
+				color: var(--ui-brand-strong);
 				font-size: 24rpx;
 				font-weight: 600;
 				display: flex;
@@ -290,7 +290,7 @@ onLoad((options) => {
 	padding: 0 32rpx;
 	border-radius: 999rpx;
 	background: #E0AE12;
-	color: #ffffff;
+	color: var(--ui-brand-on-primary);
 	font-size: 28rpx;
 	font-weight: 600;
 }
@@ -316,7 +316,7 @@ onLoad((options) => {
 
 		&.active {
 			background: #E0AE12;
-			color: #FFFFFF;
+			color: var(--ui-brand-on-primary);
 		}
 	}
 

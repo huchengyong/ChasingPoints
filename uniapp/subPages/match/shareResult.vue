@@ -25,7 +25,7 @@
 		<!-- 操作按钮 -->
 		<view class="action-bar">
 			<view class="save-btn" @tap="handleSave">
-				<uni-icons type="download" size="20" color="#fff"></uni-icons>
+				<uni-icons type="download" size="20" color="#231C0B"></uni-icons>
 				<text class="save-text">保存到相册</text>
 			</view>
 		</view>
@@ -183,7 +183,7 @@ onLoad((options) => {
 		background: #E0AE12;
 		border-radius: 18rpx;
 		padding: 24rpx;
-		.save-text { font-size: 30rpx; color: #fff; font-weight: 500; }
+		.save-text { font-size: 30rpx; color: var(--ui-brand-on-primary); font-weight: 500; }
 	}
 }
 </style>

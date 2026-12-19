@@ -81,7 +81,8 @@ struct MainTabView: View {
             }
             .tag(MainTab.me)
         }
-        .tint(AppTheme.primary)
+        // 页面内未指定颜色的按钮会继承 tint，品牌金做字对比度不足 4.5:1，统一用 brandStrong。
+        .tint(palette.brandStrong)
         .toolbarBackground(palette.card, for: .tabBar)
         .toolbarBackground(.visible, for: .tabBar)
         .environmentObject(quickScan)

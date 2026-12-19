@@ -119,7 +119,7 @@
 
 .hero-kicker {
   font-size: 22rpx;
-  color: #C69200;
+  color: var(--ui-brand-strong);
 }
 
 .hero-title {
@@ -166,7 +166,7 @@
   &.placeholder text {
     font-size: 36rpx;
     font-weight: 700;
-    color: #C69200;
+    color: var(--ui-brand-strong);
   }
 }
 
@@ -181,7 +181,7 @@
 .vs-title {
   font-size: 42rpx;
   font-weight: 700;
-  color: #C69200;
+  color: var(--ui-brand-strong);
 }
 
 .score-row {
@@ -216,7 +216,7 @@
 .summary-title {
   font-size: 24rpx;
   font-weight: 600;
-  color: #C69200;
+  color: var(--ui-brand-strong);
 }
 
 .summary-text {
@@ -303,7 +303,7 @@
   background: #E0AE12;
 
   text {
-    color: #FFFFFF;
+    color: var(--ui-brand-on-primary);
   }
 }
 
@@ -313,7 +313,7 @@
   box-sizing: border-box;
 
   text {
-    color: #C69200;
+    color: var(--ui-brand-strong);
   }
 }
 
@@ -359,7 +359,7 @@
   text {
     font-size: 28rpx;
     font-weight: 600;
-    color: #FFFFFF;
+    color: var(--ui-brand-on-primary);
   }
 }
 
@@ -372,12 +372,12 @@
   padding: 18rpx 22rpx;
   border-radius: 14rpx;
   background: rgba(239, 68, 68, 0.1);
-  color: #EF4444;
+  color: var(--ui-danger);
   font-size: 24rpx;
 }
 
 .refresh-error-action {
   flex-shrink: 0;
-  color: #EF4444;
+  color: var(--ui-danger);
   font-weight: 600;
 }

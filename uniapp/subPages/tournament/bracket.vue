@@ -162,7 +162,7 @@ onMounted(() => {
 }
 .error-state { gap: 16rpx; padding: 0 32rpx; text-align: center; }
 .error-text { font-size: 24rpx; line-height: 1.7; color: #6E6242; }
-.retry-btn { min-width: 200rpx; height: 76rpx; line-height: 76rpx; margin: 12rpx 0 0; padding: 0 32rpx; border-radius: 38rpx; background: #E0AE12; color: #ffffff; font-size: 28rpx; font-weight: 600; }
+.retry-btn { min-width: 200rpx; height: 76rpx; line-height: 76rpx; margin: 12rpx 0 0; padding: 0 32rpx; border-radius: 38rpx; background: #E0AE12; color: var(--ui-brand-on-primary); font-size: 28rpx; font-weight: 600; }
 .retry-btn::after { display: none; }
 .bracket-scroll {
 	width: 100%;

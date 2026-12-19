@@ -190,7 +190,7 @@
 }
 
 .label-complete {
-	color: #C69200;
+	color: var(--ui-brand-strong);
 }
 
 .form-input,
@@ -309,7 +309,7 @@
 }
 
 .location-placeholder {
-	color: #C69200;
+	color: var(--ui-brand-strong);
 }
 
 .location-subtitle {
@@ -334,7 +334,7 @@
 }
 
 .location-action.is-muted {
-	color: #9A8C67;
+	color: #6E6242;
 }
 
 .notice-card {
@@ -408,7 +408,7 @@
 		text {
 			font-size: 30rpx;
 			font-weight: 700;
-			color: #ffffff;
+			color: var(--ui-brand-on-primary);
 		}
 
 	&.disabled {

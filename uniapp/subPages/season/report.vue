@@ -364,11 +364,11 @@ onLoad((options) => {
 	align-items: center;
 	min-height: 60vh;
 }
-.refresh-error-banner { display: flex; align-items: center; justify-content: space-between; gap: 20rpx; padding: 18rpx 22rpx; border-radius: 14rpx; background: rgba(239, 68, 68, 0.1); color: #EF4444; font-size: 24rpx; }
-.refresh-error-action { flex-shrink: 0; color: #EF4444; font-weight: 600; }
+.refresh-error-banner { display: flex; align-items: center; justify-content: space-between; gap: 20rpx; padding: 18rpx 22rpx; border-radius: 14rpx; background: rgba(239, 68, 68, 0.1); color: var(--ui-danger); font-size: 24rpx; }
+.refresh-error-action { flex-shrink: 0; color: var(--ui-danger); font-weight: 600; }
 .error-state { display: flex; flex-direction: column; align-items: center; gap: 16rpx; padding-left: 32rpx; padding-right: 32rpx; text-align: center; }
 .error-text { font-size: 24rpx; line-height: 1.7; color: #6E6242; }
-.retry-btn { min-width: 200rpx; height: 76rpx; line-height: 76rpx; margin: 12rpx 0 0; padding: 0 32rpx; border-radius: 999rpx; background: #E0AE12; color: #ffffff; font-size: 28rpx; font-weight: 600; }
+.retry-btn { min-width: 200rpx; height: 76rpx; line-height: 76rpx; margin: 12rpx 0 0; padding: 0 32rpx; border-radius: 999rpx; background: #E0AE12; color: var(--ui-brand-on-primary); font-size: 28rpx; font-weight: 600; }
 .retry-btn::after { display: none; }
 .report-content {
 	display: flex;
@@ -398,7 +398,7 @@ onLoad((options) => {
 			background: #E0AE12;
 			border-color: transparent;
 			text {
-				color: #FFFFFF;
+				color: var(--ui-brand-on-primary);
 			}
 		}
 }

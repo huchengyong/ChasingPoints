@@ -126,6 +126,9 @@ struct MyRankCardSection: View {
     @ObservedObject var model: MyPageModel
 
     private var palette: AppPalette { AppTheme.palette(for: colorScheme) }
+    /// 段位卡切换的选中项：亮色在暖棕金卡面上用白底深字；暗色卡面是暖黑，改用品牌金底 + onPrimary，避免一块纯白。
+    private var activeTabBackground: Color { colorScheme == .dark ? AppTheme.primary : .white }
+    private var activeTabText: Color { colorScheme == .dark ? AppTheme.onPrimary : Color(hex: 0x4F3707) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -173,10 +176,10 @@ struct MyRankCardSection: View {
                     Text(item.label)
                         .font(.system(size: 11, weight: .semibold))
                         .lineLimit(1)
-                        .foregroundStyle(active ? Color(hex: 0x4F3707) : Color.white.opacity(0.72))
+                        .foregroundStyle(active ? activeTabText : Color.white.opacity(0.72))
                         .frame(maxWidth: .infinity)
                         .frame(height: 28)
-                        .background(active ? Color.white : Color.clear, in: Capsule())
+                        .background(active ? activeTabBackground : Color.clear, in: Capsule())
                 }
                 .buttonStyle(.plain)
             }
@@ -392,7 +395,7 @@ struct MyCareerSection: View {
                 } label: {
                     Text("生涯数据读取失败，点击重试")
                         .font(.system(size: 11))
-                        .foregroundStyle(AppTheme.danger)
+                        .foregroundStyle(palette.danger)
                 }
                 .buttonStyle(.plain)
                 .padding(.horizontal, 2)
@@ -591,7 +594,7 @@ struct MyGuestCard: View {
             NavigationLink(value: AppRoute.login) {
                 Text("登录 / 注册")
                     .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(AppTheme.onPrimary)
                     .frame(maxWidth: .infinity)
                     .frame(height: 44)
                     .background(AppTheme.primary, in: RoundedRectangle(cornerRadius: 9))

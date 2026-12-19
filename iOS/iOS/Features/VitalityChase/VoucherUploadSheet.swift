@@ -29,11 +29,11 @@ struct VoucherUploadSheet: View {
                     if let inlineErrorMessage {
                         HStack(alignment: .top, spacing: 8) {
                             Image(systemName: "exclamationmark.triangle.fill")
-                                .foregroundStyle(AppTheme.danger)
+                                .foregroundStyle(palette.danger)
                                 .font(.system(size: 14))
                             Text(inlineErrorMessage)
                                 .font(.system(size: 13))
-                                .foregroundStyle(AppTheme.danger)
+                                .foregroundStyle(palette.danger)
                                 .fixedSize(horizontal: false, vertical: true)
                             Spacer(minLength: 0)
                         }

@@ -65,7 +65,7 @@
 			text {
 				font-size: 24rpx;
 				font-weight: 600;
-				color: #C69200;
+				color: var(--ui-brand-strong);
 			}
 		}
 	}
@@ -113,7 +113,7 @@
 					background: #E0AE12;
 
 					text {
-						color: #ffffff;
+						color: var(--ui-brand-on-primary);
 						font-weight: 600;
 					}
 				}
@@ -174,7 +174,7 @@
 		line-height: 92rpx;
 		border-radius: 18rpx;
 		background: #E0AE12;
-		color: #ffffff;
+		color: var(--ui-brand-on-primary);
 		font-size: 30rpx;
 		font-weight: 600;
 		padding: 0;
@@ -186,7 +186,7 @@
 		}
 
 		text {
-			color: #ffffff;
+			color: var(--ui-brand-on-primary);
 			font-size: 30rpx;
 			font-weight: 600;
 		}
@@ -194,7 +194,7 @@
 		&[disabled] {
 			opacity: 0.5;
 			background: #E0AE12;
-			color: #ffffff;
+			color: var(--ui-brand-on-primary);
 		}
 	}
 }
@@ -252,7 +252,7 @@
 				background: #E0AE12;
 
 				text {
-					color: #ffffff;
+					color: var(--ui-brand-on-primary);
 				}
 			}
 		}

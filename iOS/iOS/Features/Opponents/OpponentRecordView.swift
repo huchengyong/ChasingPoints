@@ -143,11 +143,11 @@ struct OpponentRecordView: View {
                     HStack(spacing: 8) {
                         Text(refreshError)
                             .font(.system(size: 13))
-                            .foregroundStyle(AppTheme.danger)
+                            .foregroundStyle(palette.danger)
                         Spacer(minLength: 8)
                         Button("重试") { Task { await model.list.refresh() } }
                             .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(AppTheme.danger)
+                            .foregroundStyle(palette.danger)
                     }
                     .padding(.horizontal, 12)
                     .padding(.vertical, 10)

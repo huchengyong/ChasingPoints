@@ -79,7 +79,7 @@ struct LinkEntryView: View {
                     .foregroundStyle(palette.textPrimary)
                 Text(model.errorMessage)
                     .font(.system(size: 14))
-                    .foregroundStyle(AppTheme.danger)
+                    .foregroundStyle(palette.danger)
                     .multilineTextAlignment(.center)
             }
             Button("返回首页") { goHome() }
@@ -96,7 +96,7 @@ struct LinkEntryView: View {
                     .foregroundStyle(palette.textPrimary)
                 Text(model.errorMessage)
                     .font(.system(size: 14))
-                    .foregroundStyle(AppTheme.danger)
+                    .foregroundStyle(palette.danger)
                     .multilineTextAlignment(.center)
             }
             Button("重试") {

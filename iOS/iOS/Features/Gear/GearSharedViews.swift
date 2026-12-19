@@ -112,6 +112,7 @@ struct GearCardHead: View {
 /// 有数据时刷新失败：保留内容，顶部提示并允许重试。
 struct GearRefreshBanner: View {
     @Environment(\.colorScheme) private var colorScheme
+    private var palette: AppPalette { AppTheme.palette(for: colorScheme) }
 
     let message: String
     let retry: () -> Void
@@ -120,11 +121,11 @@ struct GearRefreshBanner: View {
         HStack(spacing: 10) {
             Text(message)
                 .font(.system(size: 12))
-                .foregroundStyle(AppTheme.danger)
+                .foregroundStyle(palette.danger)
             Spacer(minLength: 8)
             Button("重试", action: retry)
                 .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(AppTheme.danger)
+                .foregroundStyle(palette.danger)
         }
         .padding(.horizontal, 11)
         .padding(.vertical, 9)

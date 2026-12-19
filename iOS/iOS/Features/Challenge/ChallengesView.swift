@@ -437,7 +437,7 @@ struct ChallengesView: View {
                 Task { await model.loadMoreHistory() }
             }
             .font(.system(size: 12))
-            .foregroundStyle(AppTheme.danger)
+            .foregroundStyle(palette.danger)
             .buttonStyle(.plain)
             .padding(.vertical, 12)
         } else if model.hasMoreHistory {
@@ -458,11 +458,11 @@ struct ChallengesView: View {
             HStack(spacing: 6) {
                 Text(message)
                     .font(.system(size: 12))
-                    .foregroundStyle(AppTheme.danger)
+                    .foregroundStyle(palette.danger)
                     .lineLimit(1)
                 Text("点击重试")
                     .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(AppTheme.danger)
+                    .foregroundStyle(palette.danger)
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 11)

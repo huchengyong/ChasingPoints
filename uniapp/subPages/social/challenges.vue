@@ -473,7 +473,7 @@ const requireConfirm = (title, content, confirmText, action) => {
 		title,
 		content,
 		confirmText,
-		confirmColor: '#EF4444',
+		confirmColor: '#DC2626',
 		cancelText: '暂不',
 		success: ({ confirm }) => { if (confirm && pageActive) action() }
 	})
@@ -731,7 +731,7 @@ const openCompose = () => {
 		.tab-label {
 			font-size: 26rpx;
 			font-weight: 500;
-			color: #9A8C67;
+			color: #6E6242;
 		}
 
 		&.active {
@@ -788,7 +788,7 @@ const openCompose = () => {
 
 	text {
 		font-size: 24rpx;
-		color: #EF4444;
+		color: var(--ui-danger);
 	}
 }
 .challenge-card {
@@ -903,16 +903,16 @@ const openCompose = () => {
 	}
 	.accept-btn {
 		background: #E0AE12;
-		color: #ffffff;
+		color: var(--ui-brand-on-primary);
 
 		text {
-			color: #ffffff;
+			color: var(--ui-brand-on-primary);
 			font-weight: 600;
 		}
 
 		&[disabled] {
 			background: #E0AE12;
-			color: #ffffff;
+			color: var(--ui-brand-on-primary);
 		}
 	}
 	.ghost-btn {
@@ -941,7 +941,7 @@ const openCompose = () => {
 	}
 
 	&.load-more-error text {
-		color: #EF4444;
+		color: var(--ui-danger);
 	}
 }
 .empty-state {
@@ -976,7 +976,7 @@ const openCompose = () => {
 			text {
 				font-size: 30rpx;
 				font-weight: 700;
-				color: #C69200;
+				color: var(--ui-brand-strong);
 			}
 		}
 
@@ -996,7 +996,7 @@ const openCompose = () => {
 		font-size: 26rpx;
 		font-weight: 800;
 		letter-spacing: 2rpx;
-		color: #C69200;
+		color: var(--ui-brand-strong);
 	}
 
 	.empty-text,
@@ -1020,7 +1020,7 @@ const openCompose = () => {
 		padding: 0 40rpx;
 		border-radius: 999rpx;
 		background: #E0AE12;
-		color: #FFFFFF;
+		color: var(--ui-brand-on-primary);
 		font-size: 26rpx;
 		font-weight: 600;
 
@@ -1036,7 +1036,7 @@ const openCompose = () => {
 		padding: 0 60rpx;
 		border-radius: 999rpx;
 		background: #E0AE12;
-		color: #ffffff;
+		color: var(--ui-brand-on-primary);
 		font-size: 26rpx;
 		font-weight: 600;
 
@@ -1099,7 +1099,7 @@ const openCompose = () => {
 		background: rgba(239, 68, 68, 0.16);
 
 		text {
-			color: #EF4444;
+			color: var(--ui-danger);
 		}
 	}
 	.challenge-status {
@@ -1182,7 +1182,7 @@ const openCompose = () => {
 		color: #9F926E;
 	}
 	.load-more.load-more-error text {
-		color: #EF4444;
+		color: var(--ui-danger);
 	}
 }
 </style>

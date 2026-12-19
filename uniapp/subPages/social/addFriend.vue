@@ -264,7 +264,7 @@ const handleAdd = async (item) => {
 		height: 68rpx;
 		line-height: 68rpx;
 		background: #E0AE12;
-		color: #ffffff;
+		color: var(--ui-brand-on-primary);
 		border-radius: 999rpx;
 		border: none;
 		font-size: 28rpx;
@@ -276,13 +276,13 @@ const handleAdd = async (item) => {
 
 		&[disabled] {
 			background: #E0AE12;
-			color: #ffffff;
+			color: var(--ui-brand-on-primary);
 			opacity: 0.6;
 		}
 
 		text {
 			font-size: 28rpx;
-			color: #ffffff;
+			color: var(--ui-brand-on-primary);
 		}
 	}
 }
@@ -361,11 +361,11 @@ const handleAdd = async (item) => {
 
 			&.add {
 				background: #E0AE12;
-				color: #ffffff;
+				color: var(--ui-brand-on-primary);
 
 				&[disabled] {
 					background: #E0AE12;
-					color: #ffffff;
+					color: var(--ui-brand-on-primary);
 					opacity: 0.6;
 				}
 			}
@@ -428,7 +428,7 @@ const handleAdd = async (item) => {
 	border-radius: 999rpx;
 	border: none;
 	background: #E0AE12;
-	color: #ffffff;
+	color: var(--ui-brand-on-primary);
 	font-size: 28rpx;
 	font-weight: 600;
 }

@@ -47,7 +47,7 @@
         box-shadow: 0 10rpx 22rpx rgba(224, 174, 18, 0.22);
 
         .game-tab-text {
-            color: #ffffff;
+            color: var(--ui-brand-on-primary);
         }
     }
 
@@ -116,7 +116,7 @@
     border-radius: 999rpx;
     background: #E0AE12;
     box-shadow: 0 14rpx 30rpx rgba(224, 174, 18, 0.2);
-    color: #ffffff;
+    color: var(--ui-brand-on-primary);
     font-size: 24rpx;
     font-weight: 700;
     line-height: 80rpx;
@@ -633,7 +633,7 @@
     }
 
     .game-tab.active .game-tab-text {
-        color: #ffffff;
+        color: var(--ui-brand-on-primary);
     }
 
     .loading-text,
