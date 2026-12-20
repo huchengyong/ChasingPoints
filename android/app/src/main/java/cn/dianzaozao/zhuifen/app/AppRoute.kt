@@ -36,7 +36,15 @@ import cn.dianzaozao.zhuifen.features.achievement.HonorWallScreen
 import cn.dianzaozao.zhuifen.features.agreement.AgreementContent
 import cn.dianzaozao.zhuifen.features.agreement.AgreementScreen
 import cn.dianzaozao.zhuifen.features.auth.LoginScreen
+import cn.dianzaozao.zhuifen.features.challenge.ChallengeComposeScreen
+import cn.dianzaozao.zhuifen.features.challenge.ChallengeWaitingScreen
+import cn.dianzaozao.zhuifen.features.challenge.ChallengesScreen
 import cn.dianzaozao.zhuifen.features.entry.EntryFunnelAgreementStore
+import cn.dianzaozao.zhuifen.features.friends.AddFriendScreen
+import cn.dianzaozao.zhuifen.features.friends.BlacklistScreen
+import cn.dianzaozao.zhuifen.features.friends.FriendHomepageScreen
+import cn.dianzaozao.zhuifen.features.friends.FriendListScreen
+import cn.dianzaozao.zhuifen.features.friends.FriendRequestsScreen
 import cn.dianzaozao.zhuifen.features.gear.GearAddScreen
 import cn.dianzaozao.zhuifen.features.gear.GearFriendScreen
 import cn.dianzaozao.zhuifen.features.gear.GearIndexScreen
@@ -49,6 +57,7 @@ import cn.dianzaozao.zhuifen.features.member.MemberCenterScreen
 import cn.dianzaozao.zhuifen.features.news.NewsDetailScreen
 import cn.dianzaozao.zhuifen.features.opponents.OpponentRecordScreen
 import cn.dianzaozao.zhuifen.features.performance.PerformanceScreen
+import cn.dianzaozao.zhuifen.features.pkreport.PKReportScreen
 import cn.dianzaozao.zhuifen.features.profile.NicknameEditScreen
 import cn.dianzaozao.zhuifen.features.profile.ProfileEditScreen
 import cn.dianzaozao.zhuifen.features.rank.RankExplainScreen
@@ -220,7 +229,8 @@ sealed interface AppRoute {
 /**
  * 路由 → 页面注册表。`when (route)` 严格穷举全部 56 个路由（不写 `else` 分支），
  * 新增或迁移路由时由编译器强制要求在此登记。
- * 当前已接入 38 个真实页面（Phase 1 的 8 个 + Phase 2A 的 11 个 + Phase 2B 的 10 个 + Phase 3 的 9 个），其余 18 个保持占位页。
+ * 当前已接入 47 个真实页面（Phase 1 的 8 个 + Phase 2A 的 11 个 + Phase 2B 的 10 个 + Phase 3 的 9 个 + Phase 4 的 9 个），
+ * 仅剩 9 个 Phase 5 路由保持占位页。
  */
 @Composable
 fun AppRouteDestination(
@@ -527,25 +537,90 @@ fun AppRouteDestination(
             modifier = modifier,
         )
 
-        // 其余 18 路由（Phase 4–5 占位）
-        is AppRoute.MatchReport -> RoutePlaceholderScreen(route.title, "Phase 4 · 对局与复盘", onBack, modifier)
-        is AppRoute.ShareResult -> RoutePlaceholderScreen(route.title, "Phase 4 · 对局与复盘", onBack, modifier)
-        is AppRoute.MatchDetail -> RoutePlaceholderScreen(route.title, "Phase 4 · 对局与复盘", onBack, modifier)
-        is AppRoute.PublicMatchDetail -> RoutePlaceholderScreen(route.title, "Phase 4 · 对局与复盘", onBack, modifier)
-        is AppRoute.MatchReplay -> RoutePlaceholderScreen(route.title, "Phase 4 · 对局与复盘", onBack, modifier)
-        is AppRoute.LiveMatch -> RoutePlaceholderScreen(route.title, "Phase 4 · 实时对局", onBack, modifier)
-        AppRoute.ScanConfirm -> RoutePlaceholderScreen(route.title, "Phase 4 · 扫码开局", onBack, modifier)
-        AppRoute.OpponentSelector -> RoutePlaceholderScreen(route.title, "Phase 4 · 扫码开局", onBack, modifier)
-        is AppRoute.LinkEntry -> RoutePlaceholderScreen(route.title, "Phase 4 · 外链与扫码入口", onBack, modifier)
-        is AppRoute.ChallengeCompose -> RoutePlaceholderScreen(route.title, "Phase 5 · 约球与社交", onBack, modifier)
-        is AppRoute.ChallengeWaiting -> RoutePlaceholderScreen(route.title, "Phase 5 · 约球与社交", onBack, modifier)
-        is AppRoute.Challenges -> RoutePlaceholderScreen(route.title, "Phase 5 · 约球与社交", onBack, modifier)
-        AppRoute.FriendList -> RoutePlaceholderScreen(route.title, "Phase 5 · 好友与社交", onBack, modifier)
-        is AppRoute.FriendHomepage -> RoutePlaceholderScreen(route.title, "Phase 5 · 好友与社交", onBack, modifier)
-        AppRoute.AddFriend -> RoutePlaceholderScreen(route.title, "Phase 5 · 好友与社交", onBack, modifier)
-        AppRoute.FriendRequests -> RoutePlaceholderScreen(route.title, "Phase 5 · 好友与社交", onBack, modifier)
-        AppRoute.Blacklist -> RoutePlaceholderScreen(route.title, "Phase 5 · 好友与社交", onBack, modifier)
-        is AppRoute.FriendPkReport -> RoutePlaceholderScreen(route.title, "Phase 5 · 好友与社交", onBack, modifier)
+        // Phase 4（9 路由：好友 5 页 / PK 报表 / 约球 3 页）
+        AppRoute.FriendList -> FriendListScreen(
+            session = session,
+            activity = activity,
+            navigator = navigator,
+            toast = toastCenter,
+            onBack = onBack,
+            modifier = modifier,
+        )
+        is AppRoute.FriendHomepage -> FriendHomepageScreen(
+            session = session,
+            target = route.target,
+            navigator = navigator,
+            toast = toastCenter,
+            onBack = onBack,
+            modifier = modifier,
+        )
+        AppRoute.AddFriend -> AddFriendScreen(
+            session = session,
+            navigator = navigator,
+            toast = toastCenter,
+            onBack = onBack,
+            modifier = modifier,
+        )
+        AppRoute.FriendRequests -> FriendRequestsScreen(
+            session = session,
+            activity = activity,
+            navigator = navigator,
+            toast = toastCenter,
+            onBack = onBack,
+            modifier = modifier,
+        )
+        AppRoute.Blacklist -> BlacklistScreen(
+            session = session,
+            toast = toastCenter,
+            onBack = onBack,
+            modifier = modifier,
+        )
+        is AppRoute.FriendPkReport -> PKReportScreen(
+            session = session,
+            target = route.target,
+            navigator = navigator,
+            toast = toastCenter,
+            onBack = onBack,
+            modifier = modifier,
+        )
+        is AppRoute.ChallengeCompose -> ChallengeComposeScreen(
+            session = session,
+            activity = activity,
+            target = route.target,
+            navigator = navigator,
+            toast = toastCenter,
+            onBack = onBack,
+            modifier = modifier,
+        )
+        is AppRoute.ChallengeWaiting -> ChallengeWaitingScreen(
+            session = session,
+            activity = activity,
+            challengeId = route.challengeId,
+            navigator = navigator,
+            toast = toastCenter,
+            onBack = onBack,
+            modifier = modifier,
+        )
+        is AppRoute.Challenges -> ChallengesScreen(
+            session = session,
+            activity = activity,
+            initialTab = route.tab,
+            navigator = navigator,
+            toast = toastCenter,
+            onBack = onBack,
+            modifier = modifier,
+        )
+
+        // 其余 9 路由（Phase 5 占位：对局、扫码、外链入口）
+        is AppRoute.MatchReport -> RoutePlaceholderScreen(route.title, "Phase 5 · 对局与复盘", onBack, modifier)
+        is AppRoute.ShareResult -> RoutePlaceholderScreen(route.title, "Phase 5 · 对局与复盘", onBack, modifier)
+        is AppRoute.MatchDetail -> RoutePlaceholderScreen(route.title, "Phase 5 · 对局与复盘", onBack, modifier)
+        is AppRoute.PublicMatchDetail -> RoutePlaceholderScreen(route.title, "Phase 5 · 对局与复盘", onBack, modifier)
+        is AppRoute.MatchReplay -> RoutePlaceholderScreen(route.title, "Phase 5 · 对局与复盘", onBack, modifier)
+        is AppRoute.LiveMatch -> RoutePlaceholderScreen(route.title, "Phase 5 · 实时对局", onBack, modifier)
+        AppRoute.ScanConfirm -> RoutePlaceholderScreen(route.title, "Phase 5 · 扫码开局", onBack, modifier)
+        AppRoute.OpponentSelector -> RoutePlaceholderScreen(route.title, "Phase 5 · 扫码开局", onBack, modifier)
+        is AppRoute.LinkEntry -> RoutePlaceholderScreen(route.title, "Phase 5 · 外链与扫码入口", onBack, modifier)
     }
 }
 

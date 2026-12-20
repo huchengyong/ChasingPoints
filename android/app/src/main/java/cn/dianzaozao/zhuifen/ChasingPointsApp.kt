@@ -2,11 +2,13 @@ package cn.dianzaozao.zhuifen
 
 import android.app.Application
 import cn.dianzaozao.zhuifen.app.ActivityStore
+import cn.dianzaozao.zhuifen.app.AppRealtime
 import cn.dianzaozao.zhuifen.core.domain.GameTypePreferenceStore
 import cn.dianzaozao.zhuifen.core.domain.SharedPreferencesGameTypePreferenceStore
 import cn.dianzaozao.zhuifen.core.network.ApiClient
 import cn.dianzaozao.zhuifen.core.network.QiniuUploader
 import cn.dianzaozao.zhuifen.core.network.QiniuUploading
+import cn.dianzaozao.zhuifen.core.platform.ConnectivityNetworkMonitor
 import cn.dianzaozao.zhuifen.core.platform.LocationProviding
 import cn.dianzaozao.zhuifen.core.platform.SystemLocationProvider
 import cn.dianzaozao.zhuifen.core.session.KeystoreDataStoreCredentialStore
@@ -28,6 +30,8 @@ class AppDependencies(
     val session: SessionStore,
     val activity: ActivityStore,
     val gearStore: GearStore,
+    val networkMonitor: ConnectivityNetworkMonitor,
+    val realtime: AppRealtime,
     val locationProvider: LocationProviding,
     val themePreference: ThemePreferenceStore,
     val imageLoader: ImageLoader,
@@ -51,6 +55,8 @@ class ChasingPointsApp : Application(), SingletonImageLoader.Factory {
         )
         val activity = ActivityStore(session = session)
         val gearStore = GearStore(session = session)
+        val networkMonitor = ConnectivityNetworkMonitor(applicationContext)
+        val realtime = AppRealtime(session = session, activity = activity)
         val locationProvider = SystemLocationProvider(applicationContext)
         val themePreference = ThemePreference(applicationContext)
         val qiniuUploader = QiniuUploader()
@@ -60,6 +66,8 @@ class ChasingPointsApp : Application(), SingletonImageLoader.Factory {
             session = session,
             activity = activity,
             gearStore = gearStore,
+            networkMonitor = networkMonitor,
+            realtime = realtime,
             locationProvider = locationProvider,
             themePreference = themePreference,
             imageLoader = appImageLoader,

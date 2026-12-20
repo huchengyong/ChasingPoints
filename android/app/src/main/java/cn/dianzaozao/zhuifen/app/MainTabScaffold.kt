@@ -61,9 +61,9 @@ import cn.dianzaozao.zhuifen.core.session.SessionStore
 import cn.dianzaozao.zhuifen.features.entry.EntryFunnelAgreementStore
 import cn.dianzaozao.zhuifen.features.gear.GearStore
 import cn.dianzaozao.zhuifen.features.home.HomeScreen
+import cn.dianzaozao.zhuifen.features.messages.MessageCenterScreen
 import cn.dianzaozao.zhuifen.features.news.NewsHomeScreen
 import cn.dianzaozao.zhuifen.features.profile.MyPageScreen
-import cn.dianzaozao.zhuifen.ui.components.AppCard
 import cn.dianzaozao.zhuifen.ui.components.AppPillButton
 import cn.dianzaozao.zhuifen.ui.components.ToastCenter
 import cn.dianzaozao.zhuifen.ui.components.ToastOverlay
@@ -201,11 +201,11 @@ fun MainTabScaffold(
                             session = session,
                             navigator = navigator,
                         )
-                        MainTab.MESSAGES -> TabRootPlaceholder(
-                            title = MainTab.MESSAGES.title,
-                            phaseSummary = "Phase 4 · 消息中心与约球通知",
-                            quickRouteTitle = "查看约球列表",
-                            onQuickRoute = { navigator.open(AppRoute.Challenges(ChallengeTab.RECEIVED)) },
+                        MainTab.MESSAGES -> MessageCenterScreen(
+                            session = session,
+                            activity = activity,
+                            navigator = navigator,
+                            toast = toastCenter,
                         )
                         MainTab.ME -> MyPageScreen(
                             session = session,
@@ -376,43 +376,6 @@ private fun MainTabBottomBar(
 }
 
 @Composable
-private fun TabRootPlaceholder(
-    title: String,
-    phaseSummary: String,
-    quickRouteTitle: String,
-    onQuickRoute: () -> Unit,
-) {
-    val palette = LocalAppPalette.current
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .statusBarsPadding()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Text(
-            text = title,
-            fontSize = 22.sp,
-            fontWeight = FontWeight.Bold,
-            color = palette.textPrimary,
-        )
-        AppCard(modifier = Modifier.fillMaxWidth()) {
-            Text(
-                text = phaseSummary,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = palette.textPrimary,
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-            AppPillButton(
-                text = quickRouteTitle,
-                onClick = onQuickRoute,
-            )
-        }
-    }
-}
-
-@Composable
 private fun ScanPlaceholderOverlay(
     startsManual: Boolean,
     onDismiss: () -> Unit,
@@ -475,7 +438,7 @@ private fun ScanPlaceholderOverlay(
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = "Phase 3 将接入 CameraX 与 ML Kit 二维码识别及匹配码输入流程。",
+                text = "Phase 5 将接入 CameraX 与 ML Kit 二维码识别及匹配码输入流程。",
                 fontSize = 14.sp,
                 color = palette.textSecondary,
                 textAlign = TextAlign.Center,

@@ -78,20 +78,35 @@ class MainActivity : ComponentActivity() {
                 )
             }
 
-            // 监听会话身份变化，同步聚合活动状态与装备缓存，并按新鲜度拉取活动数据（对齐 iOSApp.swift）。
+            // 启动网络状态监控（幂等，重复调用无效，对齐 iOSApp.swift）。
+            LaunchedEffect(deps.realtime) {
+                deps.realtime.startNetworkMonitoring(deps.networkMonitor)
+            }
+
+            // 监听会话身份变化，同步聚合活动状态、装备缓存与实时通道，并按新鲜度拉取活动数据（对齐 iOSApp.swift）。
             LaunchedEffect(identity) {
                 deps.activity.syncIdentity()
                 deps.gearStore.syncIdentity()
+                deps.realtime.handleIdentityChange()
                 deps.activity.refreshIfNeeded()
             }
 
-            // 返回前台时按 30 秒新鲜度刷新聚合活动状态。
-            DisposableEffect(lifecycleOwner, deps.activity) {
+            // 监听前后台生命周期：前后台切同步实时通道连接，返回前台时按 30 秒新鲜度刷新聚合活动状态。
+            DisposableEffect(lifecycleOwner, deps.activity, deps.realtime) {
                 val observer = LifecycleEventObserver { _, event ->
-                    if (event == Lifecycle.Event.ON_RESUME) {
-                        lifecycleScope.launch {
-                            deps.activity.refreshIfNeeded()
+                    when (event) {
+                        Lifecycle.Event.ON_START -> {
+                            deps.realtime.setForeground(true)
                         }
+                        Lifecycle.Event.ON_RESUME -> {
+                            lifecycleScope.launch {
+                                deps.activity.refreshIfNeeded()
+                            }
+                        }
+                        Lifecycle.Event.ON_STOP -> {
+                            deps.realtime.setForeground(false)
+                        }
+                        else -> Unit
                     }
                 }
                 lifecycleOwner.lifecycle.addObserver(observer)
