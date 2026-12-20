@@ -20,10 +20,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.QrCodeScanner
@@ -58,15 +56,15 @@ import androidx.compose.ui.unit.sp
 import cn.dianzaozao.zhuifen.R
 import cn.dianzaozao.zhuifen.core.domain.GameTypePreferenceStore
 import cn.dianzaozao.zhuifen.core.network.QiniuUploading
+import cn.dianzaozao.zhuifen.core.platform.LocationProviding
 import cn.dianzaozao.zhuifen.core.session.SessionStore
 import cn.dianzaozao.zhuifen.features.entry.EntryFunnelAgreementStore
 import cn.dianzaozao.zhuifen.features.gear.GearStore
+import cn.dianzaozao.zhuifen.features.home.HomeScreen
+import cn.dianzaozao.zhuifen.features.news.NewsHomeScreen
 import cn.dianzaozao.zhuifen.features.profile.MyPageScreen
 import cn.dianzaozao.zhuifen.ui.components.AppCard
 import cn.dianzaozao.zhuifen.ui.components.AppPillButton
-import cn.dianzaozao.zhuifen.ui.components.AppPrimaryButton
-import cn.dianzaozao.zhuifen.ui.components.AppSecondaryButton
-import cn.dianzaozao.zhuifen.ui.components.SectionHeader
 import cn.dianzaozao.zhuifen.ui.components.ToastCenter
 import cn.dianzaozao.zhuifen.ui.components.ToastOverlay
 import cn.dianzaozao.zhuifen.ui.theme.AppTheme
@@ -115,6 +113,7 @@ fun MainTabScaffold(
     session: SessionStore,
     activity: ActivityStore,
     gearStore: GearStore,
+    locationProvider: LocationProviding,
     navigator: AppNavigator,
     toastCenter: ToastCenter,
     themeMode: ThemeMode,
@@ -161,6 +160,7 @@ fun MainTabScaffold(
                 session = session,
                 activity = activity,
                 gearStore = gearStore,
+                locationProvider = locationProvider,
                 navigator = navigator,
                 toastCenter = toastCenter,
                 themeMode = themeMode,
@@ -191,16 +191,15 @@ fun MainTabScaffold(
                         .padding(innerPadding),
                 ) {
                     when (navState.selectedTab) {
-                        MainTab.HOME -> HomeRootPlaceholder(
-                            isSignedIn = identity != null,
-                            onOpenRoute = { navigator.open(it) },
-                            onRequestScan = { navigator.requestScan(isSignedIn = identity != null) },
+                        MainTab.HOME -> HomeScreen(
+                            session = session,
+                            activity = activity,
+                            location = locationProvider,
+                            navigator = navigator,
                         )
-                        MainTab.NEWS -> TabRootPlaceholder(
-                            title = MainTab.NEWS.title,
-                            phaseSummary = "Phase 5 · 赛讯与球馆列表",
-                            quickRouteTitle = "查看规则百科",
-                            onQuickRoute = { navigator.open(AppRoute.RulesIndex) },
+                        MainTab.NEWS -> NewsHomeScreen(
+                            session = session,
+                            navigator = navigator,
                         )
                         MainTab.MESSAGES -> TabRootPlaceholder(
                             title = MainTab.MESSAGES.title,
@@ -372,70 +371,6 @@ private fun MainTabBottomBar(
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun HomeRootPlaceholder(
-    isSignedIn: Boolean,
-    onOpenRoute: (AppRoute) -> Unit,
-    onRequestScan: () -> Unit,
-) {
-    val palette = LocalAppPalette.current
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .statusBarsPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Image(
-                painter = painterResource(id = R.drawable.brand_logo),
-                contentDescription = "追分",
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(10.dp)),
-                contentScale = ContentScale.Crop,
-            )
-            Column {
-                Text(
-                    text = "追分",
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = palette.textPrimary,
-                )
-                Text(
-                    text = if (isSignedIn) "已登录" else "访客浏览中",
-                    fontSize = 13.sp,
-                    color = palette.textSecondary,
-                )
-            }
-        }
-
-        AppCard(modifier = Modifier.fillMaxWidth()) {
-            SectionHeader(title = "首页开发中")
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = "认证登录、个人主页、资料编辑与设置模块已接入，首页聚合将在 Phase 2 落地。",
-                fontSize = 14.sp,
-                color = palette.textSecondary,
-            )
-            Spacer(modifier = Modifier.height(16.dp))
-            AppPrimaryButton(
-                text = "扫码开局",
-                onClick = onRequestScan,
-            )
-            Spacer(modifier = Modifier.height(10.dp))
-            AppSecondaryButton(
-                text = "排行榜",
-                onClick = { onOpenRoute(AppRoute.Ranking) },
-            )
         }
     }
 }

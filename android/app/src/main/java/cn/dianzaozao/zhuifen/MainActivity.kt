@@ -106,6 +106,7 @@ class MainActivity : ComponentActivity() {
                         session = deps.session,
                         activity = deps.activity,
                         gearStore = deps.gearStore,
+                        locationProvider = deps.locationProvider,
                         navigator = navigator,
                         toastCenter = toastCenter,
                         themeMode = themeMode,

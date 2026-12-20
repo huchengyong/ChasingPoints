@@ -10,14 +10,14 @@
 | 应用入口、依赖容器与 Edge-to-Edge 宿主 | [ChasingPointsApp.kt](app/src/main/java/cn/dianzaozao/zhuifen/ChasingPointsApp.kt)、[MainActivity.kt](app/src/main/java/cn/dianzaozao/zhuifen/MainActivity.kt) |
 | 构建环境与合规开关 | [core/config/](app/src/main/java/cn/dianzaozao/zhuifen/core/config/)（`AppConfiguration`、`AppFlags`） |
 | HTTP 客户端、七牛上传、错误映射与查询串编码 | [core/network/](app/src/main/java/cn/dianzaozao/zhuifen/core/network/)（`ApiClient`、`ApiError`、`ApiQuery`、`QiniuUploader`） |
-| 平台工具（二维码生成） | [core/platform/](app/src/main/java/cn/dianzaozao/zhuifen/core/platform/)（`QrCodeGenerator`） |
+| 平台工具（二维码生成、零 GMS 系统定位与 GCJ-02 换算） | [core/platform/](app/src/main/java/cn/dianzaozao/zhuifen/core/platform/)（`QrCodeGenerator`、`LocationProvider.kt`） |
 | 会话、Keystore + DataStore 凭据与认证请求 | [core/session/](app/src/main/java/cn/dianzaozao/zhuifen/core/session/)（`SessionStore`、`KeystoreDataStoreCredentialStore`） |
 | 状态加载、分页历史与失败反馈 | [core/state/](app/src/main/java/cn/dianzaozao/zhuifen/core/state/)（`ResourceLoader`、`PagedHistoryList`、`LoadFailure`） |
 | 领域规则、常用球种、时间、CDN 与会员身份 | [core/domain/](app/src/main/java/cn/dianzaozao/zhuifen/core/domain/)（`AppFormat`、`ServerClock`、`CdnAsset`、`GameTypeCatalog`、`GameTypePreference`、`DefaultAvatar`、`MemberIdentity`） |
 | 路由、5-Tab 导航壳与活动角标状态 | [app/](app/src/main/java/cn/dianzaozao/zhuifen/app/)（`AppRoute.kt`、`AppNavigator.kt`、`MainTabScaffold.kt`、`ActivityStore.kt`） |
-| 业务功能模块与用户级缓存 | [features/](app/src/main/java/cn/dianzaozao/zhuifen/features/)（登录/设置/个人页、战绩/段位/统计/会员/信誉/活力追分、荣誉/赛季/装备及 [GearStore.kt](app/src/main/java/cn/dianzaozao/zhuifen/features/gear/GearStore.kt)） |
+| 业务功能模块与用户级缓存 | [features/](app/src/main/java/cn/dianzaozao/zhuifen/features/)（首页/赛讯/个人页/登录设置、战绩/排行/观赛/球馆/规则百科、荣誉/赛季/装备及 [GearStore.kt](app/src/main/java/cn/dianzaozao/zhuifen/features/gear/GearStore.kt)） |
 | 主题色板、外观偏好与共享 Compose 组件 | [ui/theme/](app/src/main/java/cn/dianzaozao/zhuifen/ui/theme/)、[ui/components/](app/src/main/java/cn/dianzaozao/zhuifen/ui/components/) |
-| 可控 JVM 单元测试与亮/暗快照支架 | [app/src/test/java/cn/dianzaozao/zhuifen/](app/src/test/java/cn/dianzaozao/zhuifen/)（含 [SnapshotTestSupport.kt](app/src/test/java/cn/dianzaozao/zhuifen/SnapshotTestSupport.kt)、[SharedUiSnapshotTest.kt](app/src/test/java/cn/dianzaozao/zhuifen/SharedUiSnapshotTest.kt)、[Phase1SnapshotTest.kt](app/src/test/java/cn/dianzaozao/zhuifen/Phase1SnapshotTest.kt)、[Phase2ASnapshotTest.kt](app/src/test/java/cn/dianzaozao/zhuifen/Phase2ASnapshotTest.kt)、[Phase2BSnapshotTest.kt](app/src/test/java/cn/dianzaozao/zhuifen/Phase2BSnapshotTest.kt)） |
+| 可控 JVM 单元测试与亮/暗快照支架 | [app/src/test/java/cn/dianzaozao/zhuifen/](app/src/test/java/cn/dianzaozao/zhuifen/)（含 [SnapshotTestSupport.kt](app/src/test/java/cn/dianzaozao/zhuifen/SnapshotTestSupport.kt)、[SharedUiSnapshotTest.kt](app/src/test/java/cn/dianzaozao/zhuifen/SharedUiSnapshotTest.kt)、[Phase1SnapshotTest.kt](app/src/test/java/cn/dianzaozao/zhuifen/Phase1SnapshotTest.kt)、[Phase2ASnapshotTest.kt](app/src/test/java/cn/dianzaozao/zhuifen/Phase2ASnapshotTest.kt)、[Phase2BSnapshotTest.kt](app/src/test/java/cn/dianzaozao/zhuifen/Phase2BSnapshotTest.kt)、[Phase3SnapshotTest.kt](app/src/test/java/cn/dianzaozao/zhuifen/Phase3SnapshotTest.kt)） |
 
 ## 会话与资料边界
 - 认证请求统一复用 `SessionStore.authorizedRequest` / `authorizedPost`，访客可读接口用 `optionalAuthRequest`，查询串走 `ApiQuery.path`；页面不自建 OkHttp 请求路径、手动拼接 token 或重复实现刷新/全局失效导航。
@@ -31,7 +31,7 @@
 - 页面与小程序、原生 iOS 一一对应，业务规则与 `iOS/` 及 `uniapp/utils` 保持 1:1 对齐；合规开关（`AppFlags`）与小程序 `utils/compliance-mode.js` 同值。
 - 页面跳转走 `AppRoute` 与 `AppNavigator`；新页面必须在 `AppRouteDestination` 的穷举 `when (route)` 中登记，禁止使用 `else` 分支兜底，确保路由增删受编译期约束。
 - 远程图片统一复用 `ChasingPointsApp` 提供的 Coil 3 `ImageLoader` 与 `RemoteImage`（自动携带 `ChasingPoints-Android/<versionName>` User-Agent），默认头像按 `DefaultAvatar` 映射到 `R.drawable.default_avatar_01..15`。
-- 权限按业务 Phase 渐进声明，不在 [AndroidManifest.xml](app/src/main/AndroidManifest.xml) 提前声明未落地的相机、定位等敏感权限。
+- 权限按业务 Phase 渐进声明（当前已声明定位权限供首页附近球馆与球馆模块使用，定位零 GMS 依赖且经 `Gcj02` 换算），不在 [AndroidManifest.xml](app/src/main/AndroidManifest.xml) 提前声明未落地的相机等敏感权限。
 - JSON 模型统一使用 `kotlinx.serialization`（`JsonNamingStrategy.SnakeCase`、`ignoreUnknownKeys = true`）；Release 构建启用 R8（`isMinifyEnabled = true`），新增反射或动态序列化入口时同步核对 [proguard-rules.pro](app/proguard-rules.pro)。
 
 ## 主题、环境与测试隔离

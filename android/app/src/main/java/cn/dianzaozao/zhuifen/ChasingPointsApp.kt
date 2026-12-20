@@ -7,6 +7,8 @@ import cn.dianzaozao.zhuifen.core.domain.SharedPreferencesGameTypePreferenceStor
 import cn.dianzaozao.zhuifen.core.network.ApiClient
 import cn.dianzaozao.zhuifen.core.network.QiniuUploader
 import cn.dianzaozao.zhuifen.core.network.QiniuUploading
+import cn.dianzaozao.zhuifen.core.platform.LocationProviding
+import cn.dianzaozao.zhuifen.core.platform.SystemLocationProvider
 import cn.dianzaozao.zhuifen.core.session.KeystoreDataStoreCredentialStore
 import cn.dianzaozao.zhuifen.core.session.SessionStore
 import cn.dianzaozao.zhuifen.features.entry.EntryFunnelAgreementStore
@@ -26,6 +28,7 @@ class AppDependencies(
     val session: SessionStore,
     val activity: ActivityStore,
     val gearStore: GearStore,
+    val locationProvider: LocationProviding,
     val themePreference: ThemePreferenceStore,
     val imageLoader: ImageLoader,
     val qiniuUploader: QiniuUploading,
@@ -48,6 +51,7 @@ class ChasingPointsApp : Application(), SingletonImageLoader.Factory {
         )
         val activity = ActivityStore(session = session)
         val gearStore = GearStore(session = session)
+        val locationProvider = SystemLocationProvider(applicationContext)
         val themePreference = ThemePreference(applicationContext)
         val qiniuUploader = QiniuUploader()
         val gameTypePreference = SharedPreferencesGameTypePreferenceStore(applicationContext)
@@ -56,6 +60,7 @@ class ChasingPointsApp : Application(), SingletonImageLoader.Factory {
             session = session,
             activity = activity,
             gearStore = gearStore,
+            locationProvider = locationProvider,
             themePreference = themePreference,
             imageLoader = appImageLoader,
             qiniuUploader = qiniuUploader,

@@ -29,6 +29,7 @@ import cn.dianzaozao.zhuifen.core.domain.FriendHomepageTarget
 import cn.dianzaozao.zhuifen.core.domain.GameTypePreferenceStore
 import cn.dianzaozao.zhuifen.core.domain.OpponentRecordTarget
 import cn.dianzaozao.zhuifen.core.network.QiniuUploading
+import cn.dianzaozao.zhuifen.core.platform.LocationProviding
 import cn.dianzaozao.zhuifen.core.session.SessionStore
 import cn.dianzaozao.zhuifen.features.achievement.AchievementDetailScreen
 import cn.dianzaozao.zhuifen.features.achievement.HonorWallScreen
@@ -45,18 +46,27 @@ import cn.dianzaozao.zhuifen.features.h2h.H2HRecordScreen
 import cn.dianzaozao.zhuifen.features.help.FeedbackScreen
 import cn.dianzaozao.zhuifen.features.match.history.MatchHistoryScreen
 import cn.dianzaozao.zhuifen.features.member.MemberCenterScreen
+import cn.dianzaozao.zhuifen.features.news.NewsDetailScreen
 import cn.dianzaozao.zhuifen.features.opponents.OpponentRecordScreen
 import cn.dianzaozao.zhuifen.features.performance.PerformanceScreen
 import cn.dianzaozao.zhuifen.features.profile.NicknameEditScreen
 import cn.dianzaozao.zhuifen.features.profile.ProfileEditScreen
 import cn.dianzaozao.zhuifen.features.rank.RankExplainScreen
+import cn.dianzaozao.zhuifen.features.ranking.RankingScreen
 import cn.dianzaozao.zhuifen.features.reputation.ReputationScreen
+import cn.dianzaozao.zhuifen.features.rules.GlossaryScreen
+import cn.dianzaozao.zhuifen.features.rules.RuleDetailScreen
+import cn.dianzaozao.zhuifen.features.rules.RulesIndexScreen
 import cn.dianzaozao.zhuifen.features.season.SeasonHistoryScreen
 import cn.dianzaozao.zhuifen.features.season.SeasonReportScreen
 import cn.dianzaozao.zhuifen.features.season.SeasonScreen
 import cn.dianzaozao.zhuifen.features.settings.NotificationSettingsScreen
 import cn.dianzaozao.zhuifen.features.settings.SettingsScreen
+import cn.dianzaozao.zhuifen.features.spectate.SpectatorLobbyScreen
 import cn.dianzaozao.zhuifen.features.stats.StatsDetailScreen
+import cn.dianzaozao.zhuifen.features.venue.VenueDetailScreen
+import cn.dianzaozao.zhuifen.features.venue.VenueListScreen
+import cn.dianzaozao.zhuifen.features.venue.VenueSubmitScreen
 import cn.dianzaozao.zhuifen.features.vitalitychase.ChasePointsScreen
 import cn.dianzaozao.zhuifen.features.vitalitychase.VitalityCenterScreen
 import cn.dianzaozao.zhuifen.features.vitalitychase.VitalityChaseRulesScreen
@@ -210,7 +220,7 @@ sealed interface AppRoute {
 /**
  * 路由 → 页面注册表。`when (route)` 严格穷举全部 56 个路由（不写 `else` 分支），
  * 新增或迁移路由时由编译器强制要求在此登记。
- * 当前已接入 29 个真实页面（Phase 1 的 8 个 + Phase 2A 的 11 个 + Phase 2B 的 10 个），其余 27 个保持占位页。
+ * 当前已接入 38 个真实页面（Phase 1 的 8 个 + Phase 2A 的 11 个 + Phase 2B 的 10 个 + Phase 3 的 9 个），其余 18 个保持占位页。
  */
 @Composable
 fun AppRouteDestination(
@@ -218,6 +228,7 @@ fun AppRouteDestination(
     session: SessionStore,
     activity: ActivityStore,
     gearStore: GearStore,
+    locationProvider: LocationProviding,
     navigator: AppNavigator,
     toastCenter: ToastCenter,
     themeMode: ThemeMode,
@@ -453,34 +464,88 @@ fun AppRouteDestination(
             modifier = modifier,
         )
 
-        // 其余 27 路由（Phase 3–5 占位）
-        is AppRoute.MatchReport -> RoutePlaceholderScreen(route.title, "Phase 3 · 战绩与数据", onBack, modifier)
-        is AppRoute.ShareResult -> RoutePlaceholderScreen(route.title, "Phase 3 · 战绩与数据", onBack, modifier)
-        is AppRoute.MatchDetail -> RoutePlaceholderScreen(route.title, "Phase 3 · 战绩与数据", onBack, modifier)
-        is AppRoute.PublicMatchDetail -> RoutePlaceholderScreen(route.title, "Phase 3 · 战绩与数据", onBack, modifier)
-        is AppRoute.MatchReplay -> RoutePlaceholderScreen(route.title, "Phase 3 · 战绩与数据", onBack, modifier)
-        AppRoute.Ranking -> RoutePlaceholderScreen(route.title, "Phase 3 · 排行与段位", onBack, modifier)
-        AppRoute.SpectatorLobby -> RoutePlaceholderScreen(route.title, "Phase 3 · 实时对局与观赛", onBack, modifier)
-        is AppRoute.LiveMatch -> RoutePlaceholderScreen(route.title, "Phase 3 · 实时对局与观赛", onBack, modifier)
-        AppRoute.ScanConfirm -> RoutePlaceholderScreen(route.title, "Phase 3 · 扫码开局", onBack, modifier)
-        AppRoute.OpponentSelector -> RoutePlaceholderScreen(route.title, "Phase 3 · 扫码开局", onBack, modifier)
-        is AppRoute.LinkEntry -> RoutePlaceholderScreen(route.title, "Phase 3 · 外链与扫码入口", onBack, modifier)
-        is AppRoute.ChallengeCompose -> RoutePlaceholderScreen(route.title, "Phase 4 · 约球与社交", onBack, modifier)
-        is AppRoute.ChallengeWaiting -> RoutePlaceholderScreen(route.title, "Phase 4 · 约球与社交", onBack, modifier)
-        is AppRoute.Challenges -> RoutePlaceholderScreen(route.title, "Phase 4 · 约球与社交", onBack, modifier)
-        AppRoute.FriendList -> RoutePlaceholderScreen(route.title, "Phase 4 · 好友与社交", onBack, modifier)
-        is AppRoute.FriendHomepage -> RoutePlaceholderScreen(route.title, "Phase 4 · 好友与社交", onBack, modifier)
-        AppRoute.AddFriend -> RoutePlaceholderScreen(route.title, "Phase 4 · 好友与社交", onBack, modifier)
-        AppRoute.FriendRequests -> RoutePlaceholderScreen(route.title, "Phase 4 · 好友与社交", onBack, modifier)
-        AppRoute.Blacklist -> RoutePlaceholderScreen(route.title, "Phase 4 · 好友与社交", onBack, modifier)
-        is AppRoute.FriendPkReport -> RoutePlaceholderScreen(route.title, "Phase 4 · 好友与社交", onBack, modifier)
-        is AppRoute.TournamentDetail -> RoutePlaceholderScreen(route.title, "Phase 5 · 赛讯与球馆", onBack, modifier)
-        AppRoute.VenueList -> RoutePlaceholderScreen(route.title, "Phase 5 · 赛讯与球馆", onBack, modifier)
-        is AppRoute.VenueDetail -> RoutePlaceholderScreen(route.title, "Phase 5 · 赛讯与球馆", onBack, modifier)
-        AppRoute.VenueSubmit -> RoutePlaceholderScreen(route.title, "Phase 5 · 赛讯与球馆", onBack, modifier)
-        AppRoute.RulesIndex -> RoutePlaceholderScreen(route.title, "Phase 5 · 规则百科", onBack, modifier)
-        is AppRoute.RuleDetail -> RoutePlaceholderScreen(route.title, "Phase 5 · 规则百科", onBack, modifier)
-        AppRoute.Glossary -> RoutePlaceholderScreen(route.title, "Phase 5 · 规则百科", onBack, modifier)
+        // Phase 3（9 路由：排行榜 / 观赛大厅 / 球馆 / 规则百科 / 赛事详情）
+        AppRoute.Ranking -> RankingScreen(
+            session = session,
+            navigator = navigator,
+            onBack = onBack,
+            modifier = modifier,
+            toast = toastCenter,
+        )
+        AppRoute.SpectatorLobby -> SpectatorLobbyScreen(
+            session = session,
+            navigator = navigator,
+            onBack = onBack,
+            modifier = modifier,
+            toast = toastCenter,
+        )
+        AppRoute.VenueList -> VenueListScreen(
+            session = session,
+            location = locationProvider,
+            navigator = navigator,
+            onBack = onBack,
+            modifier = modifier,
+        )
+        is AppRoute.VenueDetail -> VenueDetailScreen(
+            session = session,
+            venueId = route.id,
+            coordinate = route.coordinate,
+            toast = toastCenter,
+            navigator = navigator,
+            onBack = onBack,
+            modifier = modifier,
+        )
+        AppRoute.VenueSubmit -> VenueSubmitScreen(
+            session = session,
+            location = locationProvider,
+            toast = toastCenter,
+            navigator = navigator,
+            onBack = onBack,
+            modifier = modifier,
+        )
+        AppRoute.RulesIndex -> RulesIndexScreen(
+            session = session,
+            navigator = navigator,
+            onBack = onBack,
+            modifier = modifier,
+        )
+        is AppRoute.RuleDetail -> RuleDetailScreen(
+            session = session,
+            category = route.category,
+            onBack = onBack,
+            modifier = modifier,
+        )
+        AppRoute.Glossary -> GlossaryScreen(
+            session = session,
+            onBack = onBack,
+            modifier = modifier,
+        )
+        is AppRoute.TournamentDetail -> NewsDetailScreen(
+            session = session,
+            eventId = route.id,
+            onBack = onBack,
+            modifier = modifier,
+        )
+
+        // 其余 18 路由（Phase 4–5 占位）
+        is AppRoute.MatchReport -> RoutePlaceholderScreen(route.title, "Phase 4 · 对局与复盘", onBack, modifier)
+        is AppRoute.ShareResult -> RoutePlaceholderScreen(route.title, "Phase 4 · 对局与复盘", onBack, modifier)
+        is AppRoute.MatchDetail -> RoutePlaceholderScreen(route.title, "Phase 4 · 对局与复盘", onBack, modifier)
+        is AppRoute.PublicMatchDetail -> RoutePlaceholderScreen(route.title, "Phase 4 · 对局与复盘", onBack, modifier)
+        is AppRoute.MatchReplay -> RoutePlaceholderScreen(route.title, "Phase 4 · 对局与复盘", onBack, modifier)
+        is AppRoute.LiveMatch -> RoutePlaceholderScreen(route.title, "Phase 4 · 实时对局", onBack, modifier)
+        AppRoute.ScanConfirm -> RoutePlaceholderScreen(route.title, "Phase 4 · 扫码开局", onBack, modifier)
+        AppRoute.OpponentSelector -> RoutePlaceholderScreen(route.title, "Phase 4 · 扫码开局", onBack, modifier)
+        is AppRoute.LinkEntry -> RoutePlaceholderScreen(route.title, "Phase 4 · 外链与扫码入口", onBack, modifier)
+        is AppRoute.ChallengeCompose -> RoutePlaceholderScreen(route.title, "Phase 5 · 约球与社交", onBack, modifier)
+        is AppRoute.ChallengeWaiting -> RoutePlaceholderScreen(route.title, "Phase 5 · 约球与社交", onBack, modifier)
+        is AppRoute.Challenges -> RoutePlaceholderScreen(route.title, "Phase 5 · 约球与社交", onBack, modifier)
+        AppRoute.FriendList -> RoutePlaceholderScreen(route.title, "Phase 5 · 好友与社交", onBack, modifier)
+        is AppRoute.FriendHomepage -> RoutePlaceholderScreen(route.title, "Phase 5 · 好友与社交", onBack, modifier)
+        AppRoute.AddFriend -> RoutePlaceholderScreen(route.title, "Phase 5 · 好友与社交", onBack, modifier)
+        AppRoute.FriendRequests -> RoutePlaceholderScreen(route.title, "Phase 5 · 好友与社交", onBack, modifier)
+        AppRoute.Blacklist -> RoutePlaceholderScreen(route.title, "Phase 5 · 好友与社交", onBack, modifier)
+        is AppRoute.FriendPkReport -> RoutePlaceholderScreen(route.title, "Phase 5 · 好友与社交", onBack, modifier)
     }
 }
 
