@@ -5,6 +5,7 @@ import cn.dianzaozao.zhuifen.features.match.history.MatchOutcome
 import cn.dianzaozao.zhuifen.features.member.MatchRankingRightsInput
 import cn.dianzaozao.zhuifen.features.member.MemberRankingRights
 import cn.dianzaozao.zhuifen.features.member.RankingRightsDetail
+import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -286,5 +287,26 @@ class MatchResultPageRulesTest {
             "https://cdn.zhuifen.cn/static/images/achievements/wins_1.png",
             view.rewards[0].iconUrl,
         )
+    }
+
+    @Test
+    fun formatSummaryStatValueFormatsRfc3339TimestampsInLocalTimeZone() {
+        val shanghai = ZoneId.of("Asia/Shanghai")
+        val utc = ZoneId.of("UTC")
+        assertEquals(
+            "2026年12月20日 16:20",
+            MatchResultPage.formatSummaryStatValue("2026-12-20T08:20:49Z", zoneId = shanghai),
+        )
+        assertEquals(
+            "2026年12月20日 08:20",
+            MatchResultPage.formatSummaryStatValue("2026-12-20T16:20:49+08:00", zoneId = utc),
+        )
+        assertEquals(
+            "2026年12月20日 16:20",
+            MatchResultPage.formatSummaryStatValue("2026-12-20 08:20:49.123Z", zoneId = shanghai),
+        )
+        assertEquals("232 分", MatchResultPage.formatSummaryStatValue("232 分", zoneId = shanghai))
+        assertEquals("100%", MatchResultPage.formatSummaryStatValue("100%", zoneId = shanghai))
+        assertEquals("", MatchResultPage.formatSummaryStatValue("", zoneId = shanghai))
     }
 }

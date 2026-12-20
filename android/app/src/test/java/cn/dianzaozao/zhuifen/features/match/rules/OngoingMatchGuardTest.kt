@@ -1,6 +1,7 @@
 package cn.dianzaozao.zhuifen.features.match.rules
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -216,6 +217,61 @@ class OngoingMatchGuardTest {
                     opponentId = 8L,
                     challengeId = 9L,
                 ),
+            ),
+        )
+    }
+
+    @Test
+    fun resolveQrMatchStartMatchIdOnlyReturnsNewPositiveMatchWhileModalVisible() {
+        assertEquals(
+            99L,
+            OngoingMatchGuard.resolveQrMatchStartMatchId(
+                modalVisible = true,
+                currentMatchId = 99L,
+                initialMatchId = 0L,
+            ),
+        )
+        assertEquals(
+            100L,
+            OngoingMatchGuard.resolveQrMatchStartMatchId(
+                modalVisible = true,
+                currentMatchId = 100L,
+                initialMatchId = 99L,
+            ),
+        )
+        assertNull(
+            OngoingMatchGuard.resolveQrMatchStartMatchId(
+                modalVisible = false,
+                currentMatchId = 99L,
+                initialMatchId = 0L,
+            ),
+        )
+        assertNull(
+            OngoingMatchGuard.resolveQrMatchStartMatchId(
+                modalVisible = true,
+                currentMatchId = null,
+                initialMatchId = 0L,
+            ),
+        )
+        assertNull(
+            OngoingMatchGuard.resolveQrMatchStartMatchId(
+                modalVisible = true,
+                currentMatchId = 0L,
+                initialMatchId = 0L,
+            ),
+        )
+        assertNull(
+            OngoingMatchGuard.resolveQrMatchStartMatchId(
+                modalVisible = true,
+                currentMatchId = -1L,
+                initialMatchId = 0L,
+            ),
+        )
+        assertNull(
+            OngoingMatchGuard.resolveQrMatchStartMatchId(
+                modalVisible = true,
+                currentMatchId = 99L,
+                initialMatchId = 99L,
             ),
         )
     }

@@ -10,6 +10,7 @@ import cn.dianzaozao.zhuifen.features.match.rules.MatchRankSettlement
 import cn.dianzaozao.zhuifen.features.match.rules.MatchReport
 import cn.dianzaozao.zhuifen.features.match.rules.MatchResultPage
 import cn.dianzaozao.zhuifen.features.match.rules.MatchRewardState
+import java.time.ZoneId
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
@@ -361,6 +362,56 @@ class MatchReportModelTest {
             assertEquals(MatchReportModel.Phase.Loaded(report), model.phase)
             assertEquals(0, server.requestCount("/api/match/detail"))
             assertEquals(0, server.requestCount("/api/match/reward-summary"))
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test
+    fun summaryStatsRfc3339EndTimeFormatsInLocalTimeZone() = runTest {
+        val server = StubHttpServer()
+        try {
+            val session = makeRestoredSession(server)
+            val detail = JSONObject(playerDetailJson()).apply {
+                getJSONObject("match").put(
+                    "summary_stats",
+                    JSONArray().apply {
+                        put(
+                            JSONObject().apply {
+                                put("label", "结束时间")
+                                put("value", "2026-08-25T08:30:00Z")
+                            },
+                        )
+                        put(
+                            JSONObject().apply {
+                                put("label", "总局数")
+                                put("value", "7局")
+                            },
+                        )
+                    },
+                )
+            }.toString()
+            server.stub("GET", "/api/match/detail", StubHttpServer.json(detail))
+            server.stub("GET", "/api/match/reward-summary", StubHttpServer.json(rewardSummaryJson()))
+            val model = MatchReportModel(session = session, matchId = 101L)
+
+            model.load()
+
+            val loaded = model.phase as MatchReportModel.Phase.Loaded
+            val stats = loaded.report.summaryStats.orEmpty()
+            assertEquals(2, stats.size)
+            assertEquals(
+                "2026年08月25日 16:30",
+                MatchResultPage.formatSummaryStatValue(stats[0].value, zoneId = ZoneId.of("Asia/Shanghai")),
+            )
+            assertEquals(
+                "2026年08月25日 01:30",
+                MatchResultPage.formatSummaryStatValue(stats[0].value, zoneId = ZoneId.of("America/Los_Angeles")),
+            )
+            assertEquals(
+                "7局",
+                MatchResultPage.formatSummaryStatValue(stats[1].value, zoneId = ZoneId.of("Asia/Shanghai")),
+            )
         } finally {
             server.shutdown()
         }

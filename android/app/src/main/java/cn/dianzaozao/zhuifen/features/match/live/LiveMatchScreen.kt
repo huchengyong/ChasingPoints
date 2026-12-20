@@ -327,6 +327,7 @@ fun LiveMatchScreen(
                     onCommitSlide = { scope.launch { activeModel.commitSlide() } },
                     onFinishMatch = activeModel::finishMatch,
                     onRequestFinish = activeModel::requestFinish,
+                    onCancelUnscored = activeModel::cancelUnscoredMatch,
                     onUndo = { scope.launch { activeModel.undo() } },
                 )
             }
@@ -2276,17 +2277,33 @@ private fun LiveMatchFooter(
     onCommitSlide: () -> Unit,
     onFinishMatch: () -> Unit,
     onRequestFinish: () -> Unit,
+    onCancelUnscored: () -> Unit,
     onUndo: () -> Unit,
 ) {
     val palette = LocalAppPalette.current
     val showNextSnookerFrame = uiState.gameType == 1 &&
         uiState.viewerUi.showActionPanel &&
         (!uiState.isSnookerV2 || (!uiState.currentFrameStarted && uiState.canStartNextSnookerFrameValue))
+    val showFinishButton = !uiState.isChallengeMatchFinishSlider && uiState.viewerUi.showFinishButton
+    val showFinishRequestButton = !uiState.isChallengeMatchFinishSlider && uiState.viewerUi.showFinishRequestButton == true
+    val showCancelUnscoredButton = !uiState.isChallengeMatchFinishSlider && uiState.showCancelUnscoredButton
+    val primaryActionCount = listOf(
+        showFinishButton,
+        showFinishRequestButton,
+        showCancelUnscoredButton,
+    ).count { it }
+    // 对齐 playing.vue / playing.scss：单个主/取消操作与撤销并排紧凑展示，避免九球追分等页面首屏被底部撑高。
+    val isInlineFooterActions = !uiState.isChallengeMatchFinishSlider &&
+        !showNextSnookerFrame &&
+        uiState.viewerUi.showUndoButton &&
+        primaryActionCount == 1
     val hasFooterContent = showNextSnookerFrame ||
         uiState.isChallengeMatchFinishSlider ||
-        uiState.viewerUi.showFinishButton ||
-        (uiState.viewerUi.showFinishRequestButton == true) ||
-        uiState.viewerUi.showUndoButton
+        showFinishButton ||
+        showFinishRequestButton ||
+        showCancelUnscoredButton ||
+        uiState.viewerUi.showUndoButton ||
+        uiState.showUnscoredNineBallWaitHint
 
     if (!hasFooterContent) return
 
@@ -2304,52 +2321,99 @@ private fun LiveMatchFooter(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (showNextSnookerFrame) {
-                AppSecondaryButton(
-                    text = "开始下一局",
-                    onClick = onNextRound,
-                )
-            }
-
-            if (uiState.isChallengeMatchFinishSlider) {
-                SlideToConfirm(
-                    label = if (uiState.canRequestFinish) "向右滑动发起结束 ››" else "向右滑动结束对局 ››",
-                    accessibilityLabel = if (uiState.canRequestFinish) "向右滑动发起结束" else "向右滑动结束对局",
-                    onConfirm = onCommitSlide,
-                )
-                if (uiState.finishSlideNote.isNotEmpty()) {
-                    Text(
-                        text = uiState.finishSlideNote,
-                        fontSize = 11.sp,
-                        color = palette.textMuted,
-                        textAlign = TextAlign.Center,
+            if (isInlineFooterActions) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    AppSecondaryButton(
+                        text = "撤销",
+                        onClick = onUndo,
+                        modifier = Modifier.width(104.dp),
                     )
+                    when {
+                        showFinishButton -> AppPrimaryButton(
+                            text = uiState.finishButtonLabel,
+                            onClick = onFinishMatch,
+                            modifier = Modifier.weight(1f),
+                        )
+                        showFinishRequestButton -> AppPrimaryButton(
+                            text = uiState.finishRequestButtonLabel,
+                            onClick = onRequestFinish,
+                            modifier = Modifier.weight(1f),
+                        )
+                        showCancelUnscoredButton -> AppSecondaryButton(
+                            text = "取消对局",
+                            onClick = onCancelUnscored,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                 }
             } else {
-                if (uiState.viewerUi.showFinishButton) {
-                    AppPrimaryButton(
-                        text = uiState.finishButtonLabel,
-                        onClick = onFinishMatch,
+                if (showNextSnookerFrame) {
+                    AppSecondaryButton(
+                        text = "开始下一局",
+                        onClick = onNextRound,
                     )
                 }
-                if (uiState.viewerUi.showFinishRequestButton == true) {
-                    AppPrimaryButton(
-                        text = uiState.finishRequestButtonLabel,
-                        onClick = onRequestFinish,
+
+                if (uiState.isChallengeMatchFinishSlider) {
+                    SlideToConfirm(
+                        label = if (uiState.canRequestFinish) "向右滑动发起结束 ››" else "向右滑动结束对局 ››",
+                        accessibilityLabel = if (uiState.canRequestFinish) "向右滑动发起结束" else "向右滑动结束对局",
+                        onConfirm = onCommitSlide,
+                    )
+                    if (uiState.finishSlideNote.isNotEmpty()) {
+                        Text(
+                            text = uiState.finishSlideNote,
+                            fontSize = 11.sp,
+                            color = palette.textMuted,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                } else {
+                    if (showFinishButton) {
+                        AppPrimaryButton(
+                            text = uiState.finishButtonLabel,
+                            onClick = onFinishMatch,
+                        )
+                    }
+                    if (showFinishRequestButton) {
+                        AppPrimaryButton(
+                            text = uiState.finishRequestButtonLabel,
+                            onClick = onRequestFinish,
+                        )
+                    }
+                    if (showCancelUnscoredButton) {
+                        AppSecondaryButton(
+                            text = "取消对局",
+                            onClick = onCancelUnscored,
+                        )
+                    }
+                }
+
+                if (uiState.viewerUi.showUndoButton) {
+                    Text(
+                        text = "撤销",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = palette.textSecondary,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(role = Role.Button, onClick = onUndo)
+                            .padding(horizontal = 16.dp, vertical = 6.dp),
                     )
                 }
             }
 
-            if (uiState.viewerUi.showUndoButton) {
+            if (uiState.showUnscoredNineBallWaitHint) {
                 Text(
-                    text = "撤销",
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = palette.textSecondary,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable(role = Role.Button, onClick = onUndo)
-                        .padding(horizontal = 16.dp, vertical = 6.dp),
+                    text = "尚未记分，开始记分后可结束，或由发起方取消对局",
+                    fontSize = 11.sp,
+                    color = palette.textMuted,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         }

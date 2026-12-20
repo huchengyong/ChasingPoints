@@ -482,4 +482,28 @@ data class LiveMatchSnapshot(
 ) {
     val resolvedId: Long
         get() = matchId ?: id ?: 0L
+
+    /**
+     * 过滤服务端未填充的值类型零值快照（如 `match_id == 0`、`status == 0`、`can_score == false`）与跨场快照，
+     * 防止业务拒绝（例如无可撤销操作）把正在进行的记分页覆盖为只读态。
+     */
+    fun isUsable(matchId: Long): Boolean {
+        val snapMatchId = this.matchId
+        if (snapMatchId != null) {
+            if (snapMatchId <= 0L) return false
+            if (matchId > 0L && snapMatchId != matchId) return false
+            return true
+        }
+        val snapId = this.id
+        if (snapId != null) {
+            if (snapId <= 0L) return false
+            if (matchId > 0L && snapId != matchId) return false
+            return true
+        }
+        val hasStatus = (status ?: 0) > 0
+        val hasRole = !viewerRole.isNullOrBlank()
+        val hasRevision = (serverRevision ?: 0L) > 0L
+        val hasFormat = !matchFormat.isNullOrEmpty() || !snookerFormat.isNullOrEmpty()
+        return hasStatus || hasRole || hasRevision || hasFormat
+    }
 }

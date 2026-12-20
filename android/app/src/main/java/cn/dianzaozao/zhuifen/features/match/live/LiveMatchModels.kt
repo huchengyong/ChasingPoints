@@ -28,6 +28,7 @@ sealed interface LiveMatchDestination {
 enum class LiveMatchConfirmKind {
     FINISH_MATCH,
     REQUEST_FINISH,
+    CANCEL_UNSCORED_MATCH,
     NEXT_ROUND,
     OFFER_SNOOKER_CONCESSION,
     AWARD_SNOOKER_FRAME,
@@ -151,6 +152,12 @@ data class LiveRefereeQRCodeResponse(
     val success: Boolean = false,
     val qrcodeData: String? = null,
     val expiresInSeconds: Long? = null,
+    val message: String? = null,
+)
+
+@Serializable
+data class LiveCancelMatchResponse(
+    val success: Boolean = false,
     val message: String? = null,
 )
 

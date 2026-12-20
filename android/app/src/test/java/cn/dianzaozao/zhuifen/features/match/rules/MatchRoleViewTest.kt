@@ -2,6 +2,8 @@ package cn.dianzaozao.zhuifen.features.match.rules
 
 import cn.dianzaozao.zhuifen.core.domain.MatchLastAction
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** 逐条对应小程序 `uniapp/tests/match-role-view.test.mjs` 与 iOS `MatchRoleViewTests.swift`。 */
@@ -135,5 +137,139 @@ class MatchRoleViewTest {
             ),
         )
         assertEquals("选手正在确认结束对局", pending.readonlyHint)
+    }
+
+    @Test
+    fun canCancelUnscoredMatchOnlyAllowsInitiatorOnUnscoredRefereeFreeNineBall() {
+        assertTrue(
+            MatchRoleView.canCancelUnscoredMatch(
+                viewerRole = "player1",
+                refereeBound = false,
+                finishState = "none",
+                matchStatus = 1,
+                gameType = 2,
+                myScore = 0,
+                opponentScore = 0,
+                canFinish = false,
+                canRequestFinish = false,
+            ),
+        )
+        assertFalse(
+            MatchRoleView.canCancelUnscoredMatch(
+                viewerRole = "player2",
+                refereeBound = false,
+                finishState = "none",
+                matchStatus = 1,
+                gameType = 2,
+                myScore = 0,
+                opponentScore = 0,
+                canFinish = false,
+                canRequestFinish = false,
+            ),
+        )
+        assertFalse(
+            MatchRoleView.canCancelUnscoredMatch(
+                viewerRole = "player1",
+                refereeBound = true,
+                finishState = "none",
+                matchStatus = 1,
+                gameType = 2,
+                myScore = 0,
+                opponentScore = 0,
+                canFinish = false,
+                canRequestFinish = false,
+            ),
+        )
+        assertFalse(
+            MatchRoleView.canCancelUnscoredMatch(
+                viewerRole = "player1",
+                refereeBound = false,
+                finishState = "pending_confirmation",
+                matchStatus = 1,
+                gameType = 2,
+                myScore = 0,
+                opponentScore = 0,
+                canFinish = false,
+                canRequestFinish = false,
+            ),
+        )
+        assertFalse(
+            MatchRoleView.canCancelUnscoredMatch(
+                viewerRole = "player1",
+                refereeBound = false,
+                finishState = "none",
+                matchStatus = 2,
+                gameType = 2,
+                myScore = 0,
+                opponentScore = 0,
+                canFinish = false,
+                canRequestFinish = false,
+            ),
+        )
+        assertFalse(
+            MatchRoleView.canCancelUnscoredMatch(
+                viewerRole = "player1",
+                refereeBound = false,
+                finishState = "none",
+                matchStatus = 3,
+                gameType = 2,
+                myScore = 0,
+                opponentScore = 0,
+                canFinish = false,
+                canRequestFinish = false,
+            ),
+        )
+        assertFalse(
+            MatchRoleView.canCancelUnscoredMatch(
+                viewerRole = "player1",
+                refereeBound = false,
+                finishState = "none",
+                matchStatus = 1,
+                gameType = 3,
+                myScore = 0,
+                opponentScore = 0,
+                canFinish = false,
+                canRequestFinish = false,
+            ),
+        )
+        assertFalse(
+            MatchRoleView.canCancelUnscoredMatch(
+                viewerRole = "player1",
+                refereeBound = false,
+                finishState = "none",
+                matchStatus = 1,
+                gameType = 2,
+                myScore = 4,
+                opponentScore = 0,
+                canFinish = false,
+                canRequestFinish = false,
+            ),
+        )
+        assertFalse(
+            MatchRoleView.canCancelUnscoredMatch(
+                viewerRole = "player1",
+                refereeBound = false,
+                finishState = "none",
+                matchStatus = 1,
+                gameType = 2,
+                myScore = 0,
+                opponentScore = 0,
+                canFinish = true,
+                canRequestFinish = false,
+            ),
+        )
+        assertFalse(
+            MatchRoleView.canCancelUnscoredMatch(
+                viewerRole = "player1",
+                refereeBound = false,
+                finishState = "none",
+                matchStatus = 1,
+                gameType = 2,
+                myScore = 0,
+                opponentScore = 0,
+                canFinish = false,
+                canRequestFinish = true,
+            ),
+        )
     }
 }

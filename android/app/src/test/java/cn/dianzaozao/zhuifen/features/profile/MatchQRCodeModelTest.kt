@@ -130,6 +130,38 @@ class MatchQRCodeModelTest {
         assertEquals(2, server.requestCount("/api/match/qrcode"))
     }
 
+    @Test
+    fun autoJoinTriggersOnceWhenNewMatchStartsWhileModalVisible() {
+        val tracker = MatchQRCodeAutoJoinTracker(initialMatchId = null)
+
+        assertNull(tracker.onCurrentMatchChanged(null))
+        assertNull(tracker.onCurrentMatchChanged(0L))
+        assertEquals(99L, tracker.onCurrentMatchChanged(99L))
+        // 已触发一次后，同一对局或后续变化不得重复跳转。
+        assertNull(tracker.onCurrentMatchChanged(99L))
+        assertNull(tracker.onCurrentMatchChanged(100L))
+    }
+
+    @Test
+    fun autoJoinIgnoresInitialMatchAndTriggersOnlyForDifferentNewMatch() {
+        val tracker = MatchQRCodeAutoJoinTracker(initialMatchId = 42L)
+
+        // 弹窗打开前已经存在的同场对局不误跳。
+        assertNull(tracker.onCurrentMatchChanged(42L))
+        // 新的对局 ID 到达时仅触发一次。
+        assertEquals(99L, tracker.onCurrentMatchChanged(99L))
+        assertNull(tracker.onCurrentMatchChanged(99L))
+    }
+
+    @Test
+    fun autoJoinDoesNotTriggerAfterModalDismissed() {
+        val tracker = MatchQRCodeAutoJoinTracker(initialMatchId = null)
+
+        tracker.onDismissed()
+
+        assertNull(tracker.onCurrentMatchChanged(99L))
+    }
+
     private fun makeQrCodeSession(): SessionStore =
         server.makeSession(credentialStore = InMemoryCredentialStore(AuthFixtures.credentials()))
 }

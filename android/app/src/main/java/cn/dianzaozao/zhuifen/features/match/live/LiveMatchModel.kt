@@ -196,6 +196,32 @@ data class LiveMatchUiState(
             ),
         )
 
+    val showCancelUnscoredButton: Boolean
+        get() = MatchRoleView.canCancelUnscoredMatch(
+            viewerRole = viewerRole,
+            refereeBound = refereeBound,
+            finishState = finishState,
+            matchStatus = status,
+            gameType = gameType,
+            myScore = myScore,
+            opponentScore = opponentScore,
+            canFinish = canFinish,
+            canRequestFinish = canRequestFinish,
+        )
+
+    val showUnscoredNineBallWaitHint: Boolean
+        get() = !isSpectator &&
+            !refereeBound &&
+            viewerRole == "player2" &&
+            finishState != "pending_confirmation" &&
+            status != 2 &&
+            status != 3 &&
+            gameType == 2 &&
+            myScore == 0 &&
+            opponentScore == 0 &&
+            !canFinish &&
+            !canRequestFinish
+
     val gameSubtitle: String
         get() = LiveMatchText.gameSubtitle(
             gameType = gameType,
@@ -669,6 +695,8 @@ class LiveMatchModel(
     val isRoundWinMode: Boolean get() = _state.value.isRoundWinMode
     val isPoolFormatVisible: Boolean get() = _state.value.isPoolFormatVisible
     val viewerUi: PlayingViewerUi get() = _state.value.viewerUi
+    val showCancelUnscoredButton: Boolean get() = _state.value.showCancelUnscoredButton
+    val showUnscoredNineBallWaitHint: Boolean get() = _state.value.showUnscoredNineBallWaitHint
     val gameSubtitle: String get() = _state.value.gameSubtitle
     val scoreboardSubtitle: String get() = _state.value.scoreboardSubtitle
     val matchModeText: String get() = _state.value.matchModeText
@@ -995,11 +1023,12 @@ class LiveMatchModel(
         return s to cancelJob
     }
 
-    /** 推送 / 写响应快照：修订号不前进的一律丢弃，避免旧响应覆盖新状态。 */
+    /** 推送 / 写响应快照：零值或错场快照、修订号不前进的一律丢弃，避免旧响应或空快照覆盖新状态。 */
     private fun applySnapshot(
         snapshot: LiveMatchSnapshot,
         hasLastActionKey: Boolean,
     ): Boolean {
+        if (!snapshot.isUsable(matchId)) return false
         var jobToCancel: Job? = null
         val applied = synchronized(stateLock) {
             val current = _state.value
@@ -1438,6 +1467,7 @@ class LiveMatchModel(
 
     private fun handleScoreUpdate(decoded: DecodedSnapshot) {
         val snapshot = decoded.snapshot
+        if (!snapshot.isUsable(matchId)) return
         var jobToCancel: Job? = null
         synchronized(stateLock) {
             val current = _state.value
@@ -1461,6 +1491,7 @@ class LiveMatchModel(
 
     private fun handleRoundEnd(decoded: DecodedSnapshot) {
         val snapshot = decoded.snapshot
+        if (!snapshot.isUsable(matchId)) return
         var jobToCancel: Job? = null
         synchronized(stateLock) {
             val current = _state.value
@@ -1491,6 +1522,7 @@ class LiveMatchModel(
 
     private fun handleRoundStart(decoded: DecodedSnapshot) {
         val snapshot = decoded.snapshot
+        if (!snapshot.isUsable(matchId)) return
         var jobToCancel: Job? = null
         synchronized(stateLock) {
             val current = _state.value
@@ -1514,6 +1546,10 @@ class LiveMatchModel(
 
     private fun handleSync(decoded: DecodedSnapshot) {
         val snapshot = decoded.snapshot
+        if (!snapshot.isUsable(matchId)) {
+            mutateState { it.copy(isSyncing = false) }
+            return
+        }
         var jobToCancel: Job? = null
         var applied = false
         synchronized(stateLock) {
@@ -1704,7 +1740,7 @@ class LiveMatchModel(
                 LiveMatchWriteResponse.decodeFromBytes(error.responseBody)?.let { failureResponse ->
                     applyWriteResponse(failureResponse)
                     invalidateRankAfterSettlement(failureResponse)
-                    if (failureResponse.snapshot?.status == 2) {
+                    if (failureResponse.snapshot?.isUsable(matchId) == true && failureResponse.snapshot.status == 2) {
                         emitMatchSettled()
                         navigateToResultOnce()
                     }
@@ -1728,8 +1764,12 @@ class LiveMatchModel(
 
     private fun applyWriteResponse(response: LiveMatchWriteResponse) {
         val snapshot = response.snapshot
-        if (snapshot != null) {
+        if (snapshot != null && snapshot.isUsable(matchId)) {
             applySnapshot(snapshot, hasLastActionKey = response.snapshotHasLastActionKey)
+            return
+        }
+        // 无有效权威快照的业务拒绝响应不得用缺省/零值字段覆盖本地权限与比分。
+        if (response.success == false && response.accepted != true) {
             return
         }
         mutateState { current ->
@@ -3231,6 +3271,55 @@ class LiveMatchModel(
         }
     }
 
+    fun cancelUnscoredMatch() {
+        if (!_state.value.showCancelUnscoredButton) return
+        mutateState {
+            it.copy(
+                confirm = LiveMatchConfirm(
+                    kind = LiveMatchConfirmKind.CANCEL_UNSCORED_MATCH,
+                    title = "确认取消对局",
+                    message = "当前尚未记分，取消后不会计入战绩或排位分。",
+                    confirmTitle = "确认取消",
+                    cancelTitle = "继续对局",
+                ),
+            )
+        }
+    }
+
+    private suspend fun executeCancelUnscoredMatch() {
+        val acquired = synchronized(stateLock) {
+            if (!_state.value.showCancelUnscoredButton || writeInFlight) {
+                false
+            } else {
+                writeInFlight = true
+                true
+            }
+        }
+        if (!acquired) return
+        val identity = session.currentIdentity
+        try {
+            val response = api.cancelMatch(matchId)
+            if (session.currentIdentity != identity) return
+            if (!response.success) {
+                toast(response.message?.takeIf { it.isNotEmpty() } ?: "取消对局失败")
+                return
+            }
+            mutateState { it.copy(status = 3) }
+            emitMatchSettled()
+            toast("对局已取消")
+            leaveForHistory()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (error: Throwable) {
+            if (session.currentIdentity != identity) return
+            toast((error as? ApiError)?.message ?: "取消对局失败")
+        } finally {
+            synchronized(stateLock) {
+                writeInFlight = false
+            }
+        }
+    }
+
     fun selectMenu(option: LiveMatchMenuOption) {
         when (option.kind) {
             LiveMatchMenuOption.Kind.SETTINGS -> toggleFormatEditor()
@@ -3274,6 +3363,9 @@ class LiveMatchModel(
             }
             LiveMatchConfirmKind.REQUEST_FINISH -> {
                 scope.launch { submitFinish(FinishSubmission.REQUEST) }
+            }
+            LiveMatchConfirmKind.CANCEL_UNSCORED_MATCH -> {
+                scope.launch { executeCancelUnscoredMatch() }
             }
             LiveMatchConfirmKind.NEXT_ROUND -> {
                 scope.launch { executeNextRound() }

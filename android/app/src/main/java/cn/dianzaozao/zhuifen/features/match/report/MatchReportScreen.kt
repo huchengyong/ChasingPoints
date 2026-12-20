@@ -1062,7 +1062,7 @@ private fun StatsSection(
                     }
                 }
                 Text(
-                    text = item.value,
+                    text = MatchResultPage.formatSummaryStatValue(item.value),
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = toneColor(item.tone, palette),

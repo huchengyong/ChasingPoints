@@ -2590,6 +2590,178 @@ class LiveMatchModelTest {
         assertEquals(0, server.requests.size)
     }
 
+    // 16. 增量回归：九球追分 0:0 空撤销零值快照防护、取消对局、对手等待提示与斯诺克 3 次 Miss 文案透传
+
+    @Test
+    fun testNineBallZeroZeroEmptyUndoZeroSnapshotDoesNotLockReadonlyAndAllowsInitiatorCancel() = withServer { server ->
+        val settled = AtomicInteger(0)
+        stubDetail(
+            server,
+            detailJson(
+                gameType = 2,
+                revision = 0L,
+                canScore = true,
+                canUndo = true,
+                canFinish = false,
+                canRequestFinish = false,
+                myScore = 0,
+                opponentScore = 0,
+            ),
+        )
+        stubJson(
+            server,
+            "POST",
+            "/api/match/undo",
+            jsonObj(
+                "success" to false,
+                "accepted" to false,
+                "message" to "没有可撤销的操作",
+                "snapshot" to jsonObj(
+                    "match_id" to 0,
+                    "status" to 0,
+                    "server_revision" to 0,
+                    "viewer_role" to "",
+                    "can_score" to false,
+                    "can_undo" to false,
+                    "can_finish" to false,
+                ),
+            ),
+        )
+        stubJson(
+            server,
+            "POST",
+            "/api/match/cancel",
+            jsonObj("success" to true, "message" to "对局已取消"),
+        )
+        val (model, _) = makeModel(server, onSettled = { settled.incrementAndGet() })
+        try {
+            model.start()
+
+            assertTrue(model.canScore)
+            assertTrue(model.showCancelUnscoredButton)
+            assertFalse(model.showUnscoredNineBallWaitHint)
+
+            // 点撤销收到 Go 零值 snapshot 时不得覆盖本地权限锁死成只读。
+            model.undo()
+            assertTrue(model.canScore)
+            assertTrue(model.canUndo)
+            assertTrue(model.showCancelUnscoredButton)
+            assertEquals("没有可撤销的操作", model.toastMessage)
+
+            // 发起方确认取消 0:0 对局后调用 /api/match/cancel，回调结算并退出到对局历史页。
+            model.cancelUnscoredMatch()
+            assertEquals(LiveMatchConfirmKind.CANCEL_UNSCORED_MATCH, model.confirm?.kind)
+            assertEquals("确认取消对局", model.confirm?.title)
+            assertEquals("当前尚未记分，取消后不会计入战绩或排位分。", model.confirm?.message)
+            model.acceptConfirm()
+
+            waitUntil { server.requestCount("/api/match/cancel") == 1 && model.destination == LiveMatchDestination.MatchHistory }
+            assertEquals(3, model.status)
+            assertEquals(1, settled.get())
+            assertEquals("对局已取消", model.toastMessage)
+            val cancelBody = server.requests("/api/match/cancel").first().bodyJson
+            assertEquals(88L, cancelBody.getLong("match_id"))
+        } finally {
+            model.stop()
+        }
+    }
+
+    @Test
+    fun testCrossMatchSnapshotIsIgnoredAndPlayerTwoSeesUnscoredNineBallWaitHint() = withServer { server ->
+        stubDetail(
+            server,
+            detailJson(
+                viewerRole = "player2",
+                isPlayer1 = false,
+                gameType = 2,
+                revision = 1L,
+                canScore = true,
+                canUndo = true,
+                canFinish = false,
+                canRequestFinish = false,
+                myScore = 0,
+                opponentScore = 0,
+            ),
+        )
+        val channel = FakeLiveChannel()
+        val (model, _) = makeModel(server, channel = channel)
+        try {
+            model.start()
+
+            assertFalse(model.showCancelUnscoredButton)
+            assertTrue(model.showUnscoredNineBallWaitHint)
+
+            // 错场快照（match_id != 88）与零值快照一律拦截。
+            channel.send(
+                WSMessageType.scoreUpdate,
+                jsonObj(
+                    "match_id" to 999,
+                    "server_revision" to 10,
+                    "player1_score" to 10,
+                    "player2_score" to 10,
+                    "can_score" to false,
+                ),
+            )
+            assertEquals(0, model.myScore)
+            assertEquals(0, model.opponentScore)
+            assertEquals(1L, model.serverRevision)
+            assertTrue(model.canScore)
+            assertTrue(model.showUnscoredNineBallWaitHint)
+
+            assertFalse(LiveMatchSnapshot(matchId = 0L, status = 0).isUsable(88L))
+            assertFalse(LiveMatchSnapshot(matchId = 999L, status = 1).isUsable(88L))
+            assertFalse(LiveMatchSnapshot().isUsable(88L))
+            assertTrue(LiveMatchSnapshot(matchId = 88L).isUsable(88L))
+            assertTrue(LiveMatchSnapshot(id = 88L).isUsable(88L))
+            assertTrue(LiveMatchSnapshot(serverRevision = 2L).isUsable(88L))
+        } finally {
+            model.stop()
+        }
+    }
+
+    @Test
+    fun testSnookerThreeConsecutiveMissForfeitDescriptionPassesThroughVerbatim() = withServer { server ->
+        val missDescription = "对手连续3次Miss判负，我方得4分并赢下本局"
+        stubJson(
+            server,
+            "POST",
+            "/api/match/snooker/stroke",
+            jsonObj(
+                "success" to true,
+                "server_revision" to 6,
+                "snapshot" to jsonObj(
+                    "id" to 88,
+                    "status" to 1,
+                    "server_revision" to 6,
+                    "snooker_rules_version" to 2,
+                    "snooker_phase" to "ended",
+                    "snooker_frame_end_reason" to "repeated_miss",
+                    "current_frame_started" to false,
+                    "last_action" to jsonObj(
+                        "action_type" to "foul",
+                        "description" to missDescription,
+                    ),
+                ),
+            ),
+        )
+        val (model, _) = makeSnookerV2Model(server)
+        try {
+            model.toggleSnookerFoulEditor()
+            model.setSnookerFoulPenalty(4)
+            model.selectSnookerFoulResolution("offender_replays_original")
+            model.toggleSnookerFoulAndMiss()
+            model.toggleSnookerMissSequenceEligible()
+
+            model.submitSnookerV2Foul()
+
+            assertEquals(missDescription, model.lastAction?.description)
+            assertEquals("repeated_miss", model.snookerV2State.frameEndReason)
+            assertFalse(model.currentFrameStarted)
+        } finally {
+            model.stop()
+        }
+    }
+
     private fun currentMatchJson(
         id: Long,
         revision: Long,

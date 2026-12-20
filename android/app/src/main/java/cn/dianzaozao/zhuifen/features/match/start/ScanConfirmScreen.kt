@@ -442,35 +442,6 @@ private fun StartConfirmForm(
                     }
                 }
 
-                if (uiState.canSetDefault) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .defaultMinSize(minHeight = 32.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable(role = Role.Checkbox, onClick = onToggleSetAsDefault)
-                            .padding(vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Icon(
-                            imageVector = if (uiState.setAsDefault) {
-                                Icons.Rounded.CheckBox
-                            } else {
-                                Icons.Rounded.CheckBoxOutlineBlank
-                            },
-                            contentDescription = null,
-                            tint = if (uiState.setAsDefault) AppTheme.primary else palette.textMuted,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Text(
-                            text = "将当前选择设为默认对局类型",
-                            fontSize = 12.sp,
-                            color = palette.textSecondary,
-                        )
-                    }
-                }
-
                 Text(
                     text = "对局类型",
                     fontSize = 13.sp,
@@ -496,6 +467,36 @@ private fun StartConfirmForm(
                         color = palette.textMuted,
                         lineHeight = 16.sp,
                     )
+                }
+
+                if (uiState.canSetDefault) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 2.dp)
+                            .defaultMinSize(minHeight = 32.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(role = Role.Checkbox, onClick = onToggleSetAsDefault)
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(
+                            imageVector = if (uiState.setAsDefault) {
+                                Icons.Rounded.CheckBox
+                            } else {
+                                Icons.Rounded.CheckBoxOutlineBlank
+                            },
+                            contentDescription = null,
+                            tint = if (uiState.setAsDefault) AppTheme.primary else palette.textMuted,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Text(
+                            text = "将当前选择设为默认对局类型",
+                            fontSize = 12.sp,
+                            color = palette.textSecondary,
+                        )
+                    }
                 }
             }
         }

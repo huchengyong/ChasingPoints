@@ -371,6 +371,11 @@ fun MyPageScreen(
         MatchQRCodeSheet(
             session = session,
             onDismiss = { isQRCodePresented = false },
+            currentMatchId = activityState.currentMatch?.id,
+            onMatchStarted = { matchId ->
+                isQRCodePresented = false
+                navigator.open(AppRoute.LiveMatch(matchId = matchId))
+            },
         )
     }
 

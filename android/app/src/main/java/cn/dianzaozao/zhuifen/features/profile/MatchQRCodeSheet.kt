@@ -38,6 +38,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cn.dianzaozao.zhuifen.core.platform.QrCodeGenerator
 import cn.dianzaozao.zhuifen.core.session.SessionStore
+import cn.dianzaozao.zhuifen.features.match.rules.OngoingMatchGuard
 import cn.dianzaozao.zhuifen.ui.theme.AppTheme
 import cn.dianzaozao.zhuifen.ui.theme.LocalAppPalette
 import kotlinx.coroutines.CancellationException
@@ -193,24 +195,68 @@ class MatchQRCodeModel(
     }
 }
 
+/**
+ * 二维码弹窗开赛自动跳转追踪器，1:1 对齐 `b075125`（`uniapp/pages/user/index.vue`）：
+ * - 打开弹窗时记录当时的 `initialMatchId`；
+ * - 仅在弹窗可见且出现不同于 `initialMatchId` 的有效新对局 ID 时单次触发；
+ * - 弹窗关闭或已触发后均不再重复触发。
+ */
+class MatchQRCodeAutoJoinTracker(
+    initialMatchId: Long? = null,
+) {
+    private val initialId: Long = initialMatchId ?: 0L
+    private var modalVisible: Boolean = true
+    private var dispatched: Boolean = false
+
+    fun onCurrentMatchChanged(currentMatchId: Long?): Long? {
+        if (!modalVisible || dispatched) return null
+        val targetMatchId = OngoingMatchGuard.resolveQrMatchStartMatchId(
+            modalVisible = modalVisible,
+            currentMatchId = currentMatchId,
+            initialMatchId = initialId,
+        ) ?: return null
+        dispatched = true
+        modalVisible = false
+        return targetMatchId
+    }
+
+    fun onDismissed() {
+        modalVisible = false
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MatchQRCodeSheet(
     session: SessionStore,
     onDismiss: () -> Unit,
     model: MatchQRCodeModel? = null,
+    currentMatchId: Long? = null,
+    onMatchStarted: ((Long) -> Unit)? = null,
 ) {
     val palette = LocalAppPalette.current
     val activeModel = remember(session, model) { model ?: MatchQRCodeModel(session = session) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val autoJoinTracker = remember(activeModel) {
+        MatchQRCodeAutoJoinTracker(initialMatchId = currentMatchId)
+    }
+    val latestOnMatchStarted by rememberUpdatedState(onMatchStarted)
 
     LaunchedEffect(activeModel) {
         if (model == null) {
             activeModel.load()
         }
     }
+    LaunchedEffect(activeModel, currentMatchId) {
+        val startedMatchId = autoJoinTracker.onCurrentMatchChanged(currentMatchId)
+        if (startedMatchId != null) {
+            activeModel.reset()
+            latestOnMatchStarted?.invoke(startedMatchId)
+        }
+    }
     DisposableEffect(activeModel) {
         onDispose {
+            autoJoinTracker.onDismissed()
             if (model == null) {
                 activeModel.reset()
             }
@@ -219,6 +265,7 @@ fun MatchQRCodeSheet(
 
     ModalBottomSheet(
         onDismissRequest = {
+            autoJoinTracker.onDismissed()
             activeModel.reset()
             onDismiss()
         },
@@ -230,6 +277,7 @@ fun MatchQRCodeSheet(
         MatchQRCodeContent(
             model = activeModel,
             onClose = {
+                autoJoinTracker.onDismissed()
                 activeModel.reset()
                 onDismiss()
             },

@@ -42,6 +42,14 @@ class LiveMatchApi(
     suspend fun endRound(payload: Map<String, MatchActionValue>): LiveMatchWriteResponse =
         perform(path = "/api/match/round/end", payload = payload)
 
+    suspend fun cancelMatch(matchId: Long): LiveCancelMatchResponse =
+        session.authorizedPost(
+            path = "/api/match/cancel",
+            body = CancelMatchRequest(matchId = matchId),
+            serializer = CancelMatchRequest.serializer(),
+            deserializer = LiveCancelMatchResponse.serializer(),
+        )
+
     /** 赛制接口没有幂等键，只带修订号；与其他写操作区分开。 */
     suspend fun updateMatchFormat(
         matchId: Long,
@@ -92,6 +100,11 @@ class LiveMatchApi(
         val hasLastAction = (raw["snapshot"] as? JsonObject)?.containsKey("last_action") == true
         return decoded.copy(snapshotHasLastActionKey = hasLastAction)
     }
+
+    @Serializable
+    private data class CancelMatchRequest(
+        val matchId: Long,
+    )
 
     @Serializable
     private data class UpdateMatchFormatRequest(

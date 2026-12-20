@@ -27,6 +27,11 @@ object MatchResultPage {
     const val REWARD_RETRY_DELAY_MS: Int = 800
     const val REWARD_MESSAGE_FALLBACK: String = "本场荣誉奖励仍在处理中"
 
+    private val RFC3339_TIMESTAMP_REGEX = Regex(
+        "^\\d{4}-\\d{2}-\\d{2}[T ]\\d{2}:\\d{2}(?::\\d{2}(?:\\.\\d+)?)?(?:Z|[+-]\\d{2}:?\\d{2})$",
+        RegexOption.IGNORE_CASE,
+    )
+
     /** 已结算结果优先：整场认输时胜方可能局分较少；旧响应缺少 `result` 时按比分判断。 */
     fun outcome(result: Int?, myScore: Int, opponentScore: Int): MatchOutcome {
         result?.let { MatchOutcome.fromResult(it) }?.let { return it }
@@ -71,6 +76,19 @@ object MatchResultPage {
     fun honorWallGameType(gameType: Int?): Int {
         if (gameType == null || !GameTypeCatalog.isSupported(gameType)) return 3
         return gameType
+    }
+
+    /** 战报「本场数据」里的时间类字段（如结束时间、记录时间）按设备本地时区格式化，非时间文案原样返回。 */
+    fun formatSummaryStatValue(
+        value: String,
+        zoneId: ZoneId = AppFormat.currentZoneId,
+    ): String {
+        val trimmed = value.trim()
+        if (trimmed.isEmpty() || !RFC3339_TIMESTAMP_REGEX.matches(trimmed)) {
+            return value
+        }
+        val formatted = AppFormat.dateTime(trimmed, zoneId = zoneId)
+        return formatted.ifEmpty { value }
     }
 
     fun resolveRewardSummary(

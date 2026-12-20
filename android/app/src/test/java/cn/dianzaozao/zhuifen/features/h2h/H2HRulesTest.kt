@@ -95,6 +95,34 @@ class H2HRulesTest {
             subjectAvatar = "",
         )
         assertEquals(listOf("等待首场交锋"), zeroHero.badges)
+
+        val wonFirstHero = H2HRules.hero(
+            stats = H2HStats(totalMatches = 1, myWins = 1, opponentWins = 0, winRate = 100.0, avgScoreDiff = 44.0, maxWinStreak = 1),
+            opponent = H2HOpponent(id = 39L, name = "代勇"),
+            history = listOf(matchItem(id = 93L, result = 1)),
+            subjectName = "你",
+            subjectAvatar = "",
+        )
+        assertEquals("你对代勇略占上风", wonFirstHero.title)
+        assertEquals(listOf("先下一城"), wonFirstHero.badges)
+
+        val lostFirstHero = H2HRules.hero(
+            stats = H2HStats(totalMatches = 1, myWins = 0, opponentWins = 1, winRate = 0.0, avgScoreDiff = -44.0, maxWinStreak = 0),
+            opponent = H2HOpponent(id = 38L, name = "柯秉中"),
+            history = listOf(matchItem(id = 93L, result = 2)),
+            subjectName = "你",
+            subjectAvatar = "",
+        )
+        assertEquals(listOf("首战惜败"), lostFirstHero.badges)
+
+        val drawFirstHero = H2HRules.hero(
+            stats = H2HStats(totalMatches = 1, myWins = 0, opponentWins = 0, winRate = 0.0, avgScoreDiff = 0.0, maxWinStreak = 0),
+            opponent = H2HOpponent(id = 40L, name = "球友丁"),
+            history = listOf(matchItem(id = 94L, result = 3)),
+            subjectName = "你",
+            subjectAvatar = "",
+        )
+        assertEquals(listOf("五五开"), drawFirstHero.badges)
     }
 
     @Test

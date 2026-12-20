@@ -8,10 +8,10 @@
 
 | 层级 | 状态 | 说明 |
 | --- | --- | --- |
-| 构建与 R8 压缩 | 通过（自动化） | Debug / Release 均编译通过（`assembleDebug` / `assembleRelease`），`minSdk 26` / `compileSdk & targetSdk 36`；Release 启用 R8，252 个 `$$serializer` 100% 原名保留，零 GMS / 零 MLKit；支持按需 Release 签名（缺省时正常产出 `app-release-unsigned.apk`） |
-| 完整 Lint 审计 | 通过（自动化） | `lintDebug` 与 `lintRelease` 均通过：**0 Fatal / 0 Error / 151 Warning / 3 Hint**（零安全、权限、API 级别或构建阻断项） |
-| JVM 单元测试与守卫 | 通过（自动化） | Phase 5B 里程碑提交 `a9fa3d6` 全量 **148 个测试类 / 1,397 个用例全绿**（0 失败 / 0 错误 / 0 跳过）；Phase 6 新增 `LiveBackendAcceptanceGuardTest` **3 / 3 通过**，`LiveBackendAcceptanceTest` **12 / 12 默认跳过**（零网络请求） |
-| Robolectric 亮/暗快照走查 | 通过（有限） | 8 个快照测试类覆盖 **67 组页面状态 × 亮/暗双主题 = 134 张 PNG**，已逐轮逐张人工走查；仅断言离线可渲染且非全透明，不做像素比对，不替代模拟器/真机人工验收 |
+| 构建与 R8 压缩 | 通过（自动化） | Debug / Release 均编译通过（`assembleDebug` / `assembleRelease`），`minSdk 26` / `compileSdk & targetSdk 36`；Release 启用 R8，**254 个 `$$serializer`** 100% 原名保留，零 GMS / 零 MLKit；已调优 [gradle.properties](../../android/gradle.properties) 默认 4G 堆，支持按需 Release 签名（缺省时正常产出 `app-release-unsigned.apk`） |
+| 完整 Lint 审计 | 通过（自动化） | `lintDebug`（`devlop` 同步波次最新复验）与 `lintRelease`（Phase 6 同口径）均通过：**0 Fatal / 0 Error / 151 Warning / 3 Hint**（零安全、权限、API 级别或构建阻断项） |
+| JVM 单元测试与守卫 | 通过（自动化） | `devlop` 缺陷修复同步后全量 **150 个测试类 / 1,422 个用例**（**1,410 通过 / 12 环境变量门控跳过 / 0 失败 / 0 错误**，较 Phase 6 净增 10 条回归用例）；其中 `LiveBackendAcceptanceGuardTest` **3 / 3 通过**，`LiveBackendAcceptanceTest` **12 / 12 默认跳过**（零网络请求） |
+| Robolectric 亮/暗快照走查 | 通过（有限） | 8 个快照测试类覆盖 **67 组页面状态 × 亮/暗双主题 = 134 张 PNG** 全部刷新，并在 `devlop` 同步后重点复查 5 组变动页共 **10 张亮/暗 PNG**（零重叠/截断/回归）；仅断言离线可渲染且非全透明，不做像素比对，不替代模拟器/真机人工验收 |
 | 本机 Android 36 模拟器访客冒烟 | 通过（有限） | AVD `Medium_Phone_API_36.1_Google_APIs`（Android 16 / API 36）安装 `app-debug.apk`，走通首次冷启动欢迎页、访客态 4 常规 Tab 切换、首页/赛讯连通测试环境拉取公开数据与 App Links `singleTop` 热启动，logcat 零崩溃 / 零 ANR；全程访客态，未输入账号/验证码 |
 | 真实后端只读验收 | 未执行 | 已落地环境变量门控只读用例 [LiveBackendAcceptanceTest.kt](../../android/app/src/test/java/cn/dianzaozao/zhuifen/LiveBackendAcceptanceTest.kt)（12 条用例，硬锁测试环境 `https://api-zhuifen.kekemate.cn`），待授权并提供专用测试账号 token 运行，见第 5 节 |
 | 真机验收 | 未执行 | 需真机安装并人工走查相机实拍扫码、手电筒、真实 GPS 定位、相册写入、系统分享面板与双机 WebSocket 实时对局，见第 7 节 |
@@ -34,6 +34,8 @@
 | Phase 3 | `67efb6f` | 首页 Tab、赛讯 Tab 与详情、排行榜、观赛大厅、零 GMS 定位球馆列表/详情/上传、规则百科与术语（9 路由 + 2 Tab） |
 | Phase 4 | `dbce5fc` | OkHttp WebSocket 实时引擎与 `AppRealtime`、消息中心 Tab、好友 5 页、约球 3 页、PK 报表与 `PosterExporter`/`FileProvider`（9 路由 + 1 Tab） |
 | Phase 5 | `a9fa3d6` | 22 份纯 Kotlin 计分与赛制规则、CameraX + ZXing 零 GMS 扫码开局、App Links 邀请承接、实时计分三视角、赛果/详情/复盘/用杆/战绩海报双模板，清零最后 9 路由达成 56/56 全量真机页 |
+| Phase 6 | `83a7637` | Release 按需签名配置与模板、环境变量门控只读真实后端验收套件与守卫单测、Android 36 模拟器访客冒烟与全量验收报告 |
+| `devlop` 缺陷修复同步 | 本轮同步 | 同步 `76b2cec` 5 项修复、`b075125` 二维码开赛自动跳转、`11492ba` 斯诺克连续 3 次 Miss 判负文案透传核对、`android/.gitignore` 忽略 `.kotlin/` 与 `gradle.properties` 4G 默认堆调优 |
 
 ### 2.2 合规模式下暂不迁移的 6 个小程序页面
 
@@ -53,6 +55,7 @@
 | --- | --- |
 | JDK | OpenJDK `21.0.8`（Android Studio JBR，`build 21.0.8+-14196175-b1038.72`），JVM 字节码目标 `17` |
 | 构建工具链 | Gradle `8.13`、AGP `8.13.2`、Kotlin `2.2.21`、Compose BOM `2025.08.01` |
+| 构建内存与忽略项 | [gradle.properties](../../android/gradle.properties) 默认 `org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8`、`kotlin.daemon.jvmargs=-Xmx4g`（避免全量 `--rerun-tasks` 触发 Kotlin daemon OOM）；[android/.gitignore](../../android/.gitignore) 已忽略 `.kotlin/` |
 | Android SDK | `minSdk 26`（Android 8.0）、`compileSdk 36`、`targetSdk 36` |
 | 应用标识 | `applicationId = cn.dianzaozao.zhuifen`，`versionName = 1.0.0`（`versionCode = 1`） |
 | 核心运行库 | OkHttp `4.12.0`、`kotlinx-serialization-json 1.9.0`、`kotlinx-coroutines 1.10.2`、DataStore `1.1.7`、Coil `3.3.0`、CameraX `1.4.2`、ZXing `3.5.3`（零 GMS、零 MLKit、零第三方地图 SDK） |
@@ -67,14 +70,23 @@
 在 `android/` 目录执行（配置本机 `JAVA_HOME` 与 `ANDROID_HOME`）：
 
 ```bash
+# Phase 6 完整 Debug / Release 构建与双端 Lint
 ./gradlew assembleDebug assembleRelease lintDebug lintRelease --console=plain
+
+# devlop 缺陷修复同步后全量重跑（首轮默认 2G 堆命中 Kotlin daemon OOM，以 4G 堆 + in-process 全量实测；
+# 现已将默认 4G 堆配置写入 android/gradle.properties）
+./gradlew --no-daemon \
+  -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" \
+  -Pkotlin.compiler.execution.strategy=in-process \
+  assembleDebug assembleRelease lintDebug testDebugUnitTest --rerun-tasks
 ```
 
 实测结果：
 
-- **构建状态**：`BUILD SUCCESSFUL in 3m 1s`（退出码 `0`）；补充 Phase 6 验收测试后复验 `./gradlew assembleDebug assembleRelease lintDebug --console=plain` 同样 `BUILD SUCCESSFUL in 33s`（退出码 `0`）。
-- **产物校验**：Phase 5B 里程碑提交 `a9fa3d6` 产出 `app-debug.apk`（`28,555,091` bytes）与 `app-release-unsigned.apk`（`5,735,489` bytes）；Phase 6 挂载按需签名逻辑后，缺省本地签名文件与环境变量时仍正常产出 `app-release-unsigned.apk` 且零报错。
-- **R8 混淆与零 GMS 核查**：Release `mapping.txt` 共 **252 个 `$$serializer`** 100% 原名保留、0 混淆；`com.google.android.gms.*` 与 `com.google.mlkit.*` 类计数均为 **0**。
+- **最新全量状态（`devlop` 缺陷修复同步波次）**：`BUILD SUCCESSFUL in 6m 53s`（106 actionable tasks: 106 executed，退出码 `0`）；历史基线 Phase 5B/Phase 6 `assembleDebug assembleRelease lintDebug lintRelease` 为 `BUILD SUCCESSFUL in 3m 1s`（退出码 `0`）。
+- **最新产物校验**：`app-debug.apk`（`28,571,475` bytes）与 `app-release-unsigned.apk`（`5,735,489` bytes）；按需签名逻辑在缺省本地签名文件与环境变量时仍正常产出 `app-release-unsigned.apk` 且零报错。
+- **R8 混淆与零 GMS 核查**：Release `mapping.txt` 共 **254 个 `$$serializer`**（较 Phase 5B `a9fa3d6` 的 252 个新增 `LiveCancelMatchResponse$$serializer` 与 `LiveMatchApi$CancelMatchRequest$$serializer` 2 个），100% 原名保留、0 混淆；`com.google.android.gms.*` 与 `com.google.mlkit.*` 类计数均为 **0**。
+- **堆配置与忽略项维护**：针对首轮默认 `-Xmx2048m` 全量 `--rerun-tasks` 触发 Kotlin daemon OOM 的问题，已将 [gradle.properties](../../android/gradle.properties) 调整为 `org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8` 与 `kotlin.daemon.jvmargs=-Xmx4g`，并在 [android/.gitignore](../../android/.gitignore) 补充 `.kotlin/` 忽略。
 - **按需签名配置**：[app/build.gradle.kts](../../android/app/build.gradle.kts) 支持按优先级从环境变量（`ANDROID_SIGNING_STORE_FILE`、`ANDROID_SIGNING_STORE_PASSWORD`、`ANDROID_SIGNING_KEY_ALIAS`、`ANDROID_SIGNING_KEY_PASSWORD`）或本地被忽略的 `android/signing.properties`（模板见 [signing.properties.example](../../android/signing.properties.example)）读取 4 项签名参数；全部非空且 keystore 文件存在时自动挂载 `signingConfigs.release`。
 
 ### 4.2 完整 Android Lint 审计
@@ -85,7 +97,7 @@
 ./gradlew lintDebug lintRelease --console=plain
 ```
 
-`lint-results-debug.xml` 与 `lint-results-release.xml` 统计结果完全一致：
+`devlop` 缺陷修复同步波次复验 `lintDebug`（`lint-results-debug.xml`），结果与 Phase 6 `lintDebug` / `lintRelease`（`lint-results-release.xml`）完全一致：
 
 | 级别 | 数量 | 主要条目 |
 | --- | --- | --- |
@@ -98,20 +110,26 @@
 
 ### 4.3 JVM 单元测试与安全守卫
 
-1. **全量业务与规则单元测试（提交 `a9fa3d6` 实测）**：
-   - 命令（在 `android/` 目录执行）：`./gradlew assembleDebug assembleRelease testDebugUnitTest --rerun-tasks`
-   - 结果：`BUILD SUCCESSFUL in 2m 39s`，**148 个测试类 / 1,397 个用例全绿（0 失败 / 0 错误 / 0 跳过）**。
-   - 关键边界核查：
+1. **最新全量单测与快照回归（`devlop` 缺陷修复同步波次实测）**：
+   - 演进汇总：`a9fa3d6`（148 类 / 1,397 用例全绿）→ `83a7637`（150 类 / 1,412 用例：1,400 通过 / 12 门控跳过）→ 本轮同步（**150 个测试类 / 1,422 个用例：1,410 通过 / 12 环境变量门控跳过 / 0 失败 / 0 错误**，净增 10 条回归用例）。
+   - 本轮回归重点套件（均 **0 失败 / 0 跳过**）：
+     - `LiveMatchModelTest`：**75** 用例（覆盖快照零值/错场守卫、0:0 无裁判九球追分取消对局与二次确认、斯诺克连续 3 次 Miss 判负文案透传）；
+     - `MatchResultPageRulesTest`：**13** 用例（覆盖战报 RFC3339 结束时间按本地时区格式化）；
+     - `MatchReportModelTest`：**11** 用例；
+     - `H2HRulesTest`：**11** 用例（含新增 3 条单场样本动量徽章回归）；
+     - `MatchQRCodeModelTest`：**9** 用例（含新增 3 条 `MatchQRCodeAutoJoinTracker` 单次触发与防误跳回归）；
+     - `OngoingMatchGuardTest`：**8** 用例（覆盖 `resolveQrMatchStartMatchId` 匹配守卫）；
+     - `MatchRoleViewTest`：**5** 用例（覆盖 `canCancelUnscoredMatch` 角色与球种边界）。
+   - 架构与安全边界核查：
      - `features/match/rules/` 全部 22 份计分与赛制规则纯 Kotlin JVM 零 `android.*` 依赖；
-     - 异步/倒计时模型全部接受可注入挂起 `sleep`，无 `Thread.sleep` 阻塞：`LiveMatchModelTest`（72 用例 `0.949s`）、`MatchDetailModelTest`（12 用例 `0.107s`）、`MatchReportModelTest`（10 用例 `0.137s`）、`MatchReplayModelTest`（7 用例 `0.042s`）、`ChallengeWaitingModelTest`（18 用例 `0.294s`）、`RealtimeConnectionTest`（16 用例 `0.118s`）；
+     - 异步/倒计时模型全部接受可注入挂起 `sleep`，无 `Thread.sleep` 阻塞；
      - 扫码/执裁凭据（`ScanHandoff`、`RefereeJoin`、`StartMatchRequest`、`MatchScanResult`、`LinkEntryPreviewRequest`）均覆写 `toString()` 脱敏，不进路由、不落盘、不打日志。
-2. **Phase 6 只读真实后端守卫单测（新增实测）**：
-   - 命令（在 `android/` 目录执行）：`./gradlew :app:testDebugUnitTest --tests "cn.dianzaozao.zhuifen.LiveBackendAcceptance*" --rerun-tasks --console=plain`
-   - 结果：`LiveBackendAcceptanceGuardTest` **3 / 3 通过**（验证缺参跳过、强拒绝生产域名 `https://api.zhuifen.cn`、合法测试环境参数放行，耗时 `0.01s`）；`LiveBackendAcceptanceTest` **12 / 12 正常 skipped**（0 失败 / 0 错误，耗时 `0.005s`，零网络请求）。
+2. **只读真实后端守卫单测**：
+   - 全量及单独运行 `./gradlew :app:testDebugUnitTest --tests "cn.dianzaozao.zhuifen.LiveBackendAcceptance*" --rerun-tasks --console=plain` 均确认：`LiveBackendAcceptanceGuardTest` **3 / 3 通过**（验证缺参跳过、强拒绝生产域名 `https://api.zhuifen.cn`、合法测试环境参数放行）；全部 12 个跳过项仅来自环境变量门控的 `LiveBackendAcceptanceTest`（**12 / 12 正常 skipped**，0 失败 / 0 错误，零网络请求）。
 
 ### 4.4 Robolectric 亮/暗快照走查
 
-全部快照在 `GraphicsMode.Mode.NATIVE`（SDK 35）下离线渲染，输出至 `android/app/build/outputs/snapshots/`（已 `.gitignore`，不入库），共 **8 个测试类 / 67 组场景 / 134 张亮暗 PNG**：
+全部快照在 `GraphicsMode.Mode.NATIVE`（SDK 35）下离线渲染，输出至 `android/app/build/outputs/snapshots/`（已 `.gitignore`，不入库），共 **8 个测试类 / 67 组场景 / 134 张亮暗 PNG**，已在 `devlop` 缺陷修复同步波次全部刷新：
 
 | 快照测试类 | 场景数 | 导出 PNG 数 | 覆盖范围 |
 | --- | --- | --- | --- |
@@ -125,6 +143,13 @@
 | [Phase5BSnapshotTest.kt](../../android/app/src/test/java/cn/dianzaozao/zhuifen/Phase5BSnapshotTest.kt) | 7 | 14 | 实时计分（选手/斯诺克 V2/裁判）、赛果战报、对局详情（普通/观战）、单场复盘（含原生 Canvas 趋势折线图） |
 
 走查重点：品牌金主按钮配深色文字 `AppTheme.onPrimary`（满足 [DESIGN.md](../../DESIGN.md) WCAG AA 4.5:1 对比度）、亮/暗色板层次、整数无千分位、斯诺克 7 色球标清晰度、VIP 头像框与徽章零遮挡、PK 海报与战绩海报版式及二维码锐度。
+
+`devlop` 缺陷修复同步后变动页人工视觉复查（5 组页面 × 亮/暗双主题 = **10 张 PNG**）：
+
+- `ScanConfirm_{light,dark}`：默认对局类型复选框位于「对局类型」选择区下方，排版紧凑、切换球种无垂直位移；
+- `MatchReport_{light,dark}`：战报汇总栏按本地时区展示结束时间，对齐清晰无截断；
+- `LiveMatch_Player_{light,dark}` 与 `LiveMatch_Snooker_{light,dark}`：底部并排紧凑操作栏（左「撤销」+ 右金底深字主按钮）使斯诺克首屏可多展示第二排彩球，对比度达标，零重叠；
+- `H2HRecord_{light,dark}`：交锋页动量徽章与数据区层次清晰，无视觉回归。
 
 ### 4.5 本机 Android 36 模拟器访客冒烟实录
 
@@ -141,6 +166,21 @@
      - `adb shell am start -W -a android.intent.action.VIEW -d "https://www.zhuifen.cn/go/test-invite" cn.dianzaozao.zhuifen`（`WaitTime: 48 ms`）：复用栈顶 `MainActivity`，`EntryLink.parse` 安全忽略非标准子路径，零崩溃；
      - `adb shell am start -W -a android.intent.action.VIEW -d "https://www.zhuifen.cn/go/?j=TEST1234ABCD" cn.dianzaozao.zhuifen`（`WaitTime: 7 ms`）：经 `onNewIntent` 成功拉起 `LinkEntryScreen` 并完成后端短码校验，优雅呈现「邀请已失效 · 匹配二维码已失效，请让对方刷新二维码」与「返回首页」主按钮。
 - **Logcat 核查**：全程进程存活，`adb logcat -d` 确认零 `FATAL EXCEPTION`、零 `ANR`、零应用层 `AndroidRuntime` 异常；冒烟截图仅暂存本地会话目录，未落入 Git 工作区。
+
+### 4.6 `devlop` 缺陷修复同步核对明细
+
+针对 `devlop` 分支近期线上与体验缺陷修复，原生 Android 已逐项同步并完成单测与视觉复查：
+
+| 来源提交 | 同步项 | Android 落地与验证位置 |
+| --- | --- | --- |
+| `76b2cec` | 实时对局零值/错场快照守卫（防九球空撤销锁死） | [MatchRuleInputs.kt](../../android/app/src/main/java/cn/dianzaozao/zhuifen/features/match/rules/MatchRuleInputs.kt) 新增 `LiveMatchSnapshot.isUsable(matchId)`，接入 [LiveMatchModel.kt](../../android/app/src/main/java/cn/dianzaozao/zhuifen/features/match/live/LiveMatchModel.kt) 7 处快照入口 |
+| `76b2cec` | 0:0 无裁判九球追分取消对局与底部并排紧凑操作栏 | [MatchRoleView.kt](../../android/app/src/main/java/cn/dianzaozao/zhuifen/features/match/rules/MatchRoleView.kt) `canCancelUnscoredMatch`、[LiveMatchApi.kt](../../android/app/src/main/java/cn/dianzaozao/zhuifen/features/match/live/LiveMatchApi.kt) `POST /api/match/cancel`（R8 保留 2 个新增序列化器）、[LiveMatchModel.kt](../../android/app/src/main/java/cn/dianzaozao/zhuifen/features/match/live/LiveMatchModel.kt) 二次确认与 [LiveMatchScreen.kt](../../android/app/src/main/java/cn/dianzaozao/zhuifen/features/match/live/LiveMatchScreen.kt) 紧凑底栏 |
+| `76b2cec` | 战报结束时间按设备本地时区格式化 | [MatchResultPage.kt](../../android/app/src/main/java/cn/dianzaozao/zhuifen/features/match/rules/MatchResultPage.kt) `formatSummaryStatValue` 解析 RFC3339 并按本地时区展示，接入 [MatchReportScreen.kt](../../android/app/src/main/java/cn/dianzaozao/zhuifen/features/match/report/MatchReportScreen.kt) |
+| `76b2cec` | 扫码确认页默认球种复选框移至球种选择区下方 | [ScanConfirmScreen.kt](../../android/app/src/main/java/cn/dianzaozao/zhuifen/features/match/start/ScanConfirmScreen.kt) 消除切换球种时的垂直位移 |
+| `76b2cec` | 交锋记录单场样本动量徽章 | [H2HRules.kt](../../android/app/src/main/java/cn/dianzaozao/zhuifen/features/h2h/H2HRules.kt) 覆盖「先下一城 / 首战惜败 / 五五开」，[H2HRulesTest.kt](../../android/app/src/test/java/cn/dianzaozao/zhuifen/features/h2h/H2HRulesTest.kt) 补齐 3 条回归单测 |
+| `b075125` | 匹配二维码开赛自动跳转（单次防重、同场不误跳） | [OngoingMatchGuard.kt](../../android/app/src/main/java/cn/dianzaozao/zhuifen/features/match/rules/OngoingMatchGuard.kt) `resolveQrMatchStartMatchId` 接入 [MatchQRCodeSheet.kt](../../android/app/src/main/java/cn/dianzaozao/zhuifen/features/profile/MatchQRCodeSheet.kt)（`MatchQRCodeAutoJoinTracker`）、[HomeScreen.kt](../../android/app/src/main/java/cn/dianzaozao/zhuifen/features/home/HomeScreen.kt) 与 [MyPageScreen.kt](../../android/app/src/main/java/cn/dianzaozao/zhuifen/features/profile/MyPageScreen.kt) |
+| `11492ba` | 斯诺克连续 3 次 Miss 判负文案核对 | 确认经服务端 `last_action.description` 原样透传无硬编码截断，由 [LiveMatchModelTest.kt](../../android/app/src/test/java/cn/dianzaozao/zhuifen/features/match/live/LiveMatchModelTest.kt) 回归用例锁定 |
+| 工程维护 | `.kotlin/` 忽略与默认 4G 堆配置 | [android/.gitignore](../../android/.gitignore) 补充 `.kotlin/`；[gradle.properties](../../android/gradle.properties) 默认启用 `org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8` 与 `kotlin.daemon.jvmargs=-Xmx4g` |
 
 ## 5. 真实后端只读验收运行方式（当前未执行）
 

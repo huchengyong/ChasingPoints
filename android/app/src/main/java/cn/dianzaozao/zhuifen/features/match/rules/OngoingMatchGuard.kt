@@ -53,6 +53,21 @@ object OngoingMatchGuard {
         challengeId = firstNonZero(match?.challengeId, fallback.challengeId),
     )
 
+    /**
+     * 对应小程序 `utils/ongoing-match-guard.js` 的 `resolveQrMatchStartRoute`：
+     * 二维码弹窗打开期间若监听到新的进行中对局且并非打开前已存在的同场对局，返回目标对局 ID。
+     */
+    fun resolveQrMatchStartMatchId(
+        modalVisible: Boolean,
+        currentMatchId: Long?,
+        initialMatchId: Long,
+    ): Long? {
+        if (!modalVisible) return null
+        val target = currentMatchId ?: return null
+        if (target <= 0L || target == initialMatchId) return null
+        return target
+    }
+
     fun resolveStartMatchGuardAction(
         response: StartMatchResponse,
         selectedGameType: Int,
