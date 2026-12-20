@@ -1,28 +1,7 @@
 package cn.dianzaozao.zhuifen.app
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import cn.dianzaozao.zhuifen.core.domain.ChallengeComposeTarget
 import cn.dianzaozao.zhuifen.core.domain.Coordinate
 import cn.dianzaozao.zhuifen.core.domain.FriendHomepageTarget
@@ -52,7 +31,16 @@ import cn.dianzaozao.zhuifen.features.gear.GearItemScreen
 import cn.dianzaozao.zhuifen.features.gear.GearStore
 import cn.dianzaozao.zhuifen.features.h2h.H2HRecordScreen
 import cn.dianzaozao.zhuifen.features.help.FeedbackScreen
+import cn.dianzaozao.zhuifen.features.linkentry.LinkEntryScreen
+import cn.dianzaozao.zhuifen.features.match.detail.MatchDetailScreen
 import cn.dianzaozao.zhuifen.features.match.history.MatchHistoryScreen
+import cn.dianzaozao.zhuifen.features.match.live.LiveMatchScreen
+import cn.dianzaozao.zhuifen.features.match.replay.MatchReplayScreen
+import cn.dianzaozao.zhuifen.features.match.report.MatchReportScreen
+import cn.dianzaozao.zhuifen.features.match.share.ShareResultScreen
+import cn.dianzaozao.zhuifen.features.match.start.OpponentSelectorScreen
+import cn.dianzaozao.zhuifen.features.match.start.QuickScanFlow
+import cn.dianzaozao.zhuifen.features.match.start.ScanConfirmScreen
 import cn.dianzaozao.zhuifen.features.member.MemberCenterScreen
 import cn.dianzaozao.zhuifen.features.news.NewsDetailScreen
 import cn.dianzaozao.zhuifen.features.opponents.OpponentRecordScreen
@@ -79,9 +67,7 @@ import cn.dianzaozao.zhuifen.features.venue.VenueSubmitScreen
 import cn.dianzaozao.zhuifen.features.vitalitychase.ChasePointsScreen
 import cn.dianzaozao.zhuifen.features.vitalitychase.VitalityCenterScreen
 import cn.dianzaozao.zhuifen.features.vitalitychase.VitalityChaseRulesScreen
-import cn.dianzaozao.zhuifen.ui.components.AppCard
 import cn.dianzaozao.zhuifen.ui.components.ToastCenter
-import cn.dianzaozao.zhuifen.ui.theme.LocalAppPalette
 import cn.dianzaozao.zhuifen.ui.theme.ThemeMode
 
 /**
@@ -228,9 +214,8 @@ sealed interface AppRoute {
 
 /**
  * 路由 → 页面注册表。`when (route)` 严格穷举全部 56 个路由（不写 `else` 分支），
- * 新增或迁移路由时由编译器强制要求在此登记。
- * 当前已接入 47 个真实页面（Phase 1 的 8 个 + Phase 2A 的 11 个 + Phase 2B 的 10 个 + Phase 3 的 9 个 + Phase 4 的 9 个），
- * 仅剩 9 个 Phase 5 路由保持占位页。
+ * 新增路由时由编译器强制要求在此登记。
+ * 全部 56 / 56 个路由均已接入真实业务页面（Phase 1–5B 全部清零占位页）。
  */
 @Composable
 fun AppRouteDestination(
@@ -246,6 +231,7 @@ fun AppRouteDestination(
     qiniuUploader: QiniuUploading,
     gameTypePreference: GameTypePreferenceStore,
     entryAgreementStore: EntryFunnelAgreementStore,
+    quickScanFlow: QuickScanFlow,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -611,85 +597,95 @@ fun AppRouteDestination(
             modifier = modifier,
         )
 
-        // 其余 9 路由（Phase 5 占位：对局、扫码、外链入口）
-        is AppRoute.MatchReport -> RoutePlaceholderScreen(route.title, "Phase 5 · 对局与复盘", onBack, modifier)
-        is AppRoute.ShareResult -> RoutePlaceholderScreen(route.title, "Phase 5 · 对局与复盘", onBack, modifier)
-        is AppRoute.MatchDetail -> RoutePlaceholderScreen(route.title, "Phase 5 · 对局与复盘", onBack, modifier)
-        is AppRoute.PublicMatchDetail -> RoutePlaceholderScreen(route.title, "Phase 5 · 对局与复盘", onBack, modifier)
-        is AppRoute.MatchReplay -> RoutePlaceholderScreen(route.title, "Phase 5 · 对局与复盘", onBack, modifier)
-        is AppRoute.LiveMatch -> RoutePlaceholderScreen(route.title, "Phase 5 · 实时对局", onBack, modifier)
-        AppRoute.ScanConfirm -> RoutePlaceholderScreen(route.title, "Phase 5 · 扫码开局", onBack, modifier)
-        AppRoute.OpponentSelector -> RoutePlaceholderScreen(route.title, "Phase 5 · 扫码开局", onBack, modifier)
-        is AppRoute.LinkEntry -> RoutePlaceholderScreen(route.title, "Phase 5 · 外链与扫码入口", onBack, modifier)
-    }
-}
+        // Phase 5A（4 路由：扫码确认 / 选择球友 / 外链入口 / 战绩海报）
+        AppRoute.ScanConfirm -> ScanConfirmScreen(
+            session = session,
+            quickScan = quickScanFlow,
+            activity = activity,
+            gameTypePreference = gameTypePreference,
+            navigator = navigator,
+            toast = toastCenter,
+            onBack = onBack,
+            modifier = modifier,
+        )
+        AppRoute.OpponentSelector -> OpponentSelectorScreen(
+            session = session,
+            quickScan = quickScanFlow,
+            navigator = navigator,
+            toast = toastCenter,
+            onBack = onBack,
+            modifier = modifier,
+        )
+        is AppRoute.LinkEntry -> LinkEntryScreen(
+            session = session,
+            url = route.url,
+            quickScan = quickScanFlow,
+            navigator = navigator,
+            toast = toastCenter,
+            onBack = onBack,
+            modifier = modifier,
+        )
+        is AppRoute.ShareResult -> ShareResultScreen(
+            session = session,
+            matchId = route.matchId,
+            toast = toastCenter,
+            onBack = onBack,
+            modifier = modifier,
+        )
 
-@Composable
-private fun RoutePlaceholderScreen(
-    title: String,
-    phaseLabel: String,
-    onBack: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val palette = LocalAppPalette.current
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(palette.page)
-            .statusBarsPadding(),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(52.dp)
-                .background(palette.card)
-                .padding(horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(onClick = onBack) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = "返回",
-                    tint = palette.textPrimary,
-                )
-            }
-            Text(
-                text = title,
-                fontSize = 17.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = palette.textPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-        }
-        HorizontalDivider(thickness = 1.dp, color = palette.border)
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            AppCard(modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    text = title,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = palette.textPrimary,
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = phaseLabel,
-                    fontSize = 14.sp,
-                    color = palette.textSecondary,
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = "路由已接入原生 Android 导航骨架，将在对应阶段替换为完整页面。",
-                    fontSize = 13.sp,
-                    color = palette.textMuted,
-                )
-            }
-        }
+        // Phase 5B（最后 5 路由：实时计分 / 赛果页 / 对局详情 / 观赛详情 / 单场复盘）
+        is AppRoute.LiveMatch -> LiveMatchScreen(
+            session = session,
+            activity = activity,
+            navigator = navigator,
+            toast = toastCenter,
+            matchId = route.matchId,
+            onBack = onBack,
+            modifier = modifier,
+        )
+        is AppRoute.MatchReport -> MatchReportScreen(
+            session = session,
+            gearStore = gearStore,
+            activity = activity,
+            qiniuUploader = qiniuUploader,
+            matchId = route.matchId,
+            navigator = navigator,
+            toast = toastCenter,
+            onBack = onBack,
+            modifier = modifier,
+        )
+        is AppRoute.MatchDetail -> MatchDetailScreen(
+            session = session,
+            gearStore = gearStore,
+            qiniuUploader = qiniuUploader,
+            matchId = route.matchId,
+            mode = null,
+            source = route.source,
+            perspectiveUserId = route.perspectiveUserId,
+            navigator = navigator,
+            toast = toastCenter,
+            onBack = onBack,
+            modifier = modifier,
+        )
+        is AppRoute.PublicMatchDetail -> MatchDetailScreen(
+            session = session,
+            gearStore = gearStore,
+            qiniuUploader = qiniuUploader,
+            matchId = route.matchId,
+            mode = "spectate",
+            source = null,
+            perspectiveUserId = null,
+            navigator = navigator,
+            toast = toastCenter,
+            onBack = onBack,
+            modifier = modifier,
+        )
+        is AppRoute.MatchReplay -> MatchReplayScreen(
+            session = session,
+            matchId = route.matchId,
+            navigator = navigator,
+            onBack = onBack,
+            modifier = modifier,
+        )
     }
 }

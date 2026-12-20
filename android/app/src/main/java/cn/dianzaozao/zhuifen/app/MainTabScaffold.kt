@@ -19,16 +19,9 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -38,10 +31,10 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -50,7 +43,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cn.dianzaozao.zhuifen.R
@@ -61,15 +53,18 @@ import cn.dianzaozao.zhuifen.core.session.SessionStore
 import cn.dianzaozao.zhuifen.features.entry.EntryFunnelAgreementStore
 import cn.dianzaozao.zhuifen.features.gear.GearStore
 import cn.dianzaozao.zhuifen.features.home.HomeScreen
+import cn.dianzaozao.zhuifen.features.match.start.QrScannerScreen
+import cn.dianzaozao.zhuifen.features.match.start.QuickScanFlow
+import cn.dianzaozao.zhuifen.features.match.start.QuickScanResult
 import cn.dianzaozao.zhuifen.features.messages.MessageCenterScreen
 import cn.dianzaozao.zhuifen.features.news.NewsHomeScreen
 import cn.dianzaozao.zhuifen.features.profile.MyPageScreen
-import cn.dianzaozao.zhuifen.ui.components.AppPillButton
 import cn.dianzaozao.zhuifen.ui.components.ToastCenter
 import cn.dianzaozao.zhuifen.ui.components.ToastOverlay
 import cn.dianzaozao.zhuifen.ui.theme.AppTheme
 import cn.dianzaozao.zhuifen.ui.theme.LocalAppPalette
 import cn.dianzaozao.zhuifen.ui.theme.ThemeMode
+import kotlinx.coroutines.launch
 
 /**
  * 按 Tab、选中态与亮暗模式解析底部栏图标资源，严格对齐 iOS `MainTabView.swift`。
@@ -106,7 +101,7 @@ internal fun tabIconRes(
 
 /**
  * 五个主 Tab 导航壳：首页 / 赛讯 / 扫码 / 消息 / 我的。
- * 扫码仅触发全屏占位流程而不切换 Tab；子页面压栈时隐藏底部栏并支持系统返回键退栈。
+ * 扫码仅触发全屏扫码与快速开局流程而不切换 Tab；子页面压栈时隐藏底部栏并支持系统返回键退栈。
  */
 @Composable
 fun MainTabScaffold(
@@ -121,9 +116,11 @@ fun MainTabScaffold(
     qiniuUploader: QiniuUploading,
     gameTypePreference: GameTypePreferenceStore,
     entryAgreementStore: EntryFunnelAgreementStore,
+    quickScanFlow: QuickScanFlow,
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalAppPalette.current
+    val scope = rememberCoroutineScope()
     val navState by navigator.state.collectAsState()
     val identity by session.identity.collectAsState()
     val expiredNotice by session.sessionExpiredNotice.collectAsState()
@@ -168,6 +165,7 @@ fun MainTabScaffold(
                 qiniuUploader = qiniuUploader,
                 gameTypePreference = gameTypePreference,
                 entryAgreementStore = entryAgreementStore,
+                quickScanFlow = quickScanFlow,
                 onBack = { navigator.pop() },
                 modifier = Modifier.fillMaxSize(),
             )
@@ -221,9 +219,30 @@ fun MainTabScaffold(
         }
 
         if (navState.isScanPresented) {
-            ScanPlaceholderOverlay(
-                startsManual = navState.scanStartsManual,
-                onDismiss = { navigator.dismissScan(clearRematch = true) },
+            QrScannerScreen(
+                initialManualEntry = navState.scanStartsManual,
+                onResult = { outcome ->
+                    // 消费并清空「再来一局」上下文后立即关闭扫码层，再按结果分流（对齐 iOS MainTabView.swift:89-158）。
+                    val rematch = navigator.pendingRematch
+                    navigator.dismissScan(clearRematch = true)
+                    scope.launch {
+                        val result = runCatching {
+                            quickScanFlow.start(rematch = rematch) { outcome }
+                        }.getOrNull() ?: return@launch
+                        when (result) {
+                            QuickScanResult.Login -> navigator.openLogin()
+                            is QuickScanResult.Confirm -> navigator.open(AppRoute.ScanConfirm)
+                            is QuickScanResult.Error -> toastCenter.show(result.message ?: "扫码失败")
+                            QuickScanResult.Mismatch -> toastCenter.show("请扫描指定对手的匹配码")
+                            is QuickScanResult.Spectate -> navigator.open(AppRoute.LiveMatch(matchId = result.matchId))
+                            QuickScanResult.Busy,
+                            QuickScanResult.Cancelled,
+                            QuickScanResult.Stale,
+                            -> Unit
+                        }
+                    }
+                },
+                modifier = Modifier.fillMaxSize(),
             )
         }
 
@@ -371,83 +390,6 @@ private fun MainTabBottomBar(
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun ScanPlaceholderOverlay(
-    startsManual: Boolean,
-    onDismiss: () -> Unit,
-) {
-    val palette = LocalAppPalette.current
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(palette.page)
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = {},
-            )
-            .statusBarsPadding()
-            .navigationBarsPadding(),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(52.dp)
-                .background(palette.card)
-                .padding(horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(onClick = onDismiss) {
-                Icon(
-                    imageVector = Icons.Rounded.Close,
-                    contentDescription = "关闭",
-                    tint = palette.textPrimary,
-                )
-            }
-            Text(
-                text = if (startsManual) "手动输入匹配码" else "扫码开局",
-                fontSize = 17.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = palette.textPrimary,
-            )
-        }
-        HorizontalDivider(thickness = 1.dp, color = palette.border)
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.QrCodeScanner,
-                contentDescription = null,
-                tint = palette.textMuted,
-                modifier = Modifier.size(48.dp),
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-            Text(
-                text = if (startsManual) "手动输入匹配码占位页" else "相机扫码占位页",
-                fontSize = 17.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = palette.textPrimary,
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = "Phase 5 将接入 CameraX 与 ML Kit 二维码识别及匹配码输入流程。",
-                fontSize = 14.sp,
-                color = palette.textSecondary,
-                textAlign = TextAlign.Center,
-            )
-            Spacer(modifier = Modifier.height(16.dp))
-            AppPillButton(
-                text = "关闭",
-                onClick = onDismiss,
-            )
         }
     }
 }

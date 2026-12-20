@@ -16,6 +16,7 @@ import cn.dianzaozao.zhuifen.core.session.SessionStore
 import cn.dianzaozao.zhuifen.features.entry.EntryFunnelAgreementStore
 import cn.dianzaozao.zhuifen.features.entry.SharedPreferencesEntryFunnelAgreementStore
 import cn.dianzaozao.zhuifen.features.gear.GearStore
+import cn.dianzaozao.zhuifen.features.match.start.QuickScanFlow
 import cn.dianzaozao.zhuifen.ui.components.createAppImageLoader
 import cn.dianzaozao.zhuifen.ui.theme.ThemePreference
 import cn.dianzaozao.zhuifen.ui.theme.ThemePreferenceStore
@@ -38,6 +39,7 @@ class AppDependencies(
     val qiniuUploader: QiniuUploading,
     val gameTypePreference: GameTypePreferenceStore,
     val entryAgreementStore: EntryFunnelAgreementStore,
+    val quickScanFlow: QuickScanFlow,
 )
 
 class ChasingPointsApp : Application(), SingletonImageLoader.Factory {
@@ -62,6 +64,7 @@ class ChasingPointsApp : Application(), SingletonImageLoader.Factory {
         val qiniuUploader = QiniuUploader()
         val gameTypePreference = SharedPreferencesGameTypePreferenceStore(applicationContext)
         val entryAgreementStore = SharedPreferencesEntryFunnelAgreementStore(applicationContext)
+        val quickScanFlow = QuickScanFlow(session = session)
         AppDependencies(
             session = session,
             activity = activity,
@@ -74,6 +77,7 @@ class ChasingPointsApp : Application(), SingletonImageLoader.Factory {
             qiniuUploader = qiniuUploader,
             gameTypePreference = gameTypePreference,
             entryAgreementStore = entryAgreementStore,
+            quickScanFlow = quickScanFlow,
         )
     }
 

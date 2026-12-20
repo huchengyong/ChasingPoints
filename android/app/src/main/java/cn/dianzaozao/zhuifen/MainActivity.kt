@@ -1,5 +1,6 @@
 package cn.dianzaozao.zhuifen
 
+import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -30,17 +31,25 @@ import cn.dianzaozao.zhuifen.features.agreement.AgreementContent
 import cn.dianzaozao.zhuifen.features.agreement.AgreementScreen
 import cn.dianzaozao.zhuifen.features.entry.EntryFunnelRules
 import cn.dianzaozao.zhuifen.features.entry.WelcomeScreen
+import cn.dianzaozao.zhuifen.features.linkentry.LinkEntryRouting
 import cn.dianzaozao.zhuifen.ui.components.ToastCenter
 import cn.dianzaozao.zhuifen.ui.theme.ChasingPointsTheme
 import cn.dianzaozao.zhuifen.ui.theme.ThemeMode
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
 
+    private val pendingEntryUrl = MutableStateFlow<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+
+        if (savedInstanceState == null) {
+            dispatchEntryIntent(intent)
+        }
 
         val deps = (application as ChasingPointsApp).dependencies
 
@@ -48,6 +57,7 @@ class MainActivity : ComponentActivity() {
             val themeMode by deps.themePreference.themeMode.collectAsState(initial = ThemeMode.SYSTEM)
             val isDark = themeMode.isDarkTheme(systemDark = isSystemInDarkTheme())
             val identity by deps.session.identity.collectAsState()
+            val entryUrl by pendingEntryUrl.collectAsState()
             val navigator = remember { AppNavigator() }
             val toastScope = rememberCoroutineScope()
             val toastCenter = remember(toastScope) { ToastCenter(scope = toastScope) }
@@ -83,12 +93,21 @@ class MainActivity : ComponentActivity() {
                 deps.realtime.startNetworkMonitoring(deps.networkMonitor)
             }
 
-            // 监听会话身份变化，同步聚合活动状态、装备缓存与实时通道，并按新鲜度拉取活动数据（对齐 iOSApp.swift）。
+            // 监听会话身份变化，同步聚合活动状态、装备缓存、扫码交接与实时通道，并按新鲜度拉取活动数据（对齐 iOSApp.swift）。
             LaunchedEffect(identity) {
                 deps.activity.syncIdentity()
                 deps.gearStore.syncIdentity()
+                deps.quickScanFlow.syncIdentity()
                 deps.realtime.handleIdentityChange()
                 deps.activity.refreshIfNeeded()
+            }
+
+            // 只有入口链接会改变页面；其他链接交给系统默认处理（对齐 iOSApp.swift:74-87）。
+            LaunchedEffect(entryUrl) {
+                val url = entryUrl ?: return@LaunchedEffect
+                pendingEntryUrl.value = null
+                val route = LinkEntryRouting.route(url) ?: return@LaunchedEffect
+                navigator.open(route)
             }
 
             // 监听前后台生命周期：前后台切同步实时通道连接，返回前台时按 30 秒新鲜度刷新聚合活动状态。
@@ -133,6 +152,7 @@ class MainActivity : ComponentActivity() {
                         qiniuUploader = deps.qiniuUploader,
                         gameTypePreference = deps.gameTypePreference,
                         entryAgreementStore = deps.entryAgreementStore,
+                        quickScanFlow = deps.quickScanFlow,
                     )
 
                     if (isWelcomePresented) {
@@ -187,5 +207,16 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        dispatchEntryIntent(intent)
+    }
+
+    private fun dispatchEntryIntent(intent: Intent?) {
+        val url = intent?.dataString?.takeIf { it.isNotEmpty() } ?: return
+        pendingEntryUrl.value = url
     }
 }

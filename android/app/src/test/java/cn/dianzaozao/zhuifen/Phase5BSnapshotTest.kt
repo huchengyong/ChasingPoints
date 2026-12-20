@@ -1,0 +1,668 @@
+package cn.dianzaozao.zhuifen
+
+import androidx.compose.ui.test.junit4.createComposeRule
+import cn.dianzaozao.zhuifen.app.ActivityStore
+import cn.dianzaozao.zhuifen.app.AppNavigator
+import cn.dianzaozao.zhuifen.core.AuthFixtures
+import cn.dianzaozao.zhuifen.core.StubHttpServer
+import cn.dianzaozao.zhuifen.core.domain.MatchLastAction
+import cn.dianzaozao.zhuifen.core.network.QiniuUploading
+import cn.dianzaozao.zhuifen.core.session.InMemoryCredentialStore
+import cn.dianzaozao.zhuifen.core.session.SessionStore
+import cn.dianzaozao.zhuifen.features.gear.GearStore
+import cn.dianzaozao.zhuifen.features.match.detail.MatchDetailModel
+import cn.dianzaozao.zhuifen.features.match.detail.MatchDetailScreen
+import cn.dianzaozao.zhuifen.features.match.gear.MatchGearCardModel
+import cn.dianzaozao.zhuifen.features.match.live.LiveMatchEntry
+import cn.dianzaozao.zhuifen.features.match.live.LiveMatchModel
+import cn.dianzaozao.zhuifen.features.match.live.LiveMatchScreen
+import cn.dianzaozao.zhuifen.features.match.replay.MatchReplayModel
+import cn.dianzaozao.zhuifen.features.match.replay.MatchReplayScreen
+import cn.dianzaozao.zhuifen.features.match.report.MatchReportModel
+import cn.dianzaozao.zhuifen.features.match.report.MatchReportScreen
+import cn.dianzaozao.zhuifen.features.match.rules.ChasingScoreBreakdown
+import cn.dianzaozao.zhuifen.features.match.rules.ChasingScoreSide
+import cn.dianzaozao.zhuifen.features.match.rules.LiveMatchSnapshot
+import cn.dianzaozao.zhuifen.features.match.rules.MatchRankDetail
+import cn.dianzaozao.zhuifen.features.match.rules.MatchReplayResponse
+import cn.dianzaozao.zhuifen.features.match.rules.MatchReport
+import cn.dianzaozao.zhuifen.features.match.rules.MatchRewardItem
+import cn.dianzaozao.zhuifen.features.match.rules.MatchRewardState
+import cn.dianzaozao.zhuifen.features.match.rules.MatchRoundRecord
+import cn.dianzaozao.zhuifen.features.match.rules.MatchSummaryItem
+import cn.dianzaozao.zhuifen.features.match.rules.MemberReplayView
+import cn.dianzaozao.zhuifen.features.match.rules.PoolMatchFormat
+import cn.dianzaozao.zhuifen.features.match.rules.ReplayFrame
+import cn.dianzaozao.zhuifen.features.match.rules.ReplaySummary
+import cn.dianzaozao.zhuifen.features.match.rules.ReplayTrendPoint
+import cn.dianzaozao.zhuifen.features.match.rules.SnookerMatchFormat
+import cn.dianzaozao.zhuifen.features.vitalitychase.MatchChasePointsInfo
+import cn.dianzaozao.zhuifen.ui.components.ToastCenter
+import java.time.Instant
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertNotNull
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * Phase 5B 全部 7 组核心页面与视角的亮 / 暗双主题 JVM 快照测试，生成 14 张 PNG 至 `app/build/outputs/snapshots/`。
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = SNAPSHOT_DEVICE_QUALIFIERS)
+class Phase5BSnapshotTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private val fixedNow: Instant = Instant.parse("2026-12-10T12:00:00Z")
+
+    private val noopUploader = object : QiniuUploading {
+        override suspend fun upload(
+            data: ByteArray,
+            uploadUrl: String,
+            token: String,
+            key: String,
+        ): String = ""
+    }
+
+    private fun newToastScope(): CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+
+    private fun restoredSession(
+        server: StubHttpServer,
+        userId: Long = 8801L,
+        nickname: String = "阿追",
+    ): SessionStore {
+        server.stub(
+            "GET",
+            "/api/user/info",
+            StubHttpServer.json(
+                AuthFixtures.userInfoResponseJson(
+                    AuthFixtures.userInfoJson(id = userId, nickname = nickname),
+                ),
+            ),
+        )
+        val session = server.makeSession(InMemoryCredentialStore(AuthFixtures.credentials()))
+        runBlocking { session.restore() }
+        assertNotNull(session.currentIdentity)
+        return session
+    }
+
+    @Test
+    fun liveMatchPlayerSnapshots() {
+        val server = StubHttpServer()
+        val toastScope = newToastScope()
+        try {
+            val session = restoredSession(server)
+            val activity = ActivityStore(session = session)
+            val navigator = AppNavigator()
+            val toast = ToastCenter(scope = toastScope)
+            val snapshot = LiveMatchSnapshot(
+                id = 6001L,
+                gameType = 3,
+                gameTypeName = "中式八球",
+                matchMode = "ranked",
+                visibility = "public",
+                status = 1,
+                serverRevision = 12L,
+                isPlayer1 = true,
+                viewerRole = "player1",
+                refereeBound = false,
+                canScore = true,
+                canUndo = true,
+                canFinish = false,
+                canRequestFinish = true,
+                finishState = "none",
+                lastAction = MatchLastAction(description = "第 8 局 阿追 炸清 (+1)"),
+                myScore = 5,
+                opponentScore = 3,
+                player1Id = 8801L,
+                player2Id = 8802L,
+                myName = "阿追",
+                opponentName = "林教练",
+                myVipLevel = 3,
+                opponentVipLevel = 1,
+                myRankLevel = 5,
+                opponentRankLevel = 4,
+                myWinRate = 68.0,
+                opponentWinRate = 54.0,
+                currentRound = 9,
+                matchFormat = PoolMatchFormat.RACE_TO,
+                targetWins = 7,
+                canChangeMatchFormat = true,
+                durationSeconds = 1_620L,
+            )
+            val model = LiveMatchModel.preloaded(
+                session = session,
+                matchId = 6001L,
+                snapshot = snapshot,
+                entry = LiveMatchEntry.PARTICIPANT,
+                now = { fixedNow },
+            )
+
+            captureLightAndDarkSnapshots(composeRule, "LiveMatch_Player") {
+                LiveMatchScreen(
+                    session = session,
+                    activity = activity,
+                    navigator = navigator,
+                    toast = toast,
+                    matchId = 6001L,
+                    onBack = {},
+                    model = model,
+                )
+            }
+        } finally {
+            toastScope.cancel()
+            server.shutdown()
+        }
+    }
+
+    @Test
+    fun liveMatchSnookerSnapshots() {
+        val server = StubHttpServer()
+        val toastScope = newToastScope()
+        try {
+            val session = restoredSession(server)
+            val activity = ActivityStore(session = session)
+            val navigator = AppNavigator()
+            val toast = ToastCenter(scope = toastScope)
+            val snapshot = LiveMatchSnapshot(
+                id = 6002L,
+                gameType = 1,
+                gameTypeName = "斯诺克",
+                matchMode = "ranked",
+                visibility = "public",
+                status = 1,
+                serverRevision = 28L,
+                isPlayer1 = true,
+                viewerRole = "player1",
+                refereeBound = false,
+                canScore = true,
+                canUndo = true,
+                canFinish = true,
+                finishState = "none",
+                lastAction = MatchLastAction(description = "我方打进红球 (+1)，当前单杆 48"),
+                myScore = 2,
+                opponentScore = 1,
+                currentFrameMyScore = 48,
+                currentFrameOpponentScore = 24,
+                currentFrameStarted = true,
+                player1Id = 8801L,
+                player2Id = 8804L,
+                myName = "阿追",
+                opponentName = "周斯诺",
+                myVipLevel = 2,
+                opponentVipLevel = 1,
+                myRankLevel = 5,
+                opponentRankLevel = 4,
+                myWinRate = 62.0,
+                opponentWinRate = 58.0,
+                myMaxScore = 76,
+                opponentMaxScore = 51,
+                currentRound = 4,
+                snookerRulesVersion = 2,
+                snookerFormat = SnookerMatchFormat.RACE_TO,
+                snookerTargetWins = 3,
+                canChangeSnookerFormat = true,
+                snookerPhase = "reds",
+                snookerBallOn = "color_choice",
+                snookerStriker = 1,
+                snookerVisitNo = 7,
+                snookerCurrentBreak = 48,
+                snookerRedsRemaining = 8,
+                snookerFreeBallAvailable = false,
+                snookerCueBallInHand = false,
+                snookerMissWarningActive = false,
+                snookerRespottedBlackPending = false,
+                snookerPendingConcessionActor = 0,
+            )
+            val model = LiveMatchModel.preloaded(
+                session = session,
+                matchId = 6002L,
+                snapshot = snapshot,
+                entry = LiveMatchEntry.PARTICIPANT,
+                now = { fixedNow },
+            )
+
+            captureLightAndDarkSnapshots(composeRule, "LiveMatch_Snooker") {
+                LiveMatchScreen(
+                    session = session,
+                    activity = activity,
+                    navigator = navigator,
+                    toast = toast,
+                    matchId = 6002L,
+                    onBack = {},
+                    model = model,
+                )
+            }
+        } finally {
+            toastScope.cancel()
+            server.shutdown()
+        }
+    }
+
+    @Test
+    fun liveMatchRefereeSnapshots() {
+        val server = StubHttpServer()
+        val toastScope = newToastScope()
+        try {
+            val session = restoredSession(server, userId = 8899L, nickname = "王裁判")
+            val activity = ActivityStore(session = session)
+            val navigator = AppNavigator()
+            val toast = ToastCenter(scope = toastScope)
+            val snapshot = LiveMatchSnapshot(
+                id = 6003L,
+                gameType = 3,
+                gameTypeName = "中式八球",
+                matchMode = "ranked",
+                visibility = "public",
+                status = 1,
+                serverRevision = 15L,
+                isPlayer1 = true,
+                viewerRole = "referee",
+                refereeBound = true,
+                refereeUserId = 8899L,
+                refereeName = "王裁判",
+                refereeAvatar = "",
+                canScore = true,
+                canUndo = true,
+                canFinish = true,
+                finishState = "none",
+                lastAction = MatchLastAction(description = "裁判记录：选手1 接清 (+1)"),
+                player1Score = 4,
+                player2Score = 3,
+                player1Id = 8801L,
+                player2Id = 8802L,
+                myName = "阿追",
+                opponentName = "林教练",
+                player1Name = "阿追",
+                player2Name = "林教练",
+                myVipLevel = 3,
+                opponentVipLevel = 2,
+                myRankLevel = 6,
+                opponentRankLevel = 5,
+                player1VipLevel = 3,
+                player2VipLevel = 2,
+                player1RankLevel = 6,
+                player2RankLevel = 5,
+                myWinRate = 68.0,
+                opponentWinRate = 61.0,
+                currentRound = 8,
+                matchFormat = PoolMatchFormat.RACE_TO,
+                targetWins = 7,
+                canChangeMatchFormat = false,
+            )
+            val model = LiveMatchModel.preloaded(
+                session = session,
+                matchId = 6003L,
+                snapshot = snapshot,
+                entry = LiveMatchEntry.PARTICIPANT,
+                now = { fixedNow },
+            )
+
+            captureLightAndDarkSnapshots(composeRule, "LiveMatch_Referee") {
+                LiveMatchScreen(
+                    session = session,
+                    activity = activity,
+                    navigator = navigator,
+                    toast = toast,
+                    matchId = 6003L,
+                    onBack = {},
+                    model = model,
+                )
+            }
+        } finally {
+            toastScope.cancel()
+            server.shutdown()
+        }
+    }
+
+    @Test
+    fun matchReportSnapshots() {
+        val server = StubHttpServer()
+        val toastScope = newToastScope()
+        try {
+            val session = restoredSession(server)
+            val activity = ActivityStore(session = session)
+            val gearStore = GearStore(session = session)
+            val navigator = AppNavigator()
+            val toast = ToastCenter(scope = toastScope)
+            val report = MatchReport(
+                id = 6004L,
+                gameType = 3,
+                status = 2,
+                viewerRole = "player1",
+                matchMode = "ranked",
+                rankRulesVersion = 2,
+                visibility = "public",
+                myName = "阿追",
+                myAvatar = "",
+                myScore = 7,
+                myWinRate = 66.7,
+                myRankChange = 26,
+                myRankDetails = listOf(
+                    MatchRankDetail(label = "基础胜负分", value = 20),
+                    MatchRankDetail(label = "清台表现加成", value = 6),
+                ),
+                opponentName = "林教练",
+                opponentAvatar = "",
+                opponentScore = 4,
+                result = 1,
+                opponentWinRate = 58.3,
+                opponentRankChange = -18,
+                summaryHighlights = listOf(
+                    MatchSummaryItem(label = "炸清", value = "2 局", desc = "开球后一杆清台", tone = "gold"),
+                    MatchSummaryItem(label = "最长连胜", value = "4 局", desc = "中盘连续取胜拉开差距", tone = "green"),
+                ),
+                summaryStats = listOf(
+                    MatchSummaryItem(label = "总胜率", value = "63.6%", desc = "11 局赢下 7 局"),
+                    MatchSummaryItem(label = "清台率", value = "27.3%", desc = "炸清 2 / 接清 1"),
+                    MatchSummaryItem(label = "单局均时", value = "3 分 50 秒", desc = "总时长 42 分钟"),
+                ),
+                completionSource = "player_confirm",
+                rankSettlementStatus = "counted",
+                createdAt = "2026-12-10 19:20:00",
+                durationSeconds = 2_520L,
+                isPlayer1 = true,
+                player1Id = 8801L,
+                player2Id = 8802L,
+                opponentId = 8802L,
+                myVipLevel = 3,
+                opponentVipLevel = 1,
+                myRankLevel = 5,
+                opponentRankLevel = 4,
+                vitalityChange = 0,
+                chasePoints = MatchChasePointsInfo(
+                    status = "granted",
+                    points = 12,
+                ),
+            )
+            val model = MatchReportModel.preloaded(
+                session = session,
+                matchId = 6004L,
+                report = report,
+                reward = MatchRewardState.Ready(
+                    items = listOf(
+                        MatchRewardItem(
+                            achievementId = 1003L,
+                            achievementName = "炸清先锋",
+                            description = "单场排位赛打出 2 次以上炸清",
+                            rewardTitleName = "清台机器",
+                        ),
+                    ),
+                ),
+            )
+
+            captureLightAndDarkSnapshots(composeRule, "MatchReport") {
+                MatchReportScreen(
+                    session = session,
+                    gearStore = gearStore,
+                    activity = activity,
+                    qiniuUploader = noopUploader,
+                    matchId = 6004L,
+                    navigator = navigator,
+                    toast = toast,
+                    onBack = {},
+                    model = model,
+                )
+            }
+        } finally {
+            toastScope.cancel()
+            server.shutdown()
+        }
+    }
+
+    @Test
+    fun matchDetailSnapshots() {
+        val server = StubHttpServer()
+        val toastScope = newToastScope()
+        try {
+            val session = restoredSession(server)
+            val gearStore = GearStore(session = session)
+            val navigator = AppNavigator()
+            val toast = ToastCenter(scope = toastScope)
+            val snapshot = LiveMatchSnapshot(
+                id = 6005L,
+                gameType = 3,
+                gameTypeName = "中式八球",
+                matchMode = "ranked",
+                visibility = "public",
+                status = 2,
+                isPlayer1 = true,
+                viewerRole = "player1",
+                myScore = 7,
+                opponentScore = 4,
+                player1Score = 7,
+                player2Score = 4,
+                player1Id = 8801L,
+                player2Id = 8802L,
+                myName = "阿追",
+                opponentName = "林教练",
+                opponentId = 8802L,
+                myVipLevel = 3,
+                opponentVipLevel = 1,
+                myRankLevel = 5,
+                opponentRankLevel = 4,
+                myWinRate = 66.7,
+                opponentWinRate = 58.3,
+                totalRounds = 11,
+                durationSeconds = 2_460L,
+                createdAt = "2026-12-10 19:20:00",
+                result = 1,
+                rounds = listOf(
+                    MatchRoundRecord(roundNumber = 1, player1Score = 1, player2Score = 0, winner = 1, winType = "break_clear"),
+                    MatchRoundRecord(roundNumber = 2, player1Score = 1, player2Score = 1, winner = 2, winType = "normal"),
+                    MatchRoundRecord(roundNumber = 3, player1Score = 2, player2Score = 1, winner = 1, winType = "continue_clear"),
+                    MatchRoundRecord(roundNumber = 4, player1Score = 3, player2Score = 1, winner = 1, winType = "normal"),
+                    MatchRoundRecord(roundNumber = 5, player1Score = 3, player2Score = 2, winner = 2, winType = "normal"),
+                ),
+            )
+            val hiddenGear = MatchGearCardModel.preloaded(
+                session = session,
+                matchId = 6005L,
+                phase = MatchGearCardModel.Phase.Hidden,
+                enabled = false,
+            )
+            val model = MatchDetailModel.preloadedSnapshot(
+                session = session,
+                matchId = 6005L,
+                snapshot = snapshot,
+                gearModel = hiddenGear,
+            )
+
+            captureLightAndDarkSnapshots(composeRule, "MatchDetail") {
+                MatchDetailScreen(
+                    session = session,
+                    gearStore = gearStore,
+                    qiniuUploader = noopUploader,
+                    matchId = 6005L,
+                    navigator = navigator,
+                    toast = toast,
+                    onBack = {},
+                    model = model,
+                )
+            }
+        } finally {
+            toastScope.cancel()
+            server.shutdown()
+        }
+    }
+
+    @Test
+    fun matchDetailSpectateSnapshots() {
+        val server = StubHttpServer()
+        val toastScope = newToastScope()
+        try {
+            val session = server.makeSession(InMemoryCredentialStore())
+            val gearStore = GearStore(session = session)
+            val navigator = AppNavigator()
+            val toast = ToastCenter(scope = toastScope)
+            val snapshot = LiveMatchSnapshot(
+                id = 6006L,
+                gameType = 3,
+                gameTypeName = "中式八球",
+                matchMode = "ranked",
+                visibility = "public",
+                status = 1,
+                viewerRole = "spectator",
+                refereeBound = true,
+                refereeUserId = 8899L,
+                refereeName = "王裁判",
+                refereeAvatar = "",
+                player1Score = 4,
+                player2Score = 3,
+                player1Id = 8801L,
+                player2Id = 8803L,
+                player1Name = "阿追",
+                player2Name = "陈清台",
+                player1VipLevel = 3,
+                player2VipLevel = 2,
+                player1RankLevel = 6,
+                player2RankLevel = 5,
+                currentRound = 8,
+                totalRounds = 7,
+                durationSeconds = 1_380L,
+                createdAt = "2026-12-10 20:10:00",
+                rounds = listOf(
+                    MatchRoundRecord(roundNumber = 1, player1Score = 1, player2Score = 0, winner = 1, winType = "break_clear"),
+                    MatchRoundRecord(roundNumber = 2, player1Score = 1, player2Score = 1, winner = 2, winType = "continue_clear"),
+                    MatchRoundRecord(roundNumber = 3, player1Score = 2, player2Score = 1, winner = 1, winType = "normal"),
+                    MatchRoundRecord(roundNumber = 4, player1Score = 2, player2Score = 2, winner = 2, winType = "normal"),
+                    MatchRoundRecord(roundNumber = 5, player1Score = 3, player2Score = 2, winner = 1, winType = "break_clear"),
+                ),
+            )
+            val hiddenGear = MatchGearCardModel.preloaded(
+                session = session,
+                matchId = 6006L,
+                phase = MatchGearCardModel.Phase.Hidden,
+                enabled = false,
+            )
+            val model = MatchDetailModel.preloadedSnapshot(
+                session = session,
+                matchId = 6006L,
+                snapshot = snapshot,
+                mode = "spectate",
+                gearModel = hiddenGear,
+            )
+
+            captureLightAndDarkSnapshots(composeRule, "MatchDetail_Spectate") {
+                MatchDetailScreen(
+                    session = session,
+                    gearStore = gearStore,
+                    qiniuUploader = noopUploader,
+                    matchId = 6006L,
+                    mode = "spectate",
+                    navigator = navigator,
+                    toast = toast,
+                    onBack = {},
+                    model = model,
+                )
+            }
+        } finally {
+            toastScope.cancel()
+            server.shutdown()
+        }
+    }
+
+    @Test
+    fun matchReplaySnapshots() {
+        val server = StubHttpServer()
+        val toastScope = newToastScope()
+        try {
+            val session = restoredSession(server)
+            val navigator = AppNavigator()
+            val response = MatchReplayResponse(
+                success = true,
+                gameType = MemberReplayView.GAME_TYPE_NINE_BALL,
+                locked = false,
+                viewerActor = 1,
+                frameCount = 1,
+                frameOnly = false,
+                detailTruncated = false,
+                summary = ReplaySummary(
+                    myFrameWins = 14,
+                    opponentFrameWins = 9,
+                    myMaxRun = 6,
+                    opponentMaxRun = 4,
+                    scoreBreakdown = ChasingScoreBreakdown(
+                        available = true,
+                        player1 = ChasingScoreSide(
+                            score = 14,
+                            normalWins = 4,
+                            smallGolds = 2,
+                            bigGolds = 1,
+                            foulCount = 2,
+                            foulPointsGiven = 2,
+                            otherPoints = 0,
+                        ),
+                        player2 = ChasingScoreSide(
+                            score = 9,
+                            normalWins = 5,
+                            smallGolds = 1,
+                            bigGolds = 0,
+                            foulCount = 2,
+                            foulPointsGiven = 2,
+                            otherPoints = 0,
+                        ),
+                    ),
+                ),
+                frames = listOf(
+                    ReplayFrame(
+                        frameNo = 1,
+                        winner = 1,
+                        myScore = 14,
+                        opponentScore = 9,
+                        durationSeconds = 2_180,
+                        maxDeficit = 3,
+                        keyTags = listOf("comeback"),
+                        myMaxRun = 6,
+                        opponentMaxRun = 4,
+                        myFoulCount = 2,
+                        opponentFoulCount = 2,
+                        trend = listOf(
+                            ReplayTrendPoint(step = 1, diff = -1),
+                            ReplayTrendPoint(step = 2, diff = -3),
+                            ReplayTrendPoint(step = 3, diff = -1),
+                            ReplayTrendPoint(step = 4, diff = 1),
+                            ReplayTrendPoint(step = 5, diff = 4),
+                            ReplayTrendPoint(step = 6, diff = 3),
+                            ReplayTrendPoint(step = 7, diff = 6),
+                            ReplayTrendPoint(step = 8, diff = 4),
+                            ReplayTrendPoint(step = 9, diff = 5),
+                        ),
+                    ),
+                ),
+            )
+            val replayView = MemberReplayView.resolveReplayView(
+                response = response,
+                canShowPurchase = false,
+            )
+            val model = MatchReplayModel.preloaded(
+                session = session,
+                matchId = 6007L,
+                view = replayView,
+            )
+
+            captureLightAndDarkSnapshots(composeRule, "MatchReplay") {
+                MatchReplayScreen(
+                    session = session,
+                    matchId = 6007L,
+                    navigator = navigator,
+                    onBack = {},
+                    model = model,
+                )
+            }
+        } finally {
+            toastScope.cancel()
+            server.shutdown()
+        }
+    }
+}
