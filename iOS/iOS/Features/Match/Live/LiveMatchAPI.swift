@@ -1,5 +1,9 @@
 import Foundation
 
+private struct CancelMatchRequest: Encodable {
+    let matchId: Int64
+}
+
 private struct UpdateMatchFormatRequest: Encodable {
     let matchId: Int64
     let matchFormat: String
@@ -42,6 +46,10 @@ struct LiveMatchAPI {
 
     func endRound(_ payload: [String: MatchActionValue]) async throws -> LiveMatchWriteResponse {
         try await perform("/api/match/round/end", payload: payload)
+    }
+
+    func cancelMatch(matchId: Int64) async throws -> LiveCancelMatchResponse {
+        try await session.authorizedPost("/api/match/cancel", body: CancelMatchRequest(matchId: matchId))
     }
 
     /// 赛制接口没有幂等键，只带修订号；与其他写操作区分开。

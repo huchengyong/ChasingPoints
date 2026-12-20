@@ -107,6 +107,25 @@ final class H2HRulesTests: XCTestCase {
             subjectAvatar: ""
         )
         XCTAssertEqual(zeroStreakHero.badges, ["等待首场交锋"])
+
+        let wonFirstHero = H2HRules.hero(
+            stats: H2HStats(totalMatches: 1, myWins: 1, opponentWins: 0, winRate: 100, avgScoreDiff: 44, maxWinStreak: 1),
+            opponent: H2HOpponent(id: 39, name: "代勇", avatar: ""),
+            history: [matchItem(id: 93, result: 1)],
+            subjectName: "你",
+            subjectAvatar: ""
+        )
+        XCTAssertEqual(wonFirstHero.title, "你对代勇略占上风")
+        XCTAssertEqual(wonFirstHero.badges, ["先下一城"])
+
+        let lostFirstHero = H2HRules.hero(
+            stats: H2HStats(totalMatches: 1, myWins: 0, opponentWins: 1, winRate: 0, avgScoreDiff: -44, maxWinStreak: 0),
+            opponent: H2HOpponent(id: 38, name: "柯秉中", avatar: ""),
+            history: [matchItem(id: 93, result: 2)],
+            subjectName: "你",
+            subjectAvatar: ""
+        )
+        XCTAssertEqual(lostFirstHero.badges, ["首战惜败"])
     }
 
     func testCalendarAggregatesSameDayWinsAndLosses() throws {

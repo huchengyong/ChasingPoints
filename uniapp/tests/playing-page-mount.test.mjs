@@ -42,7 +42,16 @@ export const endRound = (payload) => (
 )
 export const startNextRound = noop
 export const matchFoul = noop
-export const matchUndo = noop
+export const matchUndo = (payload) => (
+	typeof globalThis.${GLOBAL_KEY}.matchUndo === 'function'
+		? globalThis.${GLOBAL_KEY}.matchUndo(payload)
+		: Promise.resolve({})
+)
+export const cancelMatch = (payload) => (
+	typeof globalThis.${GLOBAL_KEY}.cancelMatch === 'function'
+		? globalThis.${GLOBAL_KEY}.cancelMatch(payload)
+		: Promise.resolve({ success: true })
+)
 export const finishMatch = noop
 export const requestFinishMatch = noop
 export const confirmFinishMatch = noop
@@ -145,6 +154,8 @@ const mountPlaying = async (match, uniOverrides = {}, contextOverrides = {}) => 
 		currentMatch: { success: true, match: { id: 7 } },
 		strokes: [],
 		endRound: contextOverrides.endRound,
+		matchUndo: contextOverrides.matchUndo,
+		cancelMatch: contextOverrides.cancelMatch,
 		emitWs(type, data) {
 			;(wsHandlers.get(type) || []).forEach((fn) => fn(data))
 		},
@@ -427,6 +438,65 @@ test('spectator view hides win rate, shows observer countdown, and routes finish
 		const navCalls = page.recorder.callsOf('navigateTo')
 		assert.equal(navCalls.length, 1)
 		assert.equal(navCalls[0].options.url, '/subPages/match/matchDetail?match_id=7&mode=spectate')
+	} finally {
+		await page.cleanup()
+	}
+})
+
+test('nine-ball 0:0 empty undo zero-value snapshot never locks page readonly and exposes cancel entry for initiator only', async () => {
+	const cancelCalls = []
+	const page = await mountPlaying(buildMatch({
+		game_type: 2,
+		match_mode: 'ranked',
+		snooker_rules_version: 0,
+		viewer_role: 'player1',
+		referee_bound: false,
+		can_score: true,
+		can_undo: true,
+		can_finish: false,
+		can_request_finish: false,
+		my_score: 0,
+		opponent_score: 0
+	}), {
+		showModal: ({ success }) => success?.({ confirm: true })
+	}, {
+		matchUndo: async () => ({
+			success: false,
+			accepted: false,
+			message: '没有可撤销的操作',
+			snapshot: {
+				match_id: 0,
+				status: 0,
+				server_revision: 0,
+				viewer_role: '',
+				can_score: false,
+				can_undo: false,
+				can_finish: false
+			}
+		}),
+		cancelMatch: async (payload) => {
+			cancelCalls.push(payload)
+			return { success: true, message: '对局已取消' }
+		}
+	})
+	try {
+		assert.match(page.wrapper.text(), /取消对局/)
+		assert.match(page.wrapper.text(), /对手普胜/)
+		assert.doesNotMatch(page.wrapper.text(), /当前为只读/)
+
+		// 点撤销收到零值 snapshot 后仍保持可记分、可撤销、可取消，不得锁死为只读。
+		await page.wrapper.find('.undo-btn').trigger('click')
+		await page.flushPromises()
+		assert.match(page.wrapper.text(), /对手普胜/)
+		assert.match(page.wrapper.text(), /取消对局/)
+		assert.doesNotMatch(page.wrapper.text(), /当前为只读/)
+
+		// 发起方确认取消对局后调用 /api/match/cancel。
+		const cancelBtn = page.wrapper.findAll('button').find((btn) => btn.text().includes('取消对局'))
+		assert.ok(cancelBtn, '0:0 nine-ball initiator must see 取消对局 button')
+		await cancelBtn.trigger('click')
+		await page.flushPromises()
+		assert.deepEqual(cancelCalls, [{ match_id: 7 }])
 	} finally {
 		await page.cleanup()
 	}

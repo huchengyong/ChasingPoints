@@ -1942,4 +1942,56 @@ final class LiveMatchModelTests: XCTestCase {
         XCTAssertTrue(cancelModel.shouldDismiss)
         XCTAssertNil(cancelModel.destination)
     }
+
+    func testNineBallZeroZeroEmptyUndoZeroSnapshotDoesNotLockReadonlyAndAllowsInitiatorCancel() async {
+        let server = MockHTTPServer()
+        stubDetail(server, detailJSON(
+            gameType: 2,
+            revision: 0,
+            canScore: true,
+            canUndo: true,
+            canFinish: false,
+            canRequestFinish: false,
+            myScore: 0,
+            opponentScore: 0
+        ))
+        server.stub("POST", "/api/match/undo", .json([
+            "success": false,
+            "accepted": false,
+            "message": "没有可撤销的操作",
+            "snapshot": [
+                "match_id": 0,
+                "status": 0,
+                "server_revision": 0,
+                "viewer_role": "",
+                "can_score": false,
+                "can_undo": false,
+                "can_finish": false,
+            ],
+        ]))
+        server.stub("POST", "/api/match/cancel", .json([
+            "success": true,
+            "message": "对局已取消",
+        ]))
+        let (model, _) = await makeModel(server: server)
+        await model.start()
+
+        XCTAssertTrue(model.canScore)
+        XCTAssertTrue(model.showCancelUnscoredButton)
+
+        // 点撤销收到 Go 零值 snapshot 时不得覆盖本地权限锁死成只读。
+        await model.undo()
+        XCTAssertTrue(model.canScore)
+        XCTAssertTrue(model.canUndo)
+        XCTAssertTrue(model.showCancelUnscoredButton)
+        XCTAssertEqual(model.toastMessage, "没有可撤销的操作")
+
+        // 发起方确认取消 0:0 对局后调用 /api/match/cancel 并退出到对局历史页。
+        model.cancelUnscoredMatch()
+        XCTAssertEqual(model.confirm?.kind, .cancelUnscoredMatch)
+        model.acceptConfirm()
+        await waitUntil { server.requestCount("/api/match/cancel") == 1 }
+        await waitUntil { model.destination == .matchHistory }
+        XCTAssertEqual(model.status, 3)
+    }
 }

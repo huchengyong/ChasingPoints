@@ -1165,6 +1165,10 @@ struct LiveMatchView: View {
                     Button(model.finishRequestButtonLabel) { model.requestFinish() }
                         .buttonStyle(.appPrimary)
                 }
+                if model.showCancelUnscoredButton {
+                    Button("取消对局") { model.cancelUnscoredMatch() }
+                        .buttonStyle(.appSecondary)
+                }
             }
 
             if model.viewerUi.showUndoButton {
@@ -1174,6 +1178,13 @@ struct LiveMatchView: View {
                 .buttonStyle(.plain)
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(palette.textSecondary)
+            }
+
+            if model.showUnscoredNineBallWaitHint {
+                Text("尚未记分，开始记分后可结束，或由发起方取消对局")
+                    .font(.system(size: 11))
+                    .foregroundStyle(palette.textMuted)
+                    .multilineTextAlignment(.center)
             }
         }
         .padding(.horizontal, 12)

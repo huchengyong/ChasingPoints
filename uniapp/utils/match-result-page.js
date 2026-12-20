@@ -1,5 +1,8 @@
 import { resolveCdnAssetUrl } from './cdn-asset.js'
+import { formatDateTime } from './format.js'
 import { buildHonorWallUrl } from './honor-wall.js'
+
+const RFC3339_INSTANT_RE = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})$/i
 
 export const MATCH_REWARD_MAX_ATTEMPTS = 3
 export const MATCH_REWARD_RETRY_DELAY_MS = 800
@@ -56,6 +59,13 @@ export const resolveMatchRewardSummary = (response = {}, { attempt = 1, maxAttem
     message: response?.message || '奖励摘要暂时不可用',
     shouldRetry: false
   }
+}
+
+export const formatMatchSummaryStatValue = (value) => {
+  if (typeof value !== 'string') return value ?? ''
+  const trimmed = value.trim()
+  if (!trimmed || !RFC3339_INSTANT_RE.test(trimmed)) return value
+  return formatDateTime(trimmed) || value
 }
 
 export const buildMatchRewardHonorWallUrl = (gameType) => buildHonorWallUrl({ gameType })

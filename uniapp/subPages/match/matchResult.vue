@@ -289,6 +289,7 @@ import { resolveFinishMethodText } from '@/utils/finish-countdown.js'
 import { resolveRefereeIdentityCard, resolveRefereeResultViewConfig, resolveCompletionSourceLabel } from '@/utils/match-referee-view.js'
 import {
 	buildMatchRewardHonorWallUrl,
+	formatMatchSummaryStatValue,
 	MATCH_REWARD_MAX_ATTEMPTS,
 	MATCH_REWARD_RETRY_DELAY_MS,
 	resolveMatchRewardSummary,
@@ -540,6 +541,7 @@ const statsData = computed(() => {
 	const stats = Array.isArray(matchData.value.summary_stats) ? matchData.value.summary_stats : []
 	return stats.map((item) => ({
 		...item,
+		value: formatMatchSummaryStatValue(item?.value),
 		iconColor: getToneColor(item.tone)
 	}))
 })

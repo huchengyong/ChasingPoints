@@ -1224,6 +1224,29 @@ $danger: #EF4444;
 	display: flex;
 	flex-direction: column;
 	gap: 18rpx;
+
+	&.is-inline-actions {
+		flex-direction: row-reverse;
+		align-items: center;
+		gap: 16rpx;
+
+		.footer-buttons {
+			flex: 1;
+			min-width: 0;
+		}
+
+		.undo-btn {
+			width: 200rpx;
+			flex-shrink: 0;
+		}
+	}
+}
+
+.footer-unscored-hint {
+	font-size: 22rpx;
+	line-height: 1.5;
+	color: $text-secondary-light;
+	text-align: center;
 }
 
 .footer-buttons {
@@ -1520,6 +1543,10 @@ $danger: #EF4444;
 
 	.undo-btn {
 		background: rgba(255, 255, 255, 0.08);
+	}
+
+	.footer-unscored-hint {
+		color: #D7C89B;
 	}
 
 	.finish-slider-note {

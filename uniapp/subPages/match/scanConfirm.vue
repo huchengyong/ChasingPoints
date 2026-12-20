@@ -38,17 +38,6 @@
 						<text v-if="defaultGameType === item.value" class="chip-badge">默认</text>
 					</view>
 				</view>
-				<view
-					v-if="canSetDefault"
-					class="default-choice"
-					:class="{ active: setAsDefault }"
-					@tap="setAsDefault = !setAsDefault"
-				>
-					<view class="default-choice-box">
-						<uni-icons v-if="setAsDefault" type="checkmarkempty" size="14" color="#ffffff"></uni-icons>
-					</view>
-					<text>将当前选择设为默认对局类型</text>
-				</view>
 
 				<text class="form-label">对局类型</text>
 				<view class="mode-list">
@@ -64,6 +53,17 @@
 					</view>
 				</view>
 				<text v-if="rankedVitalityHint" class="form-hint">{{ rankedVitalityHint }}</text>
+				<view
+					v-if="canSetDefault"
+					class="default-choice"
+					:class="{ active: setAsDefault }"
+					@tap="setAsDefault = !setAsDefault"
+				>
+					<view class="default-choice-box">
+						<uni-icons v-if="setAsDefault" type="checkmarkempty" size="14" color="#ffffff"></uni-icons>
+					</view>
+					<text>将当前选择设为默认对局类型</text>
+				</view>
 			</view>
 
 			<text v-if="errorMessage" class="inline-error">{{ errorMessage }}</text>

@@ -643,7 +643,7 @@ private struct MatchResultContent: View {
                         }
                     }
                     Spacer()
-                    Text(item.value)
+                    Text(MatchResultPage.formatSummaryStatValue(item.value))
                         .font(.system(size: 14, weight: .semibold).monospacedDigit())
                         .foregroundStyle(toneColor(item.tone))
                 }

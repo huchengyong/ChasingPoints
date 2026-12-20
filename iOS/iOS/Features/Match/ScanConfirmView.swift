@@ -141,21 +141,6 @@ struct ScanConfirmView: View {
                     }
                 }
 
-                if model.canSetDefault {
-                    Button { model.toggleSetAsDefault() } label: {
-                        HStack(spacing: 6) {
-                            Image(systemName: model.setAsDefault ? "checkmark.square.fill" : "square")
-                                .font(.system(size: 16))
-                                .foregroundStyle(model.setAsDefault ? AppTheme.primary : palette.textMuted)
-                            Text("将当前选择设为默认对局类型")
-                                .font(.system(size: 12))
-                                .foregroundStyle(palette.textSecondary)
-                            Spacer(minLength: 0)
-                        }
-                    }
-                    .buttonStyle(.plain)
-                }
-
                 Text("对局类型")
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(palette.textPrimary)
@@ -172,6 +157,22 @@ struct ScanConfirmView: View {
                         .font(.system(size: 11))
                         .foregroundStyle(palette.textMuted)
                         .fixedSize(horizontal: false, vertical: true)
+                }
+
+                if model.canSetDefault {
+                    Button { model.toggleSetAsDefault() } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: model.setAsDefault ? "checkmark.square.fill" : "square")
+                                .font(.system(size: 16))
+                                .foregroundStyle(model.setAsDefault ? AppTheme.primary : palette.textMuted)
+                            Text("将当前选择设为默认对局类型")
+                                .font(.system(size: 12))
+                                .foregroundStyle(palette.textSecondary)
+                            Spacer(minLength: 0)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.top, 2)
                 }
             }
             .appCard(padding: 14)

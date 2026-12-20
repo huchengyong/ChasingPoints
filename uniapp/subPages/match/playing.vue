@@ -510,7 +510,7 @@
 			</view>
 		</view>
 
-		<view class="footer">
+		<view :class="['footer', { 'is-inline-actions': isInlineFooterActions }]">
 			<view v-if="isMatchSettled" class="footer-buttons">
 				<button class="footer-btn btn-primary full-width" @click="openMatchResult">查看本场战报</button>
 				<button class="footer-btn btn-secondary full-width" @click="handleExitSettledMatch">返回首页</button>
@@ -549,8 +549,10 @@
 				<text v-if="isChallengeMatchFinishSlider" class="finish-slider-note">{{ finishSlideNote }}</text>
 				<button v-if="!isChallengeMatchFinishSlider && viewerUi.showFinishButton" class="footer-btn btn-primary full-width" @click="handleFinishMatch">{{ finishButtonLabel }}</button>
 				<button v-if="!isChallengeMatchFinishSlider && viewerUi.showFinishRequestButton" class="footer-btn btn-primary full-width" @click="handleRequestFinish">{{ finishRequestButtonLabel }}</button>
+				<button v-if="!isChallengeMatchFinishSlider && showCancelUnscoredButton" class="footer-btn btn-secondary full-width" @click="handleCancelUnscoredMatch">取消对局</button>
 			</view>
 			<button v-if="!isMatchSettled && viewerUi.showUndoButton" class="undo-btn" @click="handleUndo">撤销</button>
+			<text v-if="!isMatchSettled && showUnscoredNineBallWaitHint" class="footer-unscored-hint">尚未记分，开始记分后可结束，或由发起方取消对局</text>
 		</view>
 
 		<view v-if="showFinishConfirmDialog" class="finish-confirm-overlay">
@@ -623,7 +625,7 @@ import { useRankStore } from '@/store/rank.js'
 import { useActivityStore } from '@/store/activity.js'
 import { matchWS, WS_MESSAGE_TYPES } from '@/utils/websocket.js'
 import { resolveMatchSyncStatus } from '@/utils/match-sync-status.js'
-import { matchScore, endRound, startNextRound, matchFoul, matchUndo, finishMatch, requestFinishMatch, confirmFinishMatch, disputeFinishMatch, withdrawFinishMatch, getMatchDetail, getCurrentMatch, getMatchRefereeQRCode, snookerStroke, snookerFrameAction, updateSnookerFormat, updateMatchFormat } from '@/api/match.js'
+import { matchScore, endRound, startNextRound, matchFoul, matchUndo, cancelMatch, finishMatch, requestFinishMatch, confirmFinishMatch, disputeFinishMatch, withdrawFinishMatch, getMatchDetail, getCurrentMatch, getMatchRefereeQRCode, snookerStroke, snookerFrameAction, updateSnookerFormat, updateMatchFormat } from '@/api/match.js'
 import { isSlideFinishKey, isSlideResetKey, shouldCommitOnRelease, slideProgress } from '@/utils/slide-to-confirm.js'
 import {
 	FINISH_SETTLE_GRACE_MS,
@@ -635,11 +637,11 @@ import {
 	resolveFinishConfirmView
 } from '@/utils/finish-countdown.js'
 import { consumeResultNavigationGuard, getMatchHistoryPageUrl, getMatchHistoryTabUrl, shouldLeavePlayingPage } from '@/utils/match-navigation.js'
-import { buildMatchActionPayload } from '@/utils/match-action.js'
+import { buildMatchActionPayload, isUsableMatchSnapshot } from '@/utils/match-action.js'
 import { renderLocalQRCode, waitForQRCodeCanvasReady } from '@/utils/local-qrcode.js'
 import memberAvatar from '@/components/memberAvatar.vue'
 import { usePageTheme } from '@/utils/page-theme.js'
-import { resolvePlayingViewerUi } from '@/utils/match-role-view.js'
+import { canCancelUnscoredMatch, resolvePlayingViewerUi } from '@/utils/match-role-view.js'
 import {
 	buildJiuqiuWinOptions,
 	buildRoundWinActionOptions,
@@ -876,6 +878,44 @@ const viewerUi = computed(() => resolvePlayingViewerUi({
 }))
 
 const showInviteRefereeAction = computed(() => viewerRole.value !== 'referee' && !isSpectatorViewer.value && !refereeBound.value)
+
+const showCancelUnscoredButton = computed(() => canCancelUnscoredMatch({
+	viewerRole: viewerRole.value,
+	refereeBound: refereeBound.value,
+	finishState: finishState.value,
+	matchStatus: matchStatus.value,
+	gameType: gameType.value,
+	myScore: myScore.value,
+	opponentScore: opponentScore.value,
+	canFinish: canFinish.value,
+	canRequestFinish: canRequestFinish.value
+}))
+
+const showUnscoredNineBallWaitHint = computed(() => (
+	!isSpectatorViewer.value
+	&& !refereeBound.value
+	&& viewerRole.value === 'player2'
+	&& finishState.value !== 'pending_confirmation'
+	&& matchStatus.value !== 2
+	&& matchStatus.value !== 3
+	&& gameType.value === 2
+	&& myScore.value === 0
+	&& opponentScore.value === 0
+	&& !canFinish.value
+	&& !canRequestFinish.value
+))
+
+const isInlineFooterActions = computed(() => {
+	if (isMatchSettled.value || isChallengeMatchFinishSlider.value || !viewerUi.value.showUndoButton) return false
+	const hasNextRoundBtn = gameType.value === 1 && viewerUi.value.showActionPanel && (!isSnookerV2.value || (!currentFrameStarted.value && canStartNextSnookerFrameValue.value))
+	if (hasNextRoundBtn) return false
+	const primaryActionCount = [
+		viewerUi.value.showFinishButton,
+		viewerUi.value.showFinishRequestButton,
+		showCancelUnscoredButton.value
+	].filter(Boolean).length
+	return primaryActionCount === 1
+})
 
 const scoreboardSubtitle = computed(() => `${gameSubtitle.value} · ${viewerUi.value.subtitleSuffix}`)
 
@@ -1888,7 +1928,7 @@ const executeChallengeSlideFinish = async () => {
 }
 
 const applyMatchSnapshot = (snapshot = {}) => {
-	if (!snapshot || typeof snapshot !== 'object') {
+	if (!isUsableMatchSnapshot(snapshot, matchId.value)) {
 		return
 	}
 	if (snapshot.challenge_id !== undefined) {
@@ -1923,8 +1963,12 @@ const applyMatchSnapshot = (snapshot = {}) => {
 }
 
 const applyWriteResponse = (payload = {}) => {
-	if (payload?.snapshot) {
+	if (isUsableMatchSnapshot(payload?.snapshot, matchId.value)) {
 		applyMatchSnapshot(payload.snapshot)
+		return
+	}
+	// 无有效权威快照的业务拒绝响应不得用缺省/零值字段覆盖本地权限与比分。
+	if (payload?.success === false && payload?.accepted !== true) {
 		return
 	}
 	applyViewerCapabilities(payload)
@@ -3035,6 +3079,30 @@ const handleFinishMatch = () => {
 			}
 		})
 	}
+
+const handleCancelUnscoredMatch = () => {
+	if (!showCancelUnscoredButton.value || !matchId.value) return
+	uni.showModal({
+		title: '确认取消对局',
+		content: '当前尚未记分，取消后不会计入战绩或排位分。',
+		confirmText: '确认取消',
+		cancelText: '继续对局',
+		success: async ({ confirm }) => {
+			if (!confirm) return
+			try {
+				const res = await cancelMatch({ match_id: matchId.value })
+				if (!res?.success) {
+					uni.showToast({ title: res?.message || '取消对局失败', icon: 'none' })
+					return
+				}
+				handleCancelledIfNeeded({ status: 3 })
+			} catch (error) {
+				console.error('[MatchPlaying] 取消对局失败', { matchId: matchId.value, error })
+				uni.showToast({ title: '取消对局失败', icon: 'none' })
+			}
+		}
+	})
+}
 
 /**
  * 返回

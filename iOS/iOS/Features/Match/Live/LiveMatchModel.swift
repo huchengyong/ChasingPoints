@@ -234,6 +234,34 @@ final class LiveMatchModel: ObservableObject {
         ))
     }
 
+    var showCancelUnscoredButton: Bool {
+        MatchRoleView.canCancelUnscoredMatch(
+            viewerRole: viewerRole,
+            refereeBound: refereeBound,
+            finishState: finishState,
+            matchStatus: status,
+            gameType: gameType,
+            myScore: myScore,
+            opponentScore: opponentScore,
+            canFinish: canFinish,
+            canRequestFinish: canRequestFinish
+        )
+    }
+
+    var showUnscoredNineBallWaitHint: Bool {
+        !isSpectator
+            && !refereeBound
+            && viewerRole == "player2"
+            && finishState != "pending_confirmation"
+            && status != 2
+            && status != 3
+            && gameType == 2
+            && myScore == 0
+            && opponentScore == 0
+            && !canFinish
+            && !canRequestFinish
+    }
+
     var gameSubtitle: String {
         LiveMatchText.gameSubtitle(gameType: gameType, isSnookerV2: isSnookerV2, isReferee: isReferee, isSpectator: isSpectator)
     }
@@ -656,6 +684,7 @@ final class LiveMatchModel: ObservableObject {
 
     /// 推送 / 写响应快照：修订号不前进的一律丢弃，避免旧响应覆盖新状态。
     private func applySnapshot(_ snapshot: LiveMatchSnapshot) {
+        guard snapshot.isUsable(for: matchId) else { return }
         guard shouldApplyIncomingRevision(snapshot.serverRevision) else { return }
         updateRevision(snapshot.serverRevision)
         if let value = snapshot.challengeId {
@@ -1196,8 +1225,12 @@ final class LiveMatchModel: ObservableObject {
     }
 
     private func applyWriteResponse(_ response: LiveMatchWriteResponse) {
-        if let snapshot = response.snapshot {
+        if let snapshot = response.snapshot, snapshot.isUsable(for: matchId) {
             applySnapshot(snapshot)
+            return
+        }
+        // 无有效权威快照的业务拒绝响应不得用缺省/零值字段覆盖本地权限与比分。
+        if response.success == false && response.accepted != true {
             return
         }
         guard shouldApplyIncomingRevision(response.serverRevision) else { return }
@@ -2305,6 +2338,39 @@ final class LiveMatchModel: ObservableObject {
         )
     }
 
+    func cancelUnscoredMatch() {
+        guard showCancelUnscoredButton else { return }
+        confirm = LiveMatchConfirm(
+            kind: .cancelUnscoredMatch,
+            title: "确认取消对局",
+            message: "当前尚未记分，取消后不会计入战绩或排位分。",
+            confirmTitle: "确认取消",
+            cancelTitle: "继续对局"
+        )
+    }
+
+    private func executeCancelUnscoredMatch() async {
+        guard showCancelUnscoredButton, !writeInFlight else { return }
+        writeInFlight = true
+        defer { writeInFlight = false }
+        let identity = session.identity
+        do {
+            let response = try await api.cancelMatch(matchId: matchId)
+            guard session.identity == identity else { return }
+            guard response.success else {
+                toast(response.message?.isEmpty == false ? response.message! : "取消对局失败")
+                return
+            }
+            status = 3
+            onMatchSettled()
+            toast("对局已取消")
+            leaveForHistory()
+        } catch {
+            guard session.identity == identity else { return }
+            toast((error as? APIError)?.message ?? "取消对局失败")
+        }
+    }
+
     func selectMenu(_ option: LiveMatchMenuOption) {
         switch option.kind {
         case .settings:
@@ -2326,6 +2392,8 @@ final class LiveMatchModel: ObservableObject {
             Task { await executeFinishMatch(action) }
         case .requestFinish:
             Task { await submitFinish(.request) }
+        case .cancelUnscoredMatch:
+            Task { await executeCancelUnscoredMatch() }
         case .nextRound:
             Task { await executeNextRound() }
         case .offerSnookerConcession:
