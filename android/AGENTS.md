@@ -5,7 +5,7 @@
 ## 关键入口
 | 任务 | 位置 |
 | --- | --- |
-| 构建脚本、版本目录与 R8 混淆 | [app/build.gradle.kts](app/build.gradle.kts)、[gradle/libs.versions.toml](gradle/libs.versions.toml)、[app/proguard-rules.pro](app/proguard-rules.pro) |
+| 构建脚本、版本目录、签名模板与 R8 混淆 | [app/build.gradle.kts](app/build.gradle.kts)、[gradle/libs.versions.toml](gradle/libs.versions.toml)、[signing.properties.example](signing.properties.example)、[app/proguard-rules.pro](app/proguard-rules.pro) |
 | 应用清单与资源（主题、文案、图标、Drawable） | [app/src/main/AndroidManifest.xml](app/src/main/AndroidManifest.xml)、[app/src/main/res/](app/src/main/res/) |
 | 应用入口、依赖容器、App Links 与 Edge-to-Edge 宿主 | [ChasingPointsApp.kt](app/src/main/java/cn/dianzaozao/zhuifen/ChasingPointsApp.kt)、[MainActivity.kt](app/src/main/java/cn/dianzaozao/zhuifen/MainActivity.kt) |
 | 构建环境与合规开关 | [core/config/](app/src/main/java/cn/dianzaozao/zhuifen/core/config/)（`AppConfiguration`、`AppFlags`） |
@@ -37,9 +37,12 @@
 
 ## 主题、环境与测试隔离
 - 品牌与状态语义遵循 [DESIGN.md](../DESIGN.md)；颜色走 `LocalAppPalette` / `ChasingPointsTheme`，外观偏好沿用 `theme_mode` / `ThemeMode`，布局、导航与系统栏适配采用 Compose 与 `enableEdgeToEdge()` 原生能力。
-- Debug / Release 的 `API_BASE_URL`、`WS_BASE_URL`、`CDN_BASE_URL` 与 `CREDENTIAL_SLOT` 在 [app/build.gradle.kts](app/build.gradle.kts) 中按 `buildTypes` 区分，不共用凭据存储，不为联调把 Release 配置改为测试地址；签名密钥（`*.keystore` / `*.jks`）严禁入库。
+- Debug / Release 的 `API_BASE_URL`、`WS_BASE_URL`、`CDN_BASE_URL` 与 `CREDENTIAL_SLOT` 在 [app/build.gradle.kts](app/build.gradle.kts) 中按 `buildTypes` 区分，不共用凭据存储，不为联调把 Release 配置改为测试地址；签名密钥（`*.keystore` / `*.jks` / `signing.properties`）严禁入库。
+- **Release 按需签名与 App Links 部署**：
+  - 参照 [signing.properties.example](signing.properties.example) 复制为本地 `android/signing.properties`（已在根 `.gitignore` 忽略），或通过 CI 环境变量 `ANDROID_SIGNING_STORE_FILE`、`ANDROID_SIGNING_STORE_PASSWORD`、`ANDROID_SIGNING_KEY_ALIAS`、`ANDROID_SIGNING_KEY_PASSWORD` 注入（环境变量优先）。全部 4 项非空且 keystore 文件存在时，`assembleRelease` 自动挂载 `signingConfigs.release`；缺省时保持 unsigned release 构建正常通过并产出 `app-release-unsigned.apk`。
+  - 使用 `keytool -list -v -keystore <path-to-release.jks> -alias <key-alias>` 提取 Release 证书 `SHA-256` 指纹，写入官网 `website/public/.well-known/assetlinks.json`（包名 `cn.dianzaozao.zhuifen`）随站点上线；宝塔 nginx 需为 `/.well-known/assetlinks.json` 显式返回 `Content-Type: application/json` 且不触发 SPA 重定向，以通过系统 `autoVerify` 校验。
 - 单元测试使用 JUnit 4 + `kotlinx-coroutines-test` + OkHttp `MockWebServer` 与内存替身（如 `InMemoryCredentialStore`、`InMemoryGameTypePreferenceStore`），纯 JVM 执行且不访问真实后端、短信或真实凭据；Compose 亮/暗快照通过 Robolectric（`GraphicsMode.Mode.NATIVE`）+ `captureLightAndDarkSnapshots` 渲染落盘，只断言能成功渲染且非全透明，不替代模拟器/真机人工验收。
-- 真实后端或真机/模拟器人工验收须另行授权，并与模拟响应/单测结果分开记录。
+- 只读真实后端验收（`LiveBackendAcceptanceTest`）默认在日常 `testDebugUnitTest` 中因缺环境变量而自动跳过且零网络请求；开启时仅允许连接测试环境 `https://api-zhuifen.kekemate.cn`（硬锁拒绝生产地址）、只发 GET 读取且不建 WebSocket。真实后端或真机/模拟器人工验收须另行授权，并与模拟响应/单测结果分开记录。
 
 ## 验证命令
 在 `android/` 目录执行，需准备 JDK 17–21 与已安装 `platforms/android-36` 及对应 Build-Tools 的 Android SDK：
@@ -58,8 +61,20 @@ export ANDROID_HOME="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
 # 仅运行亮/暗快照测试（默认输出 PNG 至 app/build/outputs/snapshots/，可用 -Dchasingpoints.snapshot.dir 覆盖）
 ./gradlew :app:testDebugUnitTest --tests "*SnapshotTest"
 
-# 编译 Debug 与 Release（含 R8 混淆）
+# 编译 Debug 与 Release（含 R8 混淆；未配置签名时正常产出 unsigned release APK）
 ./gradlew assembleDebug assembleRelease
+
+# 运行完整 Android Lint 审计（输出报告至 app/build/reports/lint-results-*.html）
+./gradlew lintDebug lintRelease
+
+# 提取 Release 证书 SHA-256 指纹（用于配置官网 website/public/.well-known/assetlinks.json）
+keytool -list -v -keystore <path-to-release.jks> -alias <key-alias>
+
+# 可选：授权后针对测试环境运行只读真实后端验收（硬锁 https://api-zhuifen.kekemate.cn，绝不写库）
+LIVE_API_BASE_URL="https://api-zhuifen.kekemate.cn" \
+LIVE_ACCESS_TOKEN_A="<token-a>" LIVE_REFRESH_TOKEN_A="<refresh-a>" \
+LIVE_ACCESS_TOKEN_B="<token-b>" LIVE_REFRESH_TOKEN_B="<refresh-b>" \
+./gradlew :app:testDebugUnitTest --tests "cn.dianzaozao.zhuifen.LiveBackendAcceptanceTest" --rerun-tasks
 ```
 
-业务与基础层改动先运行最小单测，再执行上述全量单测与 Debug/Release 编译；UI 表现、系统返回、深浅色切换及真实后端联调另做模拟器或真机人工验收。验收记录模板与既有证据见 [docs/testing/](../docs/testing/)，历史通过不代表本次已执行。
+业务与基础层改动先运行最小单测，再执行上述全量单测、Lint 与 Debug/Release 编译；UI 表现、系统返回、深浅色切换及真实后端联调另做模拟器或真机人工验收。全量追平验收记录与待人工验收清单见 [native-android-full-parity.md](../docs/testing/native-android-full-parity.md)（更多验收历史见 [docs/testing/](../docs/testing/)），历史通过不代表本次已执行。

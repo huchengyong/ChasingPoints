@@ -1,3 +1,6 @@
+import java.io.File
+import java.io.FileInputStream
+import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -6,6 +9,35 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
 }
+
+val signingProps = Properties().apply {
+    val file = rootProject.file("signing.properties")
+    if (file.isFile) {
+        FileInputStream(file).use(::load)
+    }
+}
+
+fun signingValue(envKey: String, propKey: String): String? =
+    System.getenv(envKey)?.takeIf { it.isNotBlank() }
+        ?: signingProps.getProperty(propKey)?.takeIf { it.isNotBlank() }
+
+val releaseStoreFilePath = signingValue("ANDROID_SIGNING_STORE_FILE", "storeFile")
+val releaseStorePassword = signingValue("ANDROID_SIGNING_STORE_PASSWORD", "storePassword")
+val releaseKeyAlias = signingValue("ANDROID_SIGNING_KEY_ALIAS", "keyAlias")
+val releaseKeyPassword = signingValue("ANDROID_SIGNING_KEY_PASSWORD", "keyPassword")
+val releaseKeystoreFile = releaseStoreFilePath?.let { path ->
+    val raw = File(path)
+    when {
+        raw.isAbsolute -> raw
+        rootProject.file(path).isFile -> rootProject.file(path)
+        else -> file(path)
+    }
+}
+val hasReleaseSigning = releaseKeystoreFile != null &&
+    releaseKeystoreFile.isFile &&
+    releaseStorePassword != null &&
+    releaseKeyAlias != null &&
+    releaseKeyPassword != null
 
 android {
     namespace = "cn.dianzaozao.zhuifen"
@@ -19,6 +51,17 @@ android {
         versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    if (hasReleaseSigning) {
+        signingConfigs {
+            create("release") {
+                storeFile = releaseKeystoreFile
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
     }
 
     buildTypes {
@@ -38,6 +81,9 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 
@@ -58,6 +104,17 @@ android {
             all { test ->
                 System.getProperty("chasingpoints.snapshot.dir")?.let { dir ->
                     test.systemProperty("chasingpoints.snapshot.dir", dir)
+                }
+                listOf(
+                    "LIVE_API_BASE_URL",
+                    "LIVE_ACCESS_TOKEN_A",
+                    "LIVE_REFRESH_TOKEN_A",
+                    "LIVE_ACCESS_TOKEN_B",
+                    "LIVE_REFRESH_TOKEN_B",
+                ).forEach { key ->
+                    System.getenv(key)?.let { value ->
+                        test.environment(key, value)
+                    }
                 }
                 test.maxHeapSize = "2048m"
             }
