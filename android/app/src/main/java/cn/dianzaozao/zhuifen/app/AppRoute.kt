@@ -30,15 +30,36 @@ import cn.dianzaozao.zhuifen.core.domain.GameTypePreferenceStore
 import cn.dianzaozao.zhuifen.core.domain.OpponentRecordTarget
 import cn.dianzaozao.zhuifen.core.network.QiniuUploading
 import cn.dianzaozao.zhuifen.core.session.SessionStore
+import cn.dianzaozao.zhuifen.features.achievement.AchievementDetailScreen
+import cn.dianzaozao.zhuifen.features.achievement.HonorWallScreen
 import cn.dianzaozao.zhuifen.features.agreement.AgreementContent
 import cn.dianzaozao.zhuifen.features.agreement.AgreementScreen
 import cn.dianzaozao.zhuifen.features.auth.LoginScreen
 import cn.dianzaozao.zhuifen.features.entry.EntryFunnelAgreementStore
+import cn.dianzaozao.zhuifen.features.gear.GearAddScreen
+import cn.dianzaozao.zhuifen.features.gear.GearFriendScreen
+import cn.dianzaozao.zhuifen.features.gear.GearIndexScreen
+import cn.dianzaozao.zhuifen.features.gear.GearItemScreen
+import cn.dianzaozao.zhuifen.features.gear.GearStore
+import cn.dianzaozao.zhuifen.features.h2h.H2HRecordScreen
 import cn.dianzaozao.zhuifen.features.help.FeedbackScreen
+import cn.dianzaozao.zhuifen.features.match.history.MatchHistoryScreen
+import cn.dianzaozao.zhuifen.features.member.MemberCenterScreen
+import cn.dianzaozao.zhuifen.features.opponents.OpponentRecordScreen
+import cn.dianzaozao.zhuifen.features.performance.PerformanceScreen
 import cn.dianzaozao.zhuifen.features.profile.NicknameEditScreen
 import cn.dianzaozao.zhuifen.features.profile.ProfileEditScreen
+import cn.dianzaozao.zhuifen.features.rank.RankExplainScreen
+import cn.dianzaozao.zhuifen.features.reputation.ReputationScreen
+import cn.dianzaozao.zhuifen.features.season.SeasonHistoryScreen
+import cn.dianzaozao.zhuifen.features.season.SeasonReportScreen
+import cn.dianzaozao.zhuifen.features.season.SeasonScreen
 import cn.dianzaozao.zhuifen.features.settings.NotificationSettingsScreen
 import cn.dianzaozao.zhuifen.features.settings.SettingsScreen
+import cn.dianzaozao.zhuifen.features.stats.StatsDetailScreen
+import cn.dianzaozao.zhuifen.features.vitalitychase.ChasePointsScreen
+import cn.dianzaozao.zhuifen.features.vitalitychase.VitalityCenterScreen
+import cn.dianzaozao.zhuifen.features.vitalitychase.VitalityChaseRulesScreen
 import cn.dianzaozao.zhuifen.ui.components.AppCard
 import cn.dianzaozao.zhuifen.ui.components.ToastCenter
 import cn.dianzaozao.zhuifen.ui.theme.LocalAppPalette
@@ -188,12 +209,15 @@ sealed interface AppRoute {
 
 /**
  * 路由 → 页面注册表。`when (route)` 严格穷举全部 56 个路由（不写 `else` 分支），
- * 新增或迁移路由时由编译器强制要求在此登记。Phase 1 已接入 8 个真实页面，其余 48 个保持占位页。
+ * 新增或迁移路由时由编译器强制要求在此登记。
+ * 当前已接入 29 个真实页面（Phase 1 的 8 个 + Phase 2A 的 11 个 + Phase 2B 的 10 个），其余 27 个保持占位页。
  */
 @Composable
 fun AppRouteDestination(
     route: AppRoute,
     session: SessionStore,
+    activity: ActivityStore,
+    gearStore: GearStore,
     navigator: AppNavigator,
     toastCenter: ToastCenter,
     themeMode: ThemeMode,
@@ -205,6 +229,7 @@ fun AppRouteDestination(
     modifier: Modifier = Modifier,
 ) {
     when (route) {
+        // Phase 1（8 路由）
         AppRoute.Login -> LoginScreen(
             session = session,
             agreementStore = entryAgreementStore,
@@ -260,20 +285,181 @@ fun AppRouteDestination(
             onBack = onBack,
             onOpenLogin = { navigator.openLogin() },
         )
-        AppRoute.MatchHistory -> RoutePlaceholderScreen(route.title, "Phase 2 · 战绩与数据", onBack, modifier)
-        is AppRoute.MatchReport -> RoutePlaceholderScreen(route.title, "Phase 2 · 战绩与数据", onBack, modifier)
-        is AppRoute.ShareResult -> RoutePlaceholderScreen(route.title, "Phase 2 · 战绩与数据", onBack, modifier)
-        is AppRoute.MatchDetail -> RoutePlaceholderScreen(route.title, "Phase 2 · 战绩与数据", onBack, modifier)
-        is AppRoute.PublicMatchDetail -> RoutePlaceholderScreen(route.title, "Phase 2 · 战绩与数据", onBack, modifier)
-        is AppRoute.MatchReplay -> RoutePlaceholderScreen(route.title, "Phase 2 · 战绩与数据", onBack, modifier)
-        AppRoute.Ranking -> RoutePlaceholderScreen(route.title, "Phase 2 · 排行与段位", onBack, modifier)
-        is AppRoute.RankExplain -> RoutePlaceholderScreen(route.title, "Phase 2 · 排行与段位", onBack, modifier)
-        is AppRoute.OpponentRecord -> RoutePlaceholderScreen(route.title, "Phase 2 · 战绩与数据", onBack, modifier)
-        is AppRoute.H2hRecord -> RoutePlaceholderScreen(route.title, "Phase 2 · 战绩与数据", onBack, modifier)
-        is AppRoute.StatsDetail -> RoutePlaceholderScreen(route.title, "Phase 2 · 战绩与数据", onBack, modifier)
-        is AppRoute.Performance -> RoutePlaceholderScreen(route.title, "Phase 2 · 战绩与数据", onBack, modifier)
-        AppRoute.MemberCenter -> RoutePlaceholderScreen(route.title, "Phase 2 · 会员与信誉", onBack, modifier)
-        AppRoute.Reputation -> RoutePlaceholderScreen(route.title, "Phase 2 · 会员与信誉", onBack, modifier)
+
+        // Phase 2A（11 路由）
+        AppRoute.MatchHistory -> MatchHistoryScreen(
+            session = session,
+            navigator = navigator,
+            onBack = onBack,
+            modifier = modifier,
+        )
+        is AppRoute.RankExplain -> RankExplainScreen(
+            session = session,
+            gameType = route.gameType,
+            onBack = onBack,
+            modifier = modifier,
+            onOpenLogin = { navigator.openLogin() },
+            onOpenVitalityChaseRules = { navigator.open(AppRoute.VitalityChaseRules) },
+            toast = toastCenter,
+        )
+        is AppRoute.OpponentRecord -> OpponentRecordScreen(
+            session = session,
+            target = route.target,
+            navigator = navigator,
+            onBack = onBack,
+            modifier = modifier,
+        )
+        is AppRoute.H2hRecord -> H2HRecordScreen(
+            session = session,
+            targetUserId = route.targetUserId,
+            targetName = route.targetName,
+            targetAvatar = route.targetAvatar,
+            opponentId = route.opponentId,
+            opponentName = route.opponentName,
+            navigator = navigator,
+            onBack = onBack,
+            modifier = modifier,
+            toast = toastCenter,
+        )
+        is AppRoute.StatsDetail -> StatsDetailScreen(
+            session = session,
+            gameType = route.gameType,
+            navigator = navigator,
+            onBack = onBack,
+            modifier = modifier,
+        )
+        is AppRoute.Performance -> PerformanceScreen(
+            session = session,
+            gameType = route.gameType,
+            navigator = navigator,
+            onBack = onBack,
+            modifier = modifier,
+        )
+        AppRoute.MemberCenter -> MemberCenterScreen(
+            session = session,
+            gameTypePreference = gameTypePreference,
+            navigator = navigator,
+            toast = toastCenter,
+            onBack = onBack,
+            modifier = modifier,
+        )
+        AppRoute.Reputation -> ReputationScreen(
+            session = session,
+            onOpenLogin = { navigator.openLogin() },
+            onBack = onBack,
+            modifier = modifier,
+        )
+        AppRoute.VitalityCenter -> VitalityCenterScreen(
+            session = session,
+            navigator = navigator,
+            toast = toastCenter,
+            onBack = onBack,
+            modifier = modifier,
+        )
+        AppRoute.ChasePoints -> ChasePointsScreen(
+            session = session,
+            navigator = navigator,
+            toast = toastCenter,
+            onBack = onBack,
+            modifier = modifier,
+            onRedeemed = { activity.markDirty() },
+        )
+        AppRoute.VitalityChaseRules -> VitalityChaseRulesScreen(
+            onBack = onBack,
+            modifier = modifier,
+        )
+
+        // Phase 2B（10 路由：荣誉墙 / 成就详情 / 赛季 / 装备）
+        is AppRoute.AchievementWall -> HonorWallScreen(
+            session = session,
+            gameType = route.gameType,
+            userId = null,
+            activity = activity,
+            navigator = navigator,
+            onBack = onBack,
+            modifier = modifier,
+            toast = toastCenter,
+        )
+        is AppRoute.FriendHonorWall -> HonorWallScreen(
+            session = session,
+            gameType = 3,
+            userId = route.userId,
+            activity = activity,
+            navigator = navigator,
+            onBack = onBack,
+            modifier = modifier,
+            toast = toastCenter,
+        )
+        is AppRoute.AchievementDetail -> AchievementDetailScreen(
+            session = session,
+            achievementId = route.achievementId,
+            navigator = navigator,
+            onBack = onBack,
+            modifier = modifier,
+        )
+        AppRoute.SeasonIndex -> SeasonScreen(
+            session = session,
+            navigator = navigator,
+            onBack = onBack,
+            modifier = modifier,
+        )
+        is AppRoute.SeasonHistory -> SeasonHistoryScreen(
+            session = session,
+            gameType = route.gameType,
+            navigator = navigator,
+            onBack = onBack,
+            modifier = modifier,
+        )
+        is AppRoute.SeasonReport -> SeasonReportScreen(
+            session = session,
+            seasonId = route.seasonId,
+            gameType = route.gameType,
+            navigator = navigator,
+            onBack = onBack,
+            modifier = modifier,
+        )
+        AppRoute.GearIndex -> GearIndexScreen(
+            session = session,
+            store = gearStore,
+            navigator = navigator,
+            toast = toastCenter,
+            onBack = onBack,
+            modifier = modifier,
+        )
+        is AppRoute.GearAdd -> GearAddScreen(
+            session = session,
+            store = gearStore,
+            category = route.category,
+            pickToken = route.pickToken,
+            navigator = navigator,
+            toast = toastCenter,
+            onBack = onBack,
+            modifier = modifier,
+        )
+        is AppRoute.GearItem -> GearItemScreen(
+            session = session,
+            store = gearStore,
+            itemId = route.id,
+            navigator = navigator,
+            toast = toastCenter,
+            onBack = onBack,
+            modifier = modifier,
+        )
+        is AppRoute.GearFriend -> GearFriendScreen(
+            session = session,
+            userId = route.userId,
+            name = route.name,
+            onBack = onBack,
+            modifier = modifier,
+        )
+
+        // 其余 27 路由（Phase 3–5 占位）
+        is AppRoute.MatchReport -> RoutePlaceholderScreen(route.title, "Phase 3 · 战绩与数据", onBack, modifier)
+        is AppRoute.ShareResult -> RoutePlaceholderScreen(route.title, "Phase 3 · 战绩与数据", onBack, modifier)
+        is AppRoute.MatchDetail -> RoutePlaceholderScreen(route.title, "Phase 3 · 战绩与数据", onBack, modifier)
+        is AppRoute.PublicMatchDetail -> RoutePlaceholderScreen(route.title, "Phase 3 · 战绩与数据", onBack, modifier)
+        is AppRoute.MatchReplay -> RoutePlaceholderScreen(route.title, "Phase 3 · 战绩与数据", onBack, modifier)
+        AppRoute.Ranking -> RoutePlaceholderScreen(route.title, "Phase 3 · 排行与段位", onBack, modifier)
         AppRoute.SpectatorLobby -> RoutePlaceholderScreen(route.title, "Phase 3 · 实时对局与观赛", onBack, modifier)
         is AppRoute.LiveMatch -> RoutePlaceholderScreen(route.title, "Phase 3 · 实时对局与观赛", onBack, modifier)
         AppRoute.ScanConfirm -> RoutePlaceholderScreen(route.title, "Phase 3 · 扫码开局", onBack, modifier)
@@ -287,10 +473,7 @@ fun AppRouteDestination(
         AppRoute.AddFriend -> RoutePlaceholderScreen(route.title, "Phase 4 · 好友与社交", onBack, modifier)
         AppRoute.FriendRequests -> RoutePlaceholderScreen(route.title, "Phase 4 · 好友与社交", onBack, modifier)
         AppRoute.Blacklist -> RoutePlaceholderScreen(route.title, "Phase 4 · 好友与社交", onBack, modifier)
-        is AppRoute.FriendHonorWall -> RoutePlaceholderScreen(route.title, "Phase 4 · 好友与社交", onBack, modifier)
         is AppRoute.FriendPkReport -> RoutePlaceholderScreen(route.title, "Phase 4 · 好友与社交", onBack, modifier)
-        is AppRoute.AchievementWall -> RoutePlaceholderScreen(route.title, "Phase 5 · 荣誉与赛季", onBack, modifier)
-        is AppRoute.AchievementDetail -> RoutePlaceholderScreen(route.title, "Phase 5 · 荣誉与赛季", onBack, modifier)
         is AppRoute.TournamentDetail -> RoutePlaceholderScreen(route.title, "Phase 5 · 赛讯与球馆", onBack, modifier)
         AppRoute.VenueList -> RoutePlaceholderScreen(route.title, "Phase 5 · 赛讯与球馆", onBack, modifier)
         is AppRoute.VenueDetail -> RoutePlaceholderScreen(route.title, "Phase 5 · 赛讯与球馆", onBack, modifier)
@@ -298,16 +481,6 @@ fun AppRouteDestination(
         AppRoute.RulesIndex -> RoutePlaceholderScreen(route.title, "Phase 5 · 规则百科", onBack, modifier)
         is AppRoute.RuleDetail -> RoutePlaceholderScreen(route.title, "Phase 5 · 规则百科", onBack, modifier)
         AppRoute.Glossary -> RoutePlaceholderScreen(route.title, "Phase 5 · 规则百科", onBack, modifier)
-        AppRoute.SeasonIndex -> RoutePlaceholderScreen(route.title, "Phase 5 · 荣誉与赛季", onBack, modifier)
-        is AppRoute.SeasonHistory -> RoutePlaceholderScreen(route.title, "Phase 5 · 荣誉与赛季", onBack, modifier)
-        is AppRoute.SeasonReport -> RoutePlaceholderScreen(route.title, "Phase 5 · 荣誉与赛季", onBack, modifier)
-        AppRoute.GearIndex -> RoutePlaceholderScreen(route.title, "Phase 5 · 装备与活力", onBack, modifier)
-        is AppRoute.GearAdd -> RoutePlaceholderScreen(route.title, "Phase 5 · 装备与活力", onBack, modifier)
-        is AppRoute.GearItem -> RoutePlaceholderScreen(route.title, "Phase 5 · 装备与活力", onBack, modifier)
-        is AppRoute.GearFriend -> RoutePlaceholderScreen(route.title, "Phase 5 · 装备与活力", onBack, modifier)
-        AppRoute.VitalityCenter -> RoutePlaceholderScreen(route.title, "Phase 5 · 装备与活力", onBack, modifier)
-        AppRoute.ChasePoints -> RoutePlaceholderScreen(route.title, "Phase 5 · 装备与活力", onBack, modifier)
-        AppRoute.VitalityChaseRules -> RoutePlaceholderScreen(route.title, "Phase 5 · 装备与活力", onBack, modifier)
     }
 }
 

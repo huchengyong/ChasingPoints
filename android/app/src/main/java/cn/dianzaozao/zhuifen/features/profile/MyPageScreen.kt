@@ -21,6 +21,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -41,6 +42,8 @@ import cn.dianzaozao.zhuifen.app.AppNavigator
 import cn.dianzaozao.zhuifen.app.AppRoute
 import cn.dianzaozao.zhuifen.core.domain.GameTypePreferenceStore
 import cn.dianzaozao.zhuifen.core.session.SessionStore
+import cn.dianzaozao.zhuifen.features.season.SeasonRolloverAlertHost
+import cn.dianzaozao.zhuifen.features.season.SeasonRolloverPresenter
 import cn.dianzaozao.zhuifen.ui.components.ToastCenter
 import cn.dianzaozao.zhuifen.ui.theme.AppTheme
 import cn.dianzaozao.zhuifen.ui.theme.LocalAppPalette
@@ -72,6 +75,9 @@ fun MyPageScreen(
             snoozeStore = SharedPreferencesFloatRewardSnoozeStore(context),
         )
     }
+    val rolloverPresenter = remember(session) {
+        SeasonRolloverPresenter(session = session)
+    }
 
     val identity by session.identity.collectAsState()
     val user by session.user.collectAsState()
@@ -88,15 +94,37 @@ fun MyPageScreen(
     var isQRCodePresented by remember { mutableStateOf(false) }
     var isPullRefreshing by remember { mutableStateOf(false) }
 
-    LaunchedEffect(activeModel) {
+    LaunchedEffect(activeModel, rolloverPresenter) {
         activeModel.onAppear(userDataRevision = activityState.userDataRevision)
+        rolloverPresenter.present(
+            notification = activity.state.value.latestSeasonRollover,
+            onRead = {
+                activity.clearLatestSeasonRollover()
+                activity.decrementUnread()
+            },
+            onNavigate = { route -> navigator.open(route) },
+        )
     }
 
     var previousIdentity by remember(activeModel) { mutableStateOf(identity) }
-    LaunchedEffect(activeModel, identity) {
+    LaunchedEffect(activeModel, rolloverPresenter, identity) {
         if (identity != previousIdentity) {
             previousIdentity = identity
             activeModel.onIdentityChanged()
+            rolloverPresenter.present(
+                notification = activity.state.value.latestSeasonRollover,
+                onRead = {
+                    activity.clearLatestSeasonRollover()
+                    activity.decrementUnread()
+                },
+                onNavigate = { route -> navigator.open(route) },
+            )
+        }
+    }
+
+    DisposableEffect(rolloverPresenter) {
+        onDispose {
+            rolloverPresenter.respond(confirmed = false)
         }
     }
 
@@ -345,4 +373,6 @@ fun MyPageScreen(
             onDismiss = { isQRCodePresented = false },
         )
     }
+
+    SeasonRolloverAlertHost(presenter = rolloverPresenter)
 }

@@ -60,6 +60,7 @@ import cn.dianzaozao.zhuifen.core.domain.GameTypePreferenceStore
 import cn.dianzaozao.zhuifen.core.network.QiniuUploading
 import cn.dianzaozao.zhuifen.core.session.SessionStore
 import cn.dianzaozao.zhuifen.features.entry.EntryFunnelAgreementStore
+import cn.dianzaozao.zhuifen.features.gear.GearStore
 import cn.dianzaozao.zhuifen.features.profile.MyPageScreen
 import cn.dianzaozao.zhuifen.ui.components.AppCard
 import cn.dianzaozao.zhuifen.ui.components.AppPillButton
@@ -113,6 +114,7 @@ internal fun tabIconRes(
 fun MainTabScaffold(
     session: SessionStore,
     activity: ActivityStore,
+    gearStore: GearStore,
     navigator: AppNavigator,
     toastCenter: ToastCenter,
     themeMode: ThemeMode,
@@ -157,6 +159,8 @@ fun MainTabScaffold(
             AppRouteDestination(
                 route = activeRoute,
                 session = session,
+                activity = activity,
+                gearStore = gearStore,
                 navigator = navigator,
                 toastCenter = toastCenter,
                 themeMode = themeMode,

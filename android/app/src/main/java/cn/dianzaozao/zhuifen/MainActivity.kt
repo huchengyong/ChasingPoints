@@ -78,9 +78,10 @@ class MainActivity : ComponentActivity() {
                 )
             }
 
-            // 监听会话身份变化，同步聚合活动状态并按新鲜度拉取。
+            // 监听会话身份变化，同步聚合活动状态与装备缓存，并按新鲜度拉取活动数据（对齐 iOSApp.swift）。
             LaunchedEffect(identity) {
                 deps.activity.syncIdentity()
+                deps.gearStore.syncIdentity()
                 deps.activity.refreshIfNeeded()
             }
 
@@ -104,6 +105,7 @@ class MainActivity : ComponentActivity() {
                     MainTabScaffold(
                         session = deps.session,
                         activity = deps.activity,
+                        gearStore = deps.gearStore,
                         navigator = navigator,
                         toastCenter = toastCenter,
                         themeMode = themeMode,

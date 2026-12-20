@@ -11,6 +11,7 @@ import cn.dianzaozao.zhuifen.core.session.KeystoreDataStoreCredentialStore
 import cn.dianzaozao.zhuifen.core.session.SessionStore
 import cn.dianzaozao.zhuifen.features.entry.EntryFunnelAgreementStore
 import cn.dianzaozao.zhuifen.features.entry.SharedPreferencesEntryFunnelAgreementStore
+import cn.dianzaozao.zhuifen.features.gear.GearStore
 import cn.dianzaozao.zhuifen.ui.components.createAppImageLoader
 import cn.dianzaozao.zhuifen.ui.theme.ThemePreference
 import cn.dianzaozao.zhuifen.ui.theme.ThemePreferenceStore
@@ -24,6 +25,7 @@ import coil3.SingletonImageLoader
 class AppDependencies(
     val session: SessionStore,
     val activity: ActivityStore,
+    val gearStore: GearStore,
     val themePreference: ThemePreferenceStore,
     val imageLoader: ImageLoader,
     val qiniuUploader: QiniuUploading,
@@ -45,6 +47,7 @@ class ChasingPointsApp : Application(), SingletonImageLoader.Factory {
             credentialStore = credentialStore,
         )
         val activity = ActivityStore(session = session)
+        val gearStore = GearStore(session = session)
         val themePreference = ThemePreference(applicationContext)
         val qiniuUploader = QiniuUploader()
         val gameTypePreference = SharedPreferencesGameTypePreferenceStore(applicationContext)
@@ -52,6 +55,7 @@ class ChasingPointsApp : Application(), SingletonImageLoader.Factory {
         AppDependencies(
             session = session,
             activity = activity,
+            gearStore = gearStore,
             themePreference = themePreference,
             imageLoader = appImageLoader,
             qiniuUploader = qiniuUploader,

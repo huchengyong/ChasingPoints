@@ -15,14 +15,15 @@
 | 状态加载、分页历史与失败反馈 | [core/state/](app/src/main/java/cn/dianzaozao/zhuifen/core/state/)（`ResourceLoader`、`PagedHistoryList`、`LoadFailure`） |
 | 领域规则、常用球种、时间、CDN 与会员身份 | [core/domain/](app/src/main/java/cn/dianzaozao/zhuifen/core/domain/)（`AppFormat`、`ServerClock`、`CdnAsset`、`GameTypeCatalog`、`GameTypePreference`、`DefaultAvatar`、`MemberIdentity`） |
 | 路由、5-Tab 导航壳与活动角标状态 | [app/](app/src/main/java/cn/dianzaozao/zhuifen/app/)（`AppRoute.kt`、`AppNavigator.kt`、`MainTabScaffold.kt`、`ActivityStore.kt`） |
+| 业务功能模块与用户级缓存 | [features/](app/src/main/java/cn/dianzaozao/zhuifen/features/)（登录/设置/个人页、战绩/段位/统计/会员/信誉/活力追分、荣誉/赛季/装备及 [GearStore.kt](app/src/main/java/cn/dianzaozao/zhuifen/features/gear/GearStore.kt)） |
 | 主题色板、外观偏好与共享 Compose 组件 | [ui/theme/](app/src/main/java/cn/dianzaozao/zhuifen/ui/theme/)、[ui/components/](app/src/main/java/cn/dianzaozao/zhuifen/ui/components/) |
-| 可控 JVM 单元测试与亮/暗快照支架 | [app/src/test/java/cn/dianzaozao/zhuifen/](app/src/test/java/cn/dianzaozao/zhuifen/)（含 [SnapshotTestSupport.kt](app/src/test/java/cn/dianzaozao/zhuifen/SnapshotTestSupport.kt)） |
+| 可控 JVM 单元测试与亮/暗快照支架 | [app/src/test/java/cn/dianzaozao/zhuifen/](app/src/test/java/cn/dianzaozao/zhuifen/)（含 [SnapshotTestSupport.kt](app/src/test/java/cn/dianzaozao/zhuifen/SnapshotTestSupport.kt)、[SharedUiSnapshotTest.kt](app/src/test/java/cn/dianzaozao/zhuifen/SharedUiSnapshotTest.kt)、[Phase1SnapshotTest.kt](app/src/test/java/cn/dianzaozao/zhuifen/Phase1SnapshotTest.kt)、[Phase2ASnapshotTest.kt](app/src/test/java/cn/dianzaozao/zhuifen/Phase2ASnapshotTest.kt)、[Phase2BSnapshotTest.kt](app/src/test/java/cn/dianzaozao/zhuifen/Phase2BSnapshotTest.kt)） |
 
 ## 会话与资料边界
 - 认证请求统一复用 `SessionStore.authorizedRequest` / `authorizedPost`，访客可读接口用 `optionalAuthRequest`，查询串走 `ApiQuery.path`；页面不自建 OkHttp 请求路径、手动拼接 token 或重复实现刷新/全局失效导航。
 - 保留普通 401 的单飞刷新与一次重放、明确 `SESSION_INVALID` 的清理规则，以及暂时性网络/5xx 失败不误清会话的行为。
 - 凭据使用 Android Keystore AES-GCM + DataStore Preferences（`KeystoreDataStoreCredentialStore`）并按 `CREDENTIAL_SLOT` 隔离；不引入已弃用的 `EncryptedSharedPreferences`，清单保持 `android:allowBackup="false"` 避免加密会话被异常备份恢复。
-- `SessionStore.user` 是共享资料来源；写入响应经会话层校验并持久化成功后发布。草稿与异步结果绑定 `SessionIdentity`（`userId` + `generation`），退出或切号后旧结果不得更改新用户资料、提示与导航。
+- `SessionStore.user` 是共享资料来源；写入响应经会话层校验并持久化成功后发布。草稿、异步结果与用户级缓存（如 `ActivityStore`、`GearStore`）绑定 `SessionIdentity`（`userId` + `generation`），退出或切号时由宿主同步清理，旧结果不得更改新用户资料、提示与导航。
 - 昵称长度按 Unicode code point 数（`codePointCount(0, length)`）校验 2–12 字符，与 iOS / 后端保持一致。
 - 普通 Tab 切换、设置/编辑页进出复用会话资料，不在组合副作用中新增无条件资料 GET。接口字段以 [backend/chasing_points.api](../backend/chasing_points.api) 为准，认证与资料行为语义参见 [认证规格](../openspec/specs/native-ios-auth-integration/spec.md) 与 [资料规格](../openspec/specs/native-ios-profile-basics/spec.md)。
 
