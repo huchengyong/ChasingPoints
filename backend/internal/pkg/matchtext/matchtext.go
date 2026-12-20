@@ -55,6 +55,14 @@ func FoulDescription(viewerRole string, action *model.MatchAction) string {
 	return fmt.Sprintf("%s犯规，%s得%d分", actionActorName(viewerRole, action.Actor), actionActorName(viewerRole, 3-action.Actor), action.ScoreChange)
 }
 
+// SnookerFoulDescription 生成斯诺克犯规文案；若触发连续 3 次 Miss 自动判负则补充说明。
+func SnookerFoulDescription(viewerRole string, action *model.MatchAction, frameEndReason string) string {
+	if frameEndReason == model.SnookerFrameEndRepeatedMiss {
+		return fmt.Sprintf("%s连续3次Miss判负，%s得%d分并赢下本局", actionActorName(viewerRole, action.Actor), actionActorName(viewerRole, 3-action.Actor), action.ScoreChange)
+	}
+	return FoulDescription(viewerRole, action)
+}
+
 // LastActionDescription 生成记分、局开始、对局结束、犯规与胜局的统一文案；其他动作返回空串。
 func LastActionDescription(viewerRole string, gameType int, action *model.MatchAction) string {
 	if action == nil {

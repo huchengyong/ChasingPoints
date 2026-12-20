@@ -844,7 +844,7 @@ func buildMatchSyncLastAction(svcCtx *svc.ServiceContext, match *model.Match, us
 			case model.SnookerOutcomeNoScore:
 				description = fmt.Sprintf("%s未进球，上手结束", actorName)
 			case model.SnookerOutcomeFoul:
-				description = matchtext.FoulDescription(role, action)
+				description = matchtext.SnookerFoulDescription(role, action, event.FrameEndReason)
 			}
 		}
 	case model.MatchActionTypeSnookerFrameAction:

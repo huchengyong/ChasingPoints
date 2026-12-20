@@ -75,3 +75,22 @@ func TestSeasonLifecycleConfigLoadsEnvironmentValues(t *testing.T) {
 		t.Fatalf("unexpected lifecycle config: %+v", cfg.SeasonLifecycle)
 	}
 }
+
+func TestDefaultAPIConfigDisablesGoZeroLogHandler(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("..", "..", "etc", "chasing_points-api.yaml"))
+	if err != nil {
+		t.Fatalf("read chasing_points-api.yaml: %v", err)
+	}
+	var cfg struct {
+		Middlewares struct {
+			Log        bool `json:",default=true"`
+			Prometheus bool `json:",default=true"`
+		}
+	}
+	if err := conf.LoadFromYamlBytes(raw, &cfg); err != nil {
+		t.Fatalf("parse yaml: %v", err)
+	}
+	if cfg.Middlewares.Log {
+		t.Fatalf("Middlewares.Log must be false so go-zero LogHandler never dumps raw Authorization headers on 5xx")
+	}
+}

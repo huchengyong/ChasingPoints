@@ -78,3 +78,48 @@ func hubNineBallAction(actionType string, actor, score int, winType string) mode
 	}
 	return action
 }
+
+func TestBuildMatchSyncLastActionSnookerRepeatedMiss(t *testing.T) {
+	db, err := gorm.Open(sqlite.Open("file:"+t.Name()+"?mode=memory&cache=shared"), &gorm.Config{})
+	if err != nil {
+		t.Fatalf("open sqlite: %v", err)
+	}
+	if err := db.AutoMigrate(&model.Match{}, &model.MatchAction{}); err != nil {
+		t.Fatalf("prepare schema: %v", err)
+	}
+	svcCtx := &svc.ServiceContext{DB: db, MatchModel: model.NewMatchModel(db)}
+	opponentID := int64(2)
+	match := &model.Match{Id: 703, UserId: 1, OpponentId: &opponentID, GameType: 1, MatchMode: model.MatchModePractice, Status: 1}
+	if err := db.Create(match).Error; err != nil {
+		t.Fatalf("create match: %v", err)
+	}
+	extra, err := model.EncodeSnookerEvent(model.SnookerEvent{
+		Version:              model.SnookerEventVersion,
+		Kind:                 model.SnookerEventKindStroke,
+		Actor:                2,
+		VisitNo:              4,
+		Outcome:              model.SnookerOutcomeFoul,
+		BallOnValue:          7,
+		Penalty:              7,
+		FoulAndMiss:          true,
+		MissSequenceEligible: true,
+		FoulResolution:       model.SnookerFoulOffenderReplaysOriginal,
+		FrameEndReason:       model.SnookerFrameEndRepeatedMiss,
+	})
+	if err != nil {
+		t.Fatalf("encode snooker event: %v", err)
+	}
+	if err := db.Create(&model.MatchAction{
+		MatchId:     match.Id,
+		ActionType:  model.MatchActionTypeSnookerStroke,
+		Actor:       2,
+		ScoreChange: 7,
+		ExtraData:   &extra,
+	}).Error; err != nil {
+		t.Fatalf("create action: %v", err)
+	}
+	got := buildMatchSyncLastAction(svcCtx, match, 1)
+	if got == nil || got.Description != "对手连续3次Miss判负，我方得7分并赢下本局" {
+		t.Fatalf("ws repeated miss description = %#v", got)
+	}
+}

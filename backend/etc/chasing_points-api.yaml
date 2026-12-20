@@ -5,6 +5,9 @@ Env: ${APP_ENV}
 Timeout: 10000
 
 Middlewares:
+  # 关闭 go-zero 内置 LogHandler，避免 5xx 时通过 httputil.DumpRequest 将原始 Authorization 头写入 error.log；
+  # 结构化请求完成日志统一由 middleware.RequestObservabilityMiddleware 输出（不含敏感头与查询串）。
+  Log: false
   Prometheus: true
 
 # JWT配置
