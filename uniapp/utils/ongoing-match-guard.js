@@ -40,6 +40,25 @@ export const buildPlayingRoute = (match = {}) => {
   return `${PLAYING_ROUTE}?match_id=${normalized.match_id}&game_type=${normalized.game_type}&opponent_name=${encodeURIComponent(normalized.opponent_name)}&opponent_avatar=${encodeURIComponent(normalized.opponent_avatar)}`
 }
 
+export const resolveQrMatchStartRoute = ({
+  modalVisible = false,
+  payload = null,
+  initialMatchId = 0
+} = {}) => {
+  if (!modalVisible || !payload) return ''
+  const data = payload?.data && typeof payload.data === 'object' ? payload.data : payload
+  const matchId = Number(data?.match_id || data?.id || 0)
+  if (!Number.isFinite(matchId) || matchId <= 0 || matchId === Number(initialMatchId || 0)) {
+    return ''
+  }
+  return buildPlayingRoute({
+    match_id: matchId,
+    game_type: data.game_type || 3,
+    opponent_name: data.opponent_name || data.player1_name || data.player2_name || '对手',
+    opponent_avatar: data.opponent_avatar || data.player1_avatar || data.player2_avatar || ''
+  })
+}
+
 export const resolveStartMatchGuardAction = ({
   response = null,
   selectedGameType = 3,

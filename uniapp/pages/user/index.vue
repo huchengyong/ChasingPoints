@@ -262,7 +262,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, nextTick, onUnmounted } from 'vue'
+import { ref, reactive, computed, nextTick, onUnmounted, watch } from 'vue'
 import { onShow, onPullDownRefresh } from '@dcloudio/uni-app'
 import { useActivityStore } from '@/store/activity.js'
 import { useUserOverviewStore } from '@/store/userOverview.js'
@@ -284,6 +284,7 @@ import { useFriendRequestStore } from '@/store/friendRequest.js'
 import { GAME_TYPE_TABS } from '@/utils/game-types.js'
 import { markAsRead } from '@/api/notification.js'
 import { getMatchQRCode } from '@/api/match.js'
+import { resolveQrMatchStartRoute } from '@/utils/ongoing-match-guard.js'
 import { parseEntryLink } from '@/utils/entry-link.js'
 import { buildHonorWallUrl, presentLatestSeasonRollover } from '@/utils/honor-wall.js'
 import { readDefaultGameType, saveDefaultGameType } from '@/utils/game-type-preference.js'
@@ -331,6 +332,7 @@ const showRankGamePicker = computed(() => hasRankCache.value && rankGameView.val
 const rankInfo = computed(() => rankStore.rankInfoMap[currentRankGameType.value] || null)
 const rankView = computed(() => resolveRankCardView(rankInfo.value))
 const showMatchQrModal = ref(false)
+let qrModalInitialMatchId = 0
 const matchQrLoading = ref(false)
 const matchQrFailed = ref(false)
 const matchQrContent = ref('')
@@ -604,8 +606,30 @@ const handleGoLogin = () => {
 	uni.navigateTo({ url: '/pages/login/login' })
 }
 
+const handleQrMatchStart = (payload) => {
+	const url = resolveQrMatchStartRoute({
+		modalVisible: showMatchQrModal.value,
+		payload,
+		initialMatchId: qrModalInitialMatchId
+	})
+	if (!url) return
+	closeMatchQrModal()
+	uni.navigateTo({ url })
+}
+
+watch(
+	() => activityStore.currentMatch?.id,
+	(newId) => {
+		if (!showMatchQrModal.value || !newId) return
+		handleQrMatchStart(activityStore.currentMatch)
+	}
+)
+
 const showMyMatchQRCode = async () => {
+	qrModalInitialMatchId = Number(activityStore.currentMatch?.id || 0)
 	showMatchQrModal.value = true
+	if (typeof uni.$off === 'function') uni.$off('match-start', handleQrMatchStart)
+	if (typeof uni.$on === 'function') uni.$on('match-start', handleQrMatchStart)
 	setMainTabBarVisible(false)
 	await loadMyMatchQRCode()
 }
@@ -652,6 +676,7 @@ const copyMyMatchCode = () => {
 }
 
 const closeMatchQrModal = () => {
+	if (typeof uni.$off === 'function') uni.$off('match-start', handleQrMatchStart)
 	showMatchQrModal.value = false
 	matchQrLoading.value = false
 	matchQrFailed.value = false
@@ -660,6 +685,7 @@ const closeMatchQrModal = () => {
 }
 
 onUnmounted(() => {
+	if (typeof uni.$off === 'function') uni.$off('match-start', handleQrMatchStart)
 	if (showMatchQrModal.value) setMainTabBarVisible(true)
 })
 

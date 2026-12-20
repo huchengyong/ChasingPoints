@@ -376,6 +376,7 @@
 				}
 			},
 			handleMatchStart() {
+				const payload = arguments[0]
 				const userStore = useUserStore()
 				if (!userStore.isLoggedIn || !userStore.userId) return
 				const identity = {
@@ -385,6 +386,9 @@
 				const activityStore = useActivityStore()
 				activityStore.markDirty()
 				activityStore.refreshIfDirty(identity).catch(() => {})
+				if (typeof uni.$emit === 'function') {
+					uni.$emit('match-start', payload)
+				}
 			},
 			getSystemThemeInfo() {
 				try {

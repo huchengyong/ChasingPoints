@@ -7,6 +7,7 @@ import { isCdnAssetPath, resolveCdnAssetUrl } from '../utils/cdn-asset.js'
 import { STATIC_ASSET_BASE_URL } from '../utils/runtime-config.js'
 
 const listFiles = (dir) => readdirSync(dir).flatMap((name) => {
+  if (name === '.DS_Store') return []
   const full = join(dir, name)
   return statSync(full).isDirectory() ? listFiles(full) : [full]
 })
