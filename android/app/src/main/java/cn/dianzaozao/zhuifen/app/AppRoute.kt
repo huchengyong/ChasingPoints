@@ -26,9 +26,23 @@ import androidx.compose.ui.unit.sp
 import cn.dianzaozao.zhuifen.core.domain.ChallengeComposeTarget
 import cn.dianzaozao.zhuifen.core.domain.Coordinate
 import cn.dianzaozao.zhuifen.core.domain.FriendHomepageTarget
+import cn.dianzaozao.zhuifen.core.domain.GameTypePreferenceStore
 import cn.dianzaozao.zhuifen.core.domain.OpponentRecordTarget
+import cn.dianzaozao.zhuifen.core.network.QiniuUploading
+import cn.dianzaozao.zhuifen.core.session.SessionStore
+import cn.dianzaozao.zhuifen.features.agreement.AgreementContent
+import cn.dianzaozao.zhuifen.features.agreement.AgreementScreen
+import cn.dianzaozao.zhuifen.features.auth.LoginScreen
+import cn.dianzaozao.zhuifen.features.entry.EntryFunnelAgreementStore
+import cn.dianzaozao.zhuifen.features.help.FeedbackScreen
+import cn.dianzaozao.zhuifen.features.profile.NicknameEditScreen
+import cn.dianzaozao.zhuifen.features.profile.ProfileEditScreen
+import cn.dianzaozao.zhuifen.features.settings.NotificationSettingsScreen
+import cn.dianzaozao.zhuifen.features.settings.SettingsScreen
 import cn.dianzaozao.zhuifen.ui.components.AppCard
+import cn.dianzaozao.zhuifen.ui.components.ToastCenter
 import cn.dianzaozao.zhuifen.ui.theme.LocalAppPalette
+import cn.dianzaozao.zhuifen.ui.theme.ThemeMode
 
 /**
  * 约球页的三个分栏，对应 `challenges?tab=received|sent|history`。
@@ -174,23 +188,78 @@ sealed interface AppRoute {
 
 /**
  * 路由 → 页面注册表。`when (route)` 严格穷举全部 56 个路由（不写 `else` 分支），
- * 新增或迁移路由时由编译器强制要求在此登记。Phase 0 统一展示简洁占位页。
+ * 新增或迁移路由时由编译器强制要求在此登记。Phase 1 已接入 8 个真实页面，其余 48 个保持占位页。
  */
 @Composable
 fun AppRouteDestination(
     route: AppRoute,
+    session: SessionStore,
+    navigator: AppNavigator,
+    toastCenter: ToastCenter,
+    themeMode: ThemeMode,
+    onSelectThemeMode: (ThemeMode) -> Unit,
+    qiniuUploader: QiniuUploading,
+    gameTypePreference: GameTypePreferenceStore,
+    entryAgreementStore: EntryFunnelAgreementStore,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     when (route) {
-        AppRoute.Login -> RoutePlaceholderScreen(route.title, "Phase 1 · 认证与账号", onBack, modifier)
-        AppRoute.Settings -> RoutePlaceholderScreen(route.title, "Phase 1 · 设置与资料", onBack, modifier)
-        AppRoute.EditProfile -> RoutePlaceholderScreen(route.title, "Phase 1 · 设置与资料", onBack, modifier)
-        AppRoute.EditNickname -> RoutePlaceholderScreen(route.title, "Phase 1 · 设置与资料", onBack, modifier)
-        AppRoute.NotificationSettings -> RoutePlaceholderScreen(route.title, "Phase 1 · 设置与资料", onBack, modifier)
-        AppRoute.UserAgreement -> RoutePlaceholderScreen(route.title, "Phase 1 · 协议与帮助", onBack, modifier)
-        AppRoute.PrivacyPolicy -> RoutePlaceholderScreen(route.title, "Phase 1 · 协议与帮助", onBack, modifier)
-        is AppRoute.Feedback -> RoutePlaceholderScreen(route.title, "Phase 1 · 协议与帮助", onBack, modifier)
+        AppRoute.Login -> LoginScreen(
+            session = session,
+            agreementStore = entryAgreementStore,
+            toast = toastCenter,
+            onLoginSuccess = { navigator.pop() },
+            onOpenUserAgreement = { navigator.open(AppRoute.UserAgreement) },
+            onOpenPrivacyPolicy = { navigator.open(AppRoute.PrivacyPolicy) },
+            onBack = onBack,
+        )
+        AppRoute.Settings -> SettingsScreen(
+            session = session,
+            themeMode = themeMode,
+            onThemeModeChange = onSelectThemeMode,
+            gameTypePreference = gameTypePreference,
+            toast = toastCenter,
+            onOpenNotificationSettings = { navigator.open(AppRoute.NotificationSettings) },
+            onOpenBlacklist = { navigator.open(AppRoute.Blacklist) },
+            onOpenFeedback = { navigator.open(AppRoute.Feedback(prefill = null)) },
+            onOpenUserAgreement = { navigator.open(AppRoute.UserAgreement) },
+            onOpenPrivacyPolicy = { navigator.open(AppRoute.PrivacyPolicy) },
+            onOpenLogin = { navigator.openLogin() },
+            onBack = onBack,
+        )
+        AppRoute.EditProfile -> ProfileEditScreen(
+            session = session,
+            uploader = qiniuUploader,
+            toast = toastCenter,
+            onOpenEditNickname = { navigator.open(AppRoute.EditNickname) },
+            onBack = onBack,
+        )
+        AppRoute.EditNickname -> NicknameEditScreen(
+            session = session,
+            toast = toastCenter,
+            onBack = onBack,
+        )
+        AppRoute.NotificationSettings -> NotificationSettingsScreen(
+            session = session,
+            toast = toastCenter,
+            onBack = onBack,
+        )
+        AppRoute.UserAgreement -> AgreementScreen(
+            document = AgreementContent.userAgreement,
+            onBack = onBack,
+        )
+        AppRoute.PrivacyPolicy -> AgreementScreen(
+            document = AgreementContent.privacyPolicy,
+            onBack = onBack,
+        )
+        is AppRoute.Feedback -> FeedbackScreen(
+            session = session,
+            toast = toastCenter,
+            initialContent = route.prefill,
+            onBack = onBack,
+            onOpenLogin = { navigator.openLogin() },
+        )
         AppRoute.MatchHistory -> RoutePlaceholderScreen(route.title, "Phase 2 · 战绩与数据", onBack, modifier)
         is AppRoute.MatchReport -> RoutePlaceholderScreen(route.title, "Phase 2 · 战绩与数据", onBack, modifier)
         is AppRoute.ShareResult -> RoutePlaceholderScreen(route.title, "Phase 2 · 战绩与数据", onBack, modifier)

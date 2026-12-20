@@ -4,24 +4,36 @@ import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import cn.dianzaozao.zhuifen.app.AppNavigator
+import cn.dianzaozao.zhuifen.app.AppRoute
 import cn.dianzaozao.zhuifen.app.MainTabScaffold
+import cn.dianzaozao.zhuifen.features.agreement.AgreementContent
+import cn.dianzaozao.zhuifen.features.agreement.AgreementScreen
+import cn.dianzaozao.zhuifen.features.entry.EntryFunnelRules
+import cn.dianzaozao.zhuifen.features.entry.WelcomeScreen
 import cn.dianzaozao.zhuifen.ui.components.ToastCenter
 import cn.dianzaozao.zhuifen.ui.theme.ChasingPointsTheme
 import cn.dianzaozao.zhuifen.ui.theme.ThemeMode
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -41,6 +53,9 @@ class MainActivity : ComponentActivity() {
             val toastCenter = remember(toastScope) { ToastCenter(scope = toastScope) }
             val lifecycleOwner = LocalLifecycleOwner.current
 
+            var isWelcomePresented by remember { mutableStateOf(false) }
+            var welcomeAgreementRoute by remember { mutableStateOf<AppRoute?>(null) }
+
             LaunchedEffect(isDark) {
                 val barStyle = if (isDark) {
                     SystemBarStyle.dark(Color.TRANSPARENT)
@@ -53,9 +68,14 @@ class MainActivity : ComponentActivity() {
                 )
             }
 
-            // 启动时恢复本地会话凭据。
+            // 等启动恢复结束后再决定是否展示首次欢迎页，已登录用户跳过欢迎页（对齐 iOS ContentView.swift）。
             LaunchedEffect(deps.session) {
                 deps.session.restore()
+                deps.session.isRestoring.first { !it }
+                isWelcomePresented = EntryFunnelRules.shouldShowWelcome(
+                    hasViewed = deps.entryAgreementStore.hasViewedWelcome(),
+                    isSignedIn = deps.session.currentIdentity != null,
+                )
             }
 
             // 监听会话身份变化，同步聚合活动状态并按新鲜度拉取。
@@ -80,18 +100,73 @@ class MainActivity : ComponentActivity() {
             }
 
             ChasingPointsTheme(themeMode = themeMode) {
-                MainTabScaffold(
-                    session = deps.session,
-                    activity = deps.activity,
-                    navigator = navigator,
-                    toastCenter = toastCenter,
-                    themeMode = themeMode,
-                    onSelectThemeMode = { mode ->
-                        lifecycleScope.launch {
-                            deps.themePreference.setThemeMode(mode)
+                Box(modifier = Modifier.fillMaxSize()) {
+                    MainTabScaffold(
+                        session = deps.session,
+                        activity = deps.activity,
+                        navigator = navigator,
+                        toastCenter = toastCenter,
+                        themeMode = themeMode,
+                        onSelectThemeMode = { mode ->
+                            lifecycleScope.launch {
+                                deps.themePreference.setThemeMode(mode)
+                            }
+                        },
+                        qiniuUploader = deps.qiniuUploader,
+                        gameTypePreference = deps.gameTypePreference,
+                        entryAgreementStore = deps.entryAgreementStore,
+                    )
+
+                    if (isWelcomePresented) {
+                        BackHandler(enabled = true) {
+                            if (welcomeAgreementRoute != null) {
+                                welcomeAgreementRoute = null
+                            } else {
+                                deps.entryAgreementStore.markWelcomeViewed()
+                                isWelcomePresented = false
+                            }
                         }
-                    },
-                )
+
+                        WelcomeScreen(
+                            onOpenLogin = {
+                                deps.entryAgreementStore.markWelcomeViewed()
+                                welcomeAgreementRoute = null
+                                isWelcomePresented = false
+                                navigator.openLogin()
+                            },
+                            onBrowse = {
+                                deps.entryAgreementStore.markWelcomeViewed()
+                                welcomeAgreementRoute = null
+                                isWelcomePresented = false
+                            },
+                            onOpenUserAgreement = {
+                                welcomeAgreementRoute = AppRoute.UserAgreement
+                            },
+                            onOpenPrivacyPolicy = {
+                                welcomeAgreementRoute = AppRoute.PrivacyPolicy
+                            },
+                            agreementStore = deps.entryAgreementStore,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+
+                        // 欢迎页内打开用户协议 / 隐私政策时叠在欢迎层之上，返回后不丢失欢迎层状态。
+                        when (welcomeAgreementRoute) {
+                            AppRoute.UserAgreement -> {
+                                AgreementScreen(
+                                    document = AgreementContent.userAgreement,
+                                    onBack = { welcomeAgreementRoute = null },
+                                )
+                            }
+                            AppRoute.PrivacyPolicy -> {
+                                AgreementScreen(
+                                    document = AgreementContent.privacyPolicy,
+                                    onBack = { welcomeAgreementRoute = null },
+                                )
+                            }
+                            else -> Unit
+                        }
+                    }
+                }
             }
         }
     }

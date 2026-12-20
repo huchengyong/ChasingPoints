@@ -2,9 +2,15 @@ package cn.dianzaozao.zhuifen
 
 import android.app.Application
 import cn.dianzaozao.zhuifen.app.ActivityStore
+import cn.dianzaozao.zhuifen.core.domain.GameTypePreferenceStore
+import cn.dianzaozao.zhuifen.core.domain.SharedPreferencesGameTypePreferenceStore
 import cn.dianzaozao.zhuifen.core.network.ApiClient
+import cn.dianzaozao.zhuifen.core.network.QiniuUploader
+import cn.dianzaozao.zhuifen.core.network.QiniuUploading
 import cn.dianzaozao.zhuifen.core.session.KeystoreDataStoreCredentialStore
 import cn.dianzaozao.zhuifen.core.session.SessionStore
+import cn.dianzaozao.zhuifen.features.entry.EntryFunnelAgreementStore
+import cn.dianzaozao.zhuifen.features.entry.SharedPreferencesEntryFunnelAgreementStore
 import cn.dianzaozao.zhuifen.ui.components.createAppImageLoader
 import cn.dianzaozao.zhuifen.ui.theme.ThemePreference
 import cn.dianzaozao.zhuifen.ui.theme.ThemePreferenceStore
@@ -20,6 +26,9 @@ class AppDependencies(
     val activity: ActivityStore,
     val themePreference: ThemePreferenceStore,
     val imageLoader: ImageLoader,
+    val qiniuUploader: QiniuUploading,
+    val gameTypePreference: GameTypePreferenceStore,
+    val entryAgreementStore: EntryFunnelAgreementStore,
 )
 
 class ChasingPointsApp : Application(), SingletonImageLoader.Factory {
@@ -37,11 +46,17 @@ class ChasingPointsApp : Application(), SingletonImageLoader.Factory {
         )
         val activity = ActivityStore(session = session)
         val themePreference = ThemePreference(applicationContext)
+        val qiniuUploader = QiniuUploader()
+        val gameTypePreference = SharedPreferencesGameTypePreferenceStore(applicationContext)
+        val entryAgreementStore = SharedPreferencesEntryFunnelAgreementStore(applicationContext)
         AppDependencies(
             session = session,
             activity = activity,
             themePreference = themePreference,
             imageLoader = appImageLoader,
+            qiniuUploader = qiniuUploader,
+            gameTypePreference = gameTypePreference,
+            entryAgreementStore = entryAgreementStore,
         )
     }
 

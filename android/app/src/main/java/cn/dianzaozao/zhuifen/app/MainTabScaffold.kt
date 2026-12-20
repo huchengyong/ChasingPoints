@@ -2,7 +2,6 @@ package cn.dianzaozao.zhuifen.app
 
 import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -33,7 +32,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -58,7 +56,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cn.dianzaozao.zhuifen.R
+import cn.dianzaozao.zhuifen.core.domain.GameTypePreferenceStore
+import cn.dianzaozao.zhuifen.core.network.QiniuUploading
 import cn.dianzaozao.zhuifen.core.session.SessionStore
+import cn.dianzaozao.zhuifen.features.entry.EntryFunnelAgreementStore
+import cn.dianzaozao.zhuifen.features.profile.MyPageScreen
 import cn.dianzaozao.zhuifen.ui.components.AppCard
 import cn.dianzaozao.zhuifen.ui.components.AppPillButton
 import cn.dianzaozao.zhuifen.ui.components.AppPrimaryButton
@@ -115,6 +117,9 @@ fun MainTabScaffold(
     toastCenter: ToastCenter,
     themeMode: ThemeMode,
     onSelectThemeMode: (ThemeMode) -> Unit,
+    qiniuUploader: QiniuUploading,
+    gameTypePreference: GameTypePreferenceStore,
+    entryAgreementStore: EntryFunnelAgreementStore,
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalAppPalette.current
@@ -151,6 +156,14 @@ fun MainTabScaffold(
         if (activeRoute != null) {
             AppRouteDestination(
                 route = activeRoute,
+                session = session,
+                navigator = navigator,
+                toastCenter = toastCenter,
+                themeMode = themeMode,
+                onSelectThemeMode = onSelectThemeMode,
+                qiniuUploader = qiniuUploader,
+                gameTypePreference = gameTypePreference,
+                entryAgreementStore = entryAgreementStore,
                 onBack = { navigator.pop() },
                 modifier = Modifier.fillMaxSize(),
             )
@@ -191,12 +204,12 @@ fun MainTabScaffold(
                             quickRouteTitle = "查看约球列表",
                             onQuickRoute = { navigator.open(AppRoute.Challenges(ChallengeTab.RECEIVED)) },
                         )
-                        MainTab.ME -> MeRootPlaceholder(
-                            isSignedIn = identity != null,
-                            themeMode = themeMode,
-                            onSelectThemeMode = onSelectThemeMode,
-                            onOpenLogin = { navigator.openLogin() },
-                            onOpenSettings = { navigator.open(AppRoute.Settings) },
+                        MainTab.ME -> MyPageScreen(
+                            session = session,
+                            activity = activity,
+                            navigator = navigator,
+                            toast = toastCenter,
+                            gameTypePreference = gameTypePreference,
                         )
                         MainTab.SCAN -> Unit
                     }
@@ -402,10 +415,10 @@ private fun HomeRootPlaceholder(
         }
 
         AppCard(modifier = Modifier.fillMaxWidth()) {
-            SectionHeader(title = "Phase 0 基础骨架")
+            SectionHeader(title = "首页开发中")
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = "主题系统、网络会话核心、56 路由注册表与 5-Tab 导航壳已就绪。",
+                text = "认证登录、个人主页、资料编辑与设置模块已接入，首页聚合将在 Phase 2 落地。",
                 fontSize = 14.sp,
                 color = palette.textSecondary,
             )
@@ -456,79 +469,6 @@ private fun TabRootPlaceholder(
                 text = quickRouteTitle,
                 onClick = onQuickRoute,
             )
-        }
-    }
-}
-
-@Composable
-private fun MeRootPlaceholder(
-    isSignedIn: Boolean,
-    themeMode: ThemeMode,
-    onSelectThemeMode: (ThemeMode) -> Unit,
-    onOpenLogin: () -> Unit,
-    onOpenSettings: () -> Unit,
-) {
-    val palette = LocalAppPalette.current
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .statusBarsPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Text(
-            text = MainTab.ME.title,
-            fontSize = 22.sp,
-            fontWeight = FontWeight.Bold,
-            color = palette.textPrimary,
-        )
-
-        AppCard(modifier = Modifier.fillMaxWidth()) {
-            SectionHeader(title = "账号")
-            Spacer(modifier = Modifier.height(12.dp))
-            if (isSignedIn) {
-                AppSecondaryButton(
-                    text = "设置",
-                    onClick = onOpenSettings,
-                )
-            } else {
-                AppPrimaryButton(
-                    text = "登录",
-                    onClick = onOpenLogin,
-                )
-            }
-        }
-
-        AppCard(modifier = Modifier.fillMaxWidth()) {
-            SectionHeader(title = "外观主题")
-            Spacer(modifier = Modifier.height(12.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                ThemeMode.entries.forEach { mode ->
-                    val active = mode == themeMode
-                    Surface(
-                        shape = CircleShape,
-                        color = if (active) AppTheme.primary else palette.subtle,
-                        border = if (active) null else BorderStroke(1.dp, palette.border),
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(CircleShape)
-                            .clickable { onSelectThemeMode(mode) },
-                    ) {
-                        Text(
-                            text = mode.title,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (active) AppTheme.onPrimary else palette.textSecondary,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(vertical = 10.dp),
-                        )
-                    }
-                }
-            }
         }
     }
 }

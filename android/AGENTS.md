@@ -9,13 +9,14 @@
 | 应用清单与资源（主题、文案、图标、Drawable） | [app/src/main/AndroidManifest.xml](app/src/main/AndroidManifest.xml)、[app/src/main/res/](app/src/main/res/) |
 | 应用入口、依赖容器与 Edge-to-Edge 宿主 | [ChasingPointsApp.kt](app/src/main/java/cn/dianzaozao/zhuifen/ChasingPointsApp.kt)、[MainActivity.kt](app/src/main/java/cn/dianzaozao/zhuifen/MainActivity.kt) |
 | 构建环境与合规开关 | [core/config/](app/src/main/java/cn/dianzaozao/zhuifen/core/config/)（`AppConfiguration`、`AppFlags`） |
-| HTTP 客户端、错误映射与查询串编码 | [core/network/](app/src/main/java/cn/dianzaozao/zhuifen/core/network/)（`ApiClient`、`ApiError`、`ApiQuery`） |
+| HTTP 客户端、七牛上传、错误映射与查询串编码 | [core/network/](app/src/main/java/cn/dianzaozao/zhuifen/core/network/)（`ApiClient`、`ApiError`、`ApiQuery`、`QiniuUploader`） |
+| 平台工具（二维码生成） | [core/platform/](app/src/main/java/cn/dianzaozao/zhuifen/core/platform/)（`QrCodeGenerator`） |
 | 会话、Keystore + DataStore 凭据与认证请求 | [core/session/](app/src/main/java/cn/dianzaozao/zhuifen/core/session/)（`SessionStore`、`KeystoreDataStoreCredentialStore`） |
 | 状态加载、分页历史与失败反馈 | [core/state/](app/src/main/java/cn/dianzaozao/zhuifen/core/state/)（`ResourceLoader`、`PagedHistoryList`、`LoadFailure`） |
-| 领域规则、时间、CDN 与会员身份 | [core/domain/](app/src/main/java/cn/dianzaozao/zhuifen/core/domain/)（`AppFormat`、`ServerClock`、`CdnAsset`、`GameTypeCatalog`、`DefaultAvatar`、`MemberIdentity`） |
+| 领域规则、常用球种、时间、CDN 与会员身份 | [core/domain/](app/src/main/java/cn/dianzaozao/zhuifen/core/domain/)（`AppFormat`、`ServerClock`、`CdnAsset`、`GameTypeCatalog`、`GameTypePreference`、`DefaultAvatar`、`MemberIdentity`） |
 | 路由、5-Tab 导航壳与活动角标状态 | [app/](app/src/main/java/cn/dianzaozao/zhuifen/app/)（`AppRoute.kt`、`AppNavigator.kt`、`MainTabScaffold.kt`、`ActivityStore.kt`） |
 | 主题色板、外观偏好与共享 Compose 组件 | [ui/theme/](app/src/main/java/cn/dianzaozao/zhuifen/ui/theme/)、[ui/components/](app/src/main/java/cn/dianzaozao/zhuifen/ui/components/) |
-| 可控 JVM 单元测试 | [app/src/test/java/cn/dianzaozao/zhuifen/](app/src/test/java/cn/dianzaozao/zhuifen/) |
+| 可控 JVM 单元测试与亮/暗快照支架 | [app/src/test/java/cn/dianzaozao/zhuifen/](app/src/test/java/cn/dianzaozao/zhuifen/)（含 [SnapshotTestSupport.kt](app/src/test/java/cn/dianzaozao/zhuifen/SnapshotTestSupport.kt)） |
 
 ## 会话与资料边界
 - 认证请求统一复用 `SessionStore.authorizedRequest` / `authorizedPost`，访客可读接口用 `optionalAuthRequest`，查询串走 `ApiQuery.path`；页面不自建 OkHttp 请求路径、手动拼接 token 或重复实现刷新/全局失效导航。
@@ -35,7 +36,7 @@
 ## 主题、环境与测试隔离
 - 品牌与状态语义遵循 [DESIGN.md](../DESIGN.md)；颜色走 `LocalAppPalette` / `ChasingPointsTheme`，外观偏好沿用 `theme_mode` / `ThemeMode`，布局、导航与系统栏适配采用 Compose 与 `enableEdgeToEdge()` 原生能力。
 - Debug / Release 的 `API_BASE_URL`、`WS_BASE_URL`、`CDN_BASE_URL` 与 `CREDENTIAL_SLOT` 在 [app/build.gradle.kts](app/build.gradle.kts) 中按 `buildTypes` 区分，不共用凭据存储，不为联调把 Release 配置改为测试地址；签名密钥（`*.keystore` / `*.jks`）严禁入库。
-- 单元测试使用 JUnit 4 + `kotlinx-coroutines-test` + OkHttp `MockWebServer` 与内存替身（如 `InMemoryCredentialStore`），纯 JVM 执行且不访问真实后端、短信或真实凭据；`testOptions.unitTests.isReturnDefaultValues = true` 仅用于屏蔽少量未接入的 Android 静态返回值。
+- 单元测试使用 JUnit 4 + `kotlinx-coroutines-test` + OkHttp `MockWebServer` 与内存替身（如 `InMemoryCredentialStore`、`InMemoryGameTypePreferenceStore`），纯 JVM 执行且不访问真实后端、短信或真实凭据；Compose 亮/暗快照通过 Robolectric（`GraphicsMode.Mode.NATIVE`）+ `captureLightAndDarkSnapshots` 渲染落盘，只断言能成功渲染且非全透明，不替代模拟器/真机人工验收。
 - 真实后端或真机/模拟器人工验收须另行授权，并与模拟响应/单测结果分开记录。
 
 ## 验证命令
@@ -49,8 +50,11 @@ export ANDROID_HOME="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
 # 检查 Gradle Wrapper 与运行环境
 ./gradlew --version
 
-# 运行全部 JVM 单元测试
+# 运行全部 JVM 单元测试（含亮/暗快照测试）
 ./gradlew :app:testDebugUnitTest
+
+# 仅运行亮/暗快照测试（默认输出 PNG 至 app/build/outputs/snapshots/，可用 -Dchasingpoints.snapshot.dir 覆盖）
+./gradlew :app:testDebugUnitTest --tests "*SnapshotTest"
 
 # 编译 Debug 与 Release（含 R8 混淆）
 ./gradlew assembleDebug assembleRelease
