@@ -100,6 +100,7 @@ const realModules = [
 	'@/utils/match-scoring-target.js',
 	'@/utils/snooker-frame.js',
 	'@/utils/snooker-v2.js',
+	'@/utils/snooker-dial.js',
 	'@/utils/user-profile.js',
 	'@/utils/rank-cache.js',
 	'@/utils/snooker-match-format.js',
@@ -194,17 +195,21 @@ const mountPlaying = async (match, uniOverrides = {}, contextOverrides = {}) => 
 	return { ...mounted, context, recorder }
 }
 
-test('snooker shows the single-break stat and a one-tap red ball records exactly one red', async () => {
+const findButton = (page, text) => page.wrapper.findAll('button').find((button) => button.text().includes(text))
+
+test('snooker shows the single-break stat and a tap on the red dial hub records exactly one red', async () => {
 	const page = await mountPlaying(buildMatch({ snooker_reds_remaining: 8 }))
 	try {
 		const content = page.wrapper.text()
 		assert.match(content, /单杆 30/)
 		assert.match(content, /单杆 20/)
-		assert.match(content, /一杆多颗红球/)
+		assert.match(content, /我方击球/)
+		assert.match(content, /轻点红球 \+1 · 长按一杆多颗/)
 
-		const redButton = page.wrapper.findAll('button').find((button) => button.text().includes('红球') && button.text().includes('1 分'))
-		assert.ok(redButton, 'the red ball pot button is rendered')
-		await redButton.trigger('click')
+		const hub = page.wrapper.find('[data-snooker-dial-hub]')
+		assert.match(hub.text(), /红球\s*\+1/)
+		await hub.trigger('touchstart')
+		await hub.trigger('click')
 		await page.flushPromises()
 
 		assert.equal(page.context.strokes.length, 1)
@@ -215,11 +220,119 @@ test('snooker shows the single-break stat and a one-tap red ball records exactly
 	}
 })
 
-test('the multi-red entry is hidden when fewer than two reds remain', async () => {
+test('long-pressing the red hub opens the multi-red count picker and swallows the trailing click', async () => {
+	const page = await mountPlaying(buildMatch({ snooker_reds_remaining: 8 }))
+	try {
+		const hub = page.wrapper.find('[data-snooker-dial-hub]')
+		await hub.trigger('touchstart')
+		await hub.trigger('longpress')
+		await hub.trigger('click')
+		await page.flushPromises()
+
+		assert.equal(page.recorder.callsOf('showActionSheet').length, 1, 'the count picker opens once')
+		assert.equal(page.context.strokes.length, 0, 'the click after a long press records nothing')
+	} finally {
+		await page.cleanup()
+	}
+})
+
+test('the multi-red hint is hidden when fewer than two reds remain', async () => {
 	const page = await mountPlaying(buildMatch({ snooker_reds_remaining: 1 }))
 	try {
-		assert.doesNotMatch(page.wrapper.text(), /一杆多颗红球/)
+		assert.doesNotMatch(page.wrapper.text(), /长按一杆多颗/)
+		assert.match(page.wrapper.text(), /轻点红球 \+1/)
 		assert.match(page.wrapper.text(), /单杆 30/)
+	} finally {
+		await page.cleanup()
+	}
+})
+
+test('after a red the colours open on the dial and tapping one records that colour', async () => {
+	const page = await mountPlaying(buildMatch({ snooker_phase: 'color_after_red', snooker_ball_on: 'color_choice' }))
+	try {
+		const hub = page.wrapper.find('[data-snooker-dial-hub]')
+		assert.match(hub.text(), /任选彩球/)
+		await hub.trigger('click')
+		await page.flushPromises()
+		assert.equal(page.context.strokes.length, 0, 'the neutral hub does not score')
+
+		const blue = page.wrapper.find('button[aria-label="蓝球入袋，我方加 5 分"]')
+		assert.equal(blue.text(), '5')
+		await blue.trigger('click')
+		await page.flushPromises()
+		assert.equal(page.context.strokes.length, 1)
+		assert.equal(page.context.strokes[0].ball_on_value, 5)
+		assert.equal(page.context.strokes[0].ball_on_potted, true)
+	} finally {
+		await page.cleanup()
+	}
+})
+
+test('closed colour dots do not score while a red is on', async () => {
+	const page = await mountPlaying(buildMatch())
+	try {
+		const blue = page.wrapper.find('button[aria-label="蓝球入袋，我方加 5 分"]')
+		assert.equal(blue.text(), '')
+		await blue.trigger('click')
+		await page.flushPromises()
+		assert.equal(page.context.strokes.length, 0)
+	} finally {
+		await page.cleanup()
+	}
+})
+
+test('in the clearance the hub scores the colour on and the end-of-visit button records a no-score stroke', async () => {
+	const page = await mountPlaying(buildMatch({ snooker_phase: 'colors', snooker_ball_on: 'green', snooker_reds_remaining: 0, snooker_striker: 2 }))
+	try {
+		assert.match(page.wrapper.text(), /对手击球/)
+		const hub = page.wrapper.find('[data-snooker-dial-hub]')
+		assert.match(hub.text(), /绿球\s*\+3/)
+		await hub.trigger('click')
+		await page.flushPromises()
+		assert.equal(page.context.strokes.at(-1).ball_on_value, 3)
+		assert.equal(page.context.strokes.at(-1).ball_on_potted, true)
+
+		await findButton(page, '上手结束').trigger('click')
+		await page.flushPromises()
+		assert.equal(page.context.strokes.at(-1).outcome, 'no_score')
+		assert.doesNotMatch(page.wrapper.text(), /记录自由球/, 'no free ball button until one is declared')
+	} finally {
+		await page.cleanup()
+	}
+})
+
+test('the foul sheet names who fouled, who gets the points, and blocks penalties below the ball on', async () => {
+	const page = await mountPlaying(buildMatch({ snooker_phase: 'colors', snooker_ball_on: 'blue', snooker_reds_remaining: 0 }))
+	try {
+		assert.equal(page.wrapper.find('[data-snooker-v2-foul-editor]').exists(), false)
+		await findButton(page, '记录犯规').trigger('click')
+		await page.flushPromises()
+
+		const sheet = page.wrapper.find('[data-snooker-v2-foul-editor]')
+		assert.ok(sheet.exists())
+		assert.match(sheet.text(), /我方犯规/)
+		assert.match(sheet.text(), /罚分加给对手/)
+		assert.match(sheet.text(), /对手从现状击球/)
+		assert.doesNotMatch(sheet.text(), /犯规时离台红球/, 'no reds left, so no reds-removed counter')
+		const four = sheet.findAll('button').find((button) => button.text() === '4 分')
+		assert.equal(four.attributes('disabled'), '')
+		assert.match(sheet.text(), /确认 · 对手 \+5/)
+
+		await sheet.findAll('button').find((button) => button.text().includes('确认')).trigger('click')
+		await page.flushPromises()
+		const stroke = page.context.strokes.at(-1)
+		assert.equal(stroke.outcome, 'foul')
+		assert.equal(stroke.penalty, 5)
+		assert.equal(stroke.foul_resolution, 'incoming_plays')
+	} finally {
+		await page.cleanup()
+	}
+})
+
+test('a declared free ball shows the free-ball entry above the visit buttons', async () => {
+	const page = await mountPlaying(buildMatch({ snooker_free_ball_available: true }))
+	try {
+		assert.ok(findButton(page, '记录自由球'))
 	} finally {
 		await page.cleanup()
 	}

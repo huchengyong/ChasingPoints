@@ -238,64 +238,92 @@
 						</view>
 					</view>
 
-					<view v-else-if="currentFrameStarted && !snookerV2State.pendingConcessionActor" class="snooker-v2-section">
-						<text class="snooker-v2-section__title">记录本杆结果</text>
-						<view class="snooker-v2-pot-grid">
+					<view v-else-if="currentFrameStarted && !snookerV2State.pendingConcessionActor" class="snooker-v2-section snooker-dial" :style="{ background: snookerDialView.background }" data-snooker-dial>
+						<view class="snooker-dial__status" aria-live="polite">
+							<view v-if="snookerDialView.dot" class="snooker-dial__dot" :style="{ background: snookerDialView.dot }"></view>
+							<text>{{ snookerDialView.status }}</text>
+						</view>
+						<view class="snooker-dial__stage">
 							<button
-								v-for="item in snookerV2PotOptions"
-								:key="item.key"
-								:class="['snooker-v2-pot', `is-${item.color}`]"
-								@click="handleSnookerV2Pot(item)"
+								v-for="ball in snookerDialView.balls"
+								:key="ball.key"
+								:class="['snooker-dial__ball', `is-${ball.key}`, { 'is-open': ball.open, 'is-hidden': ball.hidden }]"
+								:style="{ left: `${ball.left}rpx`, top: `${ball.top}rpx`, background: ball.background, color: ball.color }"
+								:disabled="ball.disabled"
+								:aria-label="ball.ariaLabel"
+								@click="handleSnookerDialBall(ball.value)"
+							>{{ ball.open ? ball.value : '' }}</button>
+							<button
+								:class="['snooker-dial__hub', { 'is-neutral': snookerDialView.hub.neutral }]"
+								:style="snookerDialView.hub.neutral ? {} : { background: snookerDialView.hub.background, color: snookerDialView.hub.color, boxShadow: snookerDialView.hub.shadow }"
+								:disabled="snookerDialView.hub.disabled"
+								:aria-label="snookerDialView.hub.ariaLabel"
+								data-snooker-dial-hub
+								@touchstart="handleSnookerDialPressStart"
+								@touchend="snookerDialPressing = false"
+								@touchcancel="snookerDialPressing = false"
+								@longpress="handleSnookerDialLongPress"
+								@click="handleSnookerDialHub"
 							>
-								<text>{{ item.label }}</text>
-								<text class="snooker-v2-pot__score">{{ item.value }} 分</text>
+								<text :class="['snooker-dial__hub-title', { 'is-small': snookerDialView.hub.neutral }]">{{ snookerDialView.hub.title }}</text>
+								<text v-if="snookerDialView.hub.sub" class="snooker-dial__hub-sub">{{ snookerDialView.hub.sub }}</text>
 							</button>
 						</view>
-						<view class="snooker-v2-actions">
-							<button v-if="snookerV2State.ballOn === 'red' && snookerV2State.redsRemaining >= 2" class="snooker-v2-action" @click="handleSnookerV2MultiRed">一杆多颗红球</button>
-							<button v-if="snookerV2State.freeBallAvailable" class="snooker-v2-action is-highlight" @click="handleSnookerV2FreeBall">记录自由球</button>
-							<button class="snooker-v2-action" @click="handleSnookerV2NoScore">合法未进球 / 上手结束</button>
-							<button class="snooker-v2-action is-danger" @click="showSnookerFoulEditor = !showSnookerFoulEditor">记录犯规</button>
+						<text class="snooker-dial__tip">{{ snookerDialView.tip }}</text>
+						<button v-if="snookerV2State.freeBallAvailable" class="snooker-v2-action is-highlight snooker-dial__free" @click="handleSnookerV2FreeBall">记录自由球</button>
+						<view class="snooker-v2-actions is-two">
+							<button class="snooker-v2-action snooker-dial__action" @click="handleSnookerV2NoScore">上手结束</button>
+							<button class="snooker-v2-action snooker-dial__action is-danger" @click="showSnookerFoulEditor = true">记录犯规</button>
 						</view>
 					</view>
 
-					<view v-if="showSnookerFoulEditor && currentFrameStarted && !snookerV2State.pendingConcessionActor" class="snooker-v2-section snooker-v2-foul-editor" data-snooker-v2-foul-editor>
-						<text class="snooker-v2-section__title">犯规裁判决定</text>
-						<view v-if="snookerV2State.ballOn === 'color_choice'" class="snooker-v2-field">
-							<text class="snooker-v2-field__label">本杆目标彩球</text>
-							<view class="snooker-v2-chips">
-								<button v-for="item in snookerColorOptions" :key="item.value" :class="['snooker-v2-chip', { active: snookerFoulBallOnValue === item.value }]" @click="selectSnookerFoulBallOn(item.value)">{{ item.label }}</button>
+					<view
+						v-if="showSnookerFoulEditor && currentFrameStarted && !snookerV2State.pendingConcessionActor"
+						class="snooker-sheet-mask"
+						@click="showSnookerFoulEditor = false"
+					>
+						<view class="snooker-sheet snooker-v2-foul-editor" role="dialog" aria-modal="true" :aria-label="`${snookerV2StrikerLabel}犯规`" data-snooker-v2-foul-editor @click.stop>
+							<view class="snooker-sheet__handle"></view>
+							<view class="snooker-sheet__head">
+								<text class="snooker-sheet__title is-danger">{{ snookerV2StrikerLabel }}犯规</text>
+								<text class="snooker-sheet__sub">罚分加给{{ snookerV2NonStrikerLabel }}</text>
 							</view>
-						</view>
-						<view class="snooker-v2-field">
-							<text class="snooker-v2-field__label">罚分</text>
-							<view class="snooker-v2-chips">
-								<button v-for="value in [4, 5, 6, 7]" :key="value" :class="['snooker-v2-chip', { active: snookerFoulPenalty === value }]" @click="snookerFoulPenalty = value">{{ value }} 分</button>
+							<view v-if="snookerV2State.ballOn === 'color_choice'" class="snooker-v2-field">
+								<text class="snooker-v2-field__label">本杆目标彩球</text>
+								<view class="snooker-v2-chips">
+									<button v-for="item in snookerColorOptions" :key="item.value" :class="['snooker-v2-chip', { active: snookerFoulBallOnValue === item.value }]" @click="selectSnookerFoulBallOn(item.value)">{{ item.label }}</button>
+								</view>
 							</view>
-						</view>
-						<view class="snooker-v2-field is-counter">
-							<text class="snooker-v2-field__label">犯规杆离台红球</text>
-							<view class="snooker-v2-counter">
-								<button @click="adjustSnookerFoulReds(-1)">−</button>
-								<text>{{ snookerFoulRedsRemoved }}</text>
-								<button @click="adjustSnookerFoulReds(1)">＋</button>
+							<view class="snooker-v2-field">
+								<text class="snooker-v2-field__label">罚分</text>
+								<view class="snooker-v2-chips">
+									<button v-for="value in [4, 5, 6, 7]" :key="value" :class="['snooker-v2-chip', { active: snookerFoulPenalty === value }]" :disabled="value < snookerFoulMinimumPenalty" @click="snookerFoulPenalty = value">{{ value }} 分</button>
+								</view>
 							</view>
-						</view>
-						<view class="snooker-v2-field">
-							<text class="snooker-v2-field__label">犯规后选择</text>
-							<view class="snooker-v2-chips is-column">
-								<button v-for="item in snookerFoulResolutions" :key="item.value" :class="['snooker-v2-chip', { active: snookerFoulResolution === item.value }]" @click="snookerFoulResolution = item.value">{{ item.label }}</button>
+							<view v-if="snookerV2State.redsRemaining > 0" class="snooker-v2-field is-counter">
+								<text class="snooker-v2-field__label">犯规时离台红球</text>
+								<view class="snooker-v2-counter">
+									<button aria-label="离台红球减 1" :disabled="snookerFoulRedsRemoved <= 0" @click="adjustSnookerFoulReds(-1)">−</button>
+									<text>{{ snookerFoulRedsRemoved }}</text>
+									<button aria-label="离台红球加 1" :disabled="snookerFoulRedsRemoved >= snookerV2State.redsRemaining" @click="adjustSnookerFoulReds(1)">＋</button>
+								</view>
 							</view>
-						</view>
-						<view class="snooker-v2-toggle-list">
-							<button :class="['snooker-v2-toggle', { active: snookerFoulAndMiss }]" @click="snookerFoulAndMiss = !snookerFoulAndMiss">Foul and a Miss</button>
-							<button v-if="snookerFoulResolution === 'offender_replays_original' && snookerFoulAndMiss" :class="['snooker-v2-toggle', { active: snookerMissSequenceEligible }]" @click="snookerMissSequenceEligible = !snookerMissSequenceEligible">具备整球直线条件</button>
-							<button v-if="snookerFoulResolution === 'incoming_plays'" :class="['snooker-v2-toggle', { active: snookerFreeBallAwarded }]" @click="snookerFreeBallAwarded = !snookerFreeBallAwarded">宣告自由球</button>
-							<button v-if="snookerFoulResolution !== 'offender_replays_original'" :class="['snooker-v2-toggle', { active: snookerFoulCueBallInHand }]" @click="snookerFoulCueBallInHand = !snookerFoulCueBallInHand">母球D区手中球</button>
-						</view>
-						<view class="snooker-v2-actions is-two">
-							<button class="snooker-v2-action" @click="showSnookerFoulEditor = false">取消</button>
-							<button class="snooker-v2-action is-danger" @click="submitSnookerV2Foul">确认犯规</button>
+							<view class="snooker-v2-field">
+								<text class="snooker-v2-field__label">犯规后</text>
+								<view class="snooker-v2-chips is-column">
+									<button v-for="item in snookerFoulResolutionOptions" :key="item.value" :class="['snooker-v2-chip', { active: snookerFoulResolution === item.value }]" @click="snookerFoulResolution = item.value">{{ item.label }}</button>
+								</view>
+							</view>
+							<view class="snooker-v2-toggle-list">
+								<button :class="['snooker-v2-toggle', { active: snookerFoulAndMiss }]" :aria-pressed="snookerFoulAndMiss" @click="snookerFoulAndMiss = !snookerFoulAndMiss">Foul and a Miss</button>
+								<button v-if="snookerFoulResolution === 'offender_replays_original' && snookerFoulAndMiss" :class="['snooker-v2-toggle', { active: snookerMissSequenceEligible }]" :aria-pressed="snookerMissSequenceEligible" @click="snookerMissSequenceEligible = !snookerMissSequenceEligible">具备整球直线条件</button>
+								<button v-if="snookerFoulResolution === 'incoming_plays'" :class="['snooker-v2-toggle', { active: snookerFreeBallAwarded }]" :aria-pressed="snookerFreeBallAwarded" @click="snookerFreeBallAwarded = !snookerFreeBallAwarded">宣告自由球</button>
+								<button v-if="snookerFoulResolution !== 'offender_replays_original'" :class="['snooker-v2-toggle', { active: snookerFoulCueBallInHand }]" :aria-pressed="snookerFoulCueBallInHand" @click="snookerFoulCueBallInHand = !snookerFoulCueBallInHand">母球D区手中球</button>
+							</view>
+							<view class="snooker-v2-actions is-two">
+								<button class="snooker-v2-action" @click="showSnookerFoulEditor = false">取消</button>
+								<button class="snooker-v2-action is-danger-solid" @click="submitSnookerV2Foul">确认 · {{ snookerV2NonStrikerLabel }} +{{ snookerFoulPenalty }}</button>
+							</view>
 						</view>
 					</view>
 
@@ -663,13 +691,13 @@ import {
 	getSnookerV2FreeBallOptions,
 	getSnookerV2MinimumPenalty,
 	getSnookerV2PhaseLabel,
-	getSnookerV2PotOptions,
 	isSnookerRulesV2,
 	normalizeSnookerV2State,
 	snookerBallOnValue
 } from '@/utils/snooker-v2.js'
 import { resolveAvatarUrl } from '@/utils/user-profile.js'
 import { shouldInvalidateRankAfterSettlement } from '@/utils/rank-cache.js'
+import { buildSnookerDialView } from '@/utils/snooker-dial.js'
 import {
 	SNOOKER_FORMAT_FREE,
 	SNOOKER_FORMAT_RACE_TO,
@@ -1043,13 +1071,26 @@ const snookerActorLabel = (actor) => {
 const snookerV2PhaseLabel = computed(() => getSnookerV2PhaseLabel(snookerV2State.value))
 const snookerV2BallOnLabel = computed(() => getSnookerV2BallOnLabel(snookerV2State.value))
 const snookerV2StrikerLabel = computed(() => snookerActorLabel(snookerV2State.value.striker))
-const snookerV2PotOptions = computed(() => getSnookerV2PotOptions(snookerV2State.value))
+const snookerV2NonStrikerLabel = computed(() => {
+	const striker = snookerV2State.value.striker
+	return striker === 1 || striker === 2 ? snookerActorLabel(striker === 1 ? 2 : 1) : '待确定'
+})
+const snookerDialPressing = ref(false)
+// 长按后部分端仍会补发 click，用标记吞掉这一次，避免重复记分。
+let snookerDialLongPressed = false
+const snookerDialView = computed(() => buildSnookerDialView({
+	state: snookerV2State.value,
+	strikerLabel: snookerV2StrikerLabel.value,
+	pressing: snookerDialPressing.value,
+	isDarkMode: isDarkMode.value
+}))
 const snookerColorOptions = SNOOKER_BALLS.slice(1)
-const snookerFoulResolutions = [
-	{ value: 'incoming_plays', label: '非犯规方从现状击球' },
-	{ value: 'offender_plays_from_left', label: '犯规方从现状继续' },
-	{ value: 'offender_replays_original', label: '复原球位，由犯规方重打' }
-]
+const snookerFoulResolutionOptions = computed(() => [
+	{ value: 'incoming_plays', label: `${snookerV2NonStrikerLabel.value}从现状击球` },
+	{ value: 'offender_plays_from_left', label: `由${snookerV2StrikerLabel.value}从现状继续` },
+	{ value: 'offender_replays_original', label: `复原球位，由${snookerV2StrikerLabel.value}重打` }
+])
+const snookerFoulMinimumPenalty = computed(() => getSnookerV2MinimumPenalty(snookerV2State.value, snookerFoulBallOnValue.value))
 const canRespondToSnookerConcession = computed(() => {
 	const pendingActor = snookerV2State.value.pendingConcessionActor
 	return pendingActor > 0 && (isReferee.value || viewerFixedActor.value === (pendingActor === 1 ? 2 : 1))
@@ -2437,6 +2478,41 @@ const handleSnookerV2Pot = async (item) => {
 		ballOnValue: item.value,
 		ballOnPotted: true
 	}), `已记录${item.label} ${item.value}分`)
+}
+
+const potSnookerDialValue = (value) => {
+	const item = SNOOKER_BALLS.find(ball => ball.value === value)
+	if (item) handleSnookerV2Pot(item)
+}
+
+// 外圈彩球只在红球后的任选彩球阶段可点。
+const handleSnookerDialBall = (value) => {
+	if (snookerDialView.value.balls.some(ball => ball.value === value && !ball.disabled)) potSnookerDialValue(value)
+}
+
+const handleSnookerDialPressStart = () => {
+	snookerDialLongPressed = false
+	snookerDialPressing.value = !snookerDialView.value.hub.disabled
+}
+
+// 长按红球记录一杆多颗；其余目标球长按等同轻点。
+const handleSnookerDialLongPress = () => {
+	snookerDialPressing.value = false
+	const { hub, canMultiRed } = snookerDialView.value
+	if (hub.disabled) return
+	snookerDialLongPressed = true
+	if (canMultiRed) handleSnookerV2MultiRed()
+	else potSnookerDialValue(hub.value)
+}
+
+const handleSnookerDialHub = () => {
+	snookerDialPressing.value = false
+	if (snookerDialLongPressed) {
+		snookerDialLongPressed = false
+		return
+	}
+	const { hub } = snookerDialView.value
+	if (!hub.disabled && hub.value) potSnookerDialValue(hub.value)
 }
 
 const handleSnookerV2MultiRed = async () => {
