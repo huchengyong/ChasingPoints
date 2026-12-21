@@ -113,8 +113,7 @@ fun NewsDetailScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(palette.page)
-            .statusBarsPadding(),
+            .background(palette.page),
     ) {
         NewsDetailTopBar(onBack = onBack)
 
@@ -278,32 +277,38 @@ fun NewsDetailScreen(
 @Composable
 private fun NewsDetailTopBar(onBack: () -> Unit) {
     val palette = LocalAppPalette.current
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .height(52.dp)
             .background(palette.card)
-            .padding(horizontal = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .statusBarsPadding(),
     ) {
-        IconButton(onClick = onBack) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                contentDescription = "返回",
-                tint = palette.textPrimary,
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(52.dp)
+                .padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = "返回",
+                    tint = palette.textPrimary,
+                )
+            }
+            Text(
+                text = "赛事详情",
+                fontSize = 17.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = palette.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
             )
         }
-        Text(
-            text = "赛事详情",
-            fontSize = 17.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = palette.textPrimary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
+        HorizontalDivider(thickness = 1.dp, color = palette.border)
     }
-    HorizontalDivider(thickness = 1.dp, color = palette.border)
 }
 
 @Composable
@@ -682,37 +687,42 @@ private fun MatchCard(match: SaiXunMatch) {
         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = match.clockText,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = palette.textSecondary,
-                    style = TextStyle(fontFeatureSettings = "tnum"),
-                )
-                Text(text = "·", fontSize = 11.sp, color = palette.textMuted)
-                Text(
-                    text = match.roundName,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = palette.textSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (match.metaText.isNotEmpty()) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = match.clockText,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = palette.textSecondary,
+                        style = TextStyle(fontFeatureSettings = "tnum"),
+                    )
                     Text(text = "·", fontSize = 11.sp, color = palette.textMuted)
                     Text(
-                        text = match.metaText,
+                        text = match.roundName,
                         fontSize = 11.sp,
-                        color = palette.textMuted,
+                        fontWeight = FontWeight.Medium,
+                        color = palette.textSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
                     )
+                    if (match.metaText.isNotEmpty()) {
+                        Text(text = "·", fontSize = 11.sp, color = palette.textMuted)
+                        Text(
+                            text = match.metaText,
+                            fontSize = 11.sp,
+                            color = palette.textMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                    }
                 }
-                Spacer(modifier = Modifier.weight(1f))
                 if (match.isLive) {
                     SaiXunStatusBadge(tone = SaiXunStatusTone.LIVE, label = "进行中", showDot = true)
                 } else if (match.status == 3) {

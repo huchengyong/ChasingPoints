@@ -187,7 +187,7 @@ fun MyPageScreen(
             ) {
                 Text(
                     text = "我的",
-                    fontSize = 20.sp,
+                    fontSize = 26.sp,
                     fontWeight = FontWeight.Bold,
                     color = palette.textPrimary,
                 )

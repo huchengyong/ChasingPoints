@@ -390,39 +390,44 @@ fun MatchGearEditorSheet(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(palette.page)
-                    .statusBarsPadding()
                     .navigationBarsPadding(),
             ) {
                 // 顶部栏
-                Box(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(52.dp)
                         .background(palette.card)
-                        .padding(horizontal = 12.dp),
+                        .statusBarsPadding(),
                 ) {
-                    Text(
-                        text = "取消",
-                        fontSize = 15.sp,
-                        color = palette.textMuted,
+                    Box(
                         modifier = Modifier
-                            .align(Alignment.CenterStart)
-                            .clip(RoundedCornerShape(6.dp))
-                            .clickable {
-                                cancelPick()
-                                model.closeEditor()
-                            }
-                            .padding(horizontal = 6.dp, vertical = 4.dp),
-                    )
-                    Text(
-                        text = "修改本场用杆",
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = palette.textPrimary,
-                        modifier = Modifier.align(Alignment.Center),
-                    )
+                            .fillMaxWidth()
+                            .height(52.dp)
+                            .padding(horizontal = 12.dp),
+                    ) {
+                        Text(
+                            text = "取消",
+                            fontSize = 15.sp,
+                            color = palette.textMuted,
+                            modifier = Modifier
+                                .align(Alignment.CenterStart)
+                                .clip(RoundedCornerShape(6.dp))
+                                .clickable {
+                                    cancelPick()
+                                    model.closeEditor()
+                                }
+                                .padding(horizontal = 6.dp, vertical = 4.dp),
+                        )
+                        Text(
+                            text = "修改本场用杆",
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = palette.textPrimary,
+                            modifier = Modifier.align(Alignment.Center),
+                        )
+                    }
+                    HorizontalDivider(thickness = 1.dp, color = palette.border)
                 }
-                HorizontalDivider(thickness = 1.dp, color = palette.border)
 
                 // 中间表单滚动区
                 Column(

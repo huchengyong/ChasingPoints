@@ -1185,7 +1185,11 @@ private fun MyListCard(
     ) {
         items.forEachIndexed { index, item ->
             if (index > 0) {
-                HorizontalDivider(thickness = 1.dp, color = palette.border)
+                HorizontalDivider(
+                    modifier = Modifier.padding(start = 50.dp),
+                    thickness = 1.dp,
+                    color = palette.border,
+                )
             }
             MyListRow(item = item, onClick = { onOpenRoute(item.route) })
         }

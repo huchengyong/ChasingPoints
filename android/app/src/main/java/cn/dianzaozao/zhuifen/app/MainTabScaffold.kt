@@ -29,14 +29,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -52,13 +55,18 @@ import cn.dianzaozao.zhuifen.core.platform.LocationProviding
 import cn.dianzaozao.zhuifen.core.session.SessionStore
 import cn.dianzaozao.zhuifen.features.entry.EntryFunnelAgreementStore
 import cn.dianzaozao.zhuifen.features.gear.GearStore
+import cn.dianzaozao.zhuifen.features.home.HomeModel
 import cn.dianzaozao.zhuifen.features.home.HomeScreen
 import cn.dianzaozao.zhuifen.features.match.start.QrScannerScreen
 import cn.dianzaozao.zhuifen.features.match.start.QuickScanFlow
 import cn.dianzaozao.zhuifen.features.match.start.QuickScanResult
+import cn.dianzaozao.zhuifen.features.messages.MessageCenterModel
 import cn.dianzaozao.zhuifen.features.messages.MessageCenterScreen
 import cn.dianzaozao.zhuifen.features.news.NewsHomeScreen
+import cn.dianzaozao.zhuifen.features.news.SaiXunListModel
+import cn.dianzaozao.zhuifen.features.profile.MyPageModel
 import cn.dianzaozao.zhuifen.features.profile.MyPageScreen
+import cn.dianzaozao.zhuifen.features.profile.SharedPreferencesFloatRewardSnoozeStore
 import cn.dianzaozao.zhuifen.ui.components.ToastCenter
 import cn.dianzaozao.zhuifen.ui.components.ToastOverlay
 import cn.dianzaozao.zhuifen.ui.theme.AppTheme
@@ -120,19 +128,46 @@ fun MainTabScaffold(
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalAppPalette.current
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val saveableStateHolder = rememberSaveableStateHolder()
     val navState by navigator.state.collectAsState()
     val identity by session.identity.collectAsState()
     val expiredNotice by session.sessionExpiredNotice.collectAsState()
     val activityState by activity.state.collectAsState()
 
-    // 退出、会话失效或切换账号时清空所有 Tab 的导航栈；从访客变为登录不清栈。
+    // 退出或切换账号时推进世代并清空已保存的 Tab 滚动与页面模型，避免旧用户数据残留；
+    // 普通 Tab 切换与子页进出复用常驻模型与 SaveableState，保持数据与滚动位置不闪烁。
+    var tabSessionEpoch by remember { mutableIntStateOf(0) }
+    val homeModel = remember(session, locationProvider, tabSessionEpoch) {
+        HomeModel(session = session, location = locationProvider)
+    }
+    val newsModel = remember(session, tabSessionEpoch) {
+        SaiXunListModel(session = session)
+    }
+    val messageModel = remember(session, activity, tabSessionEpoch) {
+        MessageCenterModel(session = session, activity = activity)
+    }
+    val myPageModel = remember(session, gameTypePreference, context, tabSessionEpoch) {
+        MyPageModel(
+            session = session,
+            preference = gameTypePreference,
+            snoozeStore = SharedPreferencesFloatRewardSnoozeStore(context),
+        )
+    }
+
+    // 退出、会话失效或切换账号时清空所有 Tab 的导航栈与常驻状态；从访客变为登录不清栈。
     var previousIdentity by remember { mutableStateOf(identity) }
     LaunchedEffect(identity) {
         val old = previousIdentity
         val current = identity
         previousIdentity = current
         if (old != null && (current == null || old.userId != current.userId)) {
+            val expiredEpoch = tabSessionEpoch
+            tabSessionEpoch += 1
+            MainTab.entries.forEach { tab ->
+                saveableStateHolder.removeState(expiredEpoch to tab)
+            }
             navigator.reset()
         }
     }
@@ -188,31 +223,37 @@ fun MainTabScaffold(
                         .fillMaxSize()
                         .padding(innerPadding),
                 ) {
-                    when (navState.selectedTab) {
-                        MainTab.HOME -> HomeScreen(
-                            session = session,
-                            activity = activity,
-                            location = locationProvider,
-                            navigator = navigator,
-                        )
-                        MainTab.NEWS -> NewsHomeScreen(
-                            session = session,
-                            navigator = navigator,
-                        )
-                        MainTab.MESSAGES -> MessageCenterScreen(
-                            session = session,
-                            activity = activity,
-                            navigator = navigator,
-                            toast = toastCenter,
-                        )
-                        MainTab.ME -> MyPageScreen(
-                            session = session,
-                            activity = activity,
-                            navigator = navigator,
-                            toast = toastCenter,
-                            gameTypePreference = gameTypePreference,
-                        )
-                        MainTab.SCAN -> Unit
+                    saveableStateHolder.SaveableStateProvider(key = tabSessionEpoch to navState.selectedTab) {
+                        when (navState.selectedTab) {
+                            MainTab.HOME -> HomeScreen(
+                                session = session,
+                                activity = activity,
+                                location = locationProvider,
+                                navigator = navigator,
+                                model = homeModel,
+                            )
+                            MainTab.NEWS -> NewsHomeScreen(
+                                session = session,
+                                navigator = navigator,
+                                model = newsModel,
+                            )
+                            MainTab.MESSAGES -> MessageCenterScreen(
+                                session = session,
+                                activity = activity,
+                                navigator = navigator,
+                                toast = toastCenter,
+                                model = messageModel,
+                            )
+                            MainTab.ME -> MyPageScreen(
+                                session = session,
+                                activity = activity,
+                                navigator = navigator,
+                                toast = toastCenter,
+                                gameTypePreference = gameTypePreference,
+                                model = myPageModel,
+                            )
+                            MainTab.SCAN -> Unit
+                        }
                     }
                 }
             }

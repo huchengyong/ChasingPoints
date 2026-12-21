@@ -155,8 +155,7 @@ fun HonorWallScreen(
     ) {
         Column(
             modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding(),
+                .fillMaxSize(),
         ) {
             HonorWallTopBar(onBack = onBack)
 
@@ -264,32 +263,38 @@ fun HonorWallScreen(
 @Composable
 private fun HonorWallTopBar(onBack: () -> Unit) {
     val palette = LocalAppPalette.current
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .height(52.dp)
             .background(palette.card)
-            .padding(horizontal = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .statusBarsPadding(),
     ) {
-        IconButton(onClick = onBack) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                contentDescription = "返回",
-                tint = palette.textPrimary,
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(52.dp)
+                .padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = "返回",
+                    tint = palette.textPrimary,
+                )
+            }
+            Text(
+                text = "荣誉墙",
+                fontSize = 17.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = palette.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
             )
         }
-        Text(
-            text = "荣誉墙",
-            fontSize = 17.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = palette.textPrimary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
+        HorizontalDivider(thickness = 1.dp, color = palette.border)
     }
-    HorizontalDivider(thickness = 1.dp, color = palette.border)
 }
 
 @Composable

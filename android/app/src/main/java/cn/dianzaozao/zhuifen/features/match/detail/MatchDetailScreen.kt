@@ -139,37 +139,41 @@ fun MatchDetailScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(palette.page)
-            .statusBarsPadding()
-            .navigationBarsPadding(),
+            .background(palette.page),
     ) {
         // 顶部导航栏
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(52.dp)
                 .background(palette.card)
-                .padding(horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .statusBarsPadding(),
         ) {
-            IconButton(onClick = onBack) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = "返回",
-                    tint = palette.textPrimary,
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp)
+                    .padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = onBack) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = "返回",
+                        tint = palette.textPrimary,
+                    )
+                }
+                Text(
+                    text = navTitle,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = palette.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
                 )
             }
-            Text(
-                text = navTitle,
-                fontSize = 17.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = palette.textPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
+            HorizontalDivider(thickness = 1.dp, color = palette.border)
         }
-        HorizontalDivider(thickness = 1.dp, color = palette.border)
 
         // 中间主体
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
@@ -353,26 +357,34 @@ fun MatchDetailScreen(
         }
 
         if (showLoginHint) {
-            HorizontalDivider(thickness = 1.dp, color = palette.border)
-            Row(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(palette.card)
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                    .navigationBarsPadding(),
             ) {
-                Text(
-                    text = "用追分记录你的比赛",
-                    fontSize = 13.sp,
-                    color = palette.textSecondary,
-                    modifier = Modifier.weight(1f),
-                )
-                AppPillButton(
-                    text = "登录",
-                    onClick = { navigator.openLogin() },
-                )
+                HorizontalDivider(thickness = 1.dp, color = palette.border)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "用追分记录你的比赛",
+                        fontSize = 13.sp,
+                        color = palette.textSecondary,
+                        modifier = Modifier.weight(1f),
+                    )
+                    AppPillButton(
+                        text = "登录",
+                        onClick = { navigator.openLogin() },
+                    )
+                }
             }
+        } else {
+            Spacer(modifier = Modifier.navigationBarsPadding())
         }
     }
 

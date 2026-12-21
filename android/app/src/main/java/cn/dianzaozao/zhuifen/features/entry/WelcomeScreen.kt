@@ -395,11 +395,12 @@ private fun WelcomePreviewCard() {
         Text(
             text = "示例数据",
             fontSize = 10.sp,
+            lineHeight = 14.sp,
             fontWeight = FontWeight.Bold,
             color = palette.brandStrong,
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .offset(x = (-14).dp, y = (-9).dp)
+                .offset(x = (-14).dp, y = (-10).dp)
                 .clip(CircleShape)
                 .background(palette.card)
                 .border(width = 1.dp, color = palette.brandStrong.copy(alpha = 0.35f), shape = CircleShape)
