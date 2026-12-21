@@ -447,12 +447,22 @@ final class LiveMatchModel: ObservableObject {
     var snookerV2StrikerLabel: String { snookerActorLabel(snookerV2State.striker) }
     var snookerV2PotOptions: [SnookerBall] { SnookerV2.potOptions(snookerV2State) }
     var snookerColorOptions: [SnookerBall] { Array(SnookerV2.balls.dropFirst()) }
+    var snookerV2NonStrikerLabel: String {
+        let striker = snookerV2State.striker
+        return striker == 1 || striker == 2 ? snookerActorLabel(striker == 1 ? 2 : 1) : "待确定"
+    }
+    var snookerDialView: SnookerDial.ViewState {
+        SnookerDial.view(state: snookerV2State, strikerLabel: snookerV2StrikerLabel)
+    }
     var snookerFoulResolutions: [(value: String, label: String)] {
         [
-            ("incoming_plays", "非犯规方从现状击球"),
-            ("offender_plays_from_left", "犯规方从现状继续"),
-            ("offender_replays_original", "复原球位，由犯规方重打"),
+            ("incoming_plays", "\(snookerV2NonStrikerLabel)从现状击球"),
+            ("offender_plays_from_left", "由\(snookerV2StrikerLabel)从现状继续"),
+            ("offender_replays_original", "复原球位，由\(snookerV2StrikerLabel)重打"),
         ]
+    }
+    var snookerFoulMinimumPenalty: Int {
+        SnookerV2.minimumPenalty(snookerV2State, ballOnValue: snookerFoulBallOnValue)
     }
 
     var canRespondToSnookerConcession: Bool {
@@ -1450,6 +1460,31 @@ final class LiveMatchModel: ObservableObject {
         )
     }
 
+    /// 拨盘中心按钮轻点：为当前击球方记目标球。
+    func tapSnookerDialHub() async {
+        let hub = snookerDialView.hub
+        guard !hub.disabled, let ball = SnookerV2.balls.first(where: { $0.value == hub.value }) else { return }
+        await potSnookerV2Ball(ball)
+    }
+
+    /// 外圈彩球只在红球后的任选彩球阶段可点。
+    func tapSnookerDialBall(_ value: Int) async {
+        guard snookerDialView.balls.contains(where: { $0.value == value && !$0.disabled }),
+              let ball = SnookerV2.balls.first(where: { $0.value == value }) else { return }
+        await potSnookerV2Ball(ball)
+    }
+
+    /// 长按红球记录一杆多颗；其余目标球长按等同轻点。
+    func longPressSnookerDialHub() async {
+        let view = snookerDialView
+        guard !view.hub.disabled else { return }
+        if view.canMultiRed {
+            startSnookerV2MultiRed()
+        } else {
+            await tapSnookerDialHub()
+        }
+    }
+
     func startSnookerV2MultiRed() {
         let actor = snookerV2State.striker
         guard actor != 0 else { return }
@@ -1612,12 +1647,17 @@ final class LiveMatchModel: ObservableObject {
         isSnookerFoulEditorShown.toggle()
     }
 
+    func closeSnookerFoulEditor() {
+        isSnookerFoulEditorShown = false
+    }
+
     func setSnookerFoulPenalty(_ value: Int) {
         snookerFoulPenalty = value
     }
 
     func selectSnookerFoulBallOnValue(_ value: Int) {
         snookerFoulBallOnValue = value
+        snookerFoulPenalty = max(snookerFoulPenalty, snookerFoulMinimumPenalty)
     }
 
     func adjustSnookerFoulReds(_ change: Int) {

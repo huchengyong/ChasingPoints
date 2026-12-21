@@ -1232,6 +1232,87 @@ final class LiveMatchModelTests: XCTestCase {
         XCTAssertEqual(model.destination, .result(88))
     }
 
+    func testSnookerDialHubTapRecordsOneRedForStriker() async {
+        let server = MockHTTPServer()
+        server.stub("POST", "/api/match/snooker/stroke", .json(["success": true, "server_revision": 6]))
+        let (model, _) = await makeSnookerV2Model(server, extra: snookerV2Extra(striker: 2))
+
+        XCTAssertEqual(model.snookerDialView.status, "对手击球")
+        await model.tapSnookerDialHub()
+
+        let body = try? XCTUnwrap(server.requests("/api/match/snooker/stroke").first).bodyJSON
+        XCTAssertEqual((body?["actor"] as? NSNumber)?.intValue, 2)
+        XCTAssertEqual((body?["potted_reds"] as? NSNumber)?.intValue, 1)
+        XCTAssertNil(model.choice, "轻点红球不弹出数量选择")
+    }
+
+    func testSnookerDialLongPressOnRedOpensMultiRedCount() async {
+        let server = MockHTTPServer()
+        let (model, _) = await makeSnookerV2Model(server)
+
+        await model.longPressSnookerDialHub()
+
+        XCTAssertNotNil(model.choice, "长按红球打开一杆多颗选择")
+        XCTAssertEqual(server.requestCount("/api/match/snooker/stroke"), 0)
+    }
+
+    func testSnookerDialClosedColoursDoNotScoreWhileRedIsOn() async {
+        let server = MockHTTPServer()
+        let (model, _) = await makeSnookerV2Model(server)
+
+        await model.tapSnookerDialBall(5)
+
+        XCTAssertEqual(server.requestCount("/api/match/snooker/stroke"), 0)
+    }
+
+    func testSnookerDialOpenColourRecordsThatColour() async {
+        let server = MockHTTPServer()
+        server.stub("POST", "/api/match/snooker/stroke", .json(["success": true, "server_revision": 6]))
+        let (model, _) = await makeSnookerV2Model(server, extra: snookerV2Extra(ballOn: "color_choice", phase: "color_after_red"))
+
+        XCTAssertTrue(model.snookerDialView.hub.disabled, "任选彩球时中心按钮不记分")
+        await model.tapSnookerDialHub()
+        XCTAssertEqual(server.requestCount("/api/match/snooker/stroke"), 0)
+
+        await model.tapSnookerDialBall(5)
+        let body = try? XCTUnwrap(server.requests("/api/match/snooker/stroke").first).bodyJSON
+        XCTAssertEqual((body?["ball_on_value"] as? NSNumber)?.intValue, 5)
+        XCTAssertEqual(body?["ball_on_potted"] as? Bool, true)
+    }
+
+    func testSnookerDialLongPressOnColourActsAsTap() async {
+        let server = MockHTTPServer()
+        server.stub("POST", "/api/match/snooker/stroke", .json(["success": true, "server_revision": 6]))
+        let (model, _) = await makeSnookerV2Model(server, extra: snookerV2Extra(ballOn: "green", phase: "colors", redsRemaining: 0))
+
+        await model.longPressSnookerDialHub()
+
+        let body = try? XCTUnwrap(server.requests("/api/match/snooker/stroke").first).bodyJSON
+        XCTAssertEqual((body?["ball_on_value"] as? NSNumber)?.intValue, 3)
+        XCTAssertEqual(body?["ball_on_potted"] as? Bool, true)
+    }
+
+    func testSnookerFoulSheetLabelsNameOffenderAndScorer() async {
+        let server = MockHTTPServer()
+        let (model, _) = await makeSnookerV2Model(server, extra: snookerV2Extra(ballOn: "blue", phase: "colors", redsRemaining: 0))
+
+        XCTAssertEqual(model.snookerV2StrikerLabel, "我方")
+        XCTAssertEqual(model.snookerV2NonStrikerLabel, "对手")
+        XCTAssertEqual(model.snookerFoulResolutions.map(\.label), ["对手从现状击球", "由我方从现状继续", "复原球位，由我方重打"])
+        XCTAssertEqual(model.snookerFoulMinimumPenalty, 5)
+    }
+
+    func testSnookerFoulColourChoiceRaisesPenaltyToMinimum() async {
+        let server = MockHTTPServer()
+        let (model, _) = await makeSnookerV2Model(server, extra: snookerV2Extra(ballOn: "color_choice", phase: "color_after_red"))
+
+        model.setSnookerFoulPenalty(4)
+        model.selectSnookerFoulBallOnValue(6)
+
+        XCTAssertEqual(model.snookerFoulMinimumPenalty, 6)
+        XCTAssertEqual(model.snookerFoulPenalty, 6, "选定目标彩球后罚分抬到最低值")
+    }
+
     func testSnookerV2ColorPotUsesServerBallOn() async {
         let server = MockHTTPServer()
         server.stub("POST", "/api/match/snooker/stroke", .json(["success": true, "server_revision": 6]))
