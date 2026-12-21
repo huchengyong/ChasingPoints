@@ -5,7 +5,9 @@ import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
@@ -412,7 +414,7 @@ class ParityPolishRegressionTest {
     }
 
     @Test
-    fun liveMatchSnookerRedPhaseButtonsAlignCompactlyAboveFooter() {
+    fun liveMatchSnookerDialActionsAlignCompactlyAboveFooter() {
         val server = StubHttpServer()
         val toastScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         try {
@@ -493,27 +495,26 @@ class ParityPolishRegressionTest {
             }
             composeRule.waitForIdle()
 
-            val redBounds = composeRule.onNodeWithText("红球", useUnmergedTree = true).getBoundsInRoot()
-            val multiRedBounds = composeRule.onNodeWithText("一杆多颗红球", useUnmergedTree = true).getBoundsInRoot()
-            val noScoreBounds = composeRule.onNodeWithText("合法未进球 / 上手结束", useUnmergedTree = true).getBoundsInRoot()
+            // 拨盘比原红球按钮高，操作区可能在首屏下方：先滚到记录犯规，再量同屏位置。
+            composeRule.onNodeWithText("记录犯规", useUnmergedTree = true).performScrollTo()
+            composeRule.waitForIdle()
+            val hubBounds = composeRule.onNodeWithContentDescription("红球入袋", substring = true).getBoundsInRoot()
+            val noScoreBounds = composeRule.onNodeWithText("上手结束", useUnmergedTree = true).getBoundsInRoot()
             val foulBounds = composeRule.onNodeWithText("记录犯规", useUnmergedTree = true).getBoundsInRoot()
             val undoBounds = composeRule.onNodeWithText("撤销", useUnmergedTree = true).getBoundsInRoot()
 
-            val redCenterY = (redBounds.top.value + redBounds.bottom.value) / 2f
-            val multiRedCenterY = (multiRedBounds.top.value + multiRedBounds.bottom.value) / 2f
             assertTrue(
-                "红球与一杆多颗红球应同行并排 (red=$redBounds, multiRed=$multiRedBounds, diff=${abs(redCenterY - multiRedCenterY)})",
-                abs(redCenterY - multiRedCenterY) <= 12f,
+                "拨盘红球中心按钮应在上手结束 / 记录犯规上方 (hub=$hubBounds, noScore=$noScoreBounds)",
+                hubBounds.bottom <= noScoreBounds.top,
             )
-            assertTrue("红球应在左侧、一杆多颗红球在右侧", redBounds.right <= multiRedBounds.left)
 
             val noScoreCenterY = (noScoreBounds.top.value + noScoreBounds.bottom.value) / 2f
             val foulCenterY = (foulBounds.top.value + foulBounds.bottom.value) / 2f
             assertTrue(
-                "合法未进球与记录犯规应同行并排 (noScore=$noScoreBounds, foul=$foulBounds, diff=${abs(noScoreCenterY - foulCenterY)})",
+                "上手结束与记录犯规应同行并排 (noScore=$noScoreBounds, foul=$foulBounds, diff=${abs(noScoreCenterY - foulCenterY)})",
                 abs(noScoreCenterY - foulCenterY) <= 8f,
             )
-            assertTrue("合法未进球应在左侧、记录犯规在右侧", noScoreBounds.right <= foulBounds.left)
+            assertTrue("上手结束应在左侧、记录犯规在右侧", noScoreBounds.right <= foulBounds.left)
 
             assertTrue(
                 "记录犯规应完整显示在底部撤销栏上方，foul.bottom=${foulBounds.bottom}, undo.top=${undoBounds.top}",

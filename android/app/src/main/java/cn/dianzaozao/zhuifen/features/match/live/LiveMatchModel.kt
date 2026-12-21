@@ -27,6 +27,7 @@ import cn.dianzaozao.zhuifen.features.match.rules.PoolMatchFormatInput
 import cn.dianzaozao.zhuifen.features.match.rules.ResultNavigationGuard
 import cn.dianzaozao.zhuifen.features.match.rules.ScoringActionOption
 import cn.dianzaozao.zhuifen.features.match.rules.SnookerBall
+import cn.dianzaozao.zhuifen.features.match.rules.SnookerDial
 import cn.dianzaozao.zhuifen.features.match.rules.SnookerFrame
 import cn.dianzaozao.zhuifen.features.match.rules.SnookerFrameAction
 import cn.dianzaozao.zhuifen.features.match.rules.SnookerFrameSettleInput
@@ -445,8 +446,21 @@ data class LiveMatchUiState(
     val snookerV2StrikerLabel: String get() = snookerActorLabel(snookerV2State.striker)
     val snookerV2PotOptions: List<SnookerBall> get() = SnookerV2.potOptions(snookerV2State)
     val snookerColorOptions: List<SnookerBall> get() = SnookerV2.balls.drop(1)
+    val snookerV2NonStrikerLabel: String
+        get() {
+            val striker = snookerV2State.striker
+            return if (striker == 1 || striker == 2) snookerActorLabel(if (striker == 1) 2 else 1) else "待确定"
+        }
+    val snookerDialView: SnookerDial.ViewState
+        get() = SnookerDial.view(snookerV2State, strikerLabel = snookerV2StrikerLabel)
     val snookerFoulResolutions: List<SnookerFoulResolutionOption>
-        get() = SNOOKER_FOUL_RESOLUTIONS
+        get() = listOf(
+            SnookerFoulResolutionOption(value = "incoming_plays", label = "${snookerV2NonStrikerLabel}从现状击球"),
+            SnookerFoulResolutionOption(value = "offender_plays_from_left", label = "由${snookerV2StrikerLabel}从现状继续"),
+            SnookerFoulResolutionOption(value = "offender_replays_original", label = "复原球位，由${snookerV2StrikerLabel}重打"),
+        )
+    val snookerFoulMinimumPenalty: Int
+        get() = SnookerV2.minimumPenalty(snookerV2State, ballOnValue = snookerFoulBallOnValue)
 
     val canRespondToSnookerConcession: Boolean
         get() {
@@ -527,14 +541,6 @@ data class LiveMatchUiState(
         if (isReferee) return if (actor == 1) "选手1" else "选手2"
         val myActor = if (isPlayer1) 1 else 2
         return if (actor == myActor) "我方" else "对手"
-    }
-
-    companion object {
-        private val SNOOKER_FOUL_RESOLUTIONS: List<SnookerFoulResolutionOption> = listOf(
-            SnookerFoulResolutionOption(value = "incoming_plays", label = "非犯规方从现状击球"),
-            SnookerFoulResolutionOption(value = "offender_plays_from_left", label = "犯规方从现状继续"),
-            SnookerFoulResolutionOption(value = "offender_replays_original", label = "复原球位，由犯规方重打"),
-        )
     }
 }
 
@@ -737,6 +743,9 @@ class LiveMatchModel(
     val snookerV2PotOptions: List<SnookerBall> get() = _state.value.snookerV2PotOptions
     val snookerColorOptions: List<SnookerBall> get() = _state.value.snookerColorOptions
     val snookerFoulResolutions: List<SnookerFoulResolutionOption> get() = _state.value.snookerFoulResolutions
+    val snookerV2NonStrikerLabel: String get() = _state.value.snookerV2NonStrikerLabel
+    val snookerDialView: SnookerDial.ViewState get() = _state.value.snookerDialView
+    val snookerFoulMinimumPenalty: Int get() = _state.value.snookerFoulMinimumPenalty
     val canRespondToSnookerConcession: Boolean get() = _state.value.canRespondToSnookerConcession
     fun canStartRespottedBlack(actor: Int): Boolean = _state.value.canStartRespottedBlack(actor)
     val isSnookerV2ScorePanelVisible: Boolean get() = _state.value.isSnookerV2ScorePanelVisible
@@ -2032,6 +2041,32 @@ class LiveMatchModel(
         )
     }
 
+    /** 拨盘中心按钮轻点：为当前击球方记目标球。 */
+    suspend fun tapSnookerDialHub() {
+        val hub = _state.value.snookerDialView.hub
+        if (hub.disabled) return
+        val ball = SnookerV2.balls.firstOrNull { it.value == hub.value } ?: return
+        potSnookerV2Ball(ball)
+    }
+
+    /** 外圈彩球只在红球后的任选彩球阶段可点。 */
+    suspend fun tapSnookerDialBall(value: Int) {
+        if (_state.value.snookerDialView.balls.none { it.value == value && !it.disabled }) return
+        val ball = SnookerV2.balls.firstOrNull { it.value == value } ?: return
+        potSnookerV2Ball(ball)
+    }
+
+    /** 长按红球记录一杆多颗；其余目标球长按等同轻点。 */
+    suspend fun longPressSnookerDialHub() {
+        val view = _state.value.snookerDialView
+        if (view.hub.disabled) return
+        if (view.canMultiRed) {
+            startSnookerV2MultiRed()
+        } else {
+            tapSnookerDialHub()
+        }
+    }
+
     fun startSnookerV2MultiRed() {
         val v2 = _state.value.snookerV2State
         val actor = v2.striker
@@ -2216,12 +2251,19 @@ class LiveMatchModel(
         }
     }
 
+    fun closeSnookerFoulEditor() {
+        mutateState { it.copy(isSnookerFoulEditorShown = false) }
+    }
+
     fun setSnookerFoulPenalty(value: Int) {
         mutateState { it.copy(snookerFoulPenalty = value) }
     }
 
     fun selectSnookerFoulBallOnValue(value: Int) {
-        mutateState { it.copy(snookerFoulBallOnValue = value) }
+        mutateState { current ->
+            val next = current.copy(snookerFoulBallOnValue = value)
+            next.copy(snookerFoulPenalty = max(next.snookerFoulPenalty, next.snookerFoulMinimumPenalty))
+        }
     }
 
     fun adjustSnookerFoulReds(change: Int) {

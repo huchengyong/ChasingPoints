@@ -11,11 +11,9 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -33,9 +31,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.MoreHoriz
-import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.AlertDialog
@@ -1579,105 +1575,11 @@ private fun SnookerV2Panel(
                 }
             }
         } else if (uiState.isSnookerV2ScorePanelVisible) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "记录本杆结果",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = palette.textSecondary,
-                )
-                val showMultiRed = v2.ballOn == "red" && v2.redsRemaining >= 2
-                if (showMultiRed && uiState.snookerV2PotOptions.size == 1) {
-                    val redBall = uiState.snookerV2PotOptions.first()
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(IntrinsicSize.Min),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        SnookerBallButton(
-                            ball = redBall,
-                            disabled = false,
-                            onClick = { scope.launch { model.potSnookerV2Ball(redBall) } },
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight(),
-                        )
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = palette.subtle,
-                            border = BorderStroke(1.dp, palette.border),
-                            shadowElevation = 0.dp,
-                            tonalElevation = 0.dp,
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                                .clickable(role = Role.Button, onClick = model::startSnookerV2MultiRed),
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(horizontal = 8.dp, vertical = 10.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    text = "一杆多颗红球",
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = palette.textPrimary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
-                    }
-                } else {
-                    SnookerBallGrid(
-                        balls = uiState.snookerV2PotOptions,
-                        isDisabled = { false },
-                        onClickBall = { ball -> scope.launch { model.potSnookerV2Ball(ball) } },
-                    )
-                    if (showMultiRed) {
-                        CompactActionButton(
-                            title = "一杆多颗红球",
-                            onClick = model::startSnookerV2MultiRed,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                }
-                if (v2.freeBallAvailable) {
-                    CompactActionButton(
-                        title = "记录自由球",
-                        highlighted = true,
-                        onClick = model::startSnookerV2FreeBall,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    CompactActionButton(
-                        title = "合法未进球 / 上手结束",
-                        onClick = model::snookerV2NoScore,
-                        modifier = Modifier.weight(1.45f),
-                    )
-                    CompactActionButton(
-                        title = "记录犯规",
-                        danger = true,
-                        onClick = model::toggleSnookerFoulEditor,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            }
+            SnookerDialPanel(uiState = uiState, model = model, scope = scope)
         }
 
         if (uiState.isSnookerFoulEditorShown && uiState.isSnookerV2ScorePanelVisible) {
-            SnookerFoulEditorCard(
-                uiState = uiState,
-                model = model,
-                scope = scope,
-            )
+            SnookerFoulSheet(uiState = uiState, model = model, scope = scope)
         }
 
         if (v2.pendingConcessionActor > 0) {
@@ -1833,169 +1735,6 @@ private fun SnookerV2StatusCard(uiState: LiveMatchUiState) {
     }
 }
 
-@Composable
-private fun SnookerFoulEditorCard(
-    uiState: LiveMatchUiState,
-    model: LiveMatchModel,
-    scope: kotlinx.coroutines.CoroutineScope,
-) {
-    val palette = LocalAppPalette.current
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(palette.subtle)
-            .border(1.dp, palette.border, RoundedCornerShape(12.dp))
-            .padding(10.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text(
-            text = "犯规裁判决定",
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = palette.textSecondary,
-        )
-
-        if (uiState.snookerV2State.ballOn == "color_choice") {
-            Text(
-                text = "本杆目标彩球",
-                fontSize = 11.sp,
-                color = palette.textMuted,
-            )
-            uiState.snookerColorOptions.chunked(3).forEach { rowBalls ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    rowBalls.forEach { ball ->
-                        SelectableChip(
-                            title = ball.label,
-                            active = uiState.snookerFoulBallOnValue == ball.value,
-                            onClick = { model.selectSnookerFoulBallOnValue(ball.value) },
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                    repeat(3 - rowBalls.size) {
-                        Spacer(modifier = Modifier.weight(1f))
-                    }
-                }
-            }
-        }
-
-        Text(
-            text = "罚分",
-            fontSize = 11.sp,
-            color = palette.textMuted,
-        )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            listOf(4, 5, 6, 7).forEach { value ->
-                SelectableChip(
-                    title = "${value.toString()} 分",
-                    active = uiState.snookerFoulPenalty == value,
-                    onClick = { model.setSnookerFoulPenalty(value) },
-                    modifier = Modifier.weight(1f),
-                )
-            }
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = "犯规杆离台红球",
-                fontSize = 11.sp,
-                color = palette.textMuted,
-            )
-            Spacer(modifier = Modifier.weight(1f))
-            StepperIconButton(
-                icon = Icons.Rounded.Remove,
-                contentDescription = "减少离台红球数",
-                enabled = uiState.snookerFoulRedsRemoved > 0,
-                onClick = { model.adjustSnookerFoulReds(-1) },
-            )
-            Text(
-                text = uiState.snookerFoulRedsRemoved.toString(),
-                style = TextStyle(
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    fontFeatureSettings = "tnum",
-                ),
-                color = palette.textPrimary,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.widthIn(min = 28.dp),
-            )
-            StepperIconButton(
-                icon = Icons.Rounded.Add,
-                contentDescription = "增加离台红球数",
-                enabled = uiState.snookerFoulRedsRemoved < uiState.snookerV2State.redsRemaining,
-                onClick = { model.adjustSnookerFoulReds(1) },
-            )
-        }
-
-        Text(
-            text = "犯规后选择",
-            fontSize = 11.sp,
-            color = palette.textMuted,
-        )
-        uiState.snookerFoulResolutions.forEach { item ->
-            SelectableChip(
-                title = item.label,
-                active = uiState.snookerFoulResolution == item.value,
-                onClick = { model.selectSnookerFoulResolution(item.value) },
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-
-        ToggleOptionRow(
-            title = "Foul and a Miss",
-            active = uiState.snookerFoulAndMiss,
-            onClick = model::toggleSnookerFoulAndMiss,
-        )
-        if (uiState.snookerFoulResolution == "offender_replays_original" && uiState.snookerFoulAndMiss) {
-            ToggleOptionRow(
-                title = "具备整球直线条件",
-                active = uiState.snookerMissSequenceEligible,
-                onClick = model::toggleSnookerMissSequenceEligible,
-            )
-        }
-        if (uiState.snookerFoulResolution == "incoming_plays") {
-            ToggleOptionRow(
-                title = "宣告自由球",
-                active = uiState.snookerFreeBallAwarded,
-                onClick = model::toggleSnookerFreeBallAwarded,
-            )
-        }
-        if (uiState.snookerFoulResolution != "offender_replays_original") {
-            ToggleOptionRow(
-                title = "母球D区手中球",
-                active = uiState.snookerFoulCueBallInHand,
-                onClick = model::toggleSnookerFoulCueBallInHand,
-            )
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            CompactActionButton(
-                title = "取消",
-                onClick = model::toggleSnookerFoulEditor,
-                modifier = Modifier.weight(1f),
-            )
-            CompactActionButton(
-                title = "确认犯规",
-                danger = true,
-                onClick = { scope.launch { model.submitSnookerV2Foul() } },
-                modifier = Modifier.weight(1f),
-            )
-        }
-    }
-}
-
 /** 斯诺克彩球网格：展示标准球色圆点 + 球名 + 分值，亮/暗主题均保持清晰辨识与对比度。 */
 @Composable
 private fun SnookerBallGrid(
@@ -2136,70 +1875,6 @@ private fun ParticipantSwitchButton(
             fontWeight = FontWeight.SemiBold,
             color = if (active) AppTheme.onPrimary else palette.textSecondary,
             maxLines = 1,
-        )
-    }
-}
-
-@Composable
-private fun SelectableChip(
-    title: String,
-    active: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val palette = LocalAppPalette.current
-    Box(
-        modifier = modifier
-            .height(34.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .background(if (active) AppTheme.primary else palette.card)
-            .border(1.dp, if (active) AppTheme.primary else palette.border, RoundedCornerShape(8.dp))
-            .semantics { selected = active }
-            .clickable(role = Role.RadioButton, onClick = onClick)
-            .padding(horizontal = 10.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = title,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = if (active) AppTheme.onPrimary else palette.textSecondary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
-@Composable
-private fun ToggleOptionRow(
-    title: String,
-    active: Boolean,
-    onClick: () -> Unit,
-) {
-    val palette = LocalAppPalette.current
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(36.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .background(if (active) palette.brandTint else palette.card)
-            .border(1.dp, if (active) AppTheme.primary else palette.border, RoundedCornerShape(8.dp))
-            .semantics { selected = active }
-            .clickable(role = Role.Checkbox, onClick = onClick)
-            .padding(horizontal = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = title,
-            fontSize = 12.sp,
-            color = palette.textPrimary,
-            modifier = Modifier.weight(1f),
-        )
-        Icon(
-            imageVector = if (active) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
-            contentDescription = null,
-            tint = if (active) palette.brandStrong else palette.textMuted,
-            modifier = Modifier.size(18.dp),
         )
     }
 }

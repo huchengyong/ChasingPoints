@@ -1600,6 +1600,117 @@ class LiveMatchModelTest {
     }
 
     @Test
+    fun testSnookerDialHubTapRecordsOneRedForStriker() = withServer { server ->
+        stubJson(server, "POST", "/api/match/snooker/stroke", jsonObj("success" to true, "server_revision" to 6))
+        val (model, _) = makeSnookerV2Model(server, extra = snookerV2Extra(striker = 2))
+        try {
+            assertEquals("对手击球", model.snookerDialView.status)
+            model.tapSnookerDialHub()
+
+            val body = server.requests("/api/match/snooker/stroke").first().bodyJson
+            assertEquals(2, body.getInt("actor"))
+            assertEquals(1, body.getInt("potted_reds"))
+            assertNull("轻点红球不弹出数量选择", model.choice)
+        } finally {
+            model.stop()
+        }
+    }
+
+    @Test
+    fun testSnookerDialLongPressOnRedOpensMultiRedCount() = withServer { server ->
+        val (model, _) = makeSnookerV2Model(server)
+        try {
+            model.longPressSnookerDialHub()
+
+            assertNotNull("长按红球打开一杆多颗选择", model.choice)
+            assertEquals(0, server.requestCount("/api/match/snooker/stroke"))
+        } finally {
+            model.stop()
+        }
+    }
+
+    @Test
+    fun testSnookerDialClosedColoursDoNotScoreWhileRedIsOn() = withServer { server ->
+        val (model, _) = makeSnookerV2Model(server)
+        try {
+            model.tapSnookerDialBall(5)
+
+            assertEquals(0, server.requestCount("/api/match/snooker/stroke"))
+        } finally {
+            model.stop()
+        }
+    }
+
+    @Test
+    fun testSnookerDialOpenColourRecordsThatColour() = withServer { server ->
+        stubJson(server, "POST", "/api/match/snooker/stroke", jsonObj("success" to true, "server_revision" to 6))
+        val (model, _) = makeSnookerV2Model(server, extra = snookerV2Extra(ballOn = "color_choice", phase = "color_after_red"))
+        try {
+            assertTrue("任选彩球时中心按钮不记分", model.snookerDialView.hub.disabled)
+            model.tapSnookerDialHub()
+            assertEquals(0, server.requestCount("/api/match/snooker/stroke"))
+
+            model.tapSnookerDialBall(5)
+            val body = server.requests("/api/match/snooker/stroke").first().bodyJson
+            assertEquals(5, body.getInt("ball_on_value"))
+            assertEquals(true, body.getBoolean("ball_on_potted"))
+        } finally {
+            model.stop()
+        }
+    }
+
+    @Test
+    fun testSnookerDialLongPressOnColourActsAsTap() = withServer { server ->
+        stubJson(server, "POST", "/api/match/snooker/stroke", jsonObj("success" to true, "server_revision" to 6))
+        val (model, _) = makeSnookerV2Model(
+            server,
+            extra = snookerV2Extra(ballOn = "green", phase = "colors", redsRemaining = 0),
+        )
+        try {
+            model.longPressSnookerDialHub()
+
+            val body = server.requests("/api/match/snooker/stroke").first().bodyJson
+            assertEquals(3, body.getInt("ball_on_value"))
+            assertEquals(true, body.getBoolean("ball_on_potted"))
+        } finally {
+            model.stop()
+        }
+    }
+
+    @Test
+    fun testSnookerFoulSheetLabelsNameOffenderAndScorer() = withServer { server ->
+        val (model, _) = makeSnookerV2Model(
+            server,
+            extra = snookerV2Extra(ballOn = "blue", phase = "colors", redsRemaining = 0),
+        )
+        try {
+            assertEquals("我方", model.snookerV2StrikerLabel)
+            assertEquals("对手", model.snookerV2NonStrikerLabel)
+            assertEquals(
+                listOf("对手从现状击球", "由我方从现状继续", "复原球位，由我方重打"),
+                model.snookerFoulResolutions.map { it.label },
+            )
+            assertEquals(5, model.snookerFoulMinimumPenalty)
+        } finally {
+            model.stop()
+        }
+    }
+
+    @Test
+    fun testSnookerFoulColourChoiceRaisesPenaltyToMinimum() = withServer { server ->
+        val (model, _) = makeSnookerV2Model(server, extra = snookerV2Extra(ballOn = "color_choice", phase = "color_after_red"))
+        try {
+            model.setSnookerFoulPenalty(4)
+            model.selectSnookerFoulBallOnValue(6)
+
+            assertEquals(6, model.snookerFoulMinimumPenalty)
+            assertEquals("选定目标彩球后罚分抬到最低值", 6, model.snookerFoulPenalty)
+        } finally {
+            model.stop()
+        }
+    }
+
+    @Test
     fun testSnookerV2ColorPotUsesServerBallOn() = withServer { server ->
         stubJson(server, "POST", "/api/match/snooker/stroke", jsonObj("success" to true, "server_revision" to 6))
         val (model, _) = makeSnookerV2Model(server, extra = snookerV2Extra(ballOn = "yellow", phase = "colors"))

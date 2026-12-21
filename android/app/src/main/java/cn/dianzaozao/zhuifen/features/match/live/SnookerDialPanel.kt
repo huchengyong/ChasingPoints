@@ -1,0 +1,752 @@
+package cn.dianzaozao.zhuifen.features.match.live
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import cn.dianzaozao.zhuifen.features.match.rules.SnookerDial
+import cn.dianzaozao.zhuifen.features.settings.SettingsSwitch
+import cn.dianzaozao.zhuifen.ui.theme.AppPalette
+import cn.dianzaozao.zhuifen.ui.theme.AppTheme
+import cn.dianzaozao.zhuifen.ui.theme.LocalAppPalette
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+
+private fun dialColor(rgb: Long, alpha: Float = 1f): Color = Color(0xFF000000L or rgb).copy(alpha = alpha)
+
+/**
+ * 斯诺克 V2 彩球拨盘：中心按钮跟随目标球，轻点为当前击球方记分；
+ * 红球后外圈彩球展开供直接点选；长按红球记录一杆多颗。对应小程序 `playing.vue` 的 `data-snooker-dial`
+ * 与 iOS `SnookerDialPanel`。
+ */
+@Composable
+internal fun SnookerDialPanel(
+    uiState: LiveMatchUiState,
+    model: LiveMatchModel,
+    scope: CoroutineScope,
+) {
+    val palette = LocalAppPalette.current
+    val view = uiState.snookerDialView
+    val glow = view.glow?.let { rgb ->
+        if (rgb == SnookerDial.BLACK) {
+            palette.textPrimary.copy(alpha = if (palette.isDark) 0.06f else 0.05f)
+        } else {
+            dialColor(rgb, alpha = 0.10f)
+        }
+    }
+    val shape = RoundedCornerShape(14.dp)
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(palette.card)
+            .drawBehind {
+                if (glow != null) {
+                    val center = Offset(size.width / 2f, size.height * 0.52f)
+                    // 横向半径取宽度一半，纵向按高宽比压扁，得到铺满卡片的椭圆光晕。
+                    scale(scaleX = 1f, scaleY = size.height / size.width, pivot = center) {
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(glow, Color.Transparent),
+                                center = center,
+                                radius = size.width / 2f,
+                            ),
+                            radius = size.width / 2f,
+                            center = center,
+                        )
+                    }
+                }
+            }
+            .border(1.dp, palette.border, shape)
+            .padding(12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        DialStatus(view = view, palette = palette)
+        DialStage(view = view, model = model, scope = scope, palette = palette)
+        Text(
+            text = view.tip,
+            fontSize = 13.sp,
+            color = palette.textSecondary,
+            modifier = Modifier.heightIn(min = 18.dp),
+        )
+        if (uiState.snookerV2State.freeBallAvailable) {
+            FreeBallButton(palette = palette, onClick = model::startSnookerV2FreeBall)
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            VisitButton(
+                title = "上手结束",
+                danger = false,
+                palette = palette,
+                onClick = model::snookerV2NoScore,
+                modifier = Modifier.weight(1f),
+            )
+            VisitButton(
+                title = "记录犯规",
+                danger = true,
+                palette = palette,
+                onClick = model::toggleSnookerFoulEditor,
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun DialStatus(view: SnookerDial.ViewState, palette: AppPalette) {
+    Row(
+        modifier = Modifier
+            .heightIn(min = 26.dp)
+            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        view.dot?.let { dot ->
+            Box(
+                modifier = Modifier
+                    .size(12.dp)
+                    .clip(CircleShape)
+                    .background(dialColor(dot))
+                    .border(1.dp, palette.textPrimary.copy(alpha = if (palette.isDark) 0.35f else 0.2f), CircleShape),
+            )
+        }
+        Text(
+            text = view.status,
+            fontSize = 17.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = palette.textPrimary,
+        )
+    }
+}
+
+@Composable
+private fun DialStage(
+    view: SnookerDial.ViewState,
+    model: LiveMatchModel,
+    scope: CoroutineScope,
+    palette: AppPalette,
+) {
+    Box(modifier = Modifier.size(SnookerDial.STAGE_WIDTH.dp, SnookerDial.STAGE_HEIGHT.dp)) {
+        view.balls.forEach { ball ->
+            DialBall(
+                ball = ball,
+                palette = palette,
+                onClick = { scope.launch { model.tapSnookerDialBall(ball.value) } },
+                modifier = Modifier.offset(
+                    x = (ball.x - SnookerDial.BALL_SIZE / 2).dp,
+                    y = (ball.y - SnookerDial.BALL_SIZE / 2).dp,
+                ),
+            )
+        }
+        DialHub(
+            view = view,
+            model = model,
+            scope = scope,
+            palette = palette,
+        )
+    }
+}
+
+@Composable
+private fun DialBall(
+    ball: SnookerDial.Ball,
+    palette: AppPalette,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scale by animateFloatAsState(
+        targetValue = if (ball.open) 1f else 0.44f,
+        animationSpec = tween(durationMillis = 150),
+        label = "snooker_dial_ball_scale",
+    )
+    // 亮色下每颗小球描细边，避免黄、粉球在白底上发虚；暗色下只给黑球描浅边。
+    val edge = when {
+        !palette.isDark -> palette.textPrimary.copy(alpha = 0.15f)
+        ball.paint == SnookerDial.BLACK -> palette.textPrimary.copy(alpha = 0.45f)
+        else -> Color.Transparent
+    }
+    val a11y = if (ball.hidden || ball.disabled) {
+        Modifier.clearAndSetSemantics {}
+    } else {
+        Modifier.semantics { contentDescription = ball.accessibilityLabel }
+    }
+    Box(
+        modifier = modifier
+            .size(SnookerDial.BALL_SIZE.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+                alpha = if (ball.hidden) 0f else 1f
+            }
+            .clip(CircleShape)
+            .background(dialColor(ball.paint))
+            .border(1.dp, edge, CircleShape)
+            // 收起时只拦截点击，不调暗颜色；模型也会忽略不可点的彩球。
+            .clickable(enabled = !ball.disabled, role = Role.Button, onClick = onClick)
+            .then(a11y),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (ball.open) {
+            Text(
+                text = ball.value.toString(),
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                color = dialColor(ball.ink),
+            )
+        }
+    }
+}
+
+/** 中心按钮用点按 + 长按两个手势：短按记目标球，长按红球记一杆多颗，二者互斥，不会重复记分。 */
+@Composable
+private fun DialHub(
+    view: SnookerDial.ViewState,
+    model: LiveMatchModel,
+    scope: CoroutineScope,
+    palette: AppPalette,
+) {
+    val hub = view.hub
+    var pressing by remember { mutableStateOf(false) }
+    val pressed = pressing && !hub.disabled
+    val haloSize = SnookerDial.HUB_SIZE + 32
+    val edge = if (hub.paint == SnookerDial.BLACK) palette.textPrimary else dialColor(hub.paint)
+
+    Box(
+        modifier = Modifier
+            .offset(
+                x = (SnookerDial.CENTER_X - haloSize / 2).dp,
+                y = (SnookerDial.CENTER_Y - haloSize / 2).dp,
+            )
+            .size(haloSize.dp)
+            .drawBehind {
+                if (!hub.neutral) {
+                    val hubRadius = SnookerDial.HUB_SIZE.dp.toPx() / 2f
+                    drawCircle(
+                        color = edge.copy(alpha = if (pressed) 0.12f else 0.08f),
+                        radius = hubRadius + (if (pressed) 16.dp else 14.dp).toPx(),
+                    )
+                    val ringWidth = (if (pressed) 4.dp else 1.dp).toPx()
+                    drawCircle(
+                        color = edge.copy(alpha = if (pressed) 0.9f else 0.7f),
+                        radius = hubRadius + (if (pressed) 7.dp else 5.dp).toPx(),
+                        style = Stroke(width = ringWidth),
+                    )
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            modifier = Modifier
+                .size(SnookerDial.HUB_SIZE.dp)
+                .clip(CircleShape)
+                .background(if (hub.neutral) palette.subtle else dialColor(hub.paint))
+                .border(1.dp, if (hub.neutral) palette.border else Color.Transparent, CircleShape)
+                .pointerInput(Unit) {
+                    detectTapGestures(
+                        onPress = {
+                            pressing = true
+                            tryAwaitRelease()
+                            pressing = false
+                        },
+                        onTap = { scope.launch { model.tapSnookerDialHub() } },
+                        onLongPress = { scope.launch { model.longPressSnookerDialHub() } },
+                    )
+                }
+                .clearAndSetSemantics {
+                    contentDescription = hub.accessibilityLabel
+                    if (hub.disabled) {
+                        disabled()
+                    } else {
+                        role = Role.Button
+                        onClick {
+                            scope.launch { model.tapSnookerDialHub() }
+                            true
+                        }
+                    }
+                    if (view.canMultiRed) {
+                        customActions = listOf(
+                            CustomAccessibilityAction("一杆多颗红球") {
+                                model.startSnookerV2MultiRed()
+                                true
+                            },
+                        )
+                    }
+                },
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+        ) {
+            val ink = if (hub.neutral) palette.textPrimary else dialColor(hub.ink)
+            Text(
+                text = hub.title,
+                fontSize = if (hub.neutral) 16.sp else 22.sp,
+                fontWeight = FontWeight.Bold,
+                color = ink,
+            )
+            if (hub.sub.isNotEmpty()) {
+                Text(
+                    text = hub.sub,
+                    style = TextStyle(
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        fontFeatureSettings = "tnum",
+                    ),
+                    color = ink,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FreeBallButton(palette: AppPalette, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(12.dp)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .clip(shape)
+            .background(palette.brandTint)
+            .drawBehind {
+                val inset = 0.5.dp.toPx()
+                drawRoundRect(
+                    color = AppTheme.primary,
+                    topLeft = Offset(inset, inset),
+                    size = androidx.compose.ui.geometry.Size(size.width - inset * 2, size.height - inset * 2),
+                    cornerRadius = CornerRadius(12.dp.toPx()),
+                    style = Stroke(
+                        width = 1.dp.toPx(),
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx())),
+                    ),
+                )
+            }
+            .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = "记录自由球",
+            fontSize = 15.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = palette.brandStrong,
+        )
+    }
+}
+
+@Composable
+private fun VisitButton(
+    title: String,
+    danger: Boolean,
+    palette: AppPalette,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(12.dp)
+    Box(
+        modifier = modifier
+            .height(52.dp)
+            .clip(shape)
+            .background(if (danger) AppTheme.danger.copy(alpha = 0.10f) else palette.subtle)
+            .border(1.dp, if (danger) palette.danger.copy(alpha = 0.35f) else palette.border, shape)
+            .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = title,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = if (danger) palette.danger else palette.textPrimary,
+        )
+    }
+}
+
+// MARK: - 犯规底部弹层
+
+/** 犯规记录底部弹层：标明犯规方与得分方；低于目标球分值的罚分不可选。 */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun SnookerFoulSheet(
+    uiState: LiveMatchUiState,
+    model: LiveMatchModel,
+    scope: CoroutineScope,
+) {
+    val palette = LocalAppPalette.current
+    ModalBottomSheet(
+        onDismissRequest = model::closeSnookerFoulEditor,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = palette.card,
+        contentColor = palette.textPrimary,
+    ) {
+        SnookerFoulSheetContent(uiState = uiState, model = model, scope = scope)
+    }
+}
+
+@Composable
+internal fun SnookerFoulSheetContent(
+    uiState: LiveMatchUiState,
+    model: LiveMatchModel,
+    scope: CoroutineScope,
+) {
+    val palette = LocalAppPalette.current
+    val v2 = uiState.snookerV2State
+    val minimum = uiState.snookerFoulMinimumPenalty
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .navigationBarsPadding()
+            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                text = "${uiState.snookerV2StrikerLabel}犯规",
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+                color = palette.danger,
+                modifier = Modifier.semantics { heading() },
+            )
+            Text(
+                text = "罚分加给${uiState.snookerV2NonStrikerLabel}",
+                fontSize = 14.sp,
+                color = palette.textSecondary,
+            )
+        }
+
+        if (v2.ballOn == "color_choice") {
+            SheetField(label = "本杆目标彩球", palette = palette) {
+                uiState.snookerColorOptions.chunked(3).forEach { rowBalls ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        rowBalls.forEach { ball ->
+                            SheetChip(
+                                title = ball.label,
+                                active = uiState.snookerFoulBallOnValue == ball.value,
+                                palette = palette,
+                                ball = ball.value,
+                                onClick = { model.selectSnookerFoulBallOnValue(ball.value) },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        repeat(3 - rowBalls.size) { Spacer(modifier = Modifier.weight(1f)) }
+                    }
+                }
+            }
+        }
+
+        SheetField(label = "罚分", palette = palette) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(4, 5, 6, 7).forEach { value ->
+                    SheetChip(
+                        title = "${value.toString()} 分",
+                        active = uiState.snookerFoulPenalty == value,
+                        enabled = value >= minimum,
+                        palette = palette,
+                        onClick = { model.setSnookerFoulPenalty(value) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+        }
+
+        if (v2.redsRemaining > 0) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "犯规时离台红球",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = palette.textSecondary,
+                    modifier = Modifier.weight(1f),
+                )
+                SheetStepButton(
+                    icon = Icons.Rounded.Remove,
+                    label = "离台红球减 1",
+                    enabled = uiState.snookerFoulRedsRemoved > 0,
+                    palette = palette,
+                    onClick = { model.adjustSnookerFoulReds(-1) },
+                )
+                Text(
+                    text = uiState.snookerFoulRedsRemoved.toString(),
+                    style = TextStyle(
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        fontFeatureSettings = "tnum",
+                    ),
+                    color = palette.textPrimary,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.widthIn(min = 32.dp),
+                )
+                SheetStepButton(
+                    icon = Icons.Rounded.Add,
+                    label = "离台红球加 1",
+                    enabled = uiState.snookerFoulRedsRemoved < v2.redsRemaining,
+                    palette = palette,
+                    onClick = { model.adjustSnookerFoulReds(1) },
+                )
+            }
+        }
+
+        SheetField(label = "犯规后", palette = palette) {
+            uiState.snookerFoulResolutions.forEach { item ->
+                SheetChip(
+                    title = item.label,
+                    active = uiState.snookerFoulResolution == item.value,
+                    palette = palette,
+                    leading = true,
+                    onClick = { model.selectSnookerFoulResolution(item.value) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SheetToggle("Foul and a Miss", uiState.snookerFoulAndMiss, palette, model::toggleSnookerFoulAndMiss)
+            if (uiState.snookerFoulResolution == "offender_replays_original" && uiState.snookerFoulAndMiss) {
+                SheetToggle(
+                    "具备整球直线条件",
+                    uiState.snookerMissSequenceEligible,
+                    palette,
+                    model::toggleSnookerMissSequenceEligible,
+                )
+            }
+            if (uiState.snookerFoulResolution == "incoming_plays") {
+                SheetToggle("宣告自由球", uiState.snookerFreeBallAwarded, palette, model::toggleSnookerFreeBallAwarded)
+            }
+            if (uiState.snookerFoulResolution != "offender_replays_original") {
+                SheetToggle(
+                    "母球D区手中球",
+                    uiState.snookerFoulCueBallInHand,
+                    palette,
+                    model::toggleSnookerFoulCueBallInHand,
+                )
+            }
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val shape = RoundedCornerShape(12.dp)
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(48.dp)
+                    .clip(shape)
+                    .background(palette.subtle)
+                    .border(1.dp, palette.border, shape)
+                    .clickable(role = Role.Button, onClick = model::closeSnookerFoulEditor),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(text = "取消", fontSize = 16.sp, fontWeight = FontWeight.Medium, color = palette.textPrimary)
+            }
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(48.dp)
+                    .clip(shape)
+                    .background(palette.danger)
+                    .clickable(role = Role.Button) { scope.launch { model.submitSnookerV2Foul() } },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "确认 · ${uiState.snookerV2NonStrikerLabel} +${uiState.snookerFoulPenalty.toString()}",
+                    style = TextStyle(
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        fontFeatureSettings = "tnum",
+                    ),
+                    color = if (palette.isDark) AppTheme.onPrimary else Color.White,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SheetField(
+    label: String,
+    palette: AppPalette,
+    content: @Composable () -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = label,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Medium,
+            color = palette.textSecondary,
+        )
+        content()
+    }
+}
+
+@Composable
+private fun SheetChip(
+    title: String,
+    active: Boolean,
+    palette: AppPalette,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    ball: Int = 0,
+    leading: Boolean = false,
+) {
+    val shape = RoundedCornerShape(10.dp)
+    Row(
+        modifier = modifier
+            .heightIn(min = 44.dp)
+            .alpha(if (enabled) 1f else 0.4f)
+            .clip(shape)
+            .background(if (active) palette.brandTint else palette.subtle)
+            .border(1.dp, if (active) AppTheme.primary else palette.border, shape)
+            .selectable(selected = active, enabled = enabled, role = Role.RadioButton, onClick = onClick)
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = if (leading) {
+            Arrangement.spacedBy(8.dp)
+        } else {
+            Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
+        },
+    ) {
+        if (ball > 0) {
+            val dotEdge = if (palette.isDark && ball != 7) Color.Transparent else palette.textPrimary.copy(alpha = 0.3f)
+            Box(
+                modifier = Modifier
+                    .size(14.dp)
+                    .clip(CircleShape)
+                    .background(dialColor(SnookerDial.paint[ball]))
+                    .border(1.dp, dotEdge, CircleShape),
+            )
+        }
+        Text(
+            text = title,
+            style = TextStyle(
+                fontSize = 15.sp,
+                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                fontFeatureSettings = "tnum",
+            ),
+            color = palette.textPrimary,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun SheetToggle(
+    title: String,
+    isOn: Boolean,
+    palette: AppPalette,
+    onToggle: () -> Unit,
+) {
+    val shape = RoundedCornerShape(10.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 44.dp)
+            .clip(shape)
+            .background(palette.subtle)
+            .border(1.dp, palette.border, shape)
+            .toggleable(value = isOn, role = Role.Switch, onValueChange = { onToggle() })
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = title,
+            fontSize = 15.sp,
+            color = palette.textPrimary,
+            modifier = Modifier.weight(1f),
+        )
+        SettingsSwitch(isOn = isOn)
+    }
+}
+
+@Composable
+private fun SheetStepButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    enabled: Boolean,
+    palette: AppPalette,
+    onClick: () -> Unit,
+) {
+    val shape = RoundedCornerShape(10.dp)
+    Box(
+        modifier = Modifier
+            .size(width = 44.dp, height = 40.dp)
+            .alpha(if (enabled) 1f else 0.4f)
+            .clip(shape)
+            .background(palette.subtle)
+            .border(1.dp, palette.border, shape)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = palette.textPrimary,
+            modifier = Modifier.size(18.dp),
+        )
+    }
+}
