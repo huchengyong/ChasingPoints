@@ -214,43 +214,50 @@ struct NewsHomeView: View {
         )
 
         return VStack(spacing: 0) {
-            ZStack(alignment: .topLeading) {
-                LinearGradient(
-                    colors: palette.heroColors,
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
+            Color.clear
+                .frame(maxWidth: .infinity)
+                .frame(height: 150)
+                .background {
+                    ZStack {
+                        LinearGradient(
+                            colors: palette.heroColors,
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
 
-                if card.hasCover {
-                    RemoteImage(url: coverURL(card.coverImage)) {
-                        Color.clear
+                        if card.hasCover {
+                            RemoteImage(url: coverURL(card.coverImage)) {
+                                Color.clear
+                            }
+                        }
                     }
                 }
-
-                LinearGradient(
-                    colors: [.clear, Color.black.opacity(0.8)],
-                    startPoint: UnitPoint(x: 0.5, y: 0.28),
-                    endPoint: .bottom
-                )
-
-                featureBadge(card)
-
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(card.title)
-                        .font(.system(size: 18, weight: .bold))
-                        .foregroundStyle(.white)
-                        .lineLimit(2)
-                    Text(metaText)
-                        .font(.system(size: 11))
-                        .foregroundStyle(.white.opacity(0.82))
-                        .lineLimit(1)
+                .overlay {
+                    LinearGradient(
+                        colors: [.clear, Color.black.opacity(0.8)],
+                        startPoint: UnitPoint(x: 0.5, y: 0.28),
+                        endPoint: .bottom
+                    )
                 }
-                .padding(.horizontal, 12)
-                .padding(.bottom, 11)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-            }
-            .frame(height: 150)
-            .clipped()
+                .overlay(alignment: .topLeading) {
+                    featureBadge(card)
+                }
+                .overlay(alignment: .bottomLeading) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(card.title)
+                            .font(.system(size: 18, weight: .bold))
+                            .foregroundStyle(.white)
+                            .lineLimit(2)
+                        Text(metaText)
+                            .font(.system(size: 11))
+                            .foregroundStyle(.white.opacity(0.82))
+                            .lineLimit(1)
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.bottom, 11)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .clipped()
 
             if let highlight = card.highlight {
                 HStack(spacing: 7) {

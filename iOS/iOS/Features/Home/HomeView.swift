@@ -489,57 +489,63 @@ struct HomeView: View {
     private func eventCard(_ card: SaiXunCard) -> some View {
         NavigationLink(value: AppRoute.tournamentDetail(id: card.id)) {
             VStack(spacing: 0) {
-                ZStack(alignment: .bottomLeading) {
-                    LinearGradient(
-                        colors: palette.heroColors,
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
+                Color.clear
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 150)
+                    .background {
+                        ZStack {
+                            LinearGradient(
+                                colors: palette.heroColors,
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
 
-                    if card.hasCover, case .remote(let url) = card.coverImage {
-                        RemoteImage(url: url) {
-                            Color.clear
+                            if card.hasCover, case .remote(let url) = card.coverImage {
+                                RemoteImage(url: url) {
+                                    Color.clear
+                                }
+                            }
                         }
                     }
-
-                    LinearGradient(
-                        colors: [.clear, Color.black.opacity(0.8)],
-                        startPoint: UnitPoint(x: 0.5, y: 0.28),
-                        endPoint: .bottom
-                    )
-
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(card.title)
-                            .font(.system(size: 17, weight: .bold))
-                            .foregroundStyle(.white)
-                            .lineLimit(2)
-                        Text(card.metaText)
-                            .font(.system(size: 11))
-                            .foregroundStyle(.white.opacity(0.82))
-                            .lineLimit(1)
+                    .overlay {
+                        LinearGradient(
+                            colors: [.clear, Color.black.opacity(0.8)],
+                            startPoint: UnitPoint(x: 0.5, y: 0.28),
+                            endPoint: .bottom
+                        )
                     }
-                    .padding(.horizontal, 12)
-                    .padding(.bottom, 11)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .frame(height: 150)
-                .overlay(alignment: .topLeading) {
-                    HStack(spacing: 4) {
-                        if card.statusTone == .live {
-                            Circle()
-                                .fill(palette.success)
-                                .frame(width: 5, height: 5)
+                    .overlay(alignment: .bottomLeading) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(card.title)
+                                .font(.system(size: 17, weight: .bold))
+                                .foregroundStyle(.white)
+                                .lineLimit(2)
+                            Text(card.metaText)
+                                .font(.system(size: 11))
+                                .foregroundStyle(.white.opacity(0.82))
+                                .lineLimit(1)
                         }
-                        Text(card.statusLabel)
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(.white)
+                        .padding(.horizontal, 12)
+                        .padding(.bottom, 11)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .padding(.horizontal, 8)
-                    .frame(height: 22)
-                    .background(Color.black.opacity(0.6), in: Capsule())
-                    .padding(10)
-                }
-                .clipped()
+                    .overlay(alignment: .topLeading) {
+                        HStack(spacing: 4) {
+                            if card.statusTone == .live {
+                                Circle()
+                                    .fill(palette.success)
+                                    .frame(width: 5, height: 5)
+                            }
+                            Text(card.statusLabel)
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(.white)
+                        }
+                        .padding(.horizontal, 8)
+                        .frame(height: 22)
+                        .background(Color.black.opacity(0.6), in: Capsule())
+                        .padding(10)
+                    }
+                    .clipped()
 
                 if let highlight = card.highlight {
                     HStack(spacing: 7) {
