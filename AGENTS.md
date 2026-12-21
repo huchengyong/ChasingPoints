@@ -11,6 +11,7 @@
 | `backend/` | go-zero REST API、WebSocket、Gorm、Redis 与后台任务 | [backend/AGENTS.md](backend/AGENTS.md) |
 | `uniapp/` | UniApp Vue3 + JavaScript 跨平台用户端 | [uniapp/AGENTS.md](uniapp/AGENTS.md) |
 | `iOS/` | SwiftUI 原生用户端，与 UniApp 并存 | [iOS/AGENTS.md](iOS/AGENTS.md) |
+| `android/` | Kotlin + Jetpack Compose 原生用户端，与 UniApp / iOS 并存 | [android/AGENTS.md](android/AGENTS.md) |
 | `admin/` | Vue3 + Vite + TypeScript + Element Plus 管理后台 | [admin/AGENTS.md](admin/AGENTS.md) |
 | `website/` | Nuxt 3 官网、下载引导、协议与联系页 | [website/AGENTS.md](website/AGENTS.md) |
 
@@ -24,7 +25,7 @@
 
 ## 跨端契约
 - 接口字段与路由以 [backend/chasing_points.api](backend/chasing_points.api) 为契约源。修改 `.api` 后，下一步立即按后端指南运行 goctl，不手改生成产物。
-- 接口或表结构变更时，一起核对 SQL migration、Gorm 模型、DTO 与受影响客户端的字段、请求门面和响应处理；包括原生 iOS，不能只检查 UniApp/后台。
+- 接口或表结构变更时，一起核对 SQL migration、Gorm 模型、DTO 与受影响客户端的字段、请求门面和响应处理；包括原生 iOS 与原生 Android，不能只检查 UniApp/后台。
 - 服务端读取保持业务纯读、查询有界与性能可观测；客户端用户级缓存、请求去重及异步回写必须隔离身份。具体约束见各端指南。
 - 公开用户界面的品牌与可访问性遵循 [DESIGN.md](DESIGN.md)，平台专属细则只在对应平台适用。
 
