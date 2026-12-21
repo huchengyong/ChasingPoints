@@ -1,10 +1,12 @@
 package cn.dianzaozao.zhuifen
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import cn.dianzaozao.zhuifen.app.ActivityStore
@@ -12,6 +14,7 @@ import cn.dianzaozao.zhuifen.app.AppNavigator
 import cn.dianzaozao.zhuifen.app.AppRoute
 import cn.dianzaozao.zhuifen.app.MainTab
 import cn.dianzaozao.zhuifen.app.MainTabScaffold
+import cn.dianzaozao.zhuifen.core.AuthFixtures
 import cn.dianzaozao.zhuifen.core.StubHttpServer
 import cn.dianzaozao.zhuifen.core.domain.Coordinate
 import cn.dianzaozao.zhuifen.core.domain.InMemoryGameTypePreferenceStore
@@ -21,7 +24,14 @@ import cn.dianzaozao.zhuifen.core.session.InMemoryCredentialStore
 import cn.dianzaozao.zhuifen.features.entry.InMemoryEntryFunnelAgreementStore
 import cn.dianzaozao.zhuifen.features.entry.WelcomeScreen
 import cn.dianzaozao.zhuifen.features.gear.GearStore
+import cn.dianzaozao.zhuifen.features.match.live.LiveMatchEntry
+import cn.dianzaozao.zhuifen.features.match.live.LiveMatchModel
+import cn.dianzaozao.zhuifen.features.match.live.LiveMatchScreen
+import cn.dianzaozao.zhuifen.features.match.rules.LiveMatchSnapshot
+import cn.dianzaozao.zhuifen.features.match.rules.SnookerMatchFormat
 import cn.dianzaozao.zhuifen.features.match.start.QuickScanFlow
+import kotlin.math.abs
+import kotlinx.coroutines.runBlocking
 import cn.dianzaozao.zhuifen.features.news.EventNewsItem
 import cn.dianzaozao.zhuifen.features.news.EventNewsMatchInfo
 import cn.dianzaozao.zhuifen.features.news.EventNewsView
@@ -280,6 +290,234 @@ class ParityPolishRegressionTest {
                 "在缓存新鲜度内切 Tab 与子页进出不应销毁 HomeModel 触发重复拉取",
                 initialRequests,
                 leaderboardRequests.get(),
+            )
+        } finally {
+            toastScope.cancel()
+            server.shutdown()
+        }
+    }
+
+    @Test
+    fun liveMatchSnookerScoreboardCentersScoreAndAvoidsNicknameTruncation() {
+        val server = StubHttpServer()
+        val toastScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        try {
+            server.stub(
+                "GET",
+                "/api/user/info",
+                StubHttpServer.json(
+                    AuthFixtures.userInfoResponseJson(
+                        AuthFixtures.userInfoJson(id = 2L, nickname = "PerfectIsShi"),
+                    ),
+                ),
+            )
+            val session = server.makeSession(InMemoryCredentialStore(AuthFixtures.credentials()))
+            runBlocking { session.restore() }
+            val activity = ActivityStore(session = session)
+            val navigator = AppNavigator()
+            val toast = ToastCenter(scope = toastScope)
+            val snapshot = LiveMatchSnapshot(
+                id = 7001L,
+                gameType = 1,
+                gameTypeName = "斯诺克",
+                matchMode = "practice",
+                visibility = "private",
+                status = 1,
+                serverRevision = 1L,
+                isPlayer1 = true,
+                viewerRole = "player1",
+                refereeBound = false,
+                canScore = true,
+                canUndo = true,
+                canFinish = false,
+                finishState = "none",
+                myScore = 2,
+                opponentScore = 1,
+                currentFrameMyScore = 0,
+                currentFrameOpponentScore = 0,
+                currentFrameStarted = true,
+                player1Id = 2L,
+                player2Id = 4L,
+                myName = "PerfectIsShi",
+                opponentName = "TimesNewRoma",
+                myWinRate = 40.0,
+                opponentWinRate = 67.0,
+                myMaxScore = 8,
+                opponentMaxScore = 0,
+                currentRound = 1,
+                snookerRulesVersion = 2,
+                snookerFormat = SnookerMatchFormat.FREE,
+                snookerTargetWins = 0,
+                canChangeSnookerFormat = true,
+                snookerPhase = "reds",
+                snookerBallOn = "red",
+                snookerStriker = 1,
+                snookerVisitNo = 1,
+                snookerCurrentBreak = 0,
+                snookerRedsRemaining = 15,
+            )
+            val model = LiveMatchModel.preloaded(
+                session = session,
+                matchId = 7001L,
+                snapshot = snapshot,
+                entry = LiveMatchEntry.PARTICIPANT,
+                now = { fixedNow },
+            )
+
+            composeRule.setContent {
+                ChasingPointsTheme(themeMode = ThemeMode.LIGHT) {
+                    LiveMatchScreen(
+                        session = session,
+                        activity = activity,
+                        navigator = navigator,
+                        toast = toast,
+                        matchId = 7001L,
+                        onBack = {},
+                        model = model,
+                    )
+                }
+            }
+            composeRule.waitForIdle()
+
+            val leftScore = composeRule.onNodeWithText("2", useUnmergedTree = true).getBoundsInRoot()
+            val colon = composeRule.onNodeWithText(":", useUnmergedTree = true).getBoundsInRoot()
+            val rightScore = composeRule.onNodeWithText("1", useUnmergedTree = true).getBoundsInRoot()
+
+            val leftCenterY = (leftScore.top.value + leftScore.bottom.value) / 2f
+            val colonCenterY = (colon.top.value + colon.bottom.value) / 2f
+            val rightCenterY = (rightScore.top.value + rightScore.bottom.value) / 2f
+            assertTrue("左比分与冒号应水平对齐", abs(leftCenterY - colonCenterY) <= 6f)
+            assertTrue("右比分与冒号应水平对齐", abs(rightCenterY - colonCenterY) <= 6f)
+            assertTrue("比分应按 左 : 右 顺序紧凑排列", leftScore.right <= colon.left && colon.right <= rightScore.left)
+            assertTrue(
+                "左右比分应紧贴冒号，实际间距=${(rightScore.left - leftScore.right).value}dp",
+                (rightScore.left - leftScore.right) <= 40.dp,
+            )
+
+            listOf("PerfectIsShi", "TimesNewRoma").forEach { nickname ->
+                val node = composeRule.onNodeWithText(nickname, useUnmergedTree = true).fetchSemanticsNode()
+                val layouts = mutableListOf<TextLayoutResult>()
+                val fetched = node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts) == true
+                assertTrue("应能读取昵称 $nickname 的文本布局", fetched && layouts.isNotEmpty())
+                val layout = layouts.first()
+                assertTrue(
+                    "昵称 $nickname 不应发生省略截断 (size=${layout.size}, maxWidth=${layout.layoutInput.constraints.maxWidth}, ellipsized=${layout.isLineEllipsized(0)}, multiWidth=${layout.multiParagraph.width}, maxIntrinsic=${layout.multiParagraph.maxIntrinsicWidth})",
+                    !layout.isLineEllipsized(0) && layout.multiParagraph.width <= layout.layoutInput.constraints.maxWidth,
+                )
+            }
+        } finally {
+            toastScope.cancel()
+            server.shutdown()
+        }
+    }
+
+    @Test
+    fun liveMatchSnookerRedPhaseButtonsAlignCompactlyAboveFooter() {
+        val server = StubHttpServer()
+        val toastScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        try {
+            server.stub(
+                "GET",
+                "/api/user/info",
+                StubHttpServer.json(
+                    AuthFixtures.userInfoResponseJson(
+                        AuthFixtures.userInfoJson(id = 2L, nickname = "PerfectIsShi"),
+                    ),
+                ),
+            )
+            val session = server.makeSession(InMemoryCredentialStore(AuthFixtures.credentials()))
+            runBlocking { session.restore() }
+            val activity = ActivityStore(session = session)
+            val navigator = AppNavigator()
+            val toast = ToastCenter(scope = toastScope)
+            val snapshot = LiveMatchSnapshot(
+                id = 7002L,
+                gameType = 1,
+                gameTypeName = "斯诺克",
+                matchMode = "practice",
+                visibility = "private",
+                status = 1,
+                serverRevision = 1L,
+                isPlayer1 = true,
+                viewerRole = "player1",
+                refereeBound = false,
+                canScore = true,
+                canUndo = true,
+                canFinish = false,
+                finishState = "none",
+                myScore = 0,
+                opponentScore = 0,
+                currentFrameMyScore = 0,
+                currentFrameOpponentScore = 0,
+                currentFrameStarted = true,
+                player1Id = 2L,
+                player2Id = 4L,
+                myName = "PerfectIsShi",
+                opponentName = "TimesNewRoma",
+                myWinRate = 40.0,
+                opponentWinRate = 67.0,
+                myMaxScore = 8,
+                opponentMaxScore = 0,
+                currentRound = 1,
+                snookerRulesVersion = 2,
+                snookerFormat = SnookerMatchFormat.FREE,
+                snookerTargetWins = 0,
+                canChangeSnookerFormat = true,
+                snookerPhase = "reds",
+                snookerBallOn = "red",
+                snookerStriker = 1,
+                snookerVisitNo = 1,
+                snookerCurrentBreak = 0,
+                snookerRedsRemaining = 15,
+            )
+            val model = LiveMatchModel.preloaded(
+                session = session,
+                matchId = 7002L,
+                snapshot = snapshot,
+                entry = LiveMatchEntry.PARTICIPANT,
+                now = { fixedNow },
+            )
+
+            composeRule.setContent {
+                ChasingPointsTheme(themeMode = ThemeMode.LIGHT) {
+                    LiveMatchScreen(
+                        session = session,
+                        activity = activity,
+                        navigator = navigator,
+                        toast = toast,
+                        matchId = 7002L,
+                        onBack = {},
+                        model = model,
+                    )
+                }
+            }
+            composeRule.waitForIdle()
+
+            val redBounds = composeRule.onNodeWithText("红球", useUnmergedTree = true).getBoundsInRoot()
+            val multiRedBounds = composeRule.onNodeWithText("一杆多颗红球", useUnmergedTree = true).getBoundsInRoot()
+            val noScoreBounds = composeRule.onNodeWithText("合法未进球 / 上手结束", useUnmergedTree = true).getBoundsInRoot()
+            val foulBounds = composeRule.onNodeWithText("记录犯规", useUnmergedTree = true).getBoundsInRoot()
+            val undoBounds = composeRule.onNodeWithText("撤销", useUnmergedTree = true).getBoundsInRoot()
+
+            val redCenterY = (redBounds.top.value + redBounds.bottom.value) / 2f
+            val multiRedCenterY = (multiRedBounds.top.value + multiRedBounds.bottom.value) / 2f
+            assertTrue(
+                "红球与一杆多颗红球应同行并排 (red=$redBounds, multiRed=$multiRedBounds, diff=${abs(redCenterY - multiRedCenterY)})",
+                abs(redCenterY - multiRedCenterY) <= 12f,
+            )
+            assertTrue("红球应在左侧、一杆多颗红球在右侧", redBounds.right <= multiRedBounds.left)
+
+            val noScoreCenterY = (noScoreBounds.top.value + noScoreBounds.bottom.value) / 2f
+            val foulCenterY = (foulBounds.top.value + foulBounds.bottom.value) / 2f
+            assertTrue(
+                "合法未进球与记录犯规应同行并排 (noScore=$noScoreBounds, foul=$foulBounds, diff=${abs(noScoreCenterY - foulCenterY)})",
+                abs(noScoreCenterY - foulCenterY) <= 8f,
+            )
+            assertTrue("合法未进球应在左侧、记录犯规在右侧", noScoreBounds.right <= foulBounds.left)
+
+            assertTrue(
+                "记录犯规应完整显示在底部撤销栏上方，foul.bottom=${foulBounds.bottom}, undo.top=${undoBounds.top}",
+                foulBounds.bottom <= undoBounds.top,
             )
         } finally {
             toastScope.cancel()

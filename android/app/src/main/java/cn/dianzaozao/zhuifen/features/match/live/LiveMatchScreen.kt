@@ -11,9 +11,11 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -281,7 +283,7 @@ fun LiveMatchScreen(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .verticalScroll(rememberScrollState())
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                                .padding(start = 12.dp, top = 8.dp, end = 12.dp, bottom = 12.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             ScoreboardCard(
@@ -536,31 +538,26 @@ private fun ScoreboardCard(
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Top,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 PlayerScoreColumn(
                     info = uiState.myInfo,
                     identityLabel = uiState.viewerUi.leftIdentity,
-                    score = uiState.myScore,
                     gameType = uiState.gameType,
                     isSpectator = uiState.isSpectator,
                     isLeft = true,
                     modifier = Modifier.weight(1f),
                 )
 
-                Text(
-                    text = ":",
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = palette.textMuted,
-                    modifier = Modifier.padding(top = 24.dp),
+                ScoreboardCenterScore(
+                    myScore = uiState.myScore,
+                    opponentScore = uiState.opponentScore,
                 )
 
                 PlayerScoreColumn(
                     info = uiState.opponentInfo,
                     identityLabel = uiState.viewerUi.rightIdentity,
-                    score = uiState.opponentScore,
                     gameType = uiState.gameType,
                     isSpectator = uiState.isSpectator,
                     isLeft = false,
@@ -663,103 +660,108 @@ private fun ScoreboardCard(
 }
 
 @Composable
+private fun ScoreboardCenterScore(
+    myScore: Int,
+    opponentScore: Int,
+) {
+    val palette = LocalAppPalette.current
+    val hasThreeDigits = myScore >= 100 || opponentScore >= 100 || myScore <= -100 || opponentScore <= -100
+    val scoreFontSize = if (hasThreeDigits) 22.sp else 28.sp
+    val colonFontSize = if (hasThreeDigits) 18.sp else 22.sp
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(
+            text = myScore.toString(),
+            style = TextStyle(
+                fontSize = scoreFontSize,
+                fontWeight = FontWeight.ExtraBold,
+                fontFeatureSettings = "tnum",
+            ),
+            color = palette.textPrimary,
+            maxLines = 1,
+            softWrap = false,
+        )
+        Text(
+            text = ":",
+            fontSize = colonFontSize,
+            fontWeight = FontWeight.Bold,
+            color = palette.textMuted,
+            maxLines = 1,
+        )
+        Text(
+            text = opponentScore.toString(),
+            style = TextStyle(
+                fontSize = scoreFontSize,
+                fontWeight = FontWeight.ExtraBold,
+                fontFeatureSettings = "tnum",
+            ),
+            color = palette.textPrimary,
+            maxLines = 1,
+            softWrap = false,
+        )
+    }
+}
+
+@Composable
 private fun PlayerScoreColumn(
     info: LiveMatchPlayerInfo,
     identityLabel: String,
-    score: Int,
     gameType: Int,
     isSpectator: Boolean,
     isLeft: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalAppPalette.current
-    val horizontalAlignment = if (isLeft) Alignment.Start else Alignment.End
+    val metaParts = buildList {
+        if (!isSpectator) add("胜率 ${info.winRate.toString()}%")
+        if (gameType == 1) add("单杆 ${info.maxScore.toString()}")
+    }
 
     Column(
         modifier = modifier,
-        horizontalAlignment = horizontalAlignment,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            if (isLeft) {
-                MemberAvatarView(
-                    avatar = info.avatar,
-                    userId = info.userId,
-                    vipLevel = info.vipLevel,
-                    rankLevel = info.rankLevel,
-                    size = 48.dp,
-                    reserveFrame = true,
-                )
-            }
-
-            Column(
-                modifier = Modifier.weight(1f, fill = false),
-                horizontalAlignment = horizontalAlignment,
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                Text(
-                    text = identityLabel,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = palette.brandStrong,
-                    maxLines = 1,
-                )
-                Text(
-                    text = info.nickname.ifEmpty { if (isLeft) "我" else "对手" },
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = palette.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (!isSpectator) {
-                    Text(
-                        text = "胜率 ${info.winRate.toString()}%",
-                        style = TextStyle(
-                            fontSize = 11.sp,
-                            fontFeatureSettings = "tnum",
-                        ),
-                        color = palette.textMuted,
-                        maxLines = 1,
-                    )
-                }
-                if (gameType == 1) {
-                    Text(
-                        text = "单杆 ${info.maxScore.toString()}",
-                        style = TextStyle(
-                            fontSize = 11.sp,
-                            fontFeatureSettings = "tnum",
-                        ),
-                        color = palette.textMuted,
-                        maxLines = 1,
-                    )
-                }
-            }
-
-            if (!isLeft) {
-                MemberAvatarView(
-                    avatar = info.avatar,
-                    userId = info.userId,
-                    vipLevel = info.vipLevel,
-                    rankLevel = info.rankLevel,
-                    size = 48.dp,
-                    reserveFrame = true,
-                )
-            }
-        }
-
-        Text(
-            text = score.toString(),
-            style = TextStyle(
-                fontSize = 30.sp,
-                fontWeight = FontWeight.ExtraBold,
-                fontFeatureSettings = "tnum",
-            ),
-            color = palette.textPrimary,
+        MemberAvatarView(
+            avatar = info.avatar,
+            userId = info.userId,
+            vipLevel = info.vipLevel,
+            rankLevel = info.rankLevel,
+            size = 44.dp,
+            reserveFrame = true,
         )
+        Text(
+            text = identityLabel,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = palette.brandStrong,
+            maxLines = 1,
+        )
+        Text(
+            text = info.nickname.ifEmpty { if (isLeft) "我" else "对手" },
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = palette.textPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+        )
+        if (metaParts.isNotEmpty()) {
+            Text(
+                text = metaParts.joinToString(" · "),
+                style = TextStyle(
+                    fontSize = 11.sp,
+                    fontFeatureSettings = "tnum",
+                ),
+                color = palette.textMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+            )
+        }
     }
 }
 
@@ -1584,17 +1586,64 @@ private fun SnookerV2Panel(
                     fontWeight = FontWeight.SemiBold,
                     color = palette.textSecondary,
                 )
-                SnookerBallGrid(
-                    balls = uiState.snookerV2PotOptions,
-                    isDisabled = { false },
-                    onClickBall = { ball -> scope.launch { model.potSnookerV2Ball(ball) } },
-                )
-                if (v2.ballOn == "red" && v2.redsRemaining >= 2) {
-                    CompactActionButton(
-                        title = "一杆多颗红球",
-                        onClick = model::startSnookerV2MultiRed,
-                        modifier = Modifier.fillMaxWidth(),
+                val showMultiRed = v2.ballOn == "red" && v2.redsRemaining >= 2
+                if (showMultiRed && uiState.snookerV2PotOptions.size == 1) {
+                    val redBall = uiState.snookerV2PotOptions.first()
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Min),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        SnookerBallButton(
+                            ball = redBall,
+                            disabled = false,
+                            onClick = { scope.launch { model.potSnookerV2Ball(redBall) } },
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = palette.subtle,
+                            border = BorderStroke(1.dp, palette.border),
+                            shadowElevation = 0.dp,
+                            tonalElevation = 0.dp,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .clickable(role = Role.Button, onClick = model::startSnookerV2MultiRed),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(horizontal = 8.dp, vertical = 10.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = "一杆多颗红球",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = palette.textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    SnookerBallGrid(
+                        balls = uiState.snookerV2PotOptions,
+                        isDisabled = { false },
+                        onClickBall = { ball -> scope.launch { model.potSnookerV2Ball(ball) } },
                     )
+                    if (showMultiRed) {
+                        CompactActionButton(
+                            title = "一杆多颗红球",
+                            onClick = model::startSnookerV2MultiRed,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                 }
                 if (v2.freeBallAvailable) {
                     CompactActionButton(
@@ -1604,17 +1653,22 @@ private fun SnookerV2Panel(
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
-                CompactActionButton(
-                    title = "合法未进球 / 上手结束",
-                    onClick = model::snookerV2NoScore,
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                )
-                CompactActionButton(
-                    title = "记录犯规",
-                    danger = true,
-                    onClick = model::toggleSnookerFoulEditor,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    CompactActionButton(
+                        title = "合法未进球 / 上手结束",
+                        onClick = model::snookerV2NoScore,
+                        modifier = Modifier.weight(1.45f),
+                    )
+                    CompactActionButton(
+                        title = "记录犯规",
+                        danger = true,
+                        onClick = model::toggleSnookerFoulEditor,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
         }
 
@@ -1949,8 +2003,13 @@ private fun SnookerBallGrid(
     isDisabled: (SnookerBall) -> Boolean,
     onClickBall: (SnookerBall) -> Unit,
 ) {
+    val columns = when {
+        balls.size <= 1 -> 1
+        balls.size == 2 -> 2
+        else -> 3
+    }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        balls.chunked(3).forEach { rowBalls ->
+        balls.chunked(columns).forEach { rowBalls ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1963,7 +2022,7 @@ private fun SnookerBallGrid(
                         modifier = Modifier.weight(1f),
                     )
                 }
-                repeat(3 - rowBalls.size) {
+                repeat(columns - rowBalls.size) {
                     Spacer(modifier = Modifier.weight(1f))
                 }
             }
@@ -1998,10 +2057,10 @@ private fun SnookerBallButton(
     ) {
         Column(
             modifier = Modifier
-                .fillMaxWidth()
+                .fillMaxSize()
                 .padding(vertical = 10.dp, horizontal = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(3.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
