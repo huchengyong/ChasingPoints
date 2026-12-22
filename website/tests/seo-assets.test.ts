@@ -24,4 +24,23 @@ describe('seo assets', () => {
     expect(robots).toContain('Sitemap: https://www.zhuifen.cn/sitemap.xml')
     expect(robots).not.toContain('https://example.com')
   })
+
+  it('declares Android App Links for the release signing certificate', () => {
+    const raw = readFileSync(resolve(import.meta.dirname, '../public/.well-known/assetlinks.json'), 'utf8')
+    const statements = JSON.parse(raw)
+
+    expect(Array.isArray(statements)).toBe(true)
+    expect(statements).toEqual([
+      {
+        relation: ['delegate_permission/common.handle_all_urls'],
+        target: {
+          namespace: 'android_app',
+          package_name: 'cn.dianzaozao.zhuifen',
+          sha256_cert_fingerprints: [
+            '89:40:01:70:22:40:DD:B2:88:11:2F:C7:13:68:65:48:8A:8F:33:A7:E4:B8:86:27:AF:8F:90:0B:EE:93:49:2A',
+          ],
+        },
+      },
+    ])
+  })
 })
