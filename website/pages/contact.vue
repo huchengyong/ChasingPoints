@@ -280,7 +280,7 @@ async function submitFeedbackTicket() {
   border: 0;
   border-radius: var(--ui-radius-md);
   background: var(--ui-brand-primary);
-  color: #ffffff;
+  color: var(--ui-brand-on-primary);
   cursor: pointer;
   font-weight: 700;
 }

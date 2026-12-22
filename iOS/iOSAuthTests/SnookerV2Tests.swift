@@ -58,15 +58,6 @@ final class SnookerV2Tests: XCTestCase {
         )
     }
 
-    func testRedCountPagesNeverExceedTheCrossPlatformActionSheetLimit() {
-        XCTAssertEqual(SnookerV2.countPages(minimum: 1, maximum: 15), [
-            [1, 2, 3, 4, 5, 6],
-            [7, 8, 9, 10, 11, 12],
-            [13, 14, 15],
-        ])
-        XCTAssertEqual(SnookerV2.countPages(minimum: 0, maximum: 15, pageSize: 20).map(\.count), [6, 6, 4])
-    }
-
     func testFreeBallOptionsExcludeTheTrueBallOn() {
         let state = SnookerV2State(ballOn: "blue", freeBallAvailable: true)
         XCTAssertEqual(SnookerV2.freeBallOptions(state).map(\.value), [2, 3, 4, 6, 7])

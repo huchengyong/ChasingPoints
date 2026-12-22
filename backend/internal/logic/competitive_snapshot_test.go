@@ -74,6 +74,36 @@ func TestLoadCurrentCompetitiveProfileUsesLegacyFactsWhileReadModelDisabled(t *t
 	}
 }
 
+func TestLoadCurrentCompetitiveProfileLegacyExcludesPracticeFromSnookerMaxBreak(t *testing.T) {
+	db := prepareCompetitiveProfileTestDB(t)
+	win, loss := 1, 2
+	completedAt := time.Date(2026, 12, 19, 12, 0, 0, 0, time.UTC)
+	if err := db.Create(&[]model.Match{
+		{Id: 101, UserId: 9, OpponentName: "练习对手", GameType: 1, MatchMode: model.MatchModePractice, Status: 2, Result: &win, MyScore: 1, OpponentScore: 0, MatchTime: completedAt, CompletedAt: &completedAt},
+		{Id: 102, UserId: 9, OpponentName: "排位对手", GameType: 1, MatchMode: model.MatchModeRanked, Status: 2, Result: &loss, MyScore: 0, OpponentScore: 1, MatchTime: completedAt.Add(time.Minute), CompletedAt: &completedAt},
+	}).Error; err != nil {
+		t.Fatalf("seed matches: %v", err)
+	}
+	if err := db.Create(&[]model.MatchAction{
+		{MatchId: 101, RoundNo: 1, Actor: 1, ActionType: "score", ScoreChange: 127},
+		{MatchId: 102, RoundNo: 1, Actor: 1, ActionType: "score", ScoreChange: 64},
+	}).Error; err != nil {
+		t.Fatalf("seed actions: %v", err)
+	}
+	svcCtx := &svc.ServiceContext{
+		MatchModel:           model.NewMatchModel(db),
+		CompetitiveReadModel: model.NewCompetitiveReadModel(db),
+	}
+
+	profile, err := LoadCurrentCompetitiveProfile(svcCtx, 9, 1)
+	if err != nil {
+		t.Fatalf("load legacy snooker profile: %v", err)
+	}
+	if profile.WinRate != 0 || profile.MaxScore != 64 {
+		t.Fatalf("legacy snooker profile must exclude practice matches from both win rate and max break, got %+v", profile)
+	}
+}
+
 func TestLoadCurrentCompetitiveProfileFallsBackWhenEnabledSnapshotIsIncomplete(t *testing.T) {
 	db := prepareLegacyCompetitiveProfileTestDB(t)
 	if err := db.Create(&model.UserCompetitiveStats{UserId: 9, GameType: 0, TotalMatches: 10, Wins: 9, Revision: 99}).Error; err != nil {

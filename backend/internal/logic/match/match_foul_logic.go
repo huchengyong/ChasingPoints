@@ -188,12 +188,16 @@ func (l *MatchFoulLogic) MatchFoul(req *types.MatchFoulReq) (resp *types.MatchSc
 	score := req.Score
 	if match.GameType == 1 {
 		if score < 4 || score > 7 {
-			return &types.MatchScoreResp{Success: false, Accepted: false, Message: "斯诺克犯规罚分必须为4至7分"}, nil
+			return l.rejectedFoulResp(userId, match, req.ClientActionId, "斯诺克犯规罚分必须为4至7分"), nil
+		}
+		// 罚分记给对方，按得分方校验：选手只能记录自己的犯规。
+		if !viewerMayTargetActor(capabilities.ViewerRole, 3-req.Actor) {
+			return l.rejectedFoulResp(userId, match, req.ClientActionId, errSnookerScoreTarget.Error()), nil
 		}
 	} else if isNineBallMatch(match) {
 		nineBallScore, ruleErr := resolveNineBallFoulScore(capabilities.ViewerRole, req.Actor, score)
 		if ruleErr != nil {
-			return &types.MatchScoreResp{Success: false, Accepted: false, Message: ruleErr.Error()}, nil
+			return l.rejectedFoulResp(userId, match, req.ClientActionId, ruleErr.Error()), nil
 		}
 		score = nineBallScore
 	} else if score <= 0 {
@@ -207,10 +211,7 @@ func (l *MatchFoulLogic) MatchFoul(req *types.MatchFoulReq) (resp *types.MatchSc
 	currentRound := int(roundCount) + 1
 
 	if match.GameType == 1 && !match.CurrentFrameStarted {
-		return &types.MatchScoreResp{
-			Success: false,
-			Message: "请先开始下一局",
-		}, nil
+		return l.rejectedFoulResp(userId, match, req.ClientActionId, "请先开始下一局"), nil
 	}
 
 	// 犯规时对方加对应分数
@@ -359,4 +360,33 @@ func (l *MatchFoulLogic) MatchFoul(req *types.MatchFoulReq) (resp *types.MatchSc
 		MyScore:                       scoreView.MyScore,
 		OpponentScore:                 scoreView.OpponentScore,
 	}, nil
+}
+
+// rejectedFoulResp 在已知对局下组装带权威快照的犯规拒绝响应，避免零值 Snapshot 覆盖客户端状态。
+func (l *MatchFoulLogic) rejectedFoulResp(userId int64, match *model.Match, clientActionId, message string) *types.MatchScoreResp {
+	resp := &types.MatchScoreResp{
+		Success:        false,
+		Accepted:       false,
+		ClientActionId: clientActionId,
+		Message:        message,
+	}
+	view, err := loadMatchWriteState(l.svcCtx, userId, match)
+	if err != nil {
+		l.Logger.Errorf("加载犯规拒绝快照失败: matchId=%d, userId=%d, err=%v", match.Id, userId, err)
+		return resp
+	}
+	scoreView := buildMatchWriteScoreView(userId, match)
+	resp.ServerRevision = view.Snapshot.ServerRevision
+	resp.Snapshot = view.Snapshot
+	resp.RedBallCount = view.SnookerState.RedBallCount
+	resp.SnookerClearanceStarted = view.SnookerState.ClearanceStarted
+	resp.SnookerClearedColors = view.SnookerState.ClearedColors
+	resp.SnookerExpectedClearanceScore = view.SnookerState.ExpectedClearanceScore
+	resp.SnookerClearanceCompleted = view.SnookerState.ClearanceCompleted
+	resp.CurrentFrameStarted = match.CurrentFrameStarted
+	resp.CurrentFrameMyScore = scoreView.CurrentFrameMyScore
+	resp.CurrentFrameOpponentScore = scoreView.CurrentFrameOpponentScore
+	resp.MyScore = scoreView.MyScore
+	resp.OpponentScore = scoreView.OpponentScore
+	return resp
 }

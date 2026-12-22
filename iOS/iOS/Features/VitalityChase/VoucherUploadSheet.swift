@@ -29,11 +29,11 @@ struct VoucherUploadSheet: View {
                     if let inlineErrorMessage {
                         HStack(alignment: .top, spacing: 8) {
                             Image(systemName: "exclamationmark.triangle.fill")
-                                .foregroundStyle(AppTheme.danger)
+                                .foregroundStyle(palette.danger)
                                 .font(.system(size: 14))
                             Text(inlineErrorMessage)
                                 .font(.system(size: 13))
-                                .foregroundStyle(AppTheme.danger)
+                                .foregroundStyle(palette.danger)
                                 .fixedSize(horizontal: false, vertical: true)
                             Spacer(minLength: 0)
                         }
@@ -41,7 +41,7 @@ struct VoucherUploadSheet: View {
                         .background(AppTheme.danger.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
                     }
 
-                    Text("上传真实球房付费开台订单截图（1–3 张），审核通过后即可兑换会员天数。")
+                    Text("上传真实球馆付费开台订单截图（1–3 张），审核通过后即可兑换会员天数。")
                         .font(.system(size: 13))
                         .foregroundStyle(palette.textSecondary)
                         .lineSpacing(3)
@@ -57,7 +57,7 @@ struct VoucherUploadSheet: View {
                             ForEach(reusableList) { item in
                                 HStack {
                                     VStack(alignment: .leading, spacing: 2) {
-                                        Text(item.venueName.isEmpty ? "球房开台订单" : item.venueName)
+                                        Text(item.venueName.isEmpty ? "球馆开台订单" : item.venueName)
                                             .font(.system(size: 14, weight: .semibold))
                                             .foregroundStyle(palette.textPrimary)
                                         Text("\(item.orderNo.isEmpty ? "凭证 #\(String(item.id))" : "订单号 \(item.orderNo)") · \(item.status == "approved" ? "已通过" : "待审核")")
@@ -120,7 +120,7 @@ struct VoucherUploadSheet: View {
                             }
                         }
 
-                        TextField("球房名称（选填）", text: $venueName)
+                        TextField("球馆名称（选填）", text: $venueName)
                             .font(.system(size: 14))
                             .foregroundStyle(palette.textPrimary)
                             .padding(.horizontal, 12)

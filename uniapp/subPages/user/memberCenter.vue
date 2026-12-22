@@ -8,7 +8,7 @@
 
 			<view v-if="memberStatus" class="member-hero">
 				<text class="member-hero-title">{{ summary.title }}</text>
-				<text class="member-hero-desc">{{ summary.description }}</text>
+				<text v-if="summary.description" class="member-hero-desc">{{ summary.description }}</text>
 			</view>
 
 			<view class="member-section member-identity-section">

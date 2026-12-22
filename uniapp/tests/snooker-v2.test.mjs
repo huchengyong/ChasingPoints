@@ -3,15 +3,16 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 
 import {
-  buildSnookerCountPages,
   buildSnookerV2FoulPayload,
   buildSnookerV2NoScorePayload,
   buildSnookerV2PotPayload,
+  canOfferSnookerFrameConcession,
   getSnookerV2BallOnLabel,
   getSnookerV2FreeBallOptions,
   getSnookerV2MinimumPenalty,
   getSnookerV2PhaseLabel,
   getSnookerV2PotOptions,
+  getSnookerV2RemainingPoints,
   isSnookerRulesV2,
   normalizeSnookerV2State
 } from '../utils/snooker-v2.js'
@@ -47,15 +48,6 @@ test('pot options follow red, color choice and ordered clearance ball-on', () =>
   assert.deepEqual(getSnookerV2PotOptions({ currentFrameStarted: true, status: 1, phase: 'color_after_red', ballOn: 'color_choice' }).map(item => item.value), [2, 3, 4, 5, 6, 7])
   assert.deepEqual(getSnookerV2PotOptions({ currentFrameStarted: true, status: 1, phase: 'colors', ballOn: 'pink' }).map(item => item.value), [6])
   assert.deepEqual(getSnookerV2PotOptions({ currentFrameStarted: true, status: 1, phase: 'respotted_black_pending', ballOn: 'black' }), [])
-})
-
-test('red count pages never exceed the cross-platform action sheet limit', () => {
-  assert.deepEqual(buildSnookerCountPages(1, 15), [
-    [1, 2, 3, 4, 5, 6],
-    [7, 8, 9, 10, 11, 12],
-    [13, 14, 15]
-  ])
-  assert.deepEqual(buildSnookerCountPages(0, 15, 20).map(page => page.length), [6, 6, 4])
 })
 
 test('free ball options exclude the true ball on', () => {
@@ -117,13 +109,34 @@ test('foul builder keeps only decisions valid for the selected resolution', () =
 test('phase and target copy are derived from authoritative state', () => {
   assert.equal(getSnookerV2PhaseLabel({ phase: 'respotted_black' }), '重置黑球决胜')
   assert.equal(getSnookerV2BallOnLabel({ ballOn: 'color_choice' }), '自选彩球')
+  assert.equal(getSnookerV2BallOnLabel({ ballOn: '' }), '待确定')
+})
+
+test('frame concession eligibility matches remaining table points', () => {
+  const snookeredReds = { currentFrameStarted: true, status: 1, phase: 'reds', ballOn: 'red', redsRemaining: 5, freeBallAvailable: false }
+  assert.equal(getSnookerV2RemainingPoints(snookeredReds), 67)
+  assert.equal(canOfferSnookerFrameConcession(snookeredReds, 2, 0, 67), false)
+  assert.equal(canOfferSnookerFrameConcession(snookeredReds, 2, 0, 68), true)
+  assert.equal(canOfferSnookerFrameConcession(snookeredReds, 1, 84, 0), false)
+
+  const freeBallReds = { ...snookeredReds, freeBallAvailable: true }
+  assert.equal(getSnookerV2RemainingPoints(freeBallReds), 75)
+  assert.equal(canOfferSnookerFrameConcession(freeBallReds, 2, 0, 75), false)
+
+  const colorsBlue = { currentFrameStarted: true, status: 1, phase: 'colors', ballOn: 'blue', freeBallAvailable: true }
+  assert.equal(getSnookerV2RemainingPoints(colorsBlue), 23)
+  assert.equal(canOfferSnookerFrameConcession(colorsBlue, 2, 10, 34), true)
+  assert.equal(canOfferSnookerFrameConcession({ ...snookeredReds, phase: 'ended' }, 2, 0, 100), false)
+  assert.equal(canOfferSnookerFrameConcession({ ...snookeredReds, currentFrameStarted: false }, 2, 0, 100), false)
+  assert.equal(canOfferSnookerFrameConcession(snookeredReds, 0, 0, 100), false)
 })
 
 test('playing page contains version split and all referee-assisted v2 actions', () => {
   const page = readFileSync(new URL('../subPages/match/playing.vue', import.meta.url), 'utf8')
   assert.match(page, /data-snooker-v2-panel/)
   assert.match(page, /data-snooker-v1-panel/)
-  assert.match(page, /合法未进球 \/ 上手结束/)
+  assert.match(page, />上手结束<\/button>/)
+  assert.match(page, /data-snooker-dial/)
   assert.match(page, /data-snooker-v2-foul-editor/)
   assert.match(page, /Foul and a Miss/)
   assert.match(page, /start_respotted_black/)
@@ -132,7 +145,6 @@ test('playing page contains version split and all referee-assisted v2 actions', 
   assert.match(page, /snookerStroke/)
   assert.match(page, /snookerFrameAction/)
   assert.match(page, /仅真实目标球入袋/)
-  assert.match(page, /buildSnookerCountPages/)
   assert.match(page, /currentFrameStarted && !snookerV2State\.pendingConcessionActor/)
   assert.match(page, /normalizedActor !== 1 && normalizedActor !== 2\) return '待确定'/)
   assert.match(page, /\{\{ snookerActorLabel\(1\) \}\}先打/)

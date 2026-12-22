@@ -54,12 +54,12 @@ test('buildSpectatorMatchListParams omits status for friend scope and keeps game
   )
 })
 
-test('getSpectatorEmptyState separates hall, finished, friend and game type copy', () => {
+test('getSpectatorEmptyState separates hall, finished, friend and game type copy without redundant subtitles', () => {
   assert.deepEqual(
     getSpectatorEmptyState({ scope: 'hall', status: 1, gameType: 0 }),
     {
       title: '暂无正在进行的对局',
-      subtitle: '公开对局开打后会出现在这里'
+      subtitle: ''
     }
   )
 
@@ -67,7 +67,7 @@ test('getSpectatorEmptyState separates hall, finished, friend and game type copy
     getSpectatorEmptyState({ scope: 'hall', status: 2, gameType: 0 }),
     {
       title: '暂无已结束对局',
-      subtitle: '有新的完赛记录后会出现在这里'
+      subtitle: ''
     }
   )
 
@@ -75,7 +75,7 @@ test('getSpectatorEmptyState separates hall, finished, friend and game type copy
     getSpectatorEmptyState({ scope: 'friends', status: 1, gameType: 2 }),
     {
       title: '暂无九球追分好友对局',
-      subtitle: '好友参与该球种的对局会集中展示在这里'
+      subtitle: ''
     }
   )
 })
@@ -315,4 +315,11 @@ test('home live preview request stays inside the lobby hall query contract', () 
     buildSpectatorMatchListParams({ scope: 'hall', status: 1, page: 1, pageSize }),
     { scope: 'hall', status: 1, page: 1, page_size: pageSize }
   )
+})
+
+test('spectator lobby footer is a tappable load-more instead of a pull-up hint', () => {
+  const pageSource = readFileSync(new URL('../pages/match/index.vue', import.meta.url), 'utf8')
+  assert.doesNotMatch(pageSource, /上拉加载更多/)
+  assert.match(pageSource, /class="load-more" @tap="loadMore"/)
+  assert.match(pageSource, /loadingMore \? '加载中…' : '加载更多'/)
 })

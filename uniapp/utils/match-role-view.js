@@ -40,7 +40,7 @@ export const resolvePlayingViewerUi = ({
     return withFinishCapabilities({
       leftIdentity: '选手1',
       rightIdentity: '选手2',
-      subtitleSuffix: '左选手1右选手2',
+      subtitleSuffix: '选手1 / 选手2',
       roleLabel: '观赛视角',
       showActionPanel: false,
       showUndoButton: false,
@@ -53,7 +53,7 @@ export const resolvePlayingViewerUi = ({
     return withFinishCapabilities({
       leftIdentity: '选手1',
       rightIdentity: '选手2',
-      subtitleSuffix: '左选手1右选手2',
+      subtitleSuffix: '选手1 / 选手2',
       roleLabel: '裁判视角',
       showActionPanel: !!canScore,
       showUndoButton: !!canUndo,
@@ -65,11 +65,31 @@ export const resolvePlayingViewerUi = ({
   return withFinishCapabilities({
     leftIdentity: '我方',
     rightIdentity: '对手',
-    subtitleSuffix: '左我右敌',
+    subtitleSuffix: '我方 / 对手',
     roleLabel: '选手视角',
     showActionPanel: !!canScore,
     showUndoButton: !!canUndo,
     showFinishButton: !!canFinish,
     readonlyHint: !canScore ? `本场由${refereeName || '裁判'}负责记分` : ''
   })
+}
+
+// 九球追分 0:0 尚未记分时禁止结束结算，仅向无裁判接管的发起方开放「取消对局」入口，
+// 既避免开错模式或临时不打时卡死，也不给已产生比分的排位赛留逃跑口子。
+export const canCancelUnscoredMatch = ({
+  viewerRole = '',
+  refereeBound = false,
+  finishState = 'none',
+  matchStatus = 1,
+  gameType = 0,
+  myScore = 0,
+  opponentScore = 0,
+  canFinish = false,
+  canRequestFinish = false
+} = {}) => {
+  if (Number(matchStatus) === 2 || Number(matchStatus) === 3) return false
+  if (viewerRole !== 'player1' || refereeBound || finishState === 'pending_confirmation') return false
+  if (Number(gameType) !== 2) return false
+  if (Number(myScore) !== 0 || Number(opponentScore) !== 0) return false
+  return !canFinish && !canRequestFinish
 }

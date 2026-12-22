@@ -132,10 +132,10 @@ final class SaiXunListModel: ObservableObject {
         }
     }
 
-    var emptyDescription: String {
+    /// 说明只写原因或下一步；没有可说的返回 nil，只留标题，下一步交给「查看全部赛事」按钮。
+    var emptyDescription: String? {
         switch filter.status {
-        case 1: "可以先看看即将开始的赛事。"
-        case 0: "新赛程公布后会第一时间更新。"
+        case 1, 0: nil
         case 2: "换个年份或球种看看。"
         default: "换个年份看看，或稍后下拉刷新。"
         }

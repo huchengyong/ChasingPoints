@@ -127,7 +127,7 @@ export const resolveChallengeQuickCard = (challenge, { userId = 0, serverTime = 
       formatChallengeSchedule(challenge, serverTime)
     ].filter(Boolean).join(' · '),
     matchId,
-    actionLabel: matchId > 0 ? '继续比赛' : '进入',
+    actionLabel: matchId > 0 ? '继续对局' : '查看',
     url: matchId > 0
       ? `/subPages/match/playing?match_id=${matchId}`
       : `/subPages/match/challengeWaiting?challenge_id=${challenge.id}`

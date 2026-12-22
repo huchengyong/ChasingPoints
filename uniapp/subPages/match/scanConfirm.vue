@@ -38,17 +38,6 @@
 						<text v-if="defaultGameType === item.value" class="chip-badge">默认</text>
 					</view>
 				</view>
-				<view
-					v-if="canSetDefault"
-					class="default-choice"
-					:class="{ active: setAsDefault }"
-					@tap="setAsDefault = !setAsDefault"
-				>
-					<view class="default-choice-box">
-						<uni-icons v-if="setAsDefault" type="checkmarkempty" size="14" color="#ffffff"></uni-icons>
-					</view>
-					<text>将当前选择设为默认对局类型</text>
-				</view>
 
 				<text class="form-label">对局类型</text>
 				<view class="mode-list">
@@ -62,6 +51,18 @@
 						<view class="mode-radio"></view>
 						<text class="mode-label">{{ item.label }}</text>
 					</view>
+				</view>
+				<text v-if="rankedVitalityHint" class="form-hint">{{ rankedVitalityHint }}</text>
+				<view
+					v-if="canSetDefault"
+					class="default-choice"
+					:class="{ active: setAsDefault }"
+					@tap="setAsDefault = !setAsDefault"
+				>
+					<view class="default-choice-box">
+						<uni-icons v-if="setAsDefault" type="checkmarkempty" size="14" color="#ffffff"></uni-icons>
+					</view>
+					<text>将当前选择设为默认对局类型</text>
 				</view>
 			</view>
 
@@ -129,7 +130,14 @@ const gameType = ref(0)
 const defaultGameType = ref(0)
 const setAsDefault = ref(false)
 const modeIndex = ref(0)
+const vitalityGateEnabled = ref(false)
 const submitting = ref(false)
+const rankedVitalityHint = computed(() => {
+	const option = modeOptions[modeIndex.value] || modeOptions[0]
+	return option?.matchMode === 'ranked' && vitalityGateEnabled.value
+		? '排位负场扣 1 点活力（定级赛前 10 场不扣），练习赛不限'
+		: ''
+})
 const refereePreview = ref({})
 const joining = ref(false)
 
@@ -154,6 +162,7 @@ const showExpired = (message) => {
 	errorMessage.value = message
 	inviteToken = ''
 	refereeJoin = null
+	vitalityGateEnabled.value = false
 }
 
 const resolveModeIndex = (preset) => {
@@ -204,6 +213,7 @@ onLoad(() => {
 	uni.setNavigationBarTitle({ title: '确认对局' })
 	inviteToken = handoff.inviteToken
 	opponent.value = handoff.opponent
+	vitalityGateEnabled.value = Boolean(handoff.vitalityGateEnabled)
 	defaultGameType.value = readDefaultGameType(uni, identity.userId)
 	gameType.value = handoff.preset?.gameType || defaultGameType.value
 	modeIndex.value = resolveModeIndex(handoff.preset)
@@ -235,7 +245,7 @@ const handleStartOutcome = (outcome) => {
 		uni.showModal({
 			title: '你有未结束的对局',
 			content: outcome.message,
-			confirmText: '进入该对局',
+			confirmText: '进入对局',
 			cancelText: '稍后处理',
 			success: ({ confirm }) => {
 				if (confirm) redirectToPlaying(outcome.match)

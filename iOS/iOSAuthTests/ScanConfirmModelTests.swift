@@ -466,4 +466,18 @@ final class ScanConfirmModelTests: XCTestCase {
         XCTAssertEqual(model.errorMessage, "加入裁判失败，请重新扫码")
         XCTAssertNil(model.liveMatchId)
     }
+
+    func testRankedVitalityHintShowsOnlyForRankedWhenGateEnabled() async {
+        let server = MockHTTPServer()
+        let session = await makeRestoredAccountSession(server)
+        var handoff = MatchStartFixtures.startHandoff(identity: session.identity!)
+        handoff.vitalityGateEnabled = true
+        let model = makeModel(session, handoff: handoff)
+
+        XCTAssertEqual(model.rankedVitalityHint, "")
+        model.selectMode(2)
+        XCTAssertEqual(model.rankedVitalityHint, "排位负场扣 1 点活力（定级赛前 10 场不扣），练习赛不限")
+        model.selectMode(0)
+        XCTAssertEqual(model.rankedVitalityHint, "")
+    }
 }

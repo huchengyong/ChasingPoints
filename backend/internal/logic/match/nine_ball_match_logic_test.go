@@ -396,3 +396,28 @@ func TestBroadcastMatchScoreUpdateIncludesViewerLastActionAndClearsOnUndo(t *tes
 		t.Fatalf("undo to 0:0 must explicitly broadcast last_action=null, exists=%v val=%#v", exists, val)
 	}
 }
+
+func TestNineBallUndoEmptyAndRuleRejectionsReturnAuthoritativeSnapshot(t *testing.T) {
+	svcCtx := seedNineBallTestMatch(t, nineBallTestGameType)
+
+	// 0:0 无可撤销操作时，返回拒绝的同时必须附带权威快照，不得下发 can_score=false 的零值快照锁死客户端。
+	undoResp := undoNineBallAction(t, svcCtx, nineBallTestPlayer1, "undo-when-empty")
+	if undoResp.Success || undoResp.Accepted || undoResp.Message != "没有可撤销的操作" {
+		t.Fatalf("unexpected empty undo resp: %+v", undoResp)
+	}
+	if undoResp.Snapshot.MatchId != nineBallTestMatchID || undoResp.Snapshot.ViewerRole != "player1" || !undoResp.Snapshot.CanScore || !undoResp.Snapshot.CanUndo {
+		t.Fatalf("empty undo must return authoritative viewer snapshot, got %+v", undoResp.Snapshot)
+	}
+
+	// 规则拒绝（自记胜局、自记犯规）同样必须回传权威快照。
+	winResp := endNineBallRound(t, svcCtx, nineBallTestPlayer1, types.EndRoundReq{Winner: 1, WinType: "normal", Score: 4, ClientActionId: "self-win-snap"})
+	if winResp.Success || winResp.Snapshot.MatchId != nineBallTestMatchID || !winResp.Snapshot.CanScore {
+		t.Fatalf("rejected end round must return authoritative snapshot, got %+v", winResp)
+	}
+	foulResp, err := NewMatchFoulLogic(matchRefereeCtx(nineBallTestPlayer1), svcCtx).MatchFoul(&types.MatchFoulReq{
+		MatchId: nineBallTestMatchID, Actor: 1, Score: 1, ClientActionId: "self-foul-snap", BaseRevision: 0,
+	})
+	if err != nil || foulResp.Success || foulResp.Snapshot.MatchId != nineBallTestMatchID || !foulResp.Snapshot.CanScore {
+		t.Fatalf("rejected foul must return authoritative snapshot, got resp=%+v err=%v", foulResp, err)
+	}
+}

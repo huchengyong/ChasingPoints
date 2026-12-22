@@ -59,12 +59,13 @@ struct SpectatorLobbyView: View {
                         .font(.system(size: 10, weight: .semibold))
                 }
                 .foregroundStyle(model.gameType == 0 ? palette.textSecondary : palette.brandStrong)
-                .frame(height: 30)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
             }
             .accessibilityLabel("球种筛选，当前\(model.selectedGameTypeLabel)")
         }
         .padding(.horizontal, 12)
-        .padding(.vertical, 8)
+        .padding(.vertical, 2)
         .background(palette.page)
     }
 
@@ -84,6 +85,8 @@ struct SpectatorLobbyView: View {
                         Capsule().stroke(palette.border)
                     }
                 }
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isActive ? .isSelected : [])
@@ -177,7 +180,7 @@ struct SpectatorLobbyView: View {
         .accessibilityElement(children: .combine)
         .accessibilityLabel(
             "\(card.metaText)，\(card.statusText)，"
-                + card.players.map { "\($0.name)\($0.score)" }.joined(separator: "，")
+                + card.players.map { "\($0.name)\($0.isMe ? "（我）" : "") \($0.score)分" }.joined(separator: "，")
         )
     }
 
@@ -220,7 +223,7 @@ struct SpectatorLobbyView: View {
 
             Spacer(minLength: 6)
 
-            Text("\(player.score)")
+            Text(String(player.score))
                 .font(.system(size: 17, weight: .bold).monospacedDigit())
                 .foregroundStyle(isLoser ? palette.textMuted : (isWinner ? palette.brandStrong : palette.textPrimary))
         }
@@ -230,11 +233,19 @@ struct SpectatorLobbyView: View {
     @ViewBuilder
     private var footer: some View {
         if model.hasMore {
-            Text(model.isLoadingMore ? "正在加载..." : "上拉加载更多")
-                .font(.system(size: 11))
-                .foregroundStyle(palette.textMuted)
-                .frame(maxWidth: .infinity)
-                .padding(.top, 18)
+            // 滑到最后一张卡会自动加载；最后一张不可点时不会触发，这里也能手动加载。
+            Button {
+                Task { await model.loadMore() }
+            } label: {
+                Text(model.isLoadingMore ? "加载中…" : "加载更多")
+                    .font(.system(size: 11))
+                    .foregroundStyle(palette.textMuted)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 18)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(model.isLoadingMore)
         } else if model.total > SpectatorLobbyRules.pageSize {
             HStack(spacing: 8) {
                 line
@@ -263,7 +274,7 @@ struct SpectatorLobbyView: View {
         return StateMessageView(
             icon: "eye",
             title: state.title,
-            detail: state.subtitle,
+            detail: state.subtitle.isEmpty ? nil : state.subtitle,
             actionTitle: actionTitle
         ) {
             Task {
@@ -277,7 +288,7 @@ struct SpectatorLobbyView: View {
     }
 
     private func failureState(_ failure: LoadFailure) -> some View {
-        let feedback = failure.feedback(resource: "对局大厅")
+        let feedback = failure.feedback(resource: "观赛大厅")
         return StateMessageView(
             icon: "exclamationmark.triangle",
             title: feedback.title,
@@ -293,7 +304,7 @@ struct SpectatorLobbyView: View {
     }
 
     private func refreshBanner(_ failure: LoadFailure) -> some View {
-        let feedback = failure.feedback(resource: "对局大厅")
+        let feedback = failure.feedback(resource: "观赛大厅")
         return HStack(spacing: 8) {
             Text(feedback.description)
                 .font(.system(size: 12))

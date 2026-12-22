@@ -19,7 +19,7 @@ enum LinkEntryAction: Equatable {
 final class LinkEntryFlow {
     typealias PreviewInvite = (String) async throws -> LinkEntryPreviewResponse
     typealias ResolveInvite = (String) async throws -> MatchInviteResolveResponse
-    typealias HandoffResolved = (SessionIdentity, String, MatchScanOpponent) -> Bool
+    typealias HandoffResolved = (SessionIdentity, String, MatchScanOpponent, Bool) -> Bool
 
     static let expiredMessage = "匹配二维码已失效，请让对方刷新二维码"
     static let unavailableMessage = "匹配二维码服务暂不可用，请稍后重试"
@@ -42,8 +42,13 @@ final class LinkEntryFlow {
             currentIdentity: { session.identity },
             previewInvite: { try await previewAPI.preview($0) },
             resolveInvite: { try await startAPI.resolveMatchInviteCode($0) },
-            handoffResolved: { identity, token, opponent in
-                quickScan.handoffResolved(identity: identity, inviteToken: token, opponent: opponent)
+            handoffResolved: { identity, token, opponent, vitalityGateEnabled in
+                quickScan.handoffResolved(
+                    identity: identity,
+                    inviteToken: token,
+                    opponent: opponent,
+                    vitalityGateEnabled: vitalityGateEnabled
+                )
             }
         )
     }
@@ -129,7 +134,8 @@ final class LinkEntryFlow {
                     id: preview.opponentId,
                     nickname: preview.opponentName.isEmpty ? "对手" : preview.opponentName,
                     avatar: preview.opponentAvatar
-                )
+                ),
+                preview.vitalityGateEnabled ?? false
             )
             guard handed else { return .ignore }
             settled = true

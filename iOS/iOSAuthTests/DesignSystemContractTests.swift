@@ -44,7 +44,7 @@ final class DesignSystemContractTests: XCTestCase {
                 violations.append("\(relPath): 使用了系统 .roundedBorder，应使用暖中性表面输入框")
             }
             if relPath.hasPrefix("VitalityChase/") && source.contains("Color(hex: 0x231C0B)") {
-                violations.append("\(relPath): 品牌金按钮不得使用深色字 #231C0B，应使用 .white")
+                violations.append("\(relPath): 品牌金按钮文字应消费 AppTheme.onPrimary，不写死 #231C0B")
             }
             if relPath.hasPrefix("VitalityChase/") && source.contains("Color(hex: 0x18B05B)") {
                 violations.append("\(relPath): 正向状态色应消费 palette.success 以适配暗色主题")
@@ -58,5 +58,119 @@ final class DesignSystemContractTests: XCTestCase {
         }
 
         XCTAssertEqual(violations, [], "发现违反 DESIGN.md 的 iOS 代码:\n" + violations.joined(separator: "\n"))
+    }
+
+    /// DESIGN.md 9.1：按钮文字与背景对比度在亮暗主题下都不低于 4.5:1。
+    func testButtonColorPairsMeetReadableContrast() {
+        XCTAssertGreaterThanOrEqual(contrast(AppTheme.onPrimary, AppTheme.primary), 4.5, "品牌金底 + onPrimary")
+        XCTAssertGreaterThanOrEqual(contrast(.white, AppTheme.danger), 4.5, "实心破坏性按钮白字")
+        for scheme in [ColorScheme.light, .dark] {
+            let palette = AppTheme.palette(for: scheme)
+            XCTAssertGreaterThanOrEqual(contrast(AppTheme.onPrimary, palette.gradientStart), 4.5, "\(scheme) 渐变起点")
+            XCTAssertGreaterThanOrEqual(contrast(AppTheme.onPrimary, palette.gradientEnd), 4.5, "\(scheme) 渐变终点")
+            XCTAssertGreaterThanOrEqual(contrast(palette.brandStrong, palette.subtle), 4.5, "\(scheme) 次要按钮文字")
+            XCTAssertGreaterThanOrEqual(contrast(palette.danger, palette.card), 4.5, "\(scheme) 描边破坏性按钮文字")
+        }
+    }
+
+    func testGoldButtonLabelsDoNotUseWhiteText() throws {
+        let appDir = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("iOS")
+        let enumerator = FileManager.default.enumerator(at: appDir, includingPropertiesForKeys: nil)
+        var violations: [String] = []
+        while let url = enumerator?.nextObject() as? URL {
+            guard url.pathExtension == "swift" else { continue }
+            let lines = try String(contentsOf: url, encoding: .utf8).components(separatedBy: "\n")
+            for (index, line) in lines.enumerated() where line.contains(".foregroundStyle(.white)") {
+                let after = lines[index..<min(lines.count, index + 7)].joined(separator: "\n")
+                let before = lines[max(0, index - 8)..<index].joined(separator: "\n")
+                let onGold = after.contains("AppTheme.primary") || after.contains("palette.gradientStart")
+                let inButton = before.contains("Button") || before.contains("NavigationLink")
+                if onGold && inButton {
+                    violations.append("\(url.lastPathComponent):\(index + 1)")
+                }
+            }
+        }
+        XCTAssertEqual(violations, [], "品牌金按钮应使用 AppTheme.onPrimary 文字:\n" + violations.joined(separator: "\n"))
+    }
+
+    private func contrast(_ first: Color, _ second: Color) -> Double {
+        let a = relativeLuminance(first)
+        let b = relativeLuminance(second)
+        return (max(a, b) + 0.05) / (min(a, b) + 0.05)
+    }
+
+    private func relativeLuminance(_ color: Color) -> Double {
+        var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0, alpha: CGFloat = 0
+        UIColor(color).getRed(&red, green: &green, blue: &blue, alpha: &alpha)
+        func channel(_ value: CGFloat) -> Double {
+            let v = Double(value)
+            return v <= 0.03928 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * channel(red) + 0.7152 * channel(green) + 0.0722 * channel(blue)
+    }
+
+    func testRefreshBannersDoNotUseGoldErrorStyling() throws {
+        let testFileURL = URL(fileURLWithPath: #filePath)
+        let appDir = testFileURL
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("iOS")
+
+        let enumerator = FileManager.default.enumerator(
+            at: appDir,
+            includingPropertiesForKeys: nil
+        )
+        var swiftFiles: [URL] = []
+        while let url = enumerator?.nextObject() as? URL {
+            if url.pathExtension == "swift" {
+                swiftFiles.append(url)
+            }
+        }
+        XCTAssertFalse(swiftFiles.isEmpty)
+
+        var violations: [String] = []
+        for url in swiftFiles {
+            let relPath = url.path.replacingOccurrences(of: appDir.path + "/", with: "")
+            let source = try String(contentsOf: url, encoding: .utf8)
+            for body in extractRefreshBannerBodies(from: source) {
+                if body.contains("palette.brandTint") {
+                    violations.append("\(relPath): refreshBanner 不得使用金色背景 palette.brandTint")
+                }
+                if body.contains("AppTheme.danger") && body.contains("palette.brandStrong") {
+                    violations.append("\(relPath): 红色 refreshBanner 内重试按钮不得使用 palette.brandStrong")
+                }
+            }
+        }
+
+        XCTAssertEqual(violations, [], "发现违反错误提示色规范的 refreshBanner:\n" + violations.joined(separator: "\n"))
+    }
+
+    private func extractRefreshBannerBodies(from source: String) -> [String] {
+        var bodies: [String] = []
+        var searchRange = source.startIndex..<source.endIndex
+        while let matchRange = source.range(of: "func refreshBanner", range: searchRange) {
+            guard let braceStart = source[matchRange.upperBound...].firstIndex(of: "{") else { break }
+            var depth = 0
+            var index = braceStart
+            while index < source.endIndex {
+                let ch = source[index]
+                if ch == "{" {
+                    depth += 1
+                } else if ch == "}" {
+                    depth -= 1
+                    if depth == 0 {
+                        bodies.append(String(source[braceStart...index]))
+                        searchRange = source.index(after: index)..<source.endIndex
+                        break
+                    }
+                }
+                index = source.index(after: index)
+            }
+            if depth != 0 { break }
+        }
+        return bodies
     }
 }

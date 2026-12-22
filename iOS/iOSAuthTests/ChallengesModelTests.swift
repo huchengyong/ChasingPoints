@@ -245,6 +245,25 @@ final class ChallengesModelTests: XCTestCase {
         XCTAssertGreaterThan(activity.dirtySeq, dirtyBefore)
     }
 
+    func testAbandonWhenOpponentWaitingCallsAbandonEndpoint() async throws {
+        let server = MockHTTPServer()
+        let (model, activity, _) = await makeModel(server, tab: .sent)
+        server.stub("GET", "/api/challenge/pending", .json(ChallengeFixtures.pendingList([
+            ChallengeFixtures.challenge(id: 15, status: 1, fromUserId: 1, toUserId: 29, waitingUserId: 29),
+        ])))
+        server.stub("POST", "/api/challenge/abandon", .json(ChallengeFixtures.actionResponse()))
+        await model.onAppear()
+        let item = try XCTUnwrap(model.items.first)
+        let dirtyBefore = activity.dirtySeq
+
+        XCTAssertTrue(model.isOpponentWaiting(item))
+        await model.abandon(item)
+
+        XCTAssertEqual(server.requestCount("/api/challenge/abandon"), 1)
+        XCTAssertEqual(model.feedback, "本次约球已结束")
+        XCTAssertGreaterThan(activity.dirtySeq, dirtyBefore)
+    }
+
     func testRematchBuildsComposeTargetFromOpponentAndMode() async {
         let server = MockHTTPServer()
         let (model, _, _) = await makeModel(server)

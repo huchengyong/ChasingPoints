@@ -90,6 +90,13 @@ test('resolveVitalityGatePrompt and ongoing-match-guard handle self and opponent
   assert.equal(oppPrompt.type, 'opponent_empty')
   assert.equal(oppPrompt.message, '对方活力值不足')
 
+  const defaultOppPrompt = resolveVitalityGatePrompt({
+    block_reason: 'opponent_vitality_empty'
+  })
+  assert.equal(defaultOppPrompt.message, '对方活力值不足，可改打练习赛。')
+  assert.match(selfPromptCheckin.message, /练习赛不受限制/)
+  assert.doesNotMatch(selfPromptCheckin.message, /业务日/)
+
   const guardSelf = resolveStartMatchGuardAction({
     response: {
       success: false,
@@ -186,10 +193,11 @@ test('new vitality/chase UniApp pages keep mini-program-safe CSS rules and rule 
   for (const rel of files) {
     const src = readAppFile(rel)
     assert.doesNotMatch(src, /(^|[\s,{>])\*(?=\s|\{|:)/m, `${rel} must not use * selector`)
-    assert.doesNotMatch(src, /:disabled\b/, `${rel} must not use :disabled`)
+    assert.doesNotMatch(src, /(?:&|button|\.[a-zA-Z0-9_-]+)\s*:disabled\b/, `${rel} must not use :disabled pseudo-class`)
   }
   const cardSrc = readAppFile('components/matchVitalityChaseCard.vue')
   assert.doesNotMatch(cardSrc, /item\.voucher_id/)
+  assert.doesNotMatch(cardSrc, /球房/)
   assert.match(cardSrc, /item\.id/)
   const scanSrc = readAppFile('subPages/match/scanConfirm.vue')
   assert.match(scanSrc, /confirmText:\s*prompt\?\.confirmText \|\| '活力中心'/)
@@ -198,4 +206,14 @@ test('new vitality/chase UniApp pages keep mini-program-safe CSS rules and rule 
   assert.match(vcSrc, /status\.current_vitality > 0/)
   assert.match(vcSrc, /cardSummarySub/)
   assert.doesNotMatch(vcSrc, /可用复活卡 \{\{ status\.available_revive_cards \}\} 张/)
+})
+
+test('vitality and chase lists use a tappable load-more footer instead of a pull-up hint', () => {
+  for (const rel of ['subPages/user/vitalityCenter.vue', 'subPages/user/chasePoints.vue']) {
+    const source = readAppFile(rel)
+    assert.doesNotMatch(source, /上拉加载更多/)
+    assert.match(source, /class="load-more" @tap="handleLoadMore"/)
+    assert.match(source, /'加载中…' : '加载更多'/)
+    assert.match(source, /没有更多记录了/)
+  }
 })

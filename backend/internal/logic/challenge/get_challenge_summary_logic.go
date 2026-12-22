@@ -63,6 +63,12 @@ func (l *GetChallengeSummaryLogic) GetChallengeSummary() (resp *types.GetChallen
 		return resp, nil
 	}
 	resp.ReceivedPendingCount = int(count)
+	_, cfgData, cfgErr := logicx.NewVitalityChaseConfigService(l.svcCtx).GetConfig()
+	if cfgErr != nil {
+		l.Logger.Errorf("读取活力追分配置失败: err=%v", cfgErr)
+	} else {
+		resp.VitalityGateEnabled = cfgData.VitalityGateEnabled
+	}
 	resp.Success = true
 	return resp, nil
 }

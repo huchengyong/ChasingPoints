@@ -264,7 +264,7 @@ struct LoginView: View {
         } label: {
             Text(feedback.buttonText)
                 .font(.system(size: 15, weight: .bold))
-                .foregroundStyle(.white)
+                .foregroundStyle(AppTheme.onPrimary)
                 .frame(maxWidth: .infinity)
                 .frame(height: 48)
                 .background(

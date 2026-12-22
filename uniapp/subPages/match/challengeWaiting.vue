@@ -6,27 +6,29 @@
 		</view>
 
 		<view v-else-if="!challenge" class="state-block">
-			<text class="state-text">暂时无法确认约球状态</text>
-			<button class="secondary-btn" @tap="loadDetail">重新加载</button>
+			<text class="state-title">暂时无法确认约球状态</text>
+			<button class="secondary-btn" @tap="loadDetail"><text>重新加载</text></button>
 		</view>
 
 		<view v-else class="main-block">
 			<view class="vs-row">
-				<view class="player">
+				<view class="player" :aria-label="playerAriaLabel('发起方', who.from, challenge.from_nickname)">
 					<memberAvatar :avatar="challenge.from_avatar" :user-id="challenge.from_user_id" :vip-level="challenge.from_vip_level" :size="140" />
-					<text class="player-state" :class="{ active: isWaiting(who.from) }">{{ isWaiting(who.from) ? '已进入' : '待进入' }}</text>
+					<text class="player-name">{{ playerDisplayName(who.from, challenge.from_nickname) }}</text>
+					<text v-if="challenge.status === 1 && !expiredNow" class="player-state" :class="{ active: isWaiting(who.from) }">{{ isWaiting(who.from) ? '已进入' : '待进入' }}</text>
 				</view>
-				<text class="vs-label">VS</text>
-				<view class="player">
+				<text class="vs-label" aria-hidden="true">VS</text>
+				<view class="player" :aria-label="playerAriaLabel('受邀方', who.to, challenge.to_nickname)">
 					<memberAvatar :avatar="challenge.to_avatar" :user-id="challenge.to_user_id" :vip-level="challenge.to_vip_level" :size="140" />
-					<text class="player-state" :class="{ active: isWaiting(who.to) }">{{ isWaiting(who.to) ? '已进入' : '待进入' }}</text>
+					<text class="player-name">{{ playerDisplayName(who.to, challenge.to_nickname) }}</text>
+					<text v-if="challenge.status === 1 && !expiredNow" class="player-state" :class="{ active: isWaiting(who.to) }">{{ isWaiting(who.to) ? '已进入' : '待进入' }}</text>
 				</view>
 			</view>
 			<text class="meta-line">{{ gameTypeLabel }} · {{ matchModeLabel }}</text>
 			<text class="meta-line">{{ scheduleLabel }}</text>
 			<text class="meta-hint" v-if="expiredNow">已失效</text>
-			<text class="meta-hint" v-else-if="challenge.status === 1">返回或锁屏后仍会等待；暂时不打，可以退出等待</text>
-			<text class="meta-hint" v-else-if="challenge.status === 0 && expiryHint">{{ expiryHint }}</text>
+			<text class="meta-hint" v-else-if="challenge.status === 1 && challenge.waiting_user_id === myUserId">返回或锁屏后仍会等待</text>
+			<text class="meta-hint" v-else-if="(challenge.status === 0 || challenge.status === 1) && expiryHint">{{ expiryHint }}</text>
 
 			<view class="action-column">
 				<template v-if="challenge.status === 0 && !expiredNow">
@@ -34,27 +36,27 @@
 						<button class="primary-btn" :disabled="acting" @tap="acceptInvite()"><text>接受约球</text></button>
 						<button class="ghost-btn" :disabled="acting" @tap="rejectInvite"><text>这次不了</text></button>
 					</template>
-					<button v-else class="ghost-btn" :disabled="acting" @tap="cancelChallengeConfirm"><text>取消邀请</text></button>
+					<button v-else class="danger-btn" :disabled="acting" @tap="cancelChallengeConfirm"><text>取消邀请</text></button>
 				</template>
 				<template v-else-if="challenge.status === 1 && !expiredNow">
 					<template v-if="challenge.waiting_user_id === myUserId">
-						<button class="primary-btn" @tap="leaveWaiting"><text>退出等待，保留约球</text></button>
-						<button class="ghost-btn" @tap="cancelChallengeConfirm"><text>取消本次约球</text></button>
+						<button class="primary-btn" :disabled="acting" @tap="leaveWaiting"><text>退出等待，保留约球</text></button>
+						<button class="danger-btn" :disabled="acting" @tap="cancelChallengeConfirm"><text>取消本次约球</text></button>
 					</template>
 					<template v-else-if="challenge.waiting_user_id === opponentUserId && challenge.waiting_user_id > 0">
 						<button class="primary-btn" :disabled="acting" @tap="enterChallengeNow(true)"><text>进入对局</text></button>
-						<button class="ghost-btn" :disabled="acting" @tap="abandonConfirm"><text>放弃本次约球</text></button>
+						<button class="danger-btn" :disabled="acting" @tap="abandonConfirm"><text>放弃本次约球</text></button>
 					</template>
 					<template v-else>
 						<button class="primary-btn" :disabled="acting" @tap="enterChallengeNow(false)"><text>进入对局</text></button>
-						<button class="ghost-btn" @tap="cancelChallengeConfirm"><text>取消本次约球</text></button>
+						<button class="danger-btn" :disabled="acting" @tap="cancelChallengeConfirm"><text>取消本次约球</text></button>
 					</template>
 				</template>
 				<template v-else-if="challenge.status === 6 && challenge.match_id > 0">
-					<button class="primary-btn" @tap="goMatch()"><text>继续比赛</text></button>
+					<button class="primary-btn" @tap="goMatch()"><text>继续对局</text></button>
 				</template>
-				<template v-else>
-					<text class="state-text">{{ expiredNow ? '已失效' : statusLabel }}</text>
+				<template v-else-if="!expiredNow && statusLabel">
+					<text class="state-text">{{ statusLabel }}</text>
 				</template>
 			</view>
 		</view>
@@ -98,14 +100,19 @@ const opponentUserId = computed(() => (who.value.from === myUserId.value ? who.v
 const gameTypeLabel = computed(() => GAME_TYPE_LABEL_MAP[challenge.value?.game_type] || '台球')
 const matchModeLabel = computed(() => (challenge.value?.match_mode === 'practice' ? '练习' : '排位'))
 const scheduleLabel = computed(() => formatChallengeSchedule(challenge.value, serverTime.value))
-const waitingHint = computed(() => {
-	if (!challenge.value) return ''
-	if (challenge.value.waiting_user_id === myUserId.value) return '等待对方进入'
-	if (challenge.value.waiting_user_id > 0) return '对方已进入，等你一起开始'
-	return '双方进入后正式开始'
-})
+const playerDisplayName = (userId, nickname) => {
+	if (Number(userId) > 0 && Number(userId) === myUserId.value) return '我'
+	return String(nickname || '').trim() || '球友'
+}
+const playerAriaLabel = (role, userId, nickname) => {
+	const name = playerDisplayName(userId, nickname)
+	if (challenge.value?.status === 1 && !expiredNow.value) {
+		return `${role}，${name}，${isWaiting(userId) ? '已进入' : '待进入'}`
+	}
+	return `${role}，${name}`
+}
 const statusLabel = computed(() => {
-	const map = { 2: '对方这次不了', 3: '已失效', 4: '约球已取消', 5: '对方已放弃，本次约球已结束', 7: '已完成', 8: '对局已取消' }
+	const map = { 2: '已拒绝', 3: '已失效', 4: '约球已取消', 5: '本次约球已放弃', 7: '已完成', 8: '对局已取消' }
 	return map[challenge.value?.status] || ''
 })
 // 服务端时间判断过期：worker 未运行时也能把到期约球显示为「已失效」（后端仍会拒绝操作）。
@@ -228,6 +235,7 @@ const acceptInvite = async (confirmed = false) => {
 				title: '接受这个约球？',
 				content: '接受后会自动关闭你已发出的邀请。',
 				confirmText: '确认接受',
+				cancelText: '暂不',
 				success: ({ confirm }) => { if (confirm && pageActive && isSameIdentity(identity)) acceptInvite(true) }
 			})
 		} else if (res?.type_conflict) {
@@ -235,7 +243,7 @@ const acceptInvite = async (confirmed = false) => {
 			uni.showModal({
 				title: '约球类型不同',
 				content: res.message || '请先处理自己发出的邀请',
-				confirmText: '查看已发出的邀请',
+				confirmText: '查看邀请',
 				cancelText: '知道了',
 				success: ({ confirm }) => {
 					if (confirm && pageActive && isSameIdentity(identity)) uni.navigateTo({ url: '/subPages/social/challenges?tab=sent' })
@@ -244,6 +252,7 @@ const acceptInvite = async (confirmed = false) => {
 		} else if (res?.success) {
 			activityStore.markDirty()
 			if (!pageActive) return
+			uni.showToast({ title: '已接受，双方进入后正式开局', icon: 'none' })
 			await loadDetail()
 		} else {
 			if (!pageActive) return
@@ -268,6 +277,7 @@ const rejectInvite = async () => {
 		if (!isSameIdentity(identity)) return
 		if (res?.success) {
 			activityStore.markDirty()
+			if (pageActive) uni.showToast({ title: '已拒绝', icon: 'none' })
 		} else if (pageActive) {
 			uni.showToast({ title: res?.message || '拒绝失败', icon: 'none' })
 		}
@@ -288,7 +298,7 @@ const offerOngoingMatch = (res) => {
 	uni.showModal({
 		title: '你有未结束的对局',
 		content: res.message || '请先处理当前比赛',
-		confirmText: '继续比赛',
+		confirmText: '继续对局',
 		cancelText: '稍后处理',
 		success: ({ confirm }) => {
 			if (confirm && pageActive && isSameIdentity(identity)) uni.navigateTo({ url: `/subPages/match/playing?match_id=${res.match_id}` })
@@ -309,7 +319,7 @@ const enterChallengeNow = async (opponentWaiting) => {
 				if (!pageActive) return
 				uni.showModal({
 					title: '现在进入吗？',
-					content: `预计${scheduleLabel.value.split(' ')[0] || ''}开始。双方进入后才会正式开局。`,
+					content: `预计 ${scheduleLabel.value} 开始。双方进入后才会正式开局。`,
 					confirmText: '现在进入',
 					cancelText: '稍后再打',
 					success: ({ confirm }) => {
@@ -411,10 +421,14 @@ const leaveWaiting = async () => {
 }
 
 const cancelChallengeConfirm = () => {
+	if (acting.value) return
 	const identity = readIdentity()
 	uni.showModal({
 		title: '取消本次约球？',
 		content: '取消后需要重新邀约才能再打。',
+		confirmText: '取消约球',
+		confirmColor: '#DC2626',
+		cancelText: '暂不',
 		success: async ({ confirm }) => {
 			if (!confirm || !pageActive || acting.value || !isSameIdentity(identity)) return
 			acting.value = true
@@ -443,12 +457,14 @@ const cancelChallengeConfirm = () => {
 }
 
 const abandonConfirm = () => {
+	if (acting.value) return
 	const identity = readIdentity()
 	uni.showModal({
 		title: '放弃本次约球？',
 		content: '对方将退出等待，约球结束。不会产生比赛和战绩。',
 		confirmText: '确认放弃',
-		cancelText: '继续约球',
+		confirmColor: '#DC2626',
+		cancelText: '暂不',
 		success: async ({ confirm }) => {
 			if (!confirm || !pageActive || acting.value || !isSameIdentity(identity)) return
 			acting.value = true

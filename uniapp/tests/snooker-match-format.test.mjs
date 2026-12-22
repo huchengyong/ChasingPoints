@@ -43,10 +43,13 @@ test('race-to format stops when either player reaches the target', () => {
 test('playing page scopes the inline format editor to unlocked snooker v2 matches', () => {
 	const page = readFileSync(new URL('../subPages/match/playing.vue', import.meta.url), 'utf8')
 	const overviewIndex = page.indexOf('class="snooker-v2-status snooker-format-overview"')
-	const actionPanelIndex = page.indexOf('v-if="viewerUi.showActionPanel" class="action-panel"')
+	const actionPanelIndex = page.indexOf('v-if="viewerUi.showActionPanel" :class="[\'action-panel\'')
 	assert.ok(overviewIndex >= 0 && overviewIndex < actionPanelIndex)
 	assert.match(page.slice(overviewIndex, actionPanelIndex), /snookerFormatLabel/)
 	assert.match(page, /v-if="gameType === 1 && isSnookerV2" class="snooker-v2-layout"/)
+	// V2 的赛制卡片只在从「···」菜单打开编辑时出现。
+	assert.match(page, /v-if="gameType === 1 && isSnookerV2 && showSnookerFormatEditor" class="snooker-v2-status snooker-format-overview"/)
+	assert.match(page, /case 'snooker_format':\s*toggleSnookerFormatEditor\(\)/)
 	assert.match(page, /v-if="canChangeSnookerFormat" type="right"/)
 	assert.match(page, /v-if="showSnookerFormatEditor && canChangeSnookerFormat"/)
 	assert.match(page, /SNOOKER_TARGET_OPTIONS/)

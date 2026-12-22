@@ -48,7 +48,7 @@ struct H2HRecordView: View {
         .navigationTitle(model.viewModel.navigationTitle)
         .navigationBarTitleDisplayMode(.inline)
         .safeAreaInset(edge: .bottom) {
-            if session.identity != nil, model.showSummaryCard {
+            if session.identity != nil, model.showSummaryCard, !model.viewModel.isTargetMode {
                 actionBar
             }
         }
@@ -83,8 +83,7 @@ struct H2HRecordView: View {
         if model.isHidden {
             StateMessageView(
                 icon: "lock.fill",
-                title: H2HRules.hiddenTitle,
-                detail: H2HRules.hiddenDescription
+                title: H2HRules.hiddenTitle
             )
             .frame(maxHeight: 360)
         } else {
@@ -275,7 +274,7 @@ struct H2HRecordView: View {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(message)
                         .font(.system(size: 13))
-                        .foregroundStyle(palette.textSecondary)
+                        .foregroundStyle(palette.danger)
                     Spacer(minLength: 8)
                     Button("重新加载") {
                         Task {
@@ -284,10 +283,10 @@ struct H2HRecordView: View {
                         }
                     }
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(palette.brandStrong)
+                    .foregroundStyle(palette.danger)
                 }
                 .padding(12)
-                .background(AppTheme.warning.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+                .background(AppTheme.danger.opacity(0.1), in: RoundedRectangle(cornerRadius: 10))
             }
 
             if model.historyViewMode == .calendar {
@@ -308,8 +307,10 @@ struct H2HRecordView: View {
             Image(systemName: systemName)
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(palette.textSecondary)
-                .frame(width: 30, height: 30)
+                .frame(width: 32, height: 32)
                 .background(palette.subtle, in: Circle())
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
@@ -362,6 +363,7 @@ struct H2HRecordView: View {
             HStack(spacing: 20) {
                 legendItem(color: palette.success, text: "胜")
                 legendItem(color: AppTheme.danger, text: "负")
+                legendItem(color: palette.textMuted, text: "平")
             }
             .frame(maxWidth: .infinity)
         }
@@ -376,10 +378,13 @@ struct H2HRecordView: View {
 
             if cell.isCurrentMonth && cell.hasMatches {
                 if cell.winCount > 0 {
-                    resultLine(color: palette.success, count: cell.winCount)
+                    resultLine(color: palette.success, label: "胜", count: cell.winCount)
                 }
                 if cell.lossCount > 0 {
-                    resultLine(color: AppTheme.danger, count: cell.lossCount)
+                    resultLine(color: AppTheme.danger, label: "负", count: cell.lossCount)
+                }
+                if cell.drawCount > 0 {
+                    resultLine(color: palette.textMuted, label: "平", count: cell.drawCount)
                 }
             }
         }
@@ -392,12 +397,12 @@ struct H2HRecordView: View {
         .accessibilityLabel(cellAccessibilityLabel(cell))
     }
 
-    private func resultLine(color: Color, count: Int) -> some View {
+    private func resultLine(color: Color, label: String, count: Int) -> some View {
         HStack(spacing: 2) {
             Circle()
                 .fill(color)
                 .frame(width: 5, height: 5)
-            Text("×\(String(count))")
+            Text("\(label)\(String(count))")
                 .font(.system(size: 9))
                 .foregroundStyle(palette.textSecondary)
         }
@@ -415,8 +420,7 @@ struct H2HRecordView: View {
     }
 
     private func cellAccessibilityLabel(_ cell: H2HCalendarCell) -> String {
-        guard cell.isCurrentMonth, cell.hasMatches else { return "\(cell.day)日，无对局" }
-        return "\(cell.day)日，\(String(cell.winCount))胜\(String(cell.lossCount))负"
+        H2HRules.calendarCellAccessibilityLabel(cell)
     }
 
     private var listPanel: some View {
@@ -532,6 +536,7 @@ private struct H2HMatchCardRow: View {
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(palette.textMuted)
                 .padding(.top, 18)
+                .accessibilityHidden(true)
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)

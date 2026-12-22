@@ -191,13 +191,13 @@ struct SeasonHistoryView: View {
             HStack(spacing: 10) {
                 Text(failure.feedback(resource: "历届赛季").description)
                     .font(.system(size: 12))
-                    .foregroundStyle(AppTheme.danger)
+                    .foregroundStyle(palette.danger)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Button("重试") {
                     Task { await model.retryFailedRefresh() }
                 }
                 .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(AppTheme.danger)
+                .foregroundStyle(palette.danger)
             }
             .padding(10)
             .background(AppTheme.danger.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))

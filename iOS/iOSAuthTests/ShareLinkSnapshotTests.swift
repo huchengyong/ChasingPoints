@@ -204,7 +204,7 @@ final class ShareLinkSnapshotTests: XCTestCase {
             currentIdentity: { nil },
             previewInvite: { _ in throw URLError(.notConnectedToInternet) },
             resolveInvite: { _ in throw URLError(.notConnectedToInternet) },
-            handoffResolved: { _, _, _ in false }
+            handoffResolved: { _, _, _, _ in false }
         )
     }
 
@@ -213,7 +213,7 @@ final class ShareLinkSnapshotTests: XCTestCase {
             currentIdentity: { nil },
             previewInvite: { _ in throw URLError(.notConnectedToInternet) },
             resolveInvite: { _ in throw URLError(.notConnectedToInternet) },
-            handoffResolved: { _, _, _ in false }
+            handoffResolved: { _, _, _, _ in false }
         )
         let model = LinkEntryModel(flow: flow)
         await model.begin(code: "Ab3dEf6hIj9k")

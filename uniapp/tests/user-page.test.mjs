@@ -16,6 +16,7 @@ test('guest view keeps a single login action, public entries, and direct feedbac
   assert.doesNotMatch(source, /handleGuestStartPK|登录后发起/)
   assert.match(source, /title: '排行榜'/)
   assert.match(source, /title: '规则百科'/)
+  assert.match(source, /title: '设置'[\s\S]*handler: \(\) => handleSettings\(\)/)
   assert.match(source, /title: '帮助、投诉与举报'[\s\S]*handler: \(\) => handleHelp\(\)/)
   // 赛讯、观赛已是 Tab，不在游客列表里重复。
   assert.doesNotMatch(source, /正在进行的对局|title: '赛讯'/)
@@ -30,7 +31,7 @@ test('logged-in header opens profile editing and keeps the QR and settings butto
   assert.match(source, /class="icon-btn" aria-label="设置" @click="handleSettings"/)
   assert.match(source, /class="float-reward-close" aria-label="稍后提醒"/)
   assert.match(source, /class="qr-close" aria-label="关闭"/)
-  assert.match(source, /class="qr-copy-btn" aria-label="复制匹配码"/)
+  assert.match(source, /class="qr-copy-btn" :aria-label="matchQrInviteCode \? '复制匹配码' : '复制二维码内容'"/)
   assert.match(source, /resolveReputationChip\(reputationStatus\.value, coreDataLoading\.value\)/)
   assert.match(source, /`\$\{identity\.badgeText\} · \$\{identity\.tierLabel\}`/)
 })
@@ -119,7 +120,7 @@ test('shortcuts keep the four record entries in one brand color', () => {
 })
 
 test('service list opens the challenge history first, then the existing member, season, rules and venue routes', () => {
-  assert.match(source, /serviceLinks = computed\(\(\) => \(\[\s*\{ title: '约球记录', icon: 'list', value: '', handler: \(\) => openRoute\('\/subPages\/social\/challenges\?tab=history'\) \},\s*\{ title: 'VIP中心'/)
+  assert.match(source, /serviceLinks = computed\(\(\) => \(\[\s*\{ title: '约球记录', icon: 'calendar', value: '', handler: \(\) => openRoute\('\/subPages\/social\/challenges\?tab=history'\) \},\s*\{ title: 'VIP中心'/)
   assert.match(source, /title: 'VIP中心', icon: 'vip', value: memberEntry\.value\.text/)
   assert.match(source, /title: '装备', icon: 'tune', value: '', handler: \(\) => openRoute\('\/subPages\/gear\/index'\)/)
   assert.match(source, /openRoute\('\/subPages\/season\/index'\)/)

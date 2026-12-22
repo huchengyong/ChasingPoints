@@ -336,13 +336,13 @@ const handleDelete = (item) => {
 	padding: 18rpx 22rpx;
 	border-radius: 14rpx;
 	background: rgba(239, 68, 68, 0.1);
-	color: #EF4444;
+	color: var(--ui-danger);
 	font-size: 24rpx;
 }
 
 .refresh-error-action {
 	flex-shrink: 0;
-	color: #EF4444;
+	color: var(--ui-danger);
 	font-weight: 600;
 }
 
@@ -354,7 +354,7 @@ const handleDelete = (item) => {
 	padding: 0 32rpx;
 	border-radius: 999rpx;
 	background: #E0AE12;
-	color: #ffffff;
+	color: var(--ui-brand-on-primary);
 	font-size: 28rpx;
 	font-weight: 600;
 }
@@ -379,7 +379,7 @@ const handleDelete = (item) => {
 	margin: 12rpx 0 0;
 	padding: 0 40rpx;
 	background: #E0AE12;
-	color: #ffffff;
+	color: var(--ui-brand-on-primary);
 	font-size: 28rpx;
 	font-weight: 600;
 	border-radius: 999rpx;
@@ -444,7 +444,7 @@ const handleDelete = (item) => {
 
 .status-rejected {
 	background: rgba(239, 68, 68, 0.12);
-	color: #EF4444;
+	color: var(--ui-danger);
 }
 
 .status-published {

@@ -2,7 +2,7 @@
 	<view class="friend-list-page" :class="{ 'dark-mode': isDarkMode }">
 		<view v-if="mode === 'pk-report'" class="page-banner">
 			<uni-icons type="bars" size="18" color="#E0AE12"></uni-icons>
-			<text>选择一位好友，基于你们的真实交锋记录生成 PK 报表。</text>
+			<text>选择好友生成 PK 报表</text>
 		</view>
 
 		<!-- 顶部搜索 + 操作 -->
@@ -45,6 +45,7 @@
 				<view
 					class="swipe-actions"
 					:class="{ 'is-active': isSwipeItemActive(item) }"
+					:aria-hidden="!isSwipeItemActive(item)"
 				>
 					<view class="swipe-action-btn blacklist" @tap.stop="showBlacklistConfirm(item)">
 						<text>拉黑</text>
@@ -61,6 +62,7 @@
 					@touchmove="handleItemTouchMove(item, $event)"
 					@touchend="handleItemTouchEnd(item)"
 					@touchcancel="handleItemTouchEnd(item)"
+					@longpress="openFriendActionSheet(item)"
 				>
 					<memberAvatar
 						class="friend-avatar"
@@ -97,9 +99,8 @@
 
 		<!-- 空状态 -->
 		<view v-else-if="friendState.status === ASYNC_PAGE_STATUS.EMPTY" class="empty-state">
-			<text class="empty-icon">👥</text>
+			<text class="empty-icon" aria-hidden="true">👥</text>
 			<text class="empty-title">还没有好友</text>
-			<text class="empty-sub">去添加好友，一起打球吧！</text>
 			<button class="add-btn" @tap="goToAddFriend">
 				<text>添加好友</text>
 			</button>
@@ -396,6 +397,25 @@ const removeFriendFromList = (friendUserId) => {
 	total.value = Math.max(0, total.value - 1)
 	hasMore.value = friendList.value.length < total.value
 	closeSwipeItem(friendUserId)
+	if (!friendList.value.length) {
+		friendState.value = resolveAsyncPageLoad(friendState.value, getAsyncPageRequest(friendState.value), { data: [] })
+	}
+}
+
+const openFriendActionSheet = (item) => {
+	const friendUserId = getFriendUserId(item)
+	if (!friendUserId) {
+		uni.showToast({ title: '好友信息异常', icon: 'none' })
+		return
+	}
+	closeSwipeItem(friendUserId)
+	uni.showActionSheet({
+		itemList: ['拉黑', '删除'],
+		success: ({ tapIndex }) => {
+			if (tapIndex === 0) showBlacklistConfirm(item)
+			if (tapIndex === 1) showDeleteConfirm(item)
+		}
+	})
 }
 
 const showDeleteConfirm = (item) => {
@@ -408,7 +428,9 @@ const showDeleteConfirm = (item) => {
 	closeSwipeItem(friendUserId)
 	uni.showModal({
 		title: '删除好友',
-		content: `确定删除好友「${item.nickname || '球友'}」吗？`,
+		content: `确定删除好友「${item.nickname || '球友'}」吗？删除后将解除好友关系，需重新申请才能添加。`,
+		confirmText: '删除',
+		confirmColor: '#DC2626',
 		success: async (res) => {
 			if (res.confirm) {
 				try {
@@ -435,7 +457,7 @@ const showBlacklistConfirm = (item) => {
 		title: '加入黑名单',
 		content: `确定将「${item.nickname || '球友'}」加入黑名单吗？加入后会自动删除好友，并阻止彼此再次搜索和添加。可在 设置 - 黑名单 中移出。`,
 		confirmText: '确认拉黑',
-		confirmColor: '#6E6242',
+		confirmColor: '#DC2626',
 		success: async (res) => {
 			if (res.confirm) {
 				try {
@@ -468,6 +490,8 @@ onPullDownRefresh(() => {
 	display: flex;
 	flex-direction: column;
 	min-height: 100vh;
+	padding-bottom: env(safe-area-inset-bottom);
+	box-sizing: border-box;
 	background: #F7F4EC;
 }
 
@@ -478,12 +502,12 @@ onPullDownRefresh(() => {
 	margin: 20rpx 24rpx 0;
 	padding: 18rpx 20rpx;
 	border-radius: 18rpx;
-	background: rgba(224, 174, 18, 0.12);
+	background: rgba(224, 174, 18, 0.14);
 
 	text {
 		font-size: 24rpx;
 		line-height: 1.6;
-		color: #7c5b12;
+		color: var(--ui-brand-strong);
 	}
 }
 
@@ -499,6 +523,7 @@ onPullDownRefresh(() => {
 		display: flex;
 		align-items: center;
 		background: #FAF8F2;
+		border: 1rpx solid #E9E2CF;
 		border-radius: 36rpx;
 		padding: 16rpx 24rpx;
 		gap: 12rpx;
@@ -512,12 +537,18 @@ onPullDownRefresh(() => {
 	.header-actions {
 		.action-btn {
 			position: relative;
-			padding: 10rpx;
+			min-width: 72rpx;
+			min-height: 72rpx;
+			padding: 14rpx;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			box-sizing: border-box;
 
 			.action-badge {
 				position: absolute;
-				top: 0;
-				right: -4rpx;
+				top: 4rpx;
+				right: 0;
 				background: #ef4444;
 				border-radius: 20rpx;
 				min-width: 32rpx;
@@ -550,7 +581,7 @@ onPullDownRefresh(() => {
 }
 
 .friend-list {
-	padding: 20rpx 24rpx;
+	padding: 20rpx 24rpx calc(20rpx + env(safe-area-inset-bottom));
 
 	.friend-swipe-item {
 		position: relative;
@@ -593,7 +624,7 @@ onPullDownRefresh(() => {
 			}
 
 			&.delete {
-				background: #ef4444;
+				background: var(--ui-danger-solid);
 			}
 		}
 	}
@@ -629,10 +660,10 @@ onPullDownRefresh(() => {
 				}
 				.friend-rank {
 					font-size: 22rpx;
-					color: #f59e0b;
-					background: #fff7ed;
-					padding: 2rpx 12rpx;
-					border-radius: 16rpx;
+					color: var(--ui-brand-strong);
+					background: rgba(224, 174, 18, 0.14);
+					padding: 4rpx 14rpx;
+					border-radius: 999rpx;
 				}
 			}
 
@@ -678,9 +709,9 @@ onPullDownRefresh(() => {
 	}
 
 	.add-btn {
-		margin: 0;
+		margin: 24rpx 0 0;
 		background: #E0AE12;
-		color: #ffffff;
+		color: var(--ui-brand-on-primary);
 		border-radius: 999rpx;
 		padding: 0 60rpx;
 		height: 80rpx;
@@ -703,13 +734,13 @@ onPullDownRefresh(() => {
 	padding: 18rpx 22rpx;
 	border-radius: 14rpx;
 	background: rgba(239, 68, 68, 0.1);
-	color: #EF4444;
+	color: var(--ui-danger);
 	font-size: 24rpx;
 }
 
 .refresh-error-action {
 	flex-shrink: 0;
-	color: #EF4444;
+	color: var(--ui-danger);
 	font-weight: 600;
 }
 
@@ -717,10 +748,10 @@ onPullDownRefresh(() => {
 	background: #141109;
 
 	.page-banner {
-		background: rgba(224, 174, 18, 0.18);
+		background: rgba(224, 174, 18, 0.20);
 
 		text {
-			color: #f7e7a8;
+			color: #F0C542;
 		}
 	}
 
@@ -730,7 +761,8 @@ onPullDownRefresh(() => {
 	}
 
 	.header-bar .search-box {
-		background: #2a2110;
+		background: #241D10;
+		border-color: #3A2E16;
 	}
 
 	.friend-list .friend-item .friend-info .friend-primary {
@@ -739,8 +771,8 @@ onPullDownRefresh(() => {
 		}
 
 		.friend-rank {
-			background: rgba(224, 174, 18, 0.16);
-			color: #f7e7a8;
+			background: rgba(224, 174, 18, 0.20);
+			color: #F0C542;
 		}
 	}
 

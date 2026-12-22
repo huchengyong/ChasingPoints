@@ -59,6 +59,12 @@ const getRecentMomentumBadge = (history = []) => {
     return acc
   }, 0)
 
+  if (recent.length === 1) {
+    if (net > 0) return '先下一城'
+    if (net < 0) return '首战惜败'
+    return '五五开'
+  }
+
   if (net >= 2) return '近期强势'
   if (net <= -2) return '近期回落'
   return '五五开'

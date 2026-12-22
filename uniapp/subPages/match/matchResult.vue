@@ -2,24 +2,30 @@
 	<view class="result-container" :class="{ 'dark-mode': isDarkMode }">
 		<view class="header" :style="{ paddingTop: statusBarHeight + 'px' }">
 			<view class="header-side">
-				<button class="header-icon-btn" @click="handleBack">
+				<button class="header-icon-btn" aria-label="返回" @click="handleBack">
 					<uni-icons type="left" size="22" :color="headerIconColor"></uni-icons>
 				</button>
 			</view>
 			<view class="header-center">
 				<text class="header-title">{{ refereeViewConfig.pageTitle }}</text>
-				<text class="header-subtitle">{{ gameTypeName }}</text>
 			</view>
 			<view class="header-side header-side-right">
-				<button v-if="!fromHistory" class="header-icon-btn" @click="handleClose">
+				<button v-if="!fromHistory" class="header-icon-btn" aria-label="关闭" @click="handleClose">
 					<uni-icons type="closeempty" size="22" :color="headerIconColor"></uni-icons>
 				</button>
 			</view>
 		</view>
 
 		<view v-if="loading" class="loading-state">
-			<uni-icons type="spinner-cycle" size="28" :color="isDarkMode ? '#FCD34D' : '#E0AE12'"></uni-icons>
+			<uni-icons type="spinner-cycle" size="28" :color="isDarkMode ? '#F0C542' : '#C69200'"></uni-icons>
 			<text class="loading-text">正在生成本场战报...</text>
+		</view>
+
+		<view v-else-if="loadError" class="error-state">
+			<uni-icons type="info" size="36" :color="isDarkMode ? '#9F926E' : '#9A8C67'"></uni-icons>
+			<text class="error-title">加载失败</text>
+			<text class="error-desc">{{ loadError }}</text>
+			<button class="retry-btn" @tap="loadMatchData">重试</button>
 		</view>
 
 		<scroll-view v-else class="content-scroll" scroll-y>
@@ -45,7 +51,7 @@
 									<memberAvatar :avatar="matchData.my_avatar" :user-id="avatarUserIds.left" :vip-level="matchData.my_vip_level" :rank-level="matchData.my_rank_level" :size="92" />
 								</view>
 								<text class="player-name">{{ matchData.my_name || '我' }}</text>
-								<text class="player-extra">{{ isReferee ? '选手' : (formatWinRate(matchData.my_win_rate) + ' 胜率') }}</text>
+								<text v-if="!isReferee" class="player-extra">{{ formatWinRate(matchData.my_win_rate) + ' 胜率' }}</text>
 							</view>
 
 							<view class="score-panel">
@@ -62,7 +68,7 @@
 									<memberAvatar :avatar="matchData.opponent_avatar" :user-id="avatarUserIds.right" :vip-level="matchData.opponent_vip_level" :rank-level="matchData.opponent_rank_level" :size="92" />
 								</view>
 								<text class="player-name">{{ matchData.opponent_name || '对手' }}</text>
-								<text class="player-extra">{{ isReferee ? '选手' : (formatWinRate(matchData.opponent_win_rate) + ' 胜率') }}</text>
+								<text v-if="!isReferee" class="player-extra">{{ formatWinRate(matchData.opponent_win_rate) + ' 胜率' }}</text>
 							</view>
 						</view>
 
@@ -79,7 +85,6 @@
 						<view class="section-head compact">
 							<view>
 								<text class="section-title">排位变化</text>
-								<text class="section-caption">这场对段位走势的直接影响</text>
 							</view>
 						</view>
 						<view class="rank-grid">
@@ -92,13 +97,12 @@
 										<text class="rank-detail-value">{{ formatRankScore(detail.value) }}</text>
 									</view>
 								</view>
-								<text v-else class="rank-note">{{ myRankNote }}</text>
+								<text v-else-if="myRankNote" class="rank-note">{{ myRankNote }}</text>
 							</view>
 
 							<view class="rank-card opponent">
 								<text class="rank-card-label">对手排位分</text>
 								<text :class="['rank-card-value', opponentRankScoreClass]">{{ formatRankScore(matchData.opponent_rank_change) }}</text>
-								<text class="rank-note">{{ opponentRankNote }}</text>
 							</view>
 						</view>
 					</view>
@@ -125,7 +129,7 @@
 						<view class="reward-section-head">
 							<view class="reward-heading-copy">
 								<view class="reward-kicker">
-									<uni-icons type="medal" size="16" color="#B7791F"></uni-icons>
+									<uni-icons type="medal" size="16" :color="rewardIconColor"></uni-icons>
 									<text>本场新解锁</text>
 								</view>
 								<text class="reward-section-title">荣誉已永久记录</text>
@@ -142,14 +146,14 @@
 							>
 								<view class="reward-icon-shell">
 									<image v-if="reward.icon" class="reward-icon-image" :src="reward.icon" mode="aspectFit"></image>
-									<uni-icons v-else type="trophy" size="26" color="#B7791F"></uni-icons>
+									<uni-icons v-else type="trophy" size="26" :color="rewardIconColor"></uni-icons>
 								</view>
 								<view class="reward-item-copy">
 									<text class="reward-item-label">新成就</text>
 									<text class="reward-item-name">{{ reward.achievementName }}</text>
 									<text class="reward-item-description">{{ reward.description }}</text>
 									<view v-if="reward.rewardTitleName" class="reward-title-pill">
-										<uni-icons type="medal-filled" size="14" color="#B7791F"></uni-icons>
+										<uni-icons type="medal-filled" size="14" :color="rewardIconColor"></uni-icons>
 										<text>奖励称号 · {{ reward.rewardTitleName }}</text>
 									</view>
 								</view>
@@ -158,7 +162,7 @@
 
 						<button class="reward-wall-button" @tap="handleHonorWall">
 							<text>查看荣誉墙</text>
-							<uni-icons type="right" size="16" color="#B7791F"></uni-icons>
+							<uni-icons type="right" size="16" :color="rewardIconColor"></uni-icons>
 						</button>
 					</view>
 				</view>
@@ -182,7 +186,7 @@
 						</view>
 					</view>
 					<view class="referee-card-footer" v-if="refereeCard.hasReliableAttribution">
-						<text class="referee-attribution-label">完成方式：{{ refereeCard.completionLabel }}</text>
+						<text class="referee-attribution-label">{{ refereeCard.completionLabel }}</text>
 					</view>
 				</view>
 
@@ -190,7 +194,6 @@
 					<view class="section-head">
 						<view>
 							<text class="section-title">本场亮点</text>
-							<text class="section-caption">{{ highlightSectionCaption }}</text>
 						</view>
 					</view>
 					<view v-if="highlightItems.length" class="highlight-grid">
@@ -204,6 +207,7 @@
 							</view>
 							<text class="highlight-value">{{ item.value }}</text>
 							<text class="highlight-label">{{ item.label }}</text>
+							<text v-if="item.desc" class="highlight-desc">{{ item.desc }}</text>
 						</view>
 					</view>
 					<view v-else class="empty-state">
@@ -226,7 +230,6 @@
 					<view class="section-head">
 						<view>
 							<text class="section-title">本场数据</text>
-							<text class="section-caption">关键表现对比与记录摘要</text>
 						</view>
 					</view>
 					<view class="stats-list">
@@ -247,7 +250,7 @@
 			</view>
 		</scroll-view>
 
-		<view class="footer" v-if="refereeViewConfig.showH2HActions">
+		<view class="footer" v-if="!loading && !loadError && refereeViewConfig.showH2HActions">
 			<button
 				v-if="!fromHistory"
 				class="footer-btn btn-primary"
@@ -286,6 +289,7 @@ import { resolveFinishMethodText } from '@/utils/finish-countdown.js'
 import { resolveRefereeIdentityCard, resolveRefereeResultViewConfig, resolveCompletionSourceLabel } from '@/utils/match-referee-view.js'
 import {
 	buildMatchRewardHonorWallUrl,
+	formatMatchSummaryStatValue,
 	MATCH_REWARD_MAX_ATTEMPTS,
 	MATCH_REWARD_RETRY_DELAY_MS,
 	resolveMatchRewardSummary,
@@ -298,6 +302,7 @@ const SHARE_LINK = 'https://appgallery.huawei.com/app/detail?id=hm.dianzaozao.ba
 const matchId = ref(null)
 const fromHistory = ref(false)
 const loading = ref(true)
+const loadError = ref('')
 const isRedirecting = ref(false)
 const rewardSummary = ref(resolveMatchRewardSummary({ success: true, status: 'ready', list: [] }))
 let rewardRetryTimer = null
@@ -328,6 +333,7 @@ const matchData = ref({
 const statusBarHeight = ref(0)
 const { isDarkMode } = usePageTheme()
 const headerIconColor = computed(() => (isDarkMode.value ? '#FFF7E1' : '#231C0B'))
+const rewardIconColor = computed(() => (isDarkMode.value ? '#F0C542' : '#C69200'))
 
 const refereeCard = computed(() => resolveRefereeIdentityCard({
 	refereeBound: matchData.value.referee_bound,
@@ -473,8 +479,19 @@ const matchTimeFullText = computed(() => {
 
 const matchTimeMetaLabel = computed(() => (matchEndTime.value ? '结束时间' : '开始时间'))
 
-const scoreGapUnit = computed(() => (matchData.value.game_type === 2 ? '分' : '局'))
-const scoreGapLabel = computed(() => (matchData.value.game_type === 2 ? '分差' : '局差'))
+const formatDuration = (durationSeconds) => {
+	const seconds = Number(durationSeconds) || 0
+	if (seconds <= 0) return ''
+	const totalMinutes = Math.floor(seconds / 60)
+	if (totalMinutes < 1) return `${seconds}秒`
+	if (totalMinutes < 60) return `${totalMinutes}分钟`
+	const hours = Math.floor(totalMinutes / 60)
+	const remainMinutes = totalMinutes % 60
+	if (hours < 24) return remainMinutes > 0 ? `${hours}小时${remainMinutes}分钟` : `${hours}小时`
+	const days = Math.floor(hours / 24)
+	const remainHours = hours % 24
+	return remainHours > 0 ? `${days}天${remainHours}小时` : `${days}天`
+}
 
 const scoreSummaryText = computed(() => resolveMatchScoreSummaryText({
 	isReferee: isReferee.value,
@@ -485,11 +502,15 @@ const scoreSummaryText = computed(() => resolveMatchScoreSummaryText({
 	isMatchConcession: matchData.value.snooker_frame_end_reason === 'match_concession'
 }))
 
-const heroMetaItems = computed(() => [
-	{ label: '项目', value: gameTypeName.value },
-	{ label: scoreGapLabel.value, value: isDraw.value ? '平局' : `${scoreGap.value} ${scoreGapUnit.value}` },
-	{ label: matchTimeMetaLabel.value, value: matchTimeFullText.value }
-])
+const heroMetaItems = computed(() => {
+	const items = [{ label: '项目', value: gameTypeName.value }]
+	const durationText = formatDuration(matchData.value.duration_seconds)
+	if (durationText) {
+		items.push({ label: '用时', value: durationText })
+	}
+	items.push({ label: matchTimeMetaLabel.value, value: matchTimeFullText.value })
+	return items
+})
 
 const myRankScoreClass = computed(() => getRankClass(matchData.value.my_rank_change))
 const opponentRankScoreClass = computed(() => getRankClass(matchData.value.opponent_rank_change))
@@ -501,16 +522,8 @@ const rankDetailRows = computed(() => {
 
 const myRankNote = computed(() => {
 	const change = matchData.value.my_rank_change || 0
-	if (change > 0) return '本场胜利带来稳定上分。'
-	if (change < 0) return '本场失利导致排位小幅回落。'
-	return '本场对排位暂无直接影响，可能触发了平局或 0 分保护。'
-})
-
-const opponentRankNote = computed(() => {
-	const change = matchData.value.opponent_rank_change || 0
-	if (change > 0) return '对手本场状态更受益于排位分规则。'
-	if (change < 0) return '对手本场排位分出现回撤。'
-	return '对手本场排位分保持不变。'
+	if (change === 0) return '本场对排位暂无直接影响，可能触发了平局或 0 分保护。'
+	return ''
 })
 
 const highlightItems = computed(() => {
@@ -522,17 +535,13 @@ const highlightItems = computed(() => {
 	}))
 })
 
-const highlightSectionCaption = computed(() => {
-	if (highlightItems.value.length) return `按${gameTypeName.value}模式提炼这场最值得记住的表现`
-	return `当前${gameTypeName.value}模式暂无可展示亮点，但战绩已完成记录`
-})
-
 const rankingRightsSummary = computed(() => resolveMatchRankingRightsSummary(matchData.value))
 
 const statsData = computed(() => {
 	const stats = Array.isArray(matchData.value.summary_stats) ? matchData.value.summary_stats : []
 	return stats.map((item) => ({
 		...item,
+		value: formatMatchSummaryStatValue(item?.value),
 		iconColor: getToneColor(item.tone)
 	}))
 })
@@ -559,10 +568,12 @@ onUnload(() => {
 
 const loadMatchData = async () => {
 	if (!matchId.value) {
+		loadError.value = '缺少对局信息'
 		loading.value = false
 		return
 	}
 
+	loadError.value = ''
 	loading.value = true
 
 	try {
@@ -579,16 +590,10 @@ const loadMatchData = async () => {
 			}
 			return
 		}
-		uni.showToast({
-			title: '暂无可用的对局总结数据',
-			icon: 'none'
-		})
+		loadError.value = res.message || '暂无可用的对局总结数据'
 	} catch (error) {
 		console.error('加载对局数据失败:', error)
-		uni.showToast({
-			title: '加载对局数据失败',
-			icon: 'none'
-		})
+		loadError.value = error?.message || '加载对局数据失败，请重试'
 	} finally {
 		loading.value = false
 	}

@@ -307,7 +307,7 @@ struct GearIndexView: View {
                             } label: {
                                 Text("不设主力")
                                     .font(.system(size: 14))
-                                    .foregroundStyle(AppTheme.danger)
+                                    .foregroundStyle(palette.danger)
                                     .frame(maxWidth: .infinity)
                                     .padding(.vertical, 14)
                             }

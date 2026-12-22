@@ -39,7 +39,7 @@ export const buildMessageEntries = ({ friendRequestCount = 0, challengeCount = 0
       icon: 'personadd',
       url: '/subPages/social/friendRequests',
       countText: formatEntryCount(friends),
-      desc: friends > 0 ? `${friends} 条待处理` : '暂无待处理申请'
+      accessibilityLabel: friends > 0 ? `好友申请，${formatEntryCount(friends)} 条待处理` : '好友申请'
     },
     {
       key: 'challenge-invites',
@@ -47,7 +47,7 @@ export const buildMessageEntries = ({ friendRequestCount = 0, challengeCount = 0
       icon: 'email',
       url: '/subPages/social/challenges?tab=received',
       countText: formatEntryCount(invites),
-      desc: invites > 0 ? `${invites} 条待回应` : '暂无待回应的邀请'
+      accessibilityLabel: invites > 0 ? `约球邀请，${formatEntryCount(invites)} 条待回应` : '约球邀请'
     }
   ]
 }
@@ -87,12 +87,12 @@ export const formatNotificationTime = (dateTime, now = new Date()) => {
 
 const NOTIFICATION_ICON_MAP = {
   match_result: { icon: 'flag', tone: 'info' },
-  challenge: { icon: 'fire', tone: 'success' },
+  challenge: { icon: 'fire', tone: 'brand' },
   tournament: { icon: 'medal', tone: 'brand' },
   friend_request: { icon: 'personadd', tone: 'brand' },
   follow: { icon: 'star', tone: 'brand' },
   rank_change: { icon: 'bars', tone: 'info' },
-  season_rollover: { icon: 'refreshempty', tone: 'success' },
+  season_rollover: { icon: 'refreshempty', tone: 'info' },
   system: { icon: 'sound', tone: 'neutral' }
 }
 

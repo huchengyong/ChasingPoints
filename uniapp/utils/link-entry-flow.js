@@ -67,7 +67,8 @@ export const createLinkEntryFlow = ({
           id: Number(response.preview.opponent_id),
           nickname: response.preview.opponent_name || '对手',
           avatar: response.preview.opponent_avatar || ''
-        }
+        },
+        vitalityGateEnabled: Boolean(response.preview.vitality_gate_enabled)
       })
       if (!handed) return { type: 'ignore' }
       settled = true

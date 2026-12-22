@@ -220,3 +220,9 @@ test('result page shows the ranked end method and no longer carries dispute-wind
 	assert.match(resultSource, /结束方式：\{\{ finishMethodText \}\}/)
 	assert.doesNotMatch(resultSource, /rank_settlement|disputeRankResult|提出异议/)
 })
+
+test('playing page challenge slider carries accessible role/label and ranked request copy', () => {
+	assert.match(playingSource, /role="button"\s*:aria-label="finishSliderAriaLabel"/)
+	assert.match(playingSource, /向右滑动发起结束 ››/)
+	assert.doesNotMatch(playingSource, /放弃对局/)
+})

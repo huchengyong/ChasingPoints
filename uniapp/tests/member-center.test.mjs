@@ -311,3 +311,17 @@ test('memberCenter shows error banner with retry and hides fake empty/unopened c
     await page.cleanup()
   }
 })
+
+test('compliance summary only states status; distribution rules stay in the tips section', () => {
+  const now = new Date('2026-03-31T10:00:00+08:00')
+  const active = resolveMemberCenterSummary({ is_active: true, member_expires_at: '2026-04-30 10:00:00' }, now, { complianceMode: true })
+  const ended = resolveMemberCenterSummary({ is_active: false, member_expires_at: '2026-03-01 10:00:00' }, now, { complianceMode: true })
+  const none = resolveMemberCenterSummary({}, now, { complianceMode: true })
+
+  for (const summary of [active, ended, none]) {
+    assert.doesNotMatch(summary.description, /同步到这里|在这里|无需订阅或支付/)
+  }
+  assert.match(active.description, /^当前有效期至 /)
+  assert.match(ended.description, /^上次获赠VIP有效期到 /)
+  assert.equal(none.description, '')
+})

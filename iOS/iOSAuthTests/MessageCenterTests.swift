@@ -157,21 +157,26 @@ final class MessageCenterTests: XCTestCase {
         XCTAssertEqual(MessageCenterRules.formatNotificationTime("not-a-date", now: now), "not-a-date")
     }
 
-    func testEntriesDescribePendingCountsAndRoutes() {
+    func testEntriesVoicePendingCountsOnlyToScreenReadersAndRoute() {
         let entries = MessageCenterRules.buildMessageEntries(friendRequestCount: 2, challengeCount: 0)
 
         XCTAssertEqual(entries.map(\.id), ["friend-requests", "challenge-invites"])
         XCTAssertEqual(entries.map(\.route), [.friendRequests, .challenges(tab: .received)])
         XCTAssertEqual(entries.map(\.countText), ["2", ""])
-        XCTAssertEqual(entries[0].desc, "2 条待处理")
-        XCTAssertEqual(entries[1].desc, "暂无待回应的邀请")
+        // 角标数字已表达「待处理」，不再有可见说明；读屏标签保留完整含义
+        XCTAssertEqual(entries[0].accessibilityLabel, "好友申请，2 条待处理")
+        XCTAssertEqual(entries[1].accessibilityLabel, "约球邀请")
+        XCTAssertEqual(
+            MessageCenterRules.buildMessageEntries(challengeCount: 120)[1].accessibilityLabel,
+            "约球邀请，99+ 条待回应"
+        )
     }
 
     func testEntriesTolerateMissingCounts() {
         let entries = MessageCenterRules.buildMessageEntries()
 
         XCTAssertEqual(entries.map(\.countText), ["", ""])
-        XCTAssertEqual(entries[0].desc, "暂无待处理申请")
+        XCTAssertEqual(entries[0].accessibilityLabel, "好友申请")
     }
 
     // MARK: - 通知跳转（搬 pages/message/index.vue 的 navigateByNotification）
@@ -239,8 +244,8 @@ final class MessageCenterTests: XCTestCase {
         XCTAssertEqual(server.requests("/api/notification/list").first?.query["page_size"], "20")
         XCTAssertEqual(model.items.count, 2)
         XCTAssertEqual(activity.unreadCount, 1)
-        XCTAssertEqual(model.entries[0].desc, "2 条待处理")
-        XCTAssertEqual(model.entries[1].desc, "1 条待回应")
+        XCTAssertEqual(model.entries[0].accessibilityLabel, "好友申请，2 条待处理")
+        XCTAssertEqual(model.entries[1].accessibilityLabel, "约球邀请，1 条待回应")
     }
 
     func testShowingAgainWithoutChangeDoesNotReload() async {

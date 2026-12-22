@@ -347,7 +347,7 @@ onUnmounted(() => {
 	color: var(--ui-brand-strong, #C69200);
 
 	&.match-gear-link--muted {
-		color: var(--ui-text-muted, #9A8C67);
+		color: var(--ui-text-secondary, #6E6242);
 	}
 }
 
@@ -558,7 +558,7 @@ onUnmounted(() => {
 		margin: 20rpx 0 0;
 		border-radius: var(--ui-radius-md, 18rpx);
 		background: var(--ui-brand-primary, #E0AE12);
-		color: #FFFFFF;
+		color: var(--ui-brand-on-primary);
 		font-size: 30rpx;
 		font-weight: 600;
 

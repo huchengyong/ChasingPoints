@@ -247,15 +247,4 @@ enum SnookerV2 {
     static func minimumPenalty(_ state: SnookerV2State, ballOnValue: Int = 0) -> Int {
         max(4, SnookerV2.ballOnValue(state, selectedColor: ballOnValue))
     }
-
-    /// 数量选择器分页：跨端动作面板一页最多 6 项。
-    static func countPages(minimum: Int?, maximum: Int?, pageSize: Int = 6) -> [[Int]] {
-        let minValue = max(0, minimum ?? 0)
-        let maxValue = max(minValue, maximum ?? 0)
-        let size = min(6, max(1, pageSize))
-        let values = Array(minValue...maxValue)
-        return stride(from: 0, to: values.count, by: size).map {
-            Array(values[$0..<min($0 + size, values.count)])
-        }
-    }
 }

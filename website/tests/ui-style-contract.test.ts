@@ -32,6 +32,7 @@ const PUBLIC_PAGES = [
 
 const REQUIRED_TOKENS = [
   '--ui-brand-primary',
+  '--ui-brand-on-primary',
   '--ui-brand-strong',
   '--ui-brand-gradient-start',
   '--ui-brand-gradient-end',
@@ -48,6 +49,7 @@ const REQUIRED_TOKENS = [
   '--ui-success',
   '--ui-warning',
   '--ui-danger',
+  '--ui-danger-solid',
   '--ui-info',
   '--ui-radius-sm',
   '--ui-radius-md',
@@ -105,5 +107,26 @@ describe('website UI token contract', () => {
   it('exposes a reusable primary CTA primitive', () => {
     expect(stylesSource).toMatch(/\.ui-cta\s*\{/)
     expect(stylesSource).toMatch(/var\(--ui-brand-gradient-start\)/)
+  })
+
+  // DESIGN.md 9.1：品牌金 #E0AE12 配白字只有 2.05:1，金底文字统一用 brand-on-primary 保证 ≥ 4.5:1。
+  it('uses brand-on-primary text on every brand gold background', () => {
+    const offenders: string[] = []
+    const targets = [
+      'assets/styles/main.css',
+      ...SHARED_COMPONENTS.map((file) => `components/${file}`),
+      ...PUBLIC_PAGES.map((file) => `pages/${file}`)
+    ]
+    for (const relPath of targets) {
+      const source = readFileSync(join(websiteRoot, relPath), 'utf8')
+      for (const [, selector, body] of source.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+        if (!/background:[^;]*var\(--ui-brand-(?:primary|gradient-start)\)/.test(body)) continue
+        const color = body.match(/(?:^|[;\s])color:\s*([^;]+);/)
+        if (color && color[1].trim() !== 'var(--ui-brand-on-primary)') {
+          offenders.push(`${relPath} [${selector.trim()}] -> color: ${color[1].trim()}`)
+        }
+      }
+    }
+    expect(offenders).toEqual([])
   })
 })

@@ -113,7 +113,7 @@ $border-color-dark: #3A2E16;
 
 .summary-retry {
 	flex-shrink: 0;
-	color: #c69200;
+	color: var(--ui-brand-strong);
 	font-weight: 600;
 }
 
@@ -169,7 +169,7 @@ $border-color-dark: #3A2E16;
 	line-height: 72rpx;
 	margin: 8rpx 0 0;
 	border: none;
-	color: #C69200;
+	color: var(--ui-brand-strong);
 	font-size: 28rpx;
 	font-weight: 500;
 	background: transparent;
@@ -280,7 +280,7 @@ $border-color-dark: #3A2E16;
 }
 
 .log-match {
-	color: #c69200;
+	color: var(--ui-brand-strong);
 }
 
 .load-more {

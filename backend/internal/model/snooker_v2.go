@@ -83,6 +83,7 @@ type SnookerEvent struct {
 	Scope                string `json:"scope,omitempty"`
 	Winner               int    `json:"winner,omitempty"`
 	Reason               string `json:"reason,omitempty"`
+	FrameEndReason       string `json:"frame_end_reason,omitempty"`
 }
 
 type SnookerTransition struct {

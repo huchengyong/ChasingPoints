@@ -61,9 +61,7 @@ test('buildFriendHomepageSummary exposes readable stat copy for matched friends'
       emptyTitle: '',
       emptyDesc: '',
       battleSectionTitle: '对方战绩',
-      battleSectionTip: '直接查看 TA 最近的过往对手',
-      hiddenTitle: '对方已隐藏战绩',
-      hiddenDesc: '这位好友暂时没有公开自己的战绩列表'
+      hiddenTitle: '对方已隐藏战绩'
     }
   )
 })
@@ -81,17 +79,15 @@ test('buildFriendHomepageSummary falls back to a calm empty state when no matche
     }),
     {
       hasMatches: false,
-      heroTitle: '这位球友还没有公开的对局样本',
-      heroDesc: '等 TA 完成更多真实对局后，这里会直接更新最新战绩列表。',
+      heroTitle: '',
+      heroDesc: '',
       totalMatchesText: '真实对局 0 场',
       recordText: '累计胜场 0 场',
       recentMatchText: '最近更新 暂无记录',
-      emptyTitle: '暂时还没有可展示的战绩',
-      emptyDesc: '等这位好友完成真实对局后，再回来看看',
+      emptyTitle: '暂无战绩',
+      emptyDesc: '',
       battleSectionTitle: '对方战绩',
-      battleSectionTip: '直接查看 TA 最近的过往对手',
-      hiddenTitle: '对方已隐藏战绩',
-      hiddenDesc: '这位好友暂时没有公开自己的战绩列表'
+      hiddenTitle: '对方已隐藏战绩'
     }
   )
 })
@@ -125,7 +121,8 @@ test('buildFriendHomepageSummary exposes dedicated hidden state copy for friend 
   })
 
   assert.equal(summary.hiddenTitle, '对方已隐藏战绩')
-  assert.equal(summary.hiddenDesc, '这位好友暂时没有公开自己的战绩列表')
+  assert.equal('hiddenDesc' in summary, false)
+  assert.equal('battleSectionTip' in summary, false)
 
   const hiddenSummary = buildFriendHomepageSummary({
     stats: {
@@ -145,7 +142,7 @@ test('buildFriendHomepageSummary exposes dedicated hidden state copy for friend 
   assert.equal(hiddenSummary.recordText, '')
   assert.equal(hiddenSummary.recentMatchText, '')
   assert.equal(hiddenSummary.hiddenTitle, '对方已隐藏战绩')
-  assert.equal(hiddenSummary.hiddenDesc, '这位好友暂时没有公开自己的战绩列表')
+  assert.equal('hiddenDesc' in hiddenSummary, false)
 })
 
 test('fetchFriendHomepageData requests stats and the first history page together', async () => {
@@ -198,4 +195,22 @@ test('friend homepage template hides insight and fact chips when friend hides ba
   assert.match(source, /<view v-if="!battleListHidden && \(summary\.heroTitle \|\| summary\.heroDesc\)" class="hero-insight">/)
   assert.match(source, /<view v-if="!battleListHidden" class="hero-facts">/)
   assert.match(source, /hidden: battleListHidden\.value/)
+})
+
+test('friend homepage template and styles enforce semantic colors, concise copy, and safe area', () => {
+  const source = readFileSync(new URL('../subPages/social/friendHomepage.vue', import.meta.url), 'utf8')
+  const styleSource = readFileSync(new URL('../subPages/social/friendHomepage.scss', import.meta.url), 'utf8')
+
+  assert.match(source, /加载中…/)
+  assert.match(source, />荣誉墙<\/text>/)
+  assert.doesNotMatch(source, /relationshipText|sampleText|battleSectionTip|hiddenDesc|查看交锋/)
+  assert.match(source, /<uni-icons type="right"/)
+
+  assert.doesNotMatch(styleSource, /#d7dee7/i)
+  assert.match(styleSource, /\.retry-btn[\s\S]*?background:\s*#E0AE12;/)
+  assert.match(styleSource, /\.fact-chip\s*\{[\s\S]*?padding:/)
+  assert.match(styleSource, /\.fact-chip\s*\{[\s\S]*?border-radius:\s*999rpx;/)
+  assert.match(styleSource, /\.dark-mode[\s\S]*?background:\s*#241D10;/)
+  assert.match(styleSource, /\.dark-mode[\s\S]*?\.battle-badge[\s\S]*?#22C55E/)
+  assert.match(styleSource, /env\(safe-area-inset-bottom\)/)
 })

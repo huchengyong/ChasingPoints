@@ -85,6 +85,10 @@ struct MatchQRCodeContent: View {
     @State private var copied = false
 
     private var palette: AppPalette { AppTheme.palette(for: colorScheme) }
+    private var hasInviteCode: Bool {
+        guard let inviteCode = model.inviteCode else { return false }
+        return !inviteCode.isEmpty
+    }
     private var copyableCode: String? {
         if let inviteCode = model.inviteCode, !inviteCode.isEmpty { return inviteCode }
         let raw = model.qrcodeData.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -109,6 +113,8 @@ struct MatchQRCodeContent: View {
                         .foregroundStyle(palette.textSecondary)
                         .frame(width: 32, height: 32)
                         .background(palette.subtle, in: Circle())
+                        .frame(width: 44, height: 44)
+                        .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("关闭")
@@ -120,7 +126,7 @@ struct MatchQRCodeContent: View {
                 case .loading:
                     VStack(spacing: 10) {
                         ProgressView()
-                        Text("二维码生成中...")
+                        Text("二维码生成中…")
                             .font(.system(size: 13))
                             .foregroundStyle(palette.textSecondary)
                     }
@@ -128,7 +134,7 @@ struct MatchQRCodeContent: View {
                     VStack(spacing: 10) {
                         Text("二维码加载失败")
                             .font(.system(size: 13))
-                            .foregroundStyle(AppTheme.danger)
+                            .foregroundStyle(palette.danger)
                         Button {
                             Task { await model.load() }
                         } label: {
@@ -149,6 +155,7 @@ struct MatchQRCodeContent: View {
                         .frame(width: 240, height: 240)
                         .padding(8)
                         .background(Color.white, in: RoundedRectangle(cornerRadius: 8))
+                        .accessibilityLabel("我的匹配二维码")
                 }
             }
             .frame(maxWidth: .infinity)
@@ -158,7 +165,7 @@ struct MatchQRCodeContent: View {
             if case .ready = model.phase, let copyableCode {
                 HStack(spacing: 10) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(model.inviteCode != nil ? "匹配码" : "二维码内容")
+                        Text(hasInviteCode ? "匹配码" : "二维码内容")
                             .font(.system(size: 11))
                             .foregroundStyle(palette.textMuted)
                         Text(copyableCode)
@@ -184,7 +191,7 @@ struct MatchQRCodeContent: View {
                             )
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("复制匹配码")
+                    .accessibilityLabel(hasInviteCode ? "复制匹配码" : "复制二维码内容")
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 10)

@@ -310,6 +310,15 @@ export const matchUndo = (data) => {
 }
 
 /**
+ * 取消进行中的对局（仅发起方、非等待结束确认态可调用）
+ * @param {Object} data { match_id }
+ * @returns {Promise}
+ */
+export const cancelMatch = (data) => {
+  return post('/api/match/cancel', data)
+}
+
+/**
  * 获取对手列表
  * @param {Object} params 查询参数
  * @param {number} params.page 页码

@@ -61,13 +61,15 @@ enum ChallengeFixtures {
     static func summary(
         serverTime: String = "2026-10-11 12:00:00",
         currentChallenge: [String: Any]? = nil,
-        receivedPendingCount: Int = 0
+        receivedPendingCount: Int = 0,
+        vitalityGateEnabled: Bool = false
     ) -> [String: Any] {
         [
             "success": true,
             "current_challenge": currentChallenge ?? NSNull(),
             "received_pending_count": receivedPendingCount,
             "server_time": serverTime,
+            "vitality_gate_enabled": vitalityGateEnabled,
         ]
     }
 

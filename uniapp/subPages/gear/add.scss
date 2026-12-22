@@ -32,7 +32,7 @@
 		&.active {
 			background: var(--ui-brand-primary);
 			border-color: var(--ui-brand-primary);
-			color: #FFFFFF;
+			color: var(--ui-brand-on-primary);
 			font-weight: 600;
 		}
 	}

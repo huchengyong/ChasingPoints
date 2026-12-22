@@ -66,6 +66,7 @@ export const waitForQRCodeCanvasReady = async (nextTickFn) => {
 // 纯逻辑工具直接复用真实实现。
 const realModules = [
   '@/utils/entry-link.js',
+  '@/utils/ongoing-match-guard.js',
   '@/utils/user-homepage.js',
   '@/utils/game-types.js',
   '@/utils/honor-wall.js',
@@ -143,11 +144,25 @@ async function compilePage(tempDir) {
 function createUniStub({ actionSheetIndex = 0 } = {}) {
   const calls = []
   const storage = new Map()
+  const listeners = new Map()
   const record = (name) => (options) => { calls.push({ name, options }) }
   return {
     calls,
     callsOf: (name) => calls.filter((item) => item.name === name),
+    emit: (event, payload) => {
+      for (const fn of [...(listeners.get(event) || [])]) fn(payload)
+    },
     uni: {
+      $on: (event, fn) => {
+        if (!listeners.has(event)) listeners.set(event, new Set())
+        listeners.get(event).add(fn)
+      },
+      $off: (event, fn) => {
+        listeners.get(event)?.delete(fn)
+      },
+      $emit: (event, payload) => {
+        for (const fn of [...(listeners.get(event) || [])]) fn(payload)
+      },
       getStorageSync: (key) => storage.get(key) ?? '',
       setStorageSync: (key, value) => { storage.set(key, value) },
       removeStorageSync: (key) => { storage.delete(key) },
@@ -275,6 +290,33 @@ test('出示二维码弹窗展示 12 位匹配码并支持一键复制', async (
     assert.equal(page.wrapper.find('.qr-code-value').text(), 'Ab3dEf6hIj9k')
     await page.wrapper.find('.qr-copy-btn').trigger('click')
     assert.deepEqual(uniStub.callsOf('setClipboardData').map((item) => item.options.data), ['Ab3dEf6hIj9k'])
+  } finally {
+    await page.cleanup()
+  }
+})
+
+test('出示二维码等待匹配时收到 match-start 自动关闭弹窗并进入对局页', async () => {
+  const uniStub = createUniStub()
+  const page = await mountPage({
+    uniStub,
+    api: {
+      getMatchQRCode: async () => ({ success: true, qrcode_data: 'https://www.zhuifen.cn/go/?j=Ab3dEf6hIj9k' })
+    }
+  })
+  try {
+    await page.wrapper.find('[aria-label="出示我的二维码"]').trigger('click')
+    await page.flushPromises()
+    assert.equal(page.wrapper.find('.qr-mask').exists(), true)
+
+    uniStub.emit('match-start', { match_id: 99, game_type: 4, opponent_name: '测试对手', opponent_avatar: '' })
+    await page.flushPromises()
+
+    assert.equal(page.wrapper.find('.qr-mask').exists(), false, '收到开赛事件后应自动关闭二维码弹窗')
+    assert.deepEqual(page.tabBarVisibility, [false, true], '关闭二维码弹窗后应恢复 TabBar')
+    assert.deepEqual(
+      uniStub.callsOf('navigateTo').map((item) => item.options.url),
+      ['/subPages/match/playing?match_id=99&game_type=4&opponent_name=%E6%B5%8B%E8%AF%95%E5%AF%B9%E6%89%8B&opponent_avatar=']
+    )
   } finally {
     await page.cleanup()
   }

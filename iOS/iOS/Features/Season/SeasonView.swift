@@ -100,16 +100,16 @@ struct SeasonView: View {
         HStack(spacing: 10) {
             Text(failure.feedback(resource: "赛季信息").description)
                 .font(.system(size: 12))
-                .foregroundStyle(palette.brandStrong)
+                .foregroundStyle(palette.danger)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Button("重试") {
                 Task { await model.retry() }
             }
             .font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(palette.brandStrong)
+            .foregroundStyle(palette.danger)
         }
         .padding(10)
-        .background(palette.brandTint, in: RoundedRectangle(cornerRadius: 10))
+        .background(AppTheme.danger.opacity(0.1), in: RoundedRectangle(cornerRadius: 10))
     }
 
     private func seasonCard(_ season: SeasonInfo) -> some View {

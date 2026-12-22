@@ -114,7 +114,7 @@ final class ChallengeRulesTests: XCTestCase {
         XCTAssertEqual(opponentCard.title, "对方已进入，等你开始")
         XCTAssertTrue(opponentCard.needsAction)
         XCTAssertEqual(opponentCard.subText, "阿杰 · 中式八球 · 排位 · 今天 16:00—17:00")
-        XCTAssertEqual(opponentCard.actionLabel, "进入")
+        XCTAssertEqual(opponentCard.actionLabel, "查看")
 
         let sent = try XCTUnwrap(ChallengeInfo.fixture(
             id: 6, status: 0, fromUserId: 18, toNickname: "球友 B", gameType: 2, matchMode: "practice", scheduledStartAt: nil, scheduledEndAt: nil
@@ -137,7 +137,7 @@ final class ChallengeRulesTests: XCTestCase {
         let startedCard = try XCTUnwrap(ChallengeRules.quickCard(started, userId: 18, serverTime: serverTime))
         XCTAssertEqual(startedCard.matchId, 42)
         XCTAssertEqual(startedCard.challengeId, 8)
-        XCTAssertEqual(startedCard.actionLabel, "继续比赛")
+        XCTAssertEqual(startedCard.actionLabel, "继续对局")
 
         XCTAssertNil(ChallengeRules.quickCard(nil, userId: 18, serverTime: serverTime))
         let cancelled = try XCTUnwrap(ChallengeInfo.fixture(id: 9, status: 4))
@@ -219,6 +219,13 @@ final class ChallengeRulesTests: XCTestCase {
         XCTAssertEqual(ChallengeRules.emptyText(tab: .received), "还没有人约你")
         XCTAssertEqual(ChallengeRules.emptyText(tab: .sent), "暂无进行中的约球")
         XCTAssertEqual(ChallengeRules.emptyText(tab: .history), "暂无约球记录")
+        XCTAssertTrue(ChallengeRules.matchModeHint("practice").contains("双方进入后即可开局"))
+        XCTAssertEqual(ChallengeRules.matchModeHint("ranked"), "排位赛公开展示并计入段位，双方进入后单方滑动即可结束")
+        XCTAssertEqual(
+            ChallengeRules.matchModeHint("ranked", vitalityGateEnabled: true),
+            "排位赛公开展示并计入段位，负场扣 1 点活力（定级赛前 10 场不扣），双方进入后单方滑动即可结束"
+        )
+        XCTAssertEqual(ChallengeRules.matchModeHint("practice", vitalityGateEnabled: true), "练习赛不计段位，仅记录战绩，双方进入后即可开局")
     }
 }
 

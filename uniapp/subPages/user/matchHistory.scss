@@ -166,7 +166,7 @@ $border-color-dark: #3A2E16;
         background-color: rgba($primary-color, 0.14);
 
         text {
-            color: #C69200;
+            color: var(--ui-brand-strong);
         }
     }
 
@@ -184,7 +184,7 @@ $border-color-dark: #3A2E16;
         background-color: rgba(239, 68, 68, 0.1);
 
         text {
-            color: #EF4444;
+            color: var(--ui-danger);
         }
     }
 }
@@ -254,13 +254,13 @@ $border-color-dark: #3A2E16;
     padding: 18rpx 22rpx;
     border-radius: 14rpx;
     background: rgba(239, 68, 68, 0.1);
-    color: #EF4444;
+    color: var(--ui-danger);
     font-size: 24rpx;
 }
 
 .refresh-error-action {
     flex-shrink: 0;
-    color: #EF4444;
+    color: var(--ui-danger);
     font-weight: 600;
 }
 
@@ -300,7 +300,7 @@ $border-color-dark: #3A2E16;
         height: 88rpx;
         line-height: 88rpx;
         background: $primary-color;
-        color: #ffffff;
+        color: var(--ui-brand-on-primary);
         font-size: 32rpx;
         font-weight: 600;
         border-radius: 999rpx;
@@ -341,7 +341,7 @@ $border-color-dark: #3A2E16;
     transition: all 0.2s ease;
 
     &.active {
-        color: #FFFFFF;
+        color: var(--ui-brand-on-primary);
         background-color: $primary-color;
         font-weight: 600;
     }
@@ -484,7 +484,7 @@ $border-color-dark: #3A2E16;
     height: 88rpx;
     line-height: 88rpx;
     background: $primary-color;
-    color: #ffffff;
+    color: var(--ui-brand-on-primary);
     font-size: 30rpx;
     font-weight: 600;
     border-radius: 999rpx;
@@ -506,7 +506,7 @@ $border-color-dark: #3A2E16;
         color: $text-secondary-dark;
 
         &.active {
-            color: #FFFFFF;
+            color: var(--ui-brand-on-primary);
         }
     }
 

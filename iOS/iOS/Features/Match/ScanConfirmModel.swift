@@ -24,6 +24,7 @@ final class ScanConfirmModel: ObservableObject {
     @Published private(set) var defaultGameType = 0
     @Published private(set) var setAsDefault = false
     @Published private(set) var modeIndex = 0
+    @Published private(set) var vitalityGateEnabled = false
     @Published private(set) var submitting = false
     @Published private(set) var refereePreview: RefereePreviewInfo?
     @Published private(set) var joining = false
@@ -72,6 +73,15 @@ final class ScanConfirmModel: ObservableObject {
 
     var refereeModeText: String {
         refereePreview?.matchMode == "ranked" ? "排位赛" : "练习赛"
+    }
+
+    var rankedVitalityHint: String {
+        let option = StartMatch.modeOptions.indices.contains(modeIndex)
+            ? StartMatch.modeOptions[modeIndex]
+            : StartMatch.modeOptions[0]
+        return option.matchMode == "ranked" && vitalityGateEnabled
+            ? "排位负场扣 1 点活力（定级赛前 10 场不扣），练习赛不限"
+            : ""
     }
 
     /// 确认页只加载一次裁判预览；开局模式无需请求。
@@ -249,6 +259,7 @@ final class ScanConfirmModel: ObservableObject {
         refereeJoin = nil
         inviteToken = handoff.inviteToken ?? ""
         opponent = handoff.opponent ?? MatchScanOpponent(id: 0, nickname: "对手", avatar: "")
+        vitalityGateEnabled = handoff.vitalityGateEnabled
         defaultGameType = preferences.read(userId: handoff.identity.userId)
         gameType = handoff.preset?.gameType ?? defaultGameType
         modeIndex = Self.resolveModeIndex(handoff.preset)
@@ -265,6 +276,7 @@ final class ScanConfirmModel: ObservableObject {
         errorMessage = message
         inviteToken = ""
         refereeJoin = nil
+        vitalityGateEnabled = false
     }
 
     private func loadRefereePreview() async {

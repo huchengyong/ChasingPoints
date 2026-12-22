@@ -68,7 +68,9 @@ final class AppNavigatorTests: XCTestCase {
         navigator.open(.settings)
         navigator.select(.me, isSignedIn: true)
         navigator.open(.matchHistory)
-        navigator.requestScan(isSignedIn: true)
+        navigator.requestScan(isSignedIn: true, manual: true)
+        XCTAssertTrue(navigator.isScanPresented)
+        XCTAssertTrue(navigator.scanStartsManual)
 
         navigator.reset()
 
@@ -76,7 +78,25 @@ final class AppNavigatorTests: XCTestCase {
             XCTAssertEqual(navigator.path(for: tab).count, 0)
         }
         XCTAssertFalse(navigator.isScanPresented)
+        XCTAssertFalse(navigator.scanStartsManual)
         XCTAssertEqual(navigator.selectedTab, .me)
+    }
+
+    func testRequestScanControlsManualEntryFlagAndLoginGuard() {
+        let navigator = AppNavigator()
+        navigator.requestScan(isSignedIn: false, manual: true)
+        XCTAssertFalse(navigator.isScanPresented)
+        XCTAssertFalse(navigator.scanStartsManual)
+        XCTAssertEqual(navigator.selectedTab, .me)
+        XCTAssertEqual(navigator.path(for: .me).count, 1)
+
+        navigator.requestScan(isSignedIn: true, manual: true)
+        XCTAssertTrue(navigator.isScanPresented)
+        XCTAssertTrue(navigator.scanStartsManual)
+
+        navigator.requestScan(isSignedIn: true)
+        XCTAssertTrue(navigator.isScanPresented)
+        XCTAssertFalse(navigator.scanStartsManual)
     }
 
     func testOpenLoginKeepsSingleLoginEntry() {

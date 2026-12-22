@@ -105,7 +105,7 @@ struct ChallengeWaitingView: View {
                 if !model.metaHint.isEmpty {
                     Text(model.metaHint)
                         .font(.system(size: 12))
-                        .foregroundStyle(model.expiredNow ? AppTheme.danger : palette.textMuted)
+                        .foregroundStyle(palette.textMuted)
                         .multilineTextAlignment(.center)
                 }
                 actions(challenge)
@@ -117,21 +117,29 @@ struct ChallengeWaitingView: View {
     }
 
     private func vsRow(_ challenge: ChallengeInfo) -> some View {
-        HStack(spacing: 36) {
+        let showState = challenge.status == 1 && !model.expiredNow
+        return HStack(spacing: 16) {
             player(
+                role: "发起方",
+                name: playerDisplayName(userId: challenge.fromUserId, nickname: challenge.fromNickname),
                 avatar: challenge.fromAvatar,
                 userId: challenge.fromUserId,
                 vipLevel: challenge.fromVipLevel ?? 0,
-                waiting: model.isWaiting(challenge.fromUserId)
+                waiting: model.isWaiting(challenge.fromUserId),
+                showState: showState
             )
             Text("VS")
                 .font(.system(size: 14, weight: .heavy))
                 .foregroundStyle(palette.textMuted)
+                .accessibilityHidden(true)
             player(
+                role: "受邀方",
+                name: playerDisplayName(userId: challenge.toUserId, nickname: challenge.toNickname),
                 avatar: challenge.toAvatar,
                 userId: challenge.toUserId,
                 vipLevel: challenge.toVipLevel ?? 0,
-                waiting: model.isWaiting(challenge.toUserId)
+                waiting: model.isWaiting(challenge.toUserId),
+                showState: showState
             )
         }
         .frame(maxWidth: .infinity)
@@ -139,13 +147,35 @@ struct ChallengeWaitingView: View {
         .appCard()
     }
 
-    private func player(avatar: String, userId: Int64, vipLevel: Int, waiting: Bool) -> some View {
+    private func playerDisplayName(userId: Int64, nickname: String) -> String {
+        if userId > 0 && userId == model.myUserId { return "我" }
+        return ChallengeRules.displayName(nickname)
+    }
+
+    private func player(
+        role: String,
+        name: String,
+        avatar: String,
+        userId: Int64,
+        vipLevel: Int,
+        waiting: Bool,
+        showState: Bool
+    ) -> some View {
         VStack(spacing: 8) {
             MemberAvatarView(avatar: avatar, userId: userId, vipLevel: vipLevel, size: 70, reserveFrame: true)
-            Text(waiting ? "已进入" : "待进入")
-                .font(.system(size: 12, weight: waiting ? .semibold : .regular))
-                .foregroundStyle(waiting ? palette.brandStrong : palette.textMuted)
+            Text(name)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(palette.textPrimary)
+                .lineLimit(1)
+            if showState {
+                Text(waiting ? "已进入" : "待进入")
+                    .font(.system(size: 12, weight: waiting ? .semibold : .regular))
+                    .foregroundStyle(waiting ? palette.success : palette.textMuted)
+            }
         }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(showState ? "\(role)，\(name)，\(waiting ? "已进入" : "待进入")" : "\(role)，\(name)")
     }
 
     @ViewBuilder
@@ -167,7 +197,7 @@ struct ChallengeWaitingView: View {
                     Button("取消邀请") {
                         model.prompt = .cancel
                     }
-                    .buttonStyle(.appSecondary)
+                    .buttonStyle(.appDanger)
                     .disabled(model.isActing)
                 }
             } else if challenge.status == 1 && !model.expiredNow {
@@ -180,7 +210,7 @@ struct ChallengeWaitingView: View {
                     Button("取消本次约球") {
                         model.prompt = .cancel
                     }
-                    .buttonStyle(.appSecondary)
+                    .buttonStyle(.appDanger)
                     .disabled(model.isActing)
                 } else if model.isWaiting(model.opponentUserId) {
                     Button("进入对局") {
@@ -191,7 +221,7 @@ struct ChallengeWaitingView: View {
                     Button("放弃本次约球") {
                         model.prompt = .abandon
                     }
-                    .buttonStyle(.appSecondary)
+                    .buttonStyle(.appDanger)
                     .disabled(model.isActing)
                 } else {
                     Button("进入对局") {
@@ -202,16 +232,16 @@ struct ChallengeWaitingView: View {
                     Button("取消本次约球") {
                         model.prompt = .cancel
                     }
-                    .buttonStyle(.appSecondary)
+                    .buttonStyle(.appDanger)
                     .disabled(model.isActing)
                 }
             } else if challenge.status == 6, let matchId = challenge.matchId, matchId > 0 {
-                Button("继续比赛") {
+                Button("继续对局") {
                     navigator.open(.liveMatch(matchId: matchId))
                 }
                 .buttonStyle(.appPrimary)
-            } else {
-                Text(model.expiredNow ? "已失效" : model.statusLabel)
+            } else if !model.expiredNow, !model.statusLabel.isEmpty {
+                Text(model.statusLabel)
                     .font(.system(size: 15, weight: .medium))
                     .foregroundStyle(palette.textSecondary)
                     .padding(.vertical, 10)
@@ -228,13 +258,13 @@ struct ChallengeWaitingView: View {
                 primaryButton: .default(Text("确认接受")) {
                     Task { await model.accept(confirmCloseOwn: true) }
                 },
-                secondaryButton: .cancel(Text("取消"))
+                secondaryButton: .cancel(Text("暂不"))
             )
         case .typeConflict(let message):
             return Alert(
                 title: Text("约球类型不同"),
                 message: Text(message),
-                primaryButton: .default(Text("查看已发出的邀请")) {
+                primaryButton: .default(Text("查看邀请")) {
                     navigator.open(.challenges(tab: .sent))
                 },
                 secondaryButton: .cancel(Text("知道了"))
@@ -242,7 +272,7 @@ struct ChallengeWaitingView: View {
         case .confirmEarly(let schedule):
             return Alert(
                 title: Text("现在进入吗？"),
-                message: Text("预计\(schedule)开始。双方进入后才会正式开局。"),
+                message: Text("预计 \(schedule) 开始。双方进入后才会正式开局。"),
                 primaryButton: .default(Text("现在进入")) {
                     Task { await model.enter(confirmEarly: true) }
                 },
@@ -252,10 +282,10 @@ struct ChallengeWaitingView: View {
             return Alert(
                 title: Text("取消本次约球？"),
                 message: Text("取消后需要重新邀约才能再打。"),
-                primaryButton: .destructive(Text("确定")) {
+                primaryButton: .destructive(Text("取消约球")) {
                     Task { await model.cancel() }
                 },
-                secondaryButton: .cancel(Text("取消"))
+                secondaryButton: .cancel(Text("暂不"))
             )
         case .abandon:
             return Alert(
@@ -264,13 +294,13 @@ struct ChallengeWaitingView: View {
                 primaryButton: .destructive(Text("确认放弃")) {
                     Task { await model.abandon() }
                 },
-                secondaryButton: .cancel(Text("继续约球"))
+                secondaryButton: .cancel(Text("暂不"))
             )
         case .ongoingMatch(let message, let matchId):
             return Alert(
                 title: Text("你有未结束的对局"),
                 message: Text(message),
-                primaryButton: .default(Text("继续比赛")) {
+                primaryButton: .default(Text("继续对局")) {
                     navigator.open(.liveMatch(matchId: matchId))
                 },
                 secondaryButton: .cancel(Text("稍后处理"))

@@ -51,7 +51,7 @@ struct ScanConfirmView: View {
             toast.show(message)
         }
         .alert("你有未结束的对局", isPresented: selfOngoingBinding) {
-            Button("进入该对局") { model.confirmSelfOngoing() }
+            Button("进入对局") { model.confirmSelfOngoing() }
             Button("稍后处理", role: .cancel) { model.dismissSelfOngoing() }
         } message: {
             Text(model.selfOngoingPrompt?.message ?? "")
@@ -113,7 +113,7 @@ struct ScanConfirmView: View {
                     .foregroundStyle(palette.textPrimary)
                 Text(model.errorMessage)
                     .font(.system(size: 14))
-                    .foregroundStyle(AppTheme.danger)
+                    .foregroundStyle(palette.danger)
                     .multilineTextAlignment(.center)
             }
             Button("重新扫码") { isRescanPresented = true }
@@ -141,6 +141,24 @@ struct ScanConfirmView: View {
                     }
                 }
 
+                Text("对局类型")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(palette.textPrimary)
+                    .padding(.top, 3)
+
+                VStack(spacing: 6) {
+                    ForEach(Array(StartMatch.modeOptions.enumerated()), id: \.offset) { index, item in
+                        modeOption(index: index, item: item)
+                    }
+                }
+
+                if !model.rankedVitalityHint.isEmpty {
+                    Text(model.rankedVitalityHint)
+                        .font(.system(size: 11))
+                        .foregroundStyle(palette.textMuted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
                 if model.canSetDefault {
                     Button { model.toggleSetAsDefault() } label: {
                         HStack(spacing: 6) {
@@ -154,17 +172,7 @@ struct ScanConfirmView: View {
                         }
                     }
                     .buttonStyle(.plain)
-                }
-
-                Text("对局类型")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(palette.textPrimary)
-                    .padding(.top, 3)
-
-                VStack(spacing: 6) {
-                    ForEach(Array(StartMatch.modeOptions.enumerated()), id: \.offset) { index, item in
-                        modeOption(index: index, item: item)
-                    }
+                    .padding(.top, 2)
                 }
             }
             .appCard(padding: 14)
@@ -172,7 +180,7 @@ struct ScanConfirmView: View {
             if !model.errorMessage.isEmpty {
                 Text(model.errorMessage)
                     .font(.system(size: 12))
-                    .foregroundStyle(AppTheme.danger)
+                    .foregroundStyle(palette.danger)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity)
             }

@@ -20,6 +20,33 @@ final class MemberCenterRulesTests: XCTestCase {
         XCTAssertFalse(summary.description.contains("注册"))
     }
 
+    /// 合规模式顶部只写状态；发放方式只在「权益说明」里出现一次。
+    func testComplianceSummaryOnlyStatesStatus() {
+        let active = MemberCenterRules.resolveSummary(
+            ProfileFixtures.memberStatusModel(isActive: true, memberExpiresAt: "2026-12-31 10:00:00"),
+            now: now,
+            complianceMode: true
+        )
+        let ended = MemberCenterRules.resolveSummary(
+            ProfileFixtures.memberStatusModel(isActive: false, memberExpiresAt: "2026-10-01 10:00:00"),
+            now: now,
+            complianceMode: true
+        )
+        let none = MemberCenterRules.resolveSummary(
+            ProfileFixtures.memberStatusModel(isActive: false, memberExpiresAt: nil),
+            now: now,
+            complianceMode: true
+        )
+
+        for summary in [active, ended, none] {
+            XCTAssertFalse(summary.description.contains("这里"))
+            XCTAssertFalse(summary.description.contains("无需订阅或支付"))
+        }
+        XCTAssertTrue(active.description.hasPrefix("当前有效期至 "))
+        XCTAssertTrue(ended.description.hasPrefix("上次获赠VIP有效期到 "))
+        XCTAssertEqual(none.description, "")
+    }
+
     func testSummaryTreatsExpiryAsUTC8() {
         let summary = MemberCenterRules.resolveSummary(
             ProfileFixtures.memberStatusModel(

@@ -18,14 +18,16 @@ struct QRScannerView: View {
     @State private var manualCode = ""
     @State private var isTorchOn = false
     @State private var showingManualEntry = false
+    @State private var isScannerConfigured = false
 
     private let previewState: QRScannerState?
     private let onResult: (ScanOutcome) -> Void
 
-    init(previewState: QRScannerState? = nil, onResult: @escaping (ScanOutcome) -> Void = { _ in }) {
+    init(previewState: QRScannerState? = nil, initialManualEntry: Bool = false, onResult: @escaping (ScanOutcome) -> Void = { _ in }) {
         self.previewState = previewState
         self.onResult = onResult
-        _state = State(initialValue: previewState ?? .preparing)
+        _showingManualEntry = State(initialValue: initialManualEntry)
+        _state = State(initialValue: previewState ?? (initialManualEntry ? .scanning : .preparing))
     }
 
     var body: some View {
@@ -45,7 +47,12 @@ struct QRScannerView: View {
                         showsManualInput: true,
                         action: {
                             showingManualEntry = false
-                            scanner.start()
+                            if isScannerConfigured {
+                                scanner.start()
+                            } else {
+                                state = .preparing
+                                Task { await prepare() }
+                            }
                         }
                     )
                 } else {
@@ -223,7 +230,7 @@ struct QRScannerView: View {
     }
 
     private func prepare() async {
-        guard previewState == nil else { return }
+        guard previewState == nil, !showingManualEntry else { return }
 
         let granted: Bool
         switch AVCaptureDevice.authorizationStatus(for: .video) {
@@ -247,6 +254,7 @@ struct QRScannerView: View {
             try scanner.configure { code in
                 onResult(.scanned(code))
             }
+            isScannerConfigured = true
             state = .scanning
             scanner.start()
         } catch {

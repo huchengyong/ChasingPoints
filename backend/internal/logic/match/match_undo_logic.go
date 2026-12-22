@@ -45,6 +45,9 @@ func (l *MatchUndoLogic) MatchUndo(req *types.MatchUndoReq) (resp *types.MatchUn
 
 	// 验证用户权限和状态
 	if match.Status != 1 {
+		if resolveMatchViewerCapabilities(match, userId).ViewerRole != matchViewerRoleUnknown {
+			return l.rejectedUndoResp(userId, match, req.ClientActionId, "无法撤销"), nil
+		}
 		return &types.MatchUndoResp{Success: false, Message: "无法撤销"}, nil
 	}
 	if _, authorityErr := validateMatchWriteAuthority(match, userId); authorityErr != nil {
@@ -127,7 +130,7 @@ func (l *MatchUndoLogic) MatchUndo(req *types.MatchUndoReq) (resp *types.MatchUn
 	// 获取最后一条记分操作，结束确认流程的记录不参与撤销
 	lastAction, err := l.svcCtx.MatchModel.GetLastUndoableActionWithTx(nil, match.Id)
 	if err != nil || lastAction == nil {
-		return &types.MatchUndoResp{Success: false, Message: "没有可撤销的操作"}, nil
+		return l.rejectedUndoResp(userId, match, req.ClientActionId, "没有可撤销的操作"), nil
 	}
 
 	undoExtraData := fmt.Sprintf(`{"undone_action_id":%d}`, lastAction.Id)
@@ -350,6 +353,30 @@ func (l *MatchUndoLogic) MatchUndo(req *types.MatchUndoReq) (resp *types.MatchUn
 		OpponentScore:             scoreView.OpponentScore,
 		Message:                   "已撤销上一步操作",
 	}, nil
+}
+
+// rejectedUndoResp 在已知对局下组装带权威快照的拒绝响应，避免值类型 Snapshot 以零值下发覆盖客户端权限。
+func (l *MatchUndoLogic) rejectedUndoResp(userId int64, match *model.Match, clientActionId, message string) *types.MatchUndoResp {
+	resp := &types.MatchUndoResp{
+		Success:        false,
+		Accepted:       false,
+		ClientActionId: clientActionId,
+		Message:        message,
+	}
+	view, err := loadMatchWriteState(l.svcCtx, userId, match)
+	if err != nil {
+		l.Logger.Errorf("加载撤销拒绝快照失败: matchId=%d, userId=%d, err=%v", match.Id, userId, err)
+		return resp
+	}
+	scoreView := buildMatchWriteScoreView(userId, match)
+	resp.ServerRevision = view.Snapshot.ServerRevision
+	resp.Snapshot = view.Snapshot
+	resp.CurrentFrameStarted = match.CurrentFrameStarted
+	resp.CurrentFrameMyScore = scoreView.CurrentFrameMyScore
+	resp.CurrentFrameOpponentScore = scoreView.CurrentFrameOpponentScore
+	resp.MyScore = scoreView.MyScore
+	resp.OpponentScore = scoreView.OpponentScore
+	return resp
 }
 
 // undoRoundAchievementWithTx 撤销局胜时同步回退该局记下的特殊成绩，避免结束比赛时按残留记录累计成就。

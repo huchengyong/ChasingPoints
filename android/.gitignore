@@ -1,0 +1,12 @@
+.gradle/
+.kotlin/
+build/
+captures/
+local.properties
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+.cxx/
+.externalNativeBuild/

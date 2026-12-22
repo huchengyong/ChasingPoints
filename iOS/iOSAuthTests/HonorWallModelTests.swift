@@ -120,7 +120,7 @@ final class HonorWallModelTests: XCTestCase {
         XCTAssertTrue(model.hasLoaded)
         XCTAssertNil(model.wall?.equippedTitle)
         XCTAssertEqual(model.equippedTitleName, "暂未佩戴称号")
-        XCTAssertEqual(model.equippedTitleSource, "选择一个已获称号进行展示")
+        XCTAssertEqual(model.equippedTitleSource, "")
         XCTAssertEqual(model.activeTitleActionText, "选择")
         XCTAssertTrue(model.recentHonors.isEmpty)
         XCTAssertTrue(model.universalGroups.isEmpty)

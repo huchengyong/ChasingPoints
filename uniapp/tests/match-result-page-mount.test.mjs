@@ -146,7 +146,13 @@ async function mountResultPage(match) {
 		requests[0].resolve({ success: true, match })
 		await flushPromises()
 		await nextTick()
-		return { wrapper, text: wrapper.text(), rewardRequests: globalThis.__RESULT_PAGE__.rewardRequests }
+		return {
+			wrapper,
+			text: wrapper.text(),
+			hasHeaderSubtitle: wrapper.element.querySelector('.header-subtitle') !== null,
+			headerIconLabels: [...wrapper.element.querySelectorAll('.header-icon-btn')].map((btn) => btn.getAttribute('aria-label')),
+			rewardRequests: globalThis.__RESULT_PAGE__.rewardRequests
+		}
 	} finally {
 		wrapper?.unmount()
 		delete globalThis.__RESULT_PAGE__
@@ -215,7 +221,8 @@ test('referee result page hides player-only sections and skips the reward reques
 
 	assert.match(text, /本场裁判/)
 	assert.match(text, /执裁时长 12分钟/)
-	assert.match(text, /完成方式：裁判结算/)
+	assert.match(text, /裁判结算/)
+	assert.doesNotMatch(text, /完成方式：/)
 	assert.match(text, /得分构成/)
 	assert.match(text, /选手1/)
 	assert.match(text, /选手2/)
@@ -456,6 +463,62 @@ test('match result dark cards use the warm surface tokens instead of cool slate'
 	assert.match(style, /\$card-dark:\s*#1E180D;/)
 	assert.match(style, /\$border-dark:\s*#3A2E16;/)
 	assert.doesNotMatch(style, /rgba\(30,\s*41,\s*59/)
+	assert.doesNotMatch(style, /rgba\(15,\s*23,\s*18/)
+	assert.doesNotMatch(style, /rgba\(100,\s*116,\s*139/)
+})
+
+test('match result page omits redundant captions and positive/negative rank notes while keeping zero protection', async () => {
+	const result = await mountResultPage({
+		game_type: 3,
+		match_mode: 'ranked',
+		status: 2,
+		viewer_role: 'player1',
+		is_player1: true,
+		duration_seconds: 900,
+		my_score: 3,
+		opponent_score: 1,
+		my_rank_change: 15,
+		opponent_rank_change: -12
+	})
+
+	assert.doesNotMatch(result.text, /这场对段位走势的直接影响|关键表现对比与记录摘要|按中式八球模式提炼|本场胜利带来稳定上分|对手本场排位分出现回撤/)
+	assert.match(result.text, /用时/)
+	assert.match(result.text, /15分钟/)
+	assert.doesNotMatch(result.text, /局差/)
+	assert.equal(result.hasHeaderSubtitle, false)
+	assert.deepEqual(result.headerIconLabels, ['返回', '关闭'])
+
+	const zero = await mountResultPage({
+		game_type: 3,
+		match_mode: 'ranked',
+		status: 2,
+		viewer_role: 'player1',
+		is_player1: true,
+		my_score: 1,
+		opponent_score: 1,
+		my_rank_change: 0,
+		opponent_rank_change: 0
+	})
+	assert.match(zero.text, /0 分保护/)
+	assert.doesNotMatch(zero.text, /对手本场排位分保持不变/)
+})
+
+test('match result page renders highlight descriptions to clarify career cap vs match stats', async () => {
+	const result = await mountResultPage({
+		game_type: 1,
+		match_mode: 'practice',
+		status: 2,
+		viewer_role: 'player1',
+		is_player1: true,
+		my_score: 3,
+		opponent_score: 0,
+		summary_highlights: [
+			{ label: '本场最高单杆', value: '75 分', desc: '本场个人单杆最高得分', icon: 'flag', tone: 'emerald' },
+			{ label: '50+次数', value: '1 次', desc: '本场个人打出 50+ 的杆数', icon: 'fire', tone: 'gold' }
+		]
+	})
+	const descs = [...result.wrapper.element.querySelectorAll('.highlight-desc')].map((node) => node.textContent.trim())
+	assert.deepEqual(descs, ['本场个人单杆最高得分', '本场个人打出 50+ 的杆数'])
 })
 
 function heroAvatarUserIds(wrapper) {

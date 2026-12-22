@@ -145,7 +145,7 @@ final class HomeRulesTests: XCTestCase {
         XCTAssertEqual(card?.title, "对方已进入，等你开始")
         XCTAssertEqual(card?.needsAction, true)
         XCTAssertEqual(card?.subText, "阿杰 · 中式八球 · 排位 · 今天 16:00—17:00")
-        XCTAssertEqual(card?.actionLabel, "进入")
+        XCTAssertEqual(card?.actionLabel, "查看")
         XCTAssertEqual(card?.matchId, 0)
         XCTAssertEqual(card?.challengeId, 5)
     }
@@ -199,7 +199,7 @@ final class HomeRulesTests: XCTestCase {
         )
         XCTAssertEqual(started?.matchId, 42)
         XCTAssertEqual(started?.challengeId, 8)
-        XCTAssertEqual(started?.actionLabel, "继续比赛")
+        XCTAssertEqual(started?.actionLabel, "继续对局")
 
         XCTAssertNil(HomeRules.challengeQuickCard(nil, userId: 18, serverTime: ""))
         XCTAssertNil(HomeRules.challengeQuickCard(

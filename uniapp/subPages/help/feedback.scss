@@ -143,7 +143,7 @@ $input-bg-dark: #241D10;
     border-radius: 18rpx;
     font-size: 32rpx;
     font-weight: 600;
-    color: #ffffff;
+    color: var(--ui-brand-on-primary);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -201,6 +201,6 @@ $input-bg-dark: #241D10;
     }
 
     .submit-btn {
-        background: linear-gradient(135deg, #E0AE12 0%, #A97500 100%);
+        background: linear-gradient(135deg, var(--ui-brand-gradient-start) 0%, var(--ui-brand-gradient-end) 100%);
     }
 }

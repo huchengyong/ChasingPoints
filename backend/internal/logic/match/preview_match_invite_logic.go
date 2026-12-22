@@ -46,10 +46,11 @@ func (l *PreviewMatchInviteLogic) PreviewMatchInvite(req *types.MatchInvitePrevi
 	return &types.MatchInvitePreviewResp{
 		Success: true,
 		Preview: &types.MatchInvitePreviewInfo{
-			OpponentId:     inviter.Id,
-			OpponentName:   inviter.Nickname,
-			OpponentAvatar: inviter.Avatar,
-			ExpiresAt:      time.Unix(claims.ExpiresAt, 0).UTC().Format(time.RFC3339),
+			OpponentId:          inviter.Id,
+			OpponentName:        inviter.Nickname,
+			OpponentAvatar:      inviter.Avatar,
+			ExpiresAt:           time.Unix(claims.ExpiresAt, 0).UTC().Format(time.RFC3339),
+			VitalityGateEnabled: loadInviteVitalityGateEnabled(l.svcCtx, l.Logger),
 		},
 	}, nil
 }

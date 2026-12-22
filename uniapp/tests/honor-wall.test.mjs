@@ -54,7 +54,7 @@ test('career summary separates universal and selected specialty progress', () =>
     tournament_honors: 5
   }, 3, '中式八球'), [
     { key: 'universal', label: '通用成就', value: '8/15' },
-    { key: 'specialty', label: '中式八球专精', value: '2/3' },
+    { key: 'specialty', label: '中式八球绝技', value: '2/3' },
     { key: 'season', label: '赛季荣誉', value: 4 },
     { key: 'tournament', label: '赛事荣誉', value: 5 }
   ])
@@ -252,8 +252,15 @@ test('honor wall page keeps private season progress out of friend tabs and opens
   assert.match(honorWallSource, /buildUpcomingAchievementSection/)
   assert.match(honorWallSource, /createLatestRequestGuard/)
   assert.match(honorWallSource, /if \(!wallRequestGuard\.isLatest\(requestId\) \|\| currentIdentityKey\(\) !== requestIdentityKey\) return/)
-  assert.match(honorWallSource, /通用里程碑/)
+  assert.match(honorWallSource, /通用成就/)
   assert.match(honorWallSource, /球种绝技/)
+  assert.match(honorWallSource, /aria-label="关闭"/)
+  assert.match(honorWallSource, /:aria-disabled="titleSubmitting"/)
+  assert.match(honorWallSource, /role="tab"/)
+  assert.match(honorWallSource, /:aria-selected="activeTab === tab\.key"/)
+  assert.match(honorWallSource, /:aria-pressed="currentGameType === item\.value"/)
+  assert.match(honorWallSource, /loadErrorState\?\.kind === 'permission'/)
+  assert.match(honorWallSource, /TA 暂无最近荣誉/)
   assert.match(honorWallSource, /buildHonorWallTabs\(wall\.value\.viewer_scope\)/)
   assert.match(honorWallSource, /if \(!isSelf\.value \|\| !id\) return/)
   assert.match(honorWallSource, /\/subPages\/achievement\/detail\?id=/)
@@ -363,11 +370,11 @@ test('honor wall layout protects small screens and long copy from horizontal ove
 test('user and friend entries carry honor wall ownership and game type context', () => {
   assert.match(userTabSource, /buildHonorWallUrl\(\{ gameType: currentRankGameType\.value \}\)/)
   assert.match(friendHomepageSource, /buildHonorWallUrl\(\{ userId: friendProfile\.id, gameType: 3 \}\)/)
-  assert.match(friendHomepageSource, /查看荣誉墙/)
+  assert.match(friendHomepageSource, /<text>荣誉墙<\/text>/)
 })
 
 test('notification mapping recognizes season rollover and honors its url payload', () => {
-  assert.match(messageCenterSource, /season_rollover:\s*\{\s*icon:\s*'refreshempty',\s*tone:\s*'success'\s*\}/)
+  assert.match(messageCenterSource, /season_rollover:\s*\{\s*icon:\s*'refreshempty',\s*tone:\s*'info'\s*\}/)
   assert.match(notificationSource, /data\.target \|\| data\.url/)
   assert.match(userTabSource, /presentLatestSeasonRollover/)
 })

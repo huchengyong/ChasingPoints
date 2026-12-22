@@ -67,10 +67,10 @@ test('settings page guards repeated deletion attempts and remains a valid SFC', 
   assert.doesNotThrow(() => compileScript(descriptor, { id: 'settings-page-test' }))
 })
 
-test('settings page splits menu items into four grouped cards without group titles', () => {
+test('settings page splits menu items into four grouped cards without group titles and guards guest items', () => {
   const { descriptor } = parse(settingsSource, { filename: 'settings.vue' })
   const template = descriptor.template?.content || ''
-  const groupMatches = [...template.matchAll(/<view class="menu-group">([\s\S]*?)(?=<view class="menu-group">|<view class="page-actions">)/g)]
+  const groupMatches = [...template.matchAll(/<view\b[^>]*class="menu-group"[^>]*>([\s\S]*?)(?=<view\b[^>]*class="(?:menu-group|page-actions)")/g)]
   assert.equal(groupMatches.length, 4)
 
   const extractTitles = (html) => [...html.matchAll(/<text class="menu-text[^"]*">([^<]+)<\/text>/g)].map((m) => m[1])
@@ -79,6 +79,10 @@ test('settings page splits menu items into four grouped cards without group titl
   assert.deepEqual(extractTitles(groupMatches[2][1]), ['隐私政策', '用户协议', '帮助、投诉与举报'])
   assert.deepEqual(extractTitles(groupMatches[3][1]), ['注销账号'])
   assert.doesNotMatch(template, /section-label/)
+  assert.match(settingsSource, /if \(!userStore\.isLoggedIn\) return/)
+  assert.match(settingsSource, /v-if="isLoggedIn" class="page-actions"/)
+  assert.doesNotMatch(settingsSource, /开启后，非好友无法向你发送约球邀请/)
+  assert.match(settingsSource, /发起对局时自动预选/)
 })
 
 test('settings page deletion dialog labels phone and code fields while keeping placeholders', () => {
@@ -88,7 +92,7 @@ test('settings page deletion dialog labels phone and code fields while keeping p
   assert.match(settingsSource, /placeholder="注销验证码"/)
 })
 
-test('settings page uses non-duplicate uni-icons across all menu items', () => {
+test('settings page uses non-duplicate uni-icons across all menu items and proper accessibility/danger tokens', () => {
   const { descriptor } = parse(settingsSource, { filename: 'settings.vue' })
   const template = descriptor.template?.content || ''
   const iconMatches = [...template.matchAll(/<view class="icon-wrapper[^"]*">\s*<uni-icons type="([^"]+)"/g)].map((m) => m[1])
@@ -96,4 +100,8 @@ test('settings page uses non-duplicate uni-icons across all menu items', () => {
   assert.equal(new Set(iconMatches).size, 10)
   assert.match(template, /<uni-icons type="medal-filled"[^>]*>[\s\S]*?<text class="menu-text">常用球种<\/text>/)
   assert.match(template, /<uni-icons type="auth-filled"[^>]*>[\s\S]*?<text class="menu-text">隐私政策<\/text>/)
+  assert.match(template, /role="switch"[\s\S]*?:aria-checked="isHideMatch"[\s\S]*?aria-label="隐藏战绩"/)
+  assert.match(template, /class="icon-wrapper danger"[\s\S]*?color="#EF4444"/)
+  assert.match(settingsScssSource, /\.privacy-status[\s\S]*?&\.is-error[\s\S]*?var\(--ui-danger\)/)
+  assert.match(settingsScssSource, /env\(safe-area-inset-bottom\)/)
 })

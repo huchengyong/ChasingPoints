@@ -66,7 +66,7 @@ func buildMatchLastActionFromAction(userId int64, match *model.Match, action *mo
 			case model.SnookerOutcomeNoScore:
 				result.Description = fmt.Sprintf("%s未进球，上手结束", actorName)
 			case model.SnookerOutcomeFoul:
-				result.Description = matchtext.FoulDescription(role, action)
+				result.Description = matchtext.SnookerFoulDescription(role, action, event.FrameEndReason)
 			}
 		}
 	case model.MatchActionTypeSnookerFrameAction:

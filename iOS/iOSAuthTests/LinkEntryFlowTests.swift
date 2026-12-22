@@ -302,7 +302,7 @@ final class LinkEntryFlowTests: XCTestCase {
                 calls.exchange += 1
                 return try await exchange(calls)
             },
-            handoffResolved: { _, token, opponent in
+            handoffResolved: { _, token, opponent, _ in
                 if handed { calls.handoffs.append((token, opponent)) }
                 return handed
             }

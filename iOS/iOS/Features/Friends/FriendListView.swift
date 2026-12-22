@@ -66,7 +66,7 @@ struct FriendListView: View {
                 Alert(
                     title: Text("加入黑名单"),
                     message: Text(FriendRules.blacklistConfirmMessage(friend.nickname)),
-                    primaryButton: .default(Text("确认拉黑")) {
+                    primaryButton: .destructive(Text("确认拉黑")) {
                         blacklist(friend)
                     },
                     secondaryButton: .cancel(Text("取消"))
@@ -159,7 +159,7 @@ struct FriendListView: View {
             } label: {
                 Image(systemName: "person.crop.circle.fill")
                     .font(.system(size: 24))
-                    .foregroundStyle(AppTheme.primary)
+                    .foregroundStyle(palette.brandStrong)
                     .overlay(alignment: .topTrailing) {
                         if let badge = FriendRules.pendingBadgeText(model.pendingCount) {
                             Text(badge)
@@ -171,9 +171,11 @@ struct FriendListView: View {
                                 .offset(x: 7, y: -5)
                         }
                     }
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("好友申请")
+            .accessibilityLabel(model.pendingCount > 0 ? "好友申请，\(String(model.pendingCount)) 条待处理" : "好友申请")
         }
         .padding(.vertical, 4)
     }
@@ -198,10 +200,10 @@ struct FriendListView: View {
                     if !friend.rankName.isEmpty {
                         Text(friend.rankName)
                             .font(.system(size: 11))
-                            .foregroundStyle(AppTheme.warning)
+                            .foregroundStyle(palette.brandStrong)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 1)
-                            .background(AppTheme.warning.opacity(0.12), in: Capsule())
+                            .background(palette.brandTint, in: Capsule())
                     }
                 }
                 Text("ID: \(String(friend.friendUserId))")
@@ -263,9 +265,6 @@ struct FriendListView: View {
             Text("还没有好友")
                 .font(.system(size: 16, weight: .medium))
                 .foregroundStyle(palette.textPrimary)
-            Text("去添加好友，一起打球吧！")
-                .font(.system(size: 13))
-                .foregroundStyle(palette.textMuted)
             Button("添加好友") {
                 navigator.open(.addFriend)
             }
@@ -308,18 +307,18 @@ struct FriendListView: View {
         HStack(spacing: 8) {
             Text(message)
                 .font(.system(size: 12))
-                .foregroundStyle(palette.textSecondary)
+                .foregroundStyle(palette.danger)
                 .lineLimit(2)
             Spacer(minLength: 0)
             Button("重试") {
                 Task { await model.retry() }
             }
             .font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(palette.brandStrong)
+            .foregroundStyle(palette.danger)
         }
         .padding(.horizontal, 11)
         .padding(.vertical, 9)
-        .background(palette.brandTint, in: RoundedRectangle(cornerRadius: 9))
+        .background(AppTheme.danger.opacity(0.1), in: RoundedRectangle(cornerRadius: 9))
     }
 
     private func delete(_ friend: FriendInfo) {

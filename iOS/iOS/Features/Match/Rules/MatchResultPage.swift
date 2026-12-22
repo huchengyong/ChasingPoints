@@ -69,6 +69,20 @@ enum MatchResultPage {
         return gameType
     }
 
+    /// 战报「本场数据」里的时间类字段（如结束时间、记录时间）按设备本地时区格式化，非时间文案原样返回。
+    static func formatSummaryStatValue(_ value: String, timeZone: TimeZone = AppFormat.currentTimeZone) -> String {
+        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty,
+              trimmed.range(
+                of: #"^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})$"#,
+                options: [.regularExpression, .caseInsensitive]
+              ) != nil else {
+            return value
+        }
+        let formatted = AppFormat.dateTime(trimmed, timeZone: timeZone)
+        return formatted.isEmpty ? value : formatted
+    }
+
     static func resolveRewardSummary(
         _ summary: MatchRewardSummary,
         attempt: Int = 1,

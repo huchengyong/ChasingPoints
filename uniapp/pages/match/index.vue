@@ -8,12 +8,19 @@
 					:key="tab.value"
 					class="lobby-tab"
 					:class="{ 'lobby-tab--active': lobbyTab === tab.value }"
+					role="tab"
+					:aria-selected="lobbyTab === tab.value"
 					@tap="selectLobbyTab(tab.value)"
 				>
 					<text class="lobby-tab-text">{{ tab.label }}</text>
 				</view>
 			</view>
-			<view class="lobby-filter" @tap="openGameTypeSheet">
+			<view
+				class="lobby-filter"
+				role="button"
+				:aria-label="`球种筛选，当前${selectedGameTypeLabel}`"
+				@tap="openGameTypeSheet"
+			>
 				<text class="lobby-filter-text" :class="{ 'lobby-filter-text--active': currentGameType !== 0 }">{{ selectedGameTypeLabel }}</text>
 				<uni-icons type="bottom" size="12" :color="mutedIconColor"></uni-icons>
 			</view>
@@ -47,9 +54,9 @@
 				<uni-icons type="eye" size="30" :color="brandStrongColor"></uni-icons>
 			</view>
 			<text class="state-title">{{ emptyState.title }}</text>
-			<text class="state-text">{{ emptyState.subtitle }}</text>
-			<button v-if="currentGameType !== 0" class="state-btn state-btn--ghost" @tap="resetGameType">查看全部球种</button>
-			<button v-else-if="lobbyTab === 'friends'" class="state-btn state-btn--ghost" @tap="selectLobbyTab('live')">看看大厅对局</button>
+			<text v-if="emptyState.subtitle" class="state-text">{{ emptyState.subtitle }}</text>
+			<button v-if="currentGameType !== 0" class="state-btn" @tap="resetGameType">查看全部球种</button>
+			<button v-else-if="lobbyTab === 'friends'" class="state-btn" @tap="selectLobbyTab('live')">看看大厅对局</button>
 		</view>
 
 		<view v-else class="match-list">
@@ -86,8 +93,8 @@
 					</view>
 				</view>
 			</view>
-			<view v-if="hasMore" class="load-more">
-				<text>{{ loadingMore ? '正在加载...' : '上拉加载更多' }}</text>
+			<view v-if="hasMore" class="load-more" @tap="loadMore">
+				<text>{{ loadingMore ? '加载中…' : '加载更多' }}</text>
 			</view>
 			<view v-else-if="total > PAGE_SIZE" class="load-more">
 				<view class="load-more-line"></view>
@@ -153,11 +160,11 @@ const showPageLoading = computed(() => (
 ))
 const pageError = computed(() => {
 	if (lobbyState.value.status !== ASYNC_PAGE_STATUS.ERROR) return null
-	return resolveAsyncPageErrorFeedback(lobbyState.value.error, { resource: '对局大厅' })
+	return resolveAsyncPageErrorFeedback(lobbyState.value.error, { resource: '观赛大厅' })
 })
 const refreshError = computed(() => (
 	lobbyState.value.refreshError
-		? resolveAsyncPageErrorFeedback(lobbyState.value.refreshError, { resource: '对局大厅' })
+		? resolveAsyncPageErrorFeedback(lobbyState.value.refreshError, { resource: '观赛大厅' })
 		: null
 ))
 const gameTypeOptions = GAME_TYPE_FILTER_OPTIONS_WITH_ALL
@@ -246,7 +253,7 @@ const loadData = async () => {
 		if (!isAsyncPageRequestCurrent(lobbyState.value, request)) return
 		if (matchResult.error || !matchResult.value?.success) {
 			const error = matchResult.error || createRequestError({
-				message: matchResult.value?.message || '加载对局大厅失败',
+				message: matchResult.value?.message || '加载观赛大厅失败',
 				category: 'business'
 			})
 			lobbyState.value = rejectAsyncPageLoad(lobbyState.value, request, error)

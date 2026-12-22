@@ -1,0 +1,83 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+
+import { buildSnookerDialView } from '../utils/snooker-dial.js'
+import { normalizeSnookerV2State } from '../utils/snooker-v2.js'
+
+const stateOf = (overrides = {}) => normalizeSnookerV2State({
+  snooker_rules_version: 2,
+  snooker_phase: 'reds',
+  snooker_ball_on: 'red',
+  snooker_striker: 1,
+  snooker_reds_remaining: 6,
+  current_frame_started: true,
+  ...overrides
+})
+
+test('red ball on: the hub is red +1 for the striker, colours stay closed and disabled', () => {
+  const view = buildSnookerDialView({ state: stateOf(), strikerLabel: '我方' })
+  assert.equal(view.status, '我方击球')
+  assert.equal(view.hub.value, 1)
+  assert.equal(view.hub.title, '红球')
+  assert.equal(view.hub.sub, '+1')
+  assert.equal(view.hub.background, '#D7263D')
+  assert.equal(view.hub.disabled, false)
+  assert.equal(view.tip, '轻点红球 +1')
+  assert.equal(view.balls.length, 6)
+  assert.ok(view.balls.every((ball) => !ball.open && ball.disabled && !ball.hidden))
+  assert.match(view.background, /rgba\(215,38,61,0\.1\)/)
+})
+
+test('the red hub label names the scorer', () => {
+  const view = buildSnookerDialView({ state: stateOf({ snooker_reds_remaining: 1 }), strikerLabel: '对手' })
+  assert.match(view.hub.ariaLabel, /对手加 1 分$/)
+})
+
+test('after a red every colour opens at full size and the hub becomes a neutral, disabled prompt', () => {
+  const view = buildSnookerDialView({ state: stateOf({ snooker_phase: 'color_after_red', snooker_ball_on: 'color_choice' }), strikerLabel: '我方' })
+  assert.equal(view.hub.title, '任选彩球')
+  assert.equal(view.hub.neutral, true)
+  assert.equal(view.hub.disabled, true)
+  assert.equal(view.tip, '轻点进袋的彩球')
+  assert.deepEqual(view.balls.map((ball) => ball.value), [2, 3, 4, 5, 6, 7])
+  assert.ok(view.balls.every((ball) => ball.open && !ball.disabled))
+  assert.equal(view.balls[3].ariaLabel, '蓝球入袋，我方加 5 分')
+  assert.match(view.background, /transparent, transparent 70%/)
+})
+
+test('in the clearance the hub takes the colour on, with readable ink', () => {
+  const yellow = buildSnookerDialView({ state: stateOf({ snooker_phase: 'colors', snooker_ball_on: 'yellow', snooker_reds_remaining: 0 }) })
+  assert.deepEqual([yellow.hub.value, yellow.hub.title, yellow.hub.sub, yellow.hub.color], [2, '黄球', '+2', '#231C0B'])
+  assert.equal(yellow.tip, '轻点记分')
+  const green = buildSnookerDialView({ state: stateOf({ snooker_phase: 'colors', snooker_ball_on: 'green', snooker_reds_remaining: 0 }) })
+  assert.equal(green.hub.background, '#1A7F45', 'hub green is darkened for white text contrast')
+  assert.equal(green.balls[1].background, '#1E8E4E')
+})
+
+test('black hub uses a theme-aware edge and glow', () => {
+  const state = stateOf({ snooker_phase: 'colors', snooker_ball_on: 'black', snooker_reds_remaining: 0 })
+  const light = buildSnookerDialView({ state })
+  const dark = buildSnookerDialView({ state, isDarkMode: true, pressing: true })
+  assert.match(light.background, /rgba\(35,28,11,0\.05\)/)
+  assert.match(dark.background, /rgba\(255,247,225,0\.06\)/)
+  assert.match(dark.hub.shadow, /rgba\(255,247,225,0\.6\)/)
+  assert.match(light.hub.shadow, /^0 0 0 10rpx var\(--ui-surface-card\)/)
+})
+
+test('a finished frame hides the colours and disables the hub', () => {
+  const view = buildSnookerDialView({ state: stateOf({ snooker_phase: 'ended', snooker_ball_on: '' }), strikerLabel: '我方' })
+  assert.equal(view.hub.title, '本局结束')
+  assert.equal(view.hub.disabled, true)
+  assert.equal(view.status, '本局结束')
+  assert.equal(view.dot, '')
+  assert.ok(view.balls.every((ball) => ball.hidden))
+})
+
+test('ball positions sit on one arc inside the 600rpx stage', () => {
+  const { balls } = buildSnookerDialView({ state: stateOf() })
+  for (const ball of balls) {
+    assert.ok(ball.left >= 0 && ball.left + 100 <= 600, `${ball.label} fits horizontally`)
+    assert.ok(ball.top >= 0, `${ball.label} fits vertically`)
+  }
+  assert.equal(balls[0].left + balls[5].left, 600 - 100, 'the arc is symmetric')
+})

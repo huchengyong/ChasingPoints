@@ -186,7 +186,7 @@ struct WelcomeView: View {
             Button(action: handlePrimary) {
                 Text(EntryFunnelRules.welcomeActions.primaryText)
                     .font(.system(size: 15, weight: .bold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(AppTheme.onPrimary)
                     .frame(maxWidth: .infinity)
                     .frame(height: 48)
                     .background(

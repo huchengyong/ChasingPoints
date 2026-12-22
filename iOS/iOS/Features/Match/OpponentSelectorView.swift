@@ -29,14 +29,9 @@ struct OpponentSelectorView: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 16) {
-                if !isPickerSheet {
-                    intro
-                }
-                content
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 14)
+            content
+                .padding(.horizontal, 14)
+                .padding(.vertical, 14)
         }
         .background(palette.page.ignoresSafeArea())
         .navigationTitle("选择球友")
@@ -49,20 +44,6 @@ struct OpponentSelectorView: View {
         }
     }
 
-    private var intro: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("选择一位球友")
-                .font(.system(size: 19, weight: .heavy))
-                .foregroundStyle(palette.textPrimary)
-            Text("好友优先展示，最近对手按最近对局排序。点头像直接进入约球发起页。")
-                .font(.system(size: 12, weight: .regular))
-                .foregroundStyle(palette.textSecondary)
-                .lineSpacing(3)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .appCard(padding: 15)
-    }
-
     @ViewBuilder
     private var content: some View {
         switch model.phase {
@@ -70,7 +51,7 @@ struct OpponentSelectorView: View {
             stateBlock {
                 ProgressView()
                     .tint(AppTheme.primary)
-                Text("加载球友中...")
+                Text("加载球友中…")
                     .font(.system(size: 13))
                     .foregroundStyle(palette.textSecondary)
             }
@@ -79,7 +60,7 @@ struct OpponentSelectorView: View {
                 Text("暂无可邀请的球友")
                     .font(.system(size: 17, weight: .bold))
                     .foregroundStyle(palette.textPrimary)
-                Text("先添加好友或完成一场平台注册对局后再试。")
+                Text("先添加好友或完成一场对局后再试")
                     .font(.system(size: 13))
                     .foregroundStyle(palette.textSecondary)
                     .multilineTextAlignment(.center)
@@ -140,7 +121,7 @@ struct OpponentSelectorView: View {
             HStack(spacing: 10) {
                 AvatarView(avatar: opponent.avatar, userId: opponent.userId, size: 46)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(opponent.name)
+                    Text(ChallengeRules.displayName(opponent.name))
                         .font(.system(size: 15, weight: .bold))
                         .foregroundStyle(palette.textPrimary)
                         .lineLimit(1)
@@ -169,5 +150,6 @@ struct OpponentSelectorView: View {
             }
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

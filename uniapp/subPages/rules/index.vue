@@ -231,7 +231,7 @@ const goToGlossary = () => {
 
 	.clear-btn {
 		font-size: 24rpx;
-		color: #C69200;
+		color: var(--ui-brand-strong);
 		font-weight: 400;
 	}
 }
@@ -367,7 +367,7 @@ const goToGlossary = () => {
 	padding: 0 32rpx;
 	border-radius: 38rpx;
 	background: #E0AE12;
-	color: #ffffff;
+	color: var(--ui-brand-on-primary);
 	font-size: 28rpx;
 	font-weight: 600;
 }

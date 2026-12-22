@@ -3,7 +3,9 @@
 // 颜色与 DESIGN.md 的语义 Token 保持一致
 // 主色调
 $primary-color: #E0AE12;
-$loss-red: #E57373;
+$success-green: #18B05B;
+$success-green-dark: #22C55E;
+$loss-red: #EF4444;
 
 // 浅色模式变量
 $bg-light: #F7F4EC;
@@ -28,6 +30,7 @@ $border-color-dark: #3A2E16;
     min-height: 100vh;
     width: 100%;
     overflow-x: hidden;
+    box-sizing: border-box;
     background-color: $bg-light;
     display: flex;
     flex-direction: column;
@@ -180,6 +183,9 @@ $border-color-dark: #3A2E16;
     .badge-chip {
         display: flex;
         align-items: center;
+        padding: 6rpx 16rpx;
+        border-radius: 999rpx;
+        background-color: $stats-bg-light;
 
         .badge-text {
             font-size: 24rpx;
@@ -229,9 +235,9 @@ $border-color-dark: #3A2E16;
 
 .history-section-header {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
-    gap: 12rpx;
+    gap: 8rpx;
     margin-bottom: 20rpx;
 }
 
@@ -289,13 +295,13 @@ $border-color-dark: #3A2E16;
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 8rpx;
+    gap: 4rpx;
 }
 
 .history-month-button {
-    width: 48rpx;
-    height: 48rpx;
-    line-height: 48rpx;
+    width: 88rpx;
+    height: 88rpx;
+    line-height: 88rpx;
     padding: 0;
     margin: 0;
     border-radius: 50%;
@@ -311,7 +317,7 @@ $border-color-dark: #3A2E16;
 }
 
 .history-month-text {
-    min-width: 132rpx;
+    min-width: 120rpx;
     text-align: center;
     font-size: 28rpx;
     font-weight: 700;
@@ -415,11 +421,15 @@ $border-color-dark: #3A2E16;
     flex-shrink: 0;
 
     &.win {
-        background-color: #22c55e;
+        background-color: $success-green;
     }
 
     &.lose {
-        background-color: #ef4444;
+        background-color: $loss-red;
+    }
+
+    &.draw {
+        background-color: $text-tertiary-light;
     }
 }
 
@@ -428,6 +438,7 @@ $border-color-dark: #3A2E16;
     font-weight: 400;
     line-height: 20rpx;
     color: #6E6242;
+    white-space: nowrap;
     transition: color 0.3s ease;
 }
 
@@ -449,7 +460,7 @@ $border-color-dark: #3A2E16;
     transition: background-color 0.3s ease, transform 0.2s ease;
 
     &.win {
-        border-left-color: $primary-color;
+        border-left-color: $success-green;
     }
 
     &.lose {
@@ -491,6 +502,9 @@ $border-color-dark: #3A2E16;
         gap: 12rpx;
 
         .match-tag {
+            padding: 4rpx 12rpx;
+            border-radius: 10rpx;
+            background-color: $stats-bg-light;
             font-size: 22rpx;
             font-weight: 500;
             color: $text-secondary-light;
@@ -520,7 +534,7 @@ $border-color-dark: #3A2E16;
             font-weight: 700;
 
             &.win {
-                color: $primary-color;
+                color: $success-green;
             }
 
             &.lose {
@@ -567,8 +581,9 @@ $border-color-dark: #3A2E16;
     gap: 20rpx;
 
     .error-text {
-        font-size: 28rpx;
-        color: $text-secondary-light;
+        font-size: 32rpx;
+        font-weight: 700;
+        color: $text-primary-light;
     }
 
     .error-desc {
@@ -592,7 +607,7 @@ $border-color-dark: #3A2E16;
         }
 
         text {
-            color: #ffffff;
+            color: var(--ui-brand-on-primary);
             font-size: 28rpx;
             font-weight: 600;
         }
@@ -603,7 +618,7 @@ $border-color-dark: #3A2E16;
     margin: 0 0 24rpx;
     padding: 24rpx 28rpx;
     border-radius: 20rpx;
-    background: rgba(229, 115, 115, 0.12);
+    background: rgba(239, 68, 68, 0.12);
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -617,7 +632,7 @@ $border-color-dark: #3A2E16;
 
     .error-banner-link {
         font-size: 24rpx;
-        color: $loss-red;
+        color: var(--ui-danger);
         font-weight: 600;
     }
 }
@@ -665,7 +680,7 @@ $border-color-dark: #3A2E16;
 
 // 底部动作
 .action-bar {
-    padding: 0 32rpx 32rpx;
+    padding: 0 32rpx calc(32rpx + env(safe-area-inset-bottom));
 }
 
 .primary-action-btn {
@@ -682,7 +697,7 @@ $border-color-dark: #3A2E16;
     }
 
     text {
-        color: #ffffff;
+        color: var(--ui-brand-on-primary);
         font-size: 30rpx;
         font-weight: 700;
     }
@@ -714,6 +729,10 @@ $border-color-dark: #3A2E16;
         .avatar-section {
             .avatar {
                 background-color: $border-color-dark;
+                border-color: $border-color-dark;
+            }
+
+            .avatar-placeholder {
                 border-color: $border-color-dark;
             }
 
@@ -802,6 +821,10 @@ $border-color-dark: #3A2E16;
     .history-item {
         background-color: $card-bg-dark;
 
+        &.win {
+            border-left-color: $success-green-dark;
+        }
+
         .item-left {
             .match-date {
                 color: $text-primary-dark;
@@ -823,7 +846,21 @@ $border-color-dark: #3A2E16;
             .score {
                 color: $text-primary-dark;
             }
+
+            .result-wrapper {
+                .result-text.win {
+                    color: $success-green-dark;
+                }
+            }
         }
+    }
+
+    .calendar-result-dot.win {
+        background-color: $success-green-dark;
+    }
+
+    .calendar-result-dot.draw {
+        background-color: $text-tertiary-dark;
     }
 
     .calendar-legend {
@@ -844,7 +881,7 @@ $border-color-dark: #3A2E16;
         background-color: $stats-bg-dark;
 
         &.active {
-            background-color: rgba(76, 175, 80, 0.18);
+            background-color: rgba(224, 174, 18, 0.20);
         }
     }
 
@@ -864,11 +901,17 @@ $border-color-dark: #3A2E16;
 
     .error-wrapper {
         .error-text {
-            color: $text-secondary-dark;
+            color: $text-primary-dark;
         }
 
         .error-desc {
             color: $text-tertiary-dark;
+        }
+    }
+
+    .error-banner {
+        .error-banner-text {
+            color: $text-secondary-dark;
         }
     }
 

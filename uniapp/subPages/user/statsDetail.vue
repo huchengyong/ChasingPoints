@@ -35,7 +35,7 @@
 							v-if="isStatsRefreshing && currentGame === tab.key"
 							type="spinner-cycle"
 							size="12"
-							color="#ffffff"
+							color="#231C0B"
 						></uni-icons>
 					</view>
 				</view>
@@ -588,7 +588,7 @@ const goLogin = () => {
 
 			&.active {
 				background: #E0AE12;
-				color: #ffffff;
+				color: var(--ui-brand-on-primary);
 			}
 		}
 
@@ -653,7 +653,7 @@ const goLogin = () => {
 	padding: 0 32rpx;
 	border-radius: 999rpx;
 	background: #E0AE12;
-	color: #ffffff;
+	color: var(--ui-brand-on-primary);
 	font-size: 28rpx;
 	font-weight: 600;
 }
@@ -671,13 +671,13 @@ const goLogin = () => {
 	padding: 18rpx 22rpx;
 	border-radius: 14rpx;
 	background: rgba(239, 68, 68, 0.1);
-	color: #EF4444;
+	color: var(--ui-danger);
 	font-size: 24rpx;
 }
 
 .refresh-error-action {
 	flex-shrink: 0;
-	color: #EF4444;
+	color: var(--ui-danger);
 	font-weight: 600;
 }
 
@@ -781,7 +781,7 @@ const goLogin = () => {
 
 		&.active {
 			background: #E0AE12;
-			color: #ffffff;
+			color: var(--ui-brand-on-primary);
 		}
 
 		&.pending {
@@ -813,9 +813,9 @@ const goLogin = () => {
 			font-weight: 700;
 			color: #231C0B;
 
-			&.highlight { color: #C69200; }
+			&.highlight { color: var(--ui-brand-strong); }
 			&.green { color: #22c55e; }
-			&.red { color: #ef4444; }
+			&.red { color: var(--ui-danger); }
 		}
 		.stat-label {
 			font-size: 24rpx;
@@ -950,7 +950,7 @@ const goLogin = () => {
 		.rank-value {
 			font-size: 56rpx;
 			font-weight: 800;
-			color: #C69200;
+			color: var(--ui-brand-strong);
 		}
 		.rank-label {
 			font-size: 24rpx;
@@ -974,7 +974,7 @@ const goLogin = () => {
 				color: #231C0B;
 
 				&.up { color: #22c55e; }
-				&.down { color: #ef4444; }
+				&.down { color: var(--ui-danger); }
 			}
 			.meta-label {
 				font-size: 22rpx;
@@ -1141,7 +1141,7 @@ const goLogin = () => {
 			font-weight: 600;
 			flex-shrink: 0;
 			&.good { color: #22c55e; }
-			&.bad { color: #ef4444; }
+			&.bad { color: var(--ui-danger); }
 		}
 	}
 }

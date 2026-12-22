@@ -54,7 +54,7 @@ test('notification settings page aligns switches with five real business notific
 
 test('notification settings hides the follow row without dropping its stored value', () => {
   assert.match(pageSource, /canShowSocialPublishing/)
-  assert.match(pageSource, /<view v-if="showFollowPreference" class="settings-item">/)
+  assert.match(pageSource, /v-if="showFollowPreference"/)
   // 隐藏只影响展示，保存仍带原值。
   assert.match(pageSource, /follow_enabled:\s*preferences\.follow_enabled/)
 })
@@ -112,9 +112,12 @@ test('notification settings treats missing or non-boolean fields as load failure
   }
 })
 
-test('notification settings uses distinct uni-icons for each preference row', () => {
+test('notification settings uses distinct uni-icons and accessible switches without scale shrinking', () => {
   const iconTypes = [...pageSource.matchAll(/<view class="icon-wrapper[^"]*">\s*<uni-icons type="([^"]+)"/g)].map((m) => m[1])
-  assert.deepEqual(iconTypes, ['tune-filled', 'staff-filled', 'calendar', 'medal-filled', 'star-filled'])
+  assert.deepEqual(iconTypes, ['flag', 'staff-filled', 'calendar', 'medal-filled', 'star-filled'])
   assert.equal(new Set(iconTypes).size, 5)
   assert.doesNotMatch(pageSource, /notification-filled/)
+  assert.doesNotMatch(pageSource, /scale\(0\.8\)/)
+  assert.match(pageSource, /aria-label="对局结果提醒"/)
+  assert.match(pageSource, /@tap="togglePreferenceRow\('match_result_enabled'\)"/)
 })

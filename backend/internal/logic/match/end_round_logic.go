@@ -146,24 +146,24 @@ func (l *EndRoundLogic) EndRound(req *types.EndRoundReq) (resp *types.EndRoundRe
 
 	// 验证对局状态
 	if match.Status != 1 {
-		return &types.EndRoundResp{Success: false}, nil
+		return l.rejectedEndRoundResp(userId, match, req.ClientActionId), nil
 	}
 	if req.Winner != 1 && req.Winner != 2 {
 		l.Logger.Errorf("局胜方无效: matchId=%d, winner=%d", match.Id, req.Winner)
-		return &types.EndRoundResp{Success: false, Accepted: false, ClientActionId: req.ClientActionId}, nil
+		return l.rejectedEndRoundResp(userId, match, req.ClientActionId), nil
 	}
 	if isNineBallMatch(match) {
 		if ruleErr := validateNineBallWin(capabilities.ViewerRole, req.Winner, req.WinType, req.Score); ruleErr != nil {
 			l.Logger.Errorf("九球追分结束一局被拒绝: matchId=%d, winner=%d, winType=%q, score=%d, err=%v",
 				match.Id, req.Winner, req.WinType, req.Score, ruleErr)
-			return &types.EndRoundResp{Success: false, Accepted: false, ClientActionId: req.ClientActionId}, nil
+			return l.rejectedEndRoundResp(userId, match, req.ClientActionId), nil
 		}
 	}
 	if isPoolRoundMatch(match) {
 		if ruleErr := validatePoolRoundWin(match.GameType, capabilities.ViewerRole, req.Winner, req.WinType, req.Score); ruleErr != nil {
 			l.Logger.Errorf("中八/美九结束一局被拒绝: matchId=%d, gameType=%d, winner=%d, winType=%q, score=%d, err=%v",
 				match.Id, match.GameType, req.Winner, req.WinType, req.Score, ruleErr)
-			return &types.EndRoundResp{Success: false, Accepted: false, ClientActionId: req.ClientActionId}, nil
+			return l.rejectedEndRoundResp(userId, match, req.ClientActionId), nil
 		}
 	}
 
@@ -177,6 +177,10 @@ func (l *EndRoundLogic) EndRound(req *types.EndRoundReq) (resp *types.EndRoundRe
 
 	if match.GameType == 1 && !match.CurrentFrameStarted {
 		return &types.EndRoundResp{Success: false}, nil
+	}
+	if match.GameType == 1 && req.Winner != snookerFrameLeader(match) {
+		l.Logger.Errorf("斯诺克局胜方与本局比分不符: matchId=%d, winner=%d", match.Id, req.Winner)
+		return l.rejectedEndRoundResp(userId, match, req.ClientActionId), nil
 	}
 
 	round := &model.MatchRound{
@@ -633,4 +637,28 @@ func autoPoolFinishActionID(clientActionID string) string {
 
 func autoPoolFinishRequestActionID(clientActionID string) string {
 	return clientActionID + ":pool_finish_request"
+}
+
+// rejectedEndRoundResp 在已知对局下组装带权威快照的拒绝响应，避免零值 Snapshot 覆盖客户端状态。
+func (l *EndRoundLogic) rejectedEndRoundResp(userId int64, match *model.Match, clientActionId string) *types.EndRoundResp {
+	resp := &types.EndRoundResp{
+		Success:        false,
+		Accepted:       false,
+		ClientActionId: clientActionId,
+	}
+	view, err := loadMatchWriteState(l.svcCtx, userId, match)
+	if err != nil {
+		l.Logger.Errorf("加载结束一局拒绝快照失败: matchId=%d, userId=%d, err=%v", match.Id, userId, err)
+		return resp
+	}
+	scoreView := buildMatchWriteScoreView(userId, match)
+	resp.ServerRevision = view.Snapshot.ServerRevision
+	resp.Snapshot = view.Snapshot
+	resp.RoundNo = int(view.CompletedRoundCount)
+	resp.CurrentFrameStarted = match.CurrentFrameStarted
+	resp.CurrentFrameMyScore = scoreView.CurrentFrameMyScore
+	resp.CurrentFrameOpponentScore = scoreView.CurrentFrameOpponentScore
+	resp.MyScore = scoreView.MyScore
+	resp.OpponentScore = scoreView.OpponentScore
+	return resp
 }

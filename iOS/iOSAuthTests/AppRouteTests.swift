@@ -20,7 +20,7 @@ final class AppRouteTests: XCTestCase {
             (.achievementWall(gameType: 3), "荣誉墙"),
             (.friendHomepage(target: Self.target(1)), "好友主页"),
             (.friendHonorWall(userId: 1), "荣誉墙"),
-            (.friendPkReport(target: Self.target(1)), "PK报表"),
+            (.friendPkReport(target: Self.target(1)), "PK 报表"),
             (.gearFriend(userId: 1, name: "球友甲"), "TA 的装备"),
             (.opponentRecord(target: nil), "过往对手"),
             (.venueList, "球馆"),

@@ -37,7 +37,7 @@ struct ProfileEditView: View {
 
                             Image(systemName: "camera.fill")
                                 .font(.system(size: 13))
-                                .foregroundStyle(.white)
+                                .foregroundStyle(AppTheme.onPrimary)
                                 .frame(width: 30, height: 30)
                                 .background(AppTheme.primary, in: Circle())
                                 .overlay { Circle().stroke(palette.card, lineWidth: 2) }

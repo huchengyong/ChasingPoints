@@ -1,0 +1,85 @@
+import XCTest
+@testable import iOS
+
+/// 迁移自小程序 `tests/snooker-dial.test.mjs`。
+final class SnookerDialTests: XCTestCase {
+    private func state(
+        phase: String = "reds",
+        ballOn: String = "red",
+        striker: Int = 1,
+        redsRemaining: Int = 6
+    ) -> SnookerV2State {
+        SnookerV2State(
+            rulesVersion: 2,
+            phase: phase,
+            ballOn: ballOn,
+            striker: striker,
+            redsRemaining: redsRemaining,
+            currentFrameStarted: true,
+            status: 1
+        )
+    }
+
+    func testRedBallOnShowsRedHubForStrikerWithClosedColours() {
+        let view = SnookerDial.view(state: state(), strikerLabel: "我方")
+        XCTAssertEqual(view.status, "我方击球")
+        XCTAssertEqual(view.hub.value, 1)
+        XCTAssertEqual(view.hub.title, "红球")
+        XCTAssertEqual(view.hub.sub, "+1")
+        XCTAssertEqual(view.hub.paint, 0xD7263D)
+        XCTAssertFalse(view.hub.disabled)
+        XCTAssertEqual(view.tip, "轻点红球 +1")
+        XCTAssertEqual(view.balls.count, 6)
+        XCTAssertTrue(view.balls.allSatisfy { !$0.open && $0.disabled && !$0.hidden })
+        XCTAssertEqual(view.glow, 0xD7263D)
+    }
+
+    func testRedHubLabelNamesTheScorer() {
+        let view = SnookerDial.view(state: state(redsRemaining: 1), strikerLabel: "对手")
+        XCTAssertTrue(view.hub.accessibilityLabel.hasSuffix("对手加 1 分"))
+    }
+
+    func testColourChoiceOpensEveryColourAndNeutralisesHub() {
+        let view = SnookerDial.view(state: state(phase: "color_after_red", ballOn: "color_choice"), strikerLabel: "我方")
+        XCTAssertEqual(view.hub.title, "任选彩球")
+        XCTAssertTrue(view.hub.neutral)
+        XCTAssertTrue(view.hub.disabled)
+        XCTAssertEqual(view.tip, "轻点进袋的彩球")
+        XCTAssertEqual(view.balls.map(\.value), [2, 3, 4, 5, 6, 7])
+        XCTAssertTrue(view.balls.allSatisfy { $0.open && !$0.disabled })
+        XCTAssertEqual(view.balls[3].accessibilityLabel, "蓝球入袋，我方加 5 分")
+        XCTAssertNil(view.glow)
+        XCTAssertEqual(view.dot, 0xE0AE12)
+    }
+
+    func testClearanceHubTakesColourOnWithReadableInk() {
+        let yellow = SnookerDial.view(state: state(phase: "colors", ballOn: "yellow", redsRemaining: 0), strikerLabel: "我方")
+        XCTAssertEqual(yellow.hub.value, 2)
+        XCTAssertEqual(yellow.hub.sub, "+2")
+        XCTAssertEqual(yellow.hub.ink, 0x231C0B)
+        XCTAssertEqual(yellow.tip, "轻点记分")
+        let green = SnookerDial.view(state: state(phase: "colors", ballOn: "green", redsRemaining: 0), strikerLabel: "我方")
+        XCTAssertEqual(green.hub.paint, 0x1A7F45, "中心按钮绿色加深以保证白字对比度")
+        XCTAssertEqual(green.balls[1].paint, 0x1E8E4E)
+    }
+
+    func testFinishedFrameHidesColoursAndDisablesHub() {
+        let view = SnookerDial.view(state: state(phase: "ended", ballOn: ""), strikerLabel: "我方")
+        XCTAssertEqual(view.hub.title, "本局结束")
+        XCTAssertTrue(view.hub.disabled)
+        XCTAssertEqual(view.status, "本局结束")
+        XCTAssertNil(view.dot)
+        XCTAssertTrue(view.balls.allSatisfy(\.hidden))
+    }
+
+    func testBallsSitOnOneSymmetricArcInsideTheStage() {
+        let balls = SnookerDial.view(state: state(), strikerLabel: "").balls
+        let half = SnookerDial.ballSize / 2
+        for ball in balls {
+            XCTAssertGreaterThanOrEqual(ball.x - half, 0, ball.label)
+            XCTAssertLessThanOrEqual(ball.x + half, SnookerDial.stageWidth, ball.label)
+            XCTAssertGreaterThanOrEqual(ball.y - half, 0, ball.label)
+        }
+        XCTAssertEqual(balls[0].x + balls[5].x, SnookerDial.stageWidth, accuracy: 0.001)
+    }
+}

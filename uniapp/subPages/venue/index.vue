@@ -557,7 +557,7 @@ onMounted(() => {
 .add-tint-text {
 	font-size: 26rpx;
 	font-weight: 600;
-	color: #C69200;
+	color: var(--ui-brand-strong);
 }
 
 .venue-tab-bar {
@@ -588,7 +588,7 @@ onMounted(() => {
 			box-shadow: 0 4rpx 14rpx rgba(35, 28, 11, 0.07);
 
 			.venue-tab-label {
-				color: #C69200;
+				color: var(--ui-brand-strong);
 				font-weight: 600;
 			}
 		}
@@ -626,7 +626,7 @@ onMounted(() => {
 	flex-shrink: 0;
 	font-size: 25rpx;
 	font-weight: 600;
-	color: #C69200;
+	color: var(--ui-brand-strong);
 }
 
 .venue-scroll {
@@ -827,7 +827,7 @@ onMounted(() => {
 	flex-shrink: 0;
 	font-size: 25rpx;
 	font-weight: 600;
-	color: #C69200;
+	color: var(--ui-brand-strong);
 }
 
 .venue-address-row {
@@ -892,7 +892,7 @@ onMounted(() => {
 .nearby-guide-cta {
 	font-size: 26rpx;
 	font-weight: 600;
-	color: #C69200;
+	color: var(--ui-brand-strong);
 	flex-shrink: 0;
 }
 
@@ -1000,7 +1000,7 @@ onMounted(() => {
 	border-radius: 24rpx;
 	border: none;
 	background: #E0AE12;
-	color: #FFFFFF;
+	color: var(--ui-brand-on-primary);
 	font-size: 28rpx;
 	font-weight: 600;
 
@@ -1014,7 +1014,7 @@ onMounted(() => {
 	padding: 12rpx 24rpx;
 	font-size: 26rpx;
 	font-weight: 600;
-	color: #C69200;
+	color: var(--ui-brand-strong);
 }
 
 .empty-pill-btn {
@@ -1025,7 +1025,7 @@ onMounted(() => {
 	border-radius: 999rpx;
 	border: none;
 	background: #E0AE12;
-	color: #FFFFFF;
+	color: var(--ui-brand-on-primary);
 	font-size: 28rpx;
 	font-weight: 600;
 
@@ -1042,13 +1042,13 @@ onMounted(() => {
 	padding: 18rpx 22rpx;
 	border-radius: 18rpx;
 	background: rgba(239, 68, 68, 0.1);
-	color: #EF4444;
+	color: var(--ui-danger);
 	font-size: 24rpx;
 }
 
 .refresh-error-action {
 	flex-shrink: 0;
-	color: #EF4444;
+	color: var(--ui-danger);
 	font-weight: 600;
 }
 
@@ -1073,7 +1073,7 @@ onMounted(() => {
 	border-radius: 999rpx;
 	border: none;
 	background: #E0AE12;
-	color: #FFFFFF;
+	color: var(--ui-brand-on-primary);
 	font-size: 28rpx;
 	font-weight: 600;
 
@@ -1151,11 +1151,11 @@ onMounted(() => {
 
 	.refresh-error-banner {
 		background: rgba(239, 68, 68, 0.16);
-		color: #EF4444;
+		color: var(--ui-danger);
 	}
 
 	.refresh-error-action {
-		color: #EF4444;
+		color: var(--ui-danger);
 	}
 
 	.skeleton-card,

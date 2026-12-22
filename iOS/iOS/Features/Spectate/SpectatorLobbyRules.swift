@@ -210,29 +210,27 @@ enum SpectatorLobbyRules {
         if !gameTypeLabel.isEmpty {
             return SpectatorLobbyEmptyState(
                 title: "暂无\(gameTypeLabel)\(scope == "friends" ? "好友" : "")对局",
-                subtitle: scope == "friends"
-                    ? "好友参与该球种的对局会集中展示在这里"
-                    : "该球种有新的公开对局后会出现在这里"
+                subtitle: ""
             )
         }
 
         if scope == "friends" {
             return SpectatorLobbyEmptyState(
                 title: "暂无好友对局",
-                subtitle: "好友参与的进行中和已结束对局会展示在这里"
+                subtitle: ""
             )
         }
 
         if status == 2 {
             return SpectatorLobbyEmptyState(
                 title: "暂无已结束对局",
-                subtitle: "有新的完赛记录后会出现在这里"
+                subtitle: ""
             )
         }
 
         return SpectatorLobbyEmptyState(
             title: "暂无正在进行的对局",
-            subtitle: "公开对局开打后会出现在这里"
+            subtitle: ""
         )
     }
 

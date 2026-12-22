@@ -15,7 +15,7 @@
 	--mp-success-tint: rgba(24, 176, 91, 0.12);
 	min-height: 100vh;
 	box-sizing: border-box;
-	padding: 24rpx 24rpx 40rpx;
+	padding: 24rpx 24rpx calc(40rpx + env(safe-area-inset-bottom));
 	background: #F7F4EC;
 	color: var(--mp-text);
 
@@ -372,6 +372,7 @@
 }
 
 .state-btn {
+	box-sizing: border-box;
 	min-width: 220rpx;
 	height: 72rpx;
 	line-height: 72rpx;
@@ -386,10 +387,4 @@
 	&::after {
 		display: none;
 	}
-}
-
-.state-btn--ghost {
-	background: var(--mp-card);
-	border: 1rpx solid var(--mp-border);
-	color: var(--mp-brand-strong);
 }

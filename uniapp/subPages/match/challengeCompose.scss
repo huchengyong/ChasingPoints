@@ -1,7 +1,7 @@
 .compose-page {
 	min-height: 100vh;
 	background: #F7F4EC;
-	padding: 24rpx 24rpx 60rpx;
+	padding: 24rpx 24rpx calc(60rpx + env(safe-area-inset-bottom));
 	box-sizing: border-box;
 
 	.opponent-card {
@@ -45,11 +45,6 @@
 				font-weight: 600;
 				color: #231C0B;
 			}
-
-			.opponent-sub {
-				font-size: 22rpx;
-				color: #9A8C67;
-			}
 		}
 
 		.opponent-arrow {
@@ -65,7 +60,7 @@
 			text {
 				font-size: 24rpx;
 				font-weight: 600;
-				color: #C69200;
+				color: var(--ui-brand-strong);
 			}
 		}
 	}
@@ -102,18 +97,18 @@
 			.chip {
 				padding: 14rpx 30rpx;
 				border-radius: 999rpx;
-				background: #F5F0E4;
+				background: #FAF8F2;
 
 				text {
 					font-size: 26rpx;
-					color: #6C6146;
+					color: #6E6242;
 				}
 
 				&.active {
 					background: #E0AE12;
 
 					text {
-						color: #ffffff;
+						color: var(--ui-brand-on-primary);
 						font-weight: 600;
 					}
 				}
@@ -131,8 +126,9 @@
 
 			.hour-value {
 				padding: 18rpx 0;
-				border-radius: 16rpx;
-				background: #F5F0E4;
+				border-radius: 18rpx;
+				background: #FAF8F2;
+				border: 1rpx solid #E9E2CF;
 				text-align: center;
 
 				text {
@@ -150,8 +146,9 @@
 		.message-input {
 			height: 88rpx;
 			line-height: 88rpx;
-			border-radius: 16rpx;
-			background: #F5F0E4;
+			border-radius: 18rpx;
+			background: #FAF8F2;
+			border: 1rpx solid #E9E2CF;
 			padding: 0 24rpx;
 			font-size: 26rpx;
 			color: #231C0B;
@@ -172,6 +169,9 @@
 		line-height: 92rpx;
 		border-radius: 18rpx;
 		background: #E0AE12;
+		color: var(--ui-brand-on-primary);
+		font-size: 30rpx;
+		font-weight: 600;
 		padding: 0;
 		width: 100%;
 		box-sizing: border-box;
@@ -181,13 +181,15 @@
 		}
 
 		text {
-			color: #ffffff;
+			color: var(--ui-brand-on-primary);
 			font-size: 30rpx;
 			font-weight: 600;
 		}
 
 		&[disabled] {
-			opacity: 0.6;
+			opacity: 0.5;
+			background: #E0AE12;
+			color: var(--ui-brand-on-primary);
 		}
 	}
 }
@@ -227,7 +229,6 @@
 			color: #FFF7E1;
 		}
 
-		.opponent-sub,
 		.form-hint,
 		.hour-sep,
 		.message-count {
@@ -245,7 +246,7 @@
 				background: #E0AE12;
 
 				text {
-					color: #ffffff;
+					color: var(--ui-brand-on-primary);
 				}
 			}
 		}
@@ -253,6 +254,7 @@
 		.hour-value,
 		.message-input {
 			background: #241D10;
+			border-color: #3A2E16;
 		}
 	}
 }

@@ -10,6 +10,7 @@ struct MatchInvitePreviewInfo: Decodable, Equatable {
     let opponentId: Int64
     let opponentName: String
     let opponentAvatar: String
+    var vitalityGateEnabled: Bool? = nil
 }
 
 /// `MatchInviteResolveResp`：把入口链接短码换成服务端签名的 invite_token。

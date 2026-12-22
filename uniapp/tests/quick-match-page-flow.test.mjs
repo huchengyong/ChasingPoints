@@ -689,7 +689,7 @@ test('球友选择抽屉支持失败重试、空态去添加好友、同账号�
     pending[0].resolve({ success: false, message: '网络异常' })
     await page.flushPromises()
     assert.match(page.wrapper.text(), /加载球友失败/)
-    assert.equal(page.wrapper.find('.sheet-action-btn').text(), '重新加载')
+    assert.equal(page.wrapper.find('.sheet-action-btn').text(), '重试')
 
     // 点击重试成功后展示并可选中。
     await page.wrapper.find('.sheet-action-btn').trigger('tap')
@@ -739,6 +739,224 @@ test('球友选择抽屉支持失败重试、空态去添加好友、同账号�
     await page.flushPromises()
     assert.equal(calls, 6)
   } finally {
+    await page.cleanup()
+  }
+})
+
+test('发起页未选球友禁用提交、练习赛提示含开局说明、待回应弹窗 confirmText 不超 4 字', async () => {
+  const modals = []
+  const page = await mountPage({
+    file: 'subPages/match/challengeCompose.vue',
+    user: { userId: 1, authGeneration: 1 },
+    api: {
+      getChallengeSummary: async () => ({ success: true, server_time: '2026-09-24 12:00:00' }),
+      sendChallenge: async () => ({ success: false, pending_challenge_id: 77, message: '已有待回应邀请' })
+    },
+    globals: {
+      uni: { showToast: () => {}, showModal: (options) => modals.push(options) }
+    }
+  })
+  try {
+    page.runHooks('onLoad', { match_mode: 'practice' })
+    page.runHooks('onShow')
+    await page.flushPromises()
+
+    assert.equal(page.wrapper.find('.submit-btn').attributes('disabled'), '')
+    assert.match(page.wrapper.text(), /双方进入后即可开局/)
+    assert.doesNotMatch(page.wrapper.text(), /约好后双方各点一次进入，直接开局/)
+
+    const sheet = page.wrapper.findComponent({ name: 'opponentPickerSheet' })
+    sheet.vm.$emit('select', { id: 9, nickname: '小张', avatar: 'z.png' })
+    await page.flushPromises()
+    assert.notEqual(page.wrapper.find('.submit-btn').attributes('disabled'), '')
+
+    await page.wrapper.find('.submit-btn').trigger('tap')
+    await page.flushPromises()
+    assert.equal(modals.length, 1)
+    assert.ok(modals[0].confirmText.length <= 4, `confirmText 超 4 字: ${modals[0].confirmText}`)
+  } finally {
+    await page.cleanup()
+  }
+})
+
+test('约球列表支持进行中分栏、99+ 角标、放弃约球与按钮防连点', async () => {
+  const modals = []
+  const toasts = []
+  let abandonCalled = 0
+  let pendingReject
+  const waitingOpponent = { id: 21, from_user_id: 1, to_user_id: 2, to_nickname: '小李', status: 1, waiting_user_id: 2, game_type: 3 }
+  const receivedList = Array.from({ length: 100 }, (_, i) => ({
+    id: 100 + i,
+    from_user_id: 10 + i,
+    from_nickname: `球友${i}`,
+    to_user_id: 1,
+    status: 0,
+    game_type: 3
+  }))
+  const page = await mountPage({
+    file: 'subPages/social/challenges.vue',
+    user: { userId: 1, authGeneration: 1 },
+    api: {
+      getPendingChallenges: async () => ({ success: true, list: [waitingOpponent, ...receivedList] }),
+      getChallengeSummary: async () => ({ success: true, server_time: '2026-09-24 12:00:00' }),
+      getChallengeHistory: async () => ({ success: true, list: [] }),
+      abandonChallenge: async ({ challenge_id }) => {
+        abandonCalled += 1
+        assert.equal(challenge_id, 21)
+        return { success: true }
+      },
+      rejectChallenge: () => new Promise((resolve) => { pendingReject = resolve })
+    },
+    globals: {
+      getCurrentPages: () => [{ options: { tab: 'received' } }],
+      uni: {
+        showToast: (opts) => toasts.push(opts),
+        showModal: (opts) => modals.push(opts),
+        navigateTo: () => {}
+      }
+    }
+  })
+  try {
+    await page.flushPromises()
+    assert.equal(page.wrapper.findAll('.tab-item')[1].text(), '进行中')
+    assert.equal(page.wrapper.find('.tab-badge').text(), '99+')
+    assert.ok(page.wrapper.find('.page-tip').exists())
+
+    // 连点拒绝只发一次且按钮进入禁用态。
+    const firstRejectBtn = page.wrapper.findAll('.ghost-btn')[0]
+    await firstRejectBtn.trigger('tap')
+    await page.flushPromises()
+    assert.equal(firstRejectBtn.attributes('disabled'), '')
+    await firstRejectBtn.trigger('tap')
+    pendingReject({ success: true })
+    await page.flushPromises()
+
+    // 切到进行中：对方等待中展示「放弃约球」并调用 abandonChallenge。
+    await page.wrapper.findAll('.tab-item')[1].trigger('tap')
+    await page.flushPromises()
+    const abandonBtn = page.wrapper.find('.ghost-btn')
+    assert.equal(abandonBtn.text(), '放弃约球')
+    await abandonBtn.trigger('tap')
+    assert.equal(modals.length, 1)
+    assert.equal(modals[0].confirmText, '确认放弃')
+    assert.equal(modals[0].confirmColor, '#DC2626')
+    assert.match(modals[0].content, /对方将退出等待，约球结束。不会产生比赛和战绩。/)
+    modals[0].success({ confirm: true })
+    await page.flushPromises()
+    assert.equal(abandonCalled, 1)
+
+    // 约球记录分栏隐藏顶部提示。
+    await page.wrapper.findAll('.tab-item')[2].trigger('tap')
+    await page.flushPromises()
+    assert.equal(page.wrapper.find('.page-tip').exists(), false)
+  } finally {
+    await page.cleanup()
+  }
+})
+
+test('约球列表关闭己方邀请重试失败走活力弹窗，type_conflict 确认按钮不超 4 字', async () => {
+  const modals = []
+  let attempt = 0
+  const item = { id: 12, from_user_id: 2, to_user_id: 1, status: 0, game_type: 3 }
+  const page = await mountPage({
+    file: 'subPages/social/challenges.vue',
+    user: { userId: 1, authGeneration: 1 },
+    api: {
+      getPendingChallenges: async () => ({ success: true, list: [item] }),
+      getChallengeSummary: async () => ({ success: true, server_time: '2026-09-24 12:00:00' }),
+      acceptChallenge: async () => {
+        attempt += 1
+        if (attempt === 1) return { success: false, need_confirm_close_own: true, pending_challenge_id: 99 }
+        return { success: false, block_reason: 'self_vitality_empty', message: '排位活力不足' }
+      }
+    },
+    globals: {
+      getCurrentPages: () => [{ options: { tab: 'received' } }],
+      uni: {
+        showToast: () => {},
+        showModal: (opts) => modals.push(opts),
+        navigateTo: () => {}
+      }
+    }
+  })
+  try {
+    await page.flushPromises()
+    await page.wrapper.find('.accept-btn').trigger('tap')
+    await page.flushPromises()
+    assert.equal(modals.length, 1)
+    modals[0].success({ confirm: true })
+    await page.flushPromises()
+    assert.equal(modals.length, 2, '重试失败触发活力不足拦截弹窗')
+    assert.ok(modals[1].confirmText.length <= 4)
+  } finally {
+    await page.cleanup()
+  }
+})
+
+test('等待页展示双方昵称并在非进行中隐藏入场状态', async () => {
+  const page = await mountPage({
+    file: 'subPages/match/challengeWaiting.vue',
+    user: { userId: 1, authGeneration: 1 },
+    api: {
+      getChallengeDetail: async () => ({
+        success: true,
+        challenge: {
+          id: 7,
+          status: 5,
+          from_user_id: 1,
+          from_nickname: '张三',
+          to_user_id: 2,
+          to_nickname: '',
+          game_type: 3,
+          match_mode: 'ranked'
+        }
+      }),
+      getChallengeSummary: async () => ({ success: true, server_time: '2026-09-24 12:00:00' })
+    },
+    globals: {
+      uni: { showToast: () => {} }
+    }
+  })
+  try {
+    page.runHooks('onLoad', { challenge_id: 7 })
+    page.runHooks('onShow')
+    await page.flushPromises()
+
+    const names = page.wrapper.findAll('.player-name').map((n) => n.text())
+    assert.deepEqual(names, ['我', '球友'])
+    assert.equal(page.wrapper.findAll('.player-state').length, 0)
+    assert.match(page.wrapper.text(), /本次约球已放弃/)
+  } finally {
+    page.runHooks('onHide')
+    await page.cleanup()
+  }
+})
+
+test('发起约球页按 vitality_gate_enabled 显示或隐藏排位扣活力提示', async () => {
+  let gateEnabled = true
+  const page = await mountPage({
+    file: 'subPages/match/challengeCompose.vue',
+    user: { userId: 1, authGeneration: 1 },
+    api: {
+      getChallengeSummary: async () => ({
+        success: true,
+        server_time: '2026-09-24 12:00:00',
+        vitality_gate_enabled: gateEnabled
+      })
+    }
+  })
+  try {
+    page.runHooks('onLoad', {})
+    page.runHooks('onShow')
+    await page.flushPromises()
+    assert.match(page.wrapper.text(), /负场扣 1 点活力（定级赛前 10 场不扣）/)
+
+    gateEnabled = false
+    page.runHooks('onShow')
+    await page.flushPromises()
+    assert.doesNotMatch(page.wrapper.text(), /负场扣 1 点活力/)
+  } finally {
+    page.runHooks('onHide')
     await page.cleanup()
   }
 })

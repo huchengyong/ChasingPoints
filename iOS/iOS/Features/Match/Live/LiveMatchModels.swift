@@ -18,6 +18,7 @@ enum LiveMatchDestination: Equatable {
 enum LiveMatchConfirmKind: Equatable {
     case finishMatch
     case requestFinish
+    case cancelUnscoredMatch
     case nextRound
     case offerSnookerConcession
     case awardSnookerFrame
@@ -195,6 +196,9 @@ struct LiveMatchSnapshot: Decodable, Equatable {
     // 详情页的局记录与九球追分得分构成；公开详情与参与者详情都会返回。
     var rounds: [MatchRoundRecord]?
     var scoreBreakdown: ChasingScoreBreakdown?
+    var vitalityChange: Int?
+    var vitalityReason: String?
+    var chasePoints: MatchChasePointsInfo?
     // 比分推送专用
     var roundNumber: Int?
     var actionType: String?
@@ -236,6 +240,33 @@ struct LiveRefereeQRCodeResponse: Decodable, Equatable {
     let qrcodeData: String?
     let expiresInSeconds: Int64?
     let message: String?
+}
+
+struct LiveCancelMatchResponse: Decodable, Equatable {
+    let success: Bool
+    let message: String?
+}
+
+extension LiveMatchSnapshot {
+    /// 过滤服务端未填充的值类型零值快照（如 `match_id == 0`、`status == 0`、`can_score == false`）与跨场快照，
+    /// 防止业务拒绝（例如无可撤销操作）把正在进行的记分页覆盖为只读态。
+    func isUsable(for expectedMatchId: Int64) -> Bool {
+        if let snapMatchId = matchId {
+            guard snapMatchId > 0 else { return false }
+            if expectedMatchId > 0, snapMatchId != expectedMatchId { return false }
+            return true
+        }
+        if let snapId = id {
+            guard snapId > 0 else { return false }
+            if expectedMatchId > 0, snapId != expectedMatchId { return false }
+            return true
+        }
+        let hasStatus = (status ?? 0) > 0
+        let hasRole = !(viewerRole?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
+        let hasRevision = (serverRevision ?? 0) > 0
+        let hasFormat = !(matchFormat?.isEmpty ?? true) || !(snookerFormat?.isEmpty ?? true)
+        return hasStatus || hasRole || hasRevision || hasFormat
+    }
 }
 
 /// `GET /api/match/current` 的响应；`CurrentMatchInfo` 含修订号与赛制，供加载时校验当前对局。

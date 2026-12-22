@@ -436,3 +436,17 @@ test('home nearby venues defer locating until the section enters the viewport', 
   assert.match(homeIndexVueSource, /nearbyVenueObserver\?\.disconnect\(\)/)
   assert.match(homeIndexVueSource, /v-else-if="\(!nearbyVenueActivated \|\| nearbyVenueLoading\) && nearbyVenues\.length === 0"/)
 })
+
+test('home play buttons and QR modal follow block radius, accessibility, and dynamic copy contracts', () => {
+  assert.match(homeIndexVueSource, /class="qr-close" aria-label="关闭"/)
+  assert.match(homeIndexVueSource, /class="qr-image"\s+aria-label="我的匹配二维码"/)
+  assert.match(homeIndexVueSource, /请让对手使用发起对局扫码或输入匹配码识别/)
+  assert.match(homeIndexVueSource, /resolveQrMatchStartRoute/)
+  assert.match(homeIndexVueSource, /'match-start'/)
+  assert.match(homeIndexScssSource, /\.qr-subtitle\s*\{[\s\S]*?font-size:\s*22rpx;/)
+  assert.match(homeIndexVueSource, /:aria-label="matchQrInviteCode \? '复制匹配码' : '复制二维码内容'"/)
+  assert.match(homeIndexVueSource, /v-if="challengeCard\.subText" class="challenge-sub"/)
+  assert.match(homeIndexVueSource, /currentMatch\.value \|\| challengeCard\.value/)
+  assert.match(homeIndexScssSource, /\.play-actions[\s\S]*?\.play-btn\s*\{[\s\S]*?margin-top:\s*0;/)
+  assert.match(homeIndexScssSource, /\.play-btn\s*\{[\s\S]*?border-radius:\s*18rpx;/)
+})

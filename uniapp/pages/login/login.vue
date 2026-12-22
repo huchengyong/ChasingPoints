@@ -1158,8 +1158,8 @@ onUnmounted(() => {
 	margin: 0;
 	padding: 0 20rpx;
 	border-radius: 18rpx;
-	background: #f3e4b6;
-	color: #86620d;
+	background: var(--ui-brand-tint);
+	color: var(--ui-brand-strong);
 	font-size: 23rpx;
 	font-weight: 700;
 	box-sizing: border-box;
@@ -1170,7 +1170,7 @@ onUnmounted(() => {
 
 	&[disabled] {
 		opacity: 0.58;
-		color: #86620d !important;
+		color: var(--ui-brand-strong) !important;
 	}
 }
 
@@ -1208,7 +1208,7 @@ onUnmounted(() => {
 	margin: 4rpx 0 0;
 	padding: 0;
 	background: linear-gradient(135deg, var(--ui-brand-gradient-start, #D9A617) 0%, var(--ui-brand-gradient-end, #BB8400) 100%);
-	color: #ffffff;
+	color: var(--ui-brand-on-primary);
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -1216,7 +1216,7 @@ onUnmounted(() => {
 
 	&[disabled] {
 		opacity: 0.58;
-		color: #ffffff !important;
+		color: var(--ui-brand-on-primary) !important;
 		box-shadow: none;
 	}
 }

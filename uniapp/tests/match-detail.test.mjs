@@ -344,3 +344,9 @@ test('normalizeMatchDetailPayload keeps the referee neutral on the participant d
   assert.deepEqual([view.leftLabel, view.rightLabel], ['选手1', '选手2'])
   assert.deepEqual([view.leftScore, view.rightScore], [16, 13])
 })
+
+test('normalizeMatchDetailPayload falls back to 选手1 / 选手2 when player names are missing', () => {
+  const detail = normalizeMatchDetailPayload({ player1_id: 1, player2_id: 2 })
+  assert.equal(detail.player1Info.name, '选手1')
+  assert.equal(detail.player2Info.name, '选手2')
+})

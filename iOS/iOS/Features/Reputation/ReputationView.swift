@@ -74,7 +74,7 @@ struct ReputationView: View {
             if let banUntil = model.banUntilText {
                 Text("禁赛至 \(banUntil)")
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(AppTheme.danger)
+                    .foregroundStyle(palette.danger)
             }
 
             Text("异常比赛会扣减信誉，信誉会按规则恢复")

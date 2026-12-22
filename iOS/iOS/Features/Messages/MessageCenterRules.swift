@@ -45,24 +45,24 @@ enum MessageCenterRules {
     }
 
     static func buildMessageEntries(friendRequestCount: Int = 0, challengeCount: Int = 0) -> [MessageEntry] {
-        let friends = max(0, friendRequestCount)
-        let invites = max(0, challengeCount)
+        let friendsText = formatEntryCount(max(0, friendRequestCount))
+        let invitesText = formatEntryCount(max(0, challengeCount))
         return [
             MessageEntry(
                 id: "friend-requests",
                 title: "好友申请",
                 symbol: "person.badge.plus",
                 route: .friendRequests,
-                countText: formatEntryCount(friends),
-                desc: friends > 0 ? "\(friends) 条待处理" : "暂无待处理申请"
+                countText: friendsText,
+                accessibilityLabel: friendsText.isEmpty ? "好友申请" : "好友申请，\(friendsText) 条待处理"
             ),
             MessageEntry(
                 id: "challenge-invites",
                 title: "约球邀请",
                 symbol: "envelope",
                 route: .challenges(tab: .received),
-                countText: formatEntryCount(invites),
-                desc: invites > 0 ? "\(invites) 条待回应" : "暂无待回应的邀请"
+                countText: invitesText,
+                accessibilityLabel: invitesText.isEmpty ? "约球邀请" : "约球邀请，\(invitesText) 条待回应"
             ),
         ]
     }
@@ -156,5 +156,5 @@ struct MessageEntry: Identifiable, Equatable {
     let symbol: String
     let route: AppRoute
     let countText: String
-    let desc: String
+    let accessibilityLabel: String
 }

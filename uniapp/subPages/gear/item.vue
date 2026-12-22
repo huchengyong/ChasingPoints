@@ -334,7 +334,7 @@ const confirmDelete = () => {
 		title: '删除这件装备？',
 		content: '删除后不再出现在你的装备列表里；已经记录的历史对局仍会显示它。',
 		confirmText: '删除',
-		confirmColor: '#EF4444',
+		confirmColor: '#DC2626',
 		success: async (result) => {
 			if (!result.confirm) return
 			const done = await runWrite(() => deleteGearItem({ item_id: itemId.value }), { fallback: '删除失败，请重试', success: '已删除', refresh: false })

@@ -30,7 +30,7 @@ struct PKReportView: View {
             }
         }
         .background(palette.page.ignoresSafeArea())
-        .navigationTitle("PK报表")
+        .navigationTitle("PK 报表")
         .navigationBarTitleDisplayMode(.inline)
         .task {
             await model.onAppear()
@@ -99,7 +99,7 @@ struct PKReportView: View {
         HStack(spacing: 8) {
             Text(failure.feedback(resource: "PK 报表").description)
                 .font(.system(size: 12))
-                .foregroundStyle(AppTheme.danger)
+                .foregroundStyle(palette.danger)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Button("重试") {
                 Task {
@@ -108,7 +108,7 @@ struct PKReportView: View {
                 }
             }
             .font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(AppTheme.danger)
+            .foregroundStyle(palette.danger)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
@@ -134,9 +134,6 @@ struct PKReportView: View {
                 VStack(spacing: 4) {
                     Text("VS")
                         .font(.system(size: 16, weight: .bold))
-                        .foregroundStyle(palette.textMuted)
-                    Text("PK 报表")
-                        .font(.system(size: 11))
                         .foregroundStyle(palette.textMuted)
                 }
                 playerCard(
@@ -174,7 +171,7 @@ struct PKReportView: View {
 
     private var evidenceCard: some View {
         VStack(alignment: .leading, spacing: 10) {
-            sectionHeader("核心证据", tip: "一眼看懂这份 PK 报表为什么成立")
+            sectionHeader("核心证据")
 
             if model.evidenceList.isEmpty {
                 Text("还没有足够的交锋样本，先约一场见真章。")
@@ -220,13 +217,14 @@ struct PKReportView: View {
 
     private var posterCard: some View {
         VStack(alignment: .leading, spacing: 10) {
-            sectionHeader("分享海报", tip: "可保存到相册后发给好友")
+            sectionHeader("分享海报")
 
             if let posterImage {
                 Image(uiImage: posterImage)
                     .resizable()
                     .scaledToFit()
                     .clipShape(RoundedRectangle(cornerRadius: 12))
+                    .accessibilityLabel("PK 报表海报")
             } else {
                 Text(isGeneratingPoster ? "海报生成中..." : model.posterEmptyText)
                     .font(.system(size: 13))
@@ -241,25 +239,27 @@ struct PKReportView: View {
 
     private var actionsCard: some View {
         VStack(alignment: .leading, spacing: 10) {
-            sectionHeader("下一步", tip: "先保存结论，再决定要不要继续约战")
+            sectionHeader("下一步")
 
             if let posterImage {
                 ShareLink(
                     item: Image(uiImage: posterImage),
                     preview: SharePreview("PK 报表海报", image: Image(uiImage: posterImage))
                 ) {
-                    Text("保存海报")
+                    Text("分享海报")
                 }
                 .buttonStyle(.appPrimary)
             } else {
-                Button(isGeneratingPoster ? "生成海报中" : "保存海报") {
+                Button(isGeneratingPoster ? "生成海报中" : "分享海报") {
                     Task { await savePoster() }
                 }
                 .buttonStyle(.appPrimary)
+                .disabled(model.totalMatches == 0 || isGeneratingPoster)
             }
 
             Button("复制分享文案") { copyShareSummary() }
                 .buttonStyle(.appSecondary)
+                .disabled(model.totalMatches == 0)
             Button("查看完整交锋") { goToH2H() }
                 .buttonStyle(.appSecondary)
             Button("发 PK 邀约") { openPkInvite() }
@@ -269,15 +269,10 @@ struct PKReportView: View {
         .appCard()
     }
 
-    private func sectionHeader(_ title: String, tip: String) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(title)
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(palette.textPrimary)
-            Text(tip)
-                .font(.system(size: 11))
-                .foregroundStyle(palette.textMuted)
-        }
+    private func sectionHeader(_ title: String) -> some View {
+        Text(title)
+            .font(.system(size: 15, weight: .semibold))
+            .foregroundStyle(palette.textPrimary)
     }
 
     // MARK: - 海报与操作
@@ -304,13 +299,13 @@ struct PKReportView: View {
             return
         }
         guard !isGeneratingPoster else {
-            toast.show("海报生成中，请稍后")
+            toast.show("海报生成中，请稍候")
             return
         }
         if posterImage == nil {
             await generatePoster()
         }
-        toast.show(posterImage == nil ? "海报生成失败" : "海报已生成，请再次点击保存")
+        toast.show(posterImage == nil ? "海报生成失败" : "海报已生成，请再次点击分享")
     }
 
     private func copyShareSummary() {

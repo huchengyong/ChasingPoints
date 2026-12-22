@@ -46,7 +46,7 @@ final class GearFriendModel: ObservableObject {
         guard session.identity != nil else { return }
         guard userId > 0 else {
             loading = false
-            failure = Failure(title: "用户不存在", description: "请返回后重新进入。", retryable: false)
+            failure = Failure(title: "用户不存在", description: "请返回后重新进入", retryable: false)
             return
         }
         let identity = session.identity
@@ -63,7 +63,7 @@ final class GearFriendModel: ObservableObject {
         } catch {
             guard seq == requestSeq, session.identity == identity else { return }
             if let apiError = error as? APIError, apiError.reason == "not_friend" {
-                failure = Failure(title: "仅好友可以查看", description: "加为好友后，就能看到 TA 的装备。", retryable: false)
+                failure = Failure(title: "仅好友可以查看", description: "加为好友后，就能看到 TA 的装备", retryable: false)
             } else {
                 let feedback = LoadFailure(error).feedback(resource: "装备")
                 failure = Failure(title: feedback.title, description: feedback.description, retryable: feedback.retryable)

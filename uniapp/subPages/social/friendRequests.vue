@@ -28,15 +28,19 @@
 							<text class="request-name">{{ item.nickname || '球友' }}</text>
 							<text class="request-time">{{ formatRequestTime(item.created_at) }}</text>
 						</view>
-						<view class="request-meta">
-							<text class="request-message" :class="{ 'is-muted': !item.message }">
-								{{ item.message || '请求添加你为好友' }}
-							</text>
+						<view v-if="item.message && item.message.trim()" class="request-meta">
+							<text class="request-message">{{ item.message }}</text>
 						</view>
 					</view>
 				</view>
 				<view v-if="item.status === 0" class="request-actions">
-					<view class="request-more" aria-label="更多操作" @tap.stop="openRequestMore(item)">
+					<view
+						class="request-more"
+						:class="{ 'is-disabled': isItemBusy(item) }"
+						aria-label="更多操作"
+						:aria-disabled="isItemBusy(item)"
+						@tap.stop="openRequestMore(item)"
+					>
 						<uni-icons type="more-filled" size="20" color="#9A8C67"></uni-icons>
 					</view>
 					<button class="action-button action-reject" :disabled="isItemBusy(item)" @tap="handleReject(item)">
@@ -74,7 +78,7 @@
 				</view>
 			</view>
 			<text class="empty-text">暂无好友申请</text>
-			<button class="empty-cta" @tap="goToAddFriend">去添加球友</button>
+			<button class="empty-cta" @tap="goToAddFriend">添加好友</button>
 		</view>
 	</view>
 </template>
@@ -284,9 +288,9 @@ const showRequestBlacklistConfirm = (item) => {
 	}
 	uni.showModal({
 		title: '加入黑名单',
-		content: `确定拒绝并拉黑「${item.nickname || '球友'}」吗？拉黑后对方将无法再搜索或添加你。`,
+		content: `确定拒绝并拉黑「${item.nickname || '球友'}」吗？拉黑后对方将无法再搜索或添加你。可在 设置 - 黑名单 中移出。`,
 		confirmText: '确认拉黑',
-		confirmColor: '#6E6242',
+		confirmColor: '#DC2626',
 		success: async ({ confirm }) => {
 			if (!confirm) return
 			await handleRequestBlacklist(item, applicantId)
@@ -345,6 +349,8 @@ onPullDownRefresh(() => {
 <style lang="scss" scoped>
 .requests-page {
 	min-height: 100vh;
+	padding-bottom: env(safe-area-inset-bottom);
+	box-sizing: border-box;
 	background: #F7F4EC;
 }
 
@@ -361,7 +367,7 @@ onPullDownRefresh(() => {
 }
 
 .request-list {
-	padding: 20rpx 24rpx;
+	padding: 20rpx 24rpx calc(20rpx + env(safe-area-inset-bottom));
 
 	.request-item {
 		display: flex;
@@ -370,7 +376,7 @@ onPullDownRefresh(() => {
 		border-radius: 24rpx;
 		padding: 26rpx 24rpx 22rpx;
 		margin-bottom: 18rpx;
-		border: 1rpx solid rgba(224, 174, 18, 0.14);
+		border: 1rpx solid #E9E2CF;
 		box-shadow: 0 12rpx 32rpx rgba(31, 26, 16, 0.06);
 		box-sizing: border-box;
 
@@ -451,9 +457,19 @@ onPullDownRefresh(() => {
 
 			.request-more {
 				margin-right: auto;
+				margin-left: -12rpx;
+				min-width: 72rpx;
+				min-height: 72rpx;
 				display: flex;
 				align-items: center;
-				padding: 8rpx 12rpx;
+				justify-content: center;
+				padding: 12rpx 16rpx;
+				box-sizing: border-box;
+
+				&.is-disabled {
+					opacity: 0.6;
+					pointer-events: none;
+				}
 			}
 
 			.action-button {
@@ -484,9 +500,9 @@ onPullDownRefresh(() => {
 			}
 
 			.action-accept {
-				background: linear-gradient(135deg, #D9A617 0%, #BB8400 100%);
-				color: #ffffff;
-				box-shadow: 0 10rpx 24rpx rgba(224, 174, 18, 0.24);
+				background: #E0AE12;
+				color: var(--ui-brand-on-primary);
+				box-shadow: 0 8rpx 24rpx rgba(224, 174, 18, 0.22);
 			}
 		}
 
@@ -568,16 +584,16 @@ onPullDownRefresh(() => {
 	}
 
 	.empty-cta {
-		height: 68rpx;
-		line-height: 68rpx;
+		height: 76rpx;
+		line-height: 76rpx;
 		margin: 36rpx 0 0;
-		padding: 0 36rpx;
+		padding: 0 40rpx;
 		border-radius: 999rpx;
 		box-sizing: border-box;
-		border: 1rpx solid rgba(224, 174, 18, 0.24);
-		background: rgba(224, 174, 18, 0.14);
-		color: #C69200;
-		font-size: 26rpx;
+		border: none;
+		background: #E0AE12;
+		color: var(--ui-brand-on-primary);
+		font-size: 28rpx;
 		font-weight: 600;
 
 		&::after {
@@ -594,7 +610,7 @@ onPullDownRefresh(() => {
 	padding: 0 32rpx;
 	border-radius: 999rpx;
 	background: #E0AE12;
-	color: #ffffff;
+	color: var(--ui-brand-on-primary);
 	font-size: 28rpx;
 	font-weight: 600;
 }
@@ -612,13 +628,13 @@ onPullDownRefresh(() => {
 	padding: 18rpx 22rpx;
 	border-radius: 14rpx;
 	background: rgba(239, 68, 68, 0.1);
-	color: #EF4444;
+	color: var(--ui-danger);
 	font-size: 24rpx;
 }
 
 .refresh-error-action {
 	flex-shrink: 0;
-	color: #EF4444;
+	color: var(--ui-danger);
 	font-weight: 600;
 }
 
@@ -627,14 +643,13 @@ onPullDownRefresh(() => {
 
 	.request-list .request-item {
 		background: #1e180d;
-		border-color: rgba(240, 197, 66, 0.12);
+		border-color: #3A2E16;
 		box-shadow: none;
 
 		.request-avatar,
-		.request-actions .action-reject,
-		.request-status .status-text.rejected {
-			background: #2a2110;
-			border-color: rgba(240, 197, 66, 0.14);
+		.request-actions .action-reject {
+			background: #241D10;
+			border-color: #3A2E16;
 		}
 
 		.request-status .status-text.accepted {
@@ -673,12 +688,6 @@ onPullDownRefresh(() => {
 
 		.empty-hint {
 			color: #9F926E;
-		}
-
-		.empty-cta {
-			background: rgba(224, 174, 18, 0.18);
-			border-color: rgba(240, 197, 66, 0.22);
-			color: #F0C542;
 		}
 	}
 

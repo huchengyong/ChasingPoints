@@ -260,6 +260,7 @@
 
   .play-btn {
     flex: 1;
+    margin-top: 0;
   }
 
   .play-btn--ghost {
@@ -269,10 +270,10 @@
 
 .play-btn {
   margin: 28rpx 0 0;
-  height: 84rpx;
-  line-height: 84rpx;
+  height: 88rpx;
+  line-height: 88rpx;
   padding: 0;
-  border-radius: 999rpx;
+  border-radius: 18rpx;
   background: var(--home-accent);
   color: #FFFFFF;
   font-size: 28rpx;
@@ -364,6 +365,14 @@
 
 .challenge-unavailable__action {
   flex-shrink: 0;
+  min-width: 88rpx;
+  min-height: 88rpx;
+  padding: 0 16rpx;
+  margin: -16rpx -16rpx -16rpx 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
   color: var(--home-accent-strong);
   font-size: 24rpx;
   font-weight: 600;
@@ -1071,12 +1080,13 @@
 
 .qr-subtitle {
   margin-top: 8rpx;
-  font-size: 24rpx;
+  font-size: 22rpx;
   line-height: 1.5;
   color: var(--home-text-secondary);
 }
 
 .qr-close {
+  position: relative;
   flex-shrink: 0;
   width: 64rpx;
   height: 64rpx;
@@ -1086,8 +1096,15 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  overflow: visible;
   border-radius: 50%;
   background: var(--home-surface-secondary);
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: -12rpx;
+  }
 
   &::after {
     display: none;

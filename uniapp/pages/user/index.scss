@@ -194,6 +194,12 @@
 	background: var(--me-surface);
 	box-sizing: border-box;
 
+	&::before {
+		content: '';
+		position: absolute;
+		inset: -8rpx;
+	}
+
 	&::after {
 		display: none;
 	}
@@ -900,12 +906,13 @@
 
 .qr-subtitle {
 	margin-top: 8rpx;
-	font-size: 24rpx;
+	font-size: 22rpx;
 	line-height: 1.5;
 	color: var(--me-text-secondary);
 }
 
 .qr-close {
+	position: relative;
 	flex-shrink: 0;
 	width: 64rpx;
 	height: 64rpx;
@@ -915,8 +922,15 @@
 	display: flex;
 	align-items: center;
 	justify-content: center;
+	overflow: visible;
 	border-radius: 50%;
 	background: var(--me-surface-secondary);
+
+	&::before {
+		content: '';
+		position: absolute;
+		inset: -12rpx;
+	}
 
 	&::after {
 		display: none;
@@ -1077,7 +1091,7 @@
 	.rank-tab.active {
 		background: #E0AE12;
 
-		text { color: #FFFFFF; }
+		text { color: var(--ui-brand-on-primary); }
 	}
 
 	.rank-picker {

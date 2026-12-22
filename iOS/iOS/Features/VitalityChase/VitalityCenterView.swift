@@ -7,12 +7,14 @@ struct VitalityCenterView: View {
     @Environment(\.colorScheme) private var colorScheme
 
     @StateObject private var model: VitalityCenterModel
+    @State private var pendingReviveCard: ReviveCardItem?
 
     init(session: SessionStore, model: VitalityCenterModel? = nil) {
         _model = StateObject(wrappedValue: model ?? VitalityCenterModel(session: session))
     }
 
     private var palette: AppPalette { AppTheme.palette(for: colorScheme) }
+    private var heroAccentColor: Color { colorScheme == .dark ? palette.brandStrong : .white }
 
     var body: some View {
         Group {
@@ -67,6 +69,23 @@ struct VitalityCenterView: View {
             toast.show(msg)
             model.toastMessage = nil
         }
+        .alert(
+            "确认使用复活卡",
+            isPresented: Binding(
+                get: { pendingReviveCard != nil },
+                set: { if !$0 { pendingReviveCard = nil } }
+            ),
+            presenting: pendingReviveCard
+        ) { card in
+            Button("取消", role: .cancel) { pendingReviveCard = nil }
+            Button("确认使用", role: .destructive) {
+                let target = card
+                pendingReviveCard = nil
+                Task { await model.useReviveCard(target) }
+            }
+        } message: { card in
+            Text("确定使用「\(VitalityChaseRules.reviveCardTypeLabel(card.cardType))」吗？使用后回满当前活力，不可撤销。")
+        }
     }
 
     private func heroCard(_ status: VitalityStatusResponse) -> some View {
@@ -79,7 +98,7 @@ struct VitalityCenterView: View {
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
                         Text(String(status.currentVitality))
                             .font(.system(size: 36, weight: .bold))
-                            .foregroundStyle(AppTheme.primary)
+                            .foregroundStyle(heroAccentColor)
                         Text("/ \(String(status.maxVitality))")
                             .font(.system(size: 16, weight: .semibold))
                             .foregroundStyle(Color.white.opacity(0.8))
@@ -94,19 +113,21 @@ struct VitalityCenterView: View {
                 .padding(.horizontal, 10)
                 .padding(.vertical, 5)
                 .background(Color.black.opacity(0.18), in: Capsule())
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
                 .buttonStyle(.plain)
             }
 
             HStack(spacing: 8) {
                 ForEach(1...max(1, status.maxVitality), id: \.self) { index in
                     Capsule()
-                        .fill(index <= status.currentVitality ? AppTheme.primary : Color.white.opacity(0.16))
+                        .fill(index <= status.currentVitality ? heroAccentColor : Color.white.opacity(0.16))
                         .frame(height: 8)
                 }
             }
 
             VStack(alignment: .leading, spacing: 4) {
-                Text(status.gateEnabled ? "排位输球扣 1 活力；定级赛前 10 场不扣，练习赛不限。" : "当前未开启活力门禁限制。")
+                Text(status.gateEnabled ? "排位输球扣 1 活力；定级赛前 10 场不扣，练习赛不限。" : "当前未开启活力限制。")
                     .font(.system(size: 12))
                     .foregroundStyle(Color.white.opacity(0.82))
                 if !status.nextRefillAt.isEmpty {
@@ -146,7 +167,7 @@ struct VitalityCenterView: View {
                     Text("会员每日领复活卡")
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(palette.textPrimary)
-                    Text(status.isMember ? "当日业务日有效（详见卡券到期时间），使用立即回满活力" : "开通 VIP 每日可领 1 张限时复活卡")
+                    Text(status.isMember ? "当日有效，使用立即回满活力" : "开通 VIP 每日可领 1 张限时复活卡")
                         .font(.system(size: 12))
                         .foregroundStyle(palette.textSecondary)
                 }
@@ -169,6 +190,9 @@ struct VitalityCenterView: View {
                     .padding(.horizontal, 12)
                     .padding(.vertical, 7)
                     .background(palette.brandTint, in: Capsule())
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+                    .buttonStyle(.plain)
                 }
             }
             .padding(12)
@@ -213,6 +237,8 @@ struct VitalityCenterView: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 7)
             .background(disabled ? palette.border : AppTheme.primary, in: Capsule())
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(Rectangle())
             .buttonStyle(.plain)
     }
 
@@ -253,7 +279,7 @@ struct VitalityCenterView: View {
                         let useCardDisabled = cardAction.disabled || model.isActing
                         pillButtonStyle(
                             Button(cardAction.title) {
-                                Task { await model.useReviveCard(card) }
+                                pendingReviveCard = card
                             }
                             .disabled(useCardDisabled),
                             disabled: useCardDisabled
@@ -312,7 +338,7 @@ struct VitalityCenterView: View {
                         Spacer()
                         Text(item.changeAmount > 0 ? "+\(String(item.changeAmount))" : String(item.changeAmount))
                             .font(.system(size: 16, weight: .bold))
-                            .foregroundStyle(item.changeAmount >= 0 ? palette.success : AppTheme.warning)
+                            .foregroundStyle(item.changeAmount > 0 ? palette.success : (item.changeAmount < 0 ? AppTheme.warning : palette.textSecondary))
                     }
                     .padding(.vertical, 8)
                     .overlay(alignment: .top) {
@@ -323,10 +349,12 @@ struct VitalityCenterView: View {
                     Button(model.isLoadingMore ? "加载中..." : "加载更多") {
                         Task { await model.loadMoreLogs() }
                     }
+                    .disabled(model.isLoadingMore)
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(palette.brandStrong)
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, 6)
+                    .foregroundStyle(model.isLoadingMore ? palette.textMuted : palette.brandStrong)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .contentShape(Rectangle())
+                    .padding(.top, 2)
                 }
             }
         }

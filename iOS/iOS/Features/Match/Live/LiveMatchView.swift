@@ -132,25 +132,37 @@ struct LiveMatchView: View {
                 Text(model.gameTypeName)
                     .font(.system(size: 16, weight: .bold))
                     .foregroundStyle(palette.textPrimary)
-                Text(model.scoreboardSubtitle)
-                    .font(.system(size: 11))
-                    .foregroundStyle(palette.textSecondary)
-                    .lineLimit(1)
+                if !model.isSnookerV2Layout {
+                    Text(model.scoreboardSubtitle)
+                        .font(.system(size: 11))
+                        .foregroundStyle(palette.textSecondary)
+                        .lineLimit(1)
+                }
             }
 
             Spacer(minLength: 4)
 
-            Menu {
-                ForEach(model.menuOptions) { option in
-                    Button(option.title) { model.selectMenu(option) }
+            // 菜单为空（如观赛斯诺克 V2）时只留占位，标题保持居中。
+            if model.menuOptions.isEmpty {
+                Color.clear.frame(width: 40, height: 40)
+            } else {
+                Menu {
+                    ForEach(model.menuOptions) { option in
+                        Button(
+                            option.title,
+                            role: option.isDestructive ? .destructive : nil
+                        ) {
+                            model.selectMenu(option)
+                        }
+                    }
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(palette.textPrimary)
+                        .frame(width: 40, height: 40)
                 }
-            } label: {
-                Image(systemName: "ellipsis")
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(palette.textPrimary)
-                    .frame(width: 40, height: 40)
+                .accessibilityLabel("对局菜单")
             }
-            .accessibilityLabel("对局菜单")
         }
         .padding(.horizontal, 4)
         .padding(.top, 4)
@@ -181,14 +193,23 @@ struct LiveMatchView: View {
         case .ready:
             ScrollView {
                 VStack(spacing: 12) {
-                    scoreboard
-                    if model.gameType == 1 && model.isSnookerV2 {
-                        snookerFormatOverview
+                    if model.isSnookerV2Layout {
+                        SnookerV2Scoreboard(model: model, palette: palette) { finishConfirmPanel }
+                        // V2 的赛制从右上角菜单打开，编辑时才出现。
+                        if model.isSnookerFormatEditorShown {
+                            snookerFormatOverview
+                        }
+                    } else {
+                        scoreboard
                     }
                     if model.isPoolFormatVisible {
                         poolFormatOverview
                     }
-                    actionArea
+                    if model.isSnookerV2Layout && model.viewerUi.showActionPanel {
+                        snookerV2Panel
+                    } else {
+                        actionArea
+                    }
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)
@@ -443,7 +464,7 @@ struct LiveMatchView: View {
             if !model.snookerFormatError.isEmpty {
                 Text(model.snookerFormatError)
                     .font(.system(size: 11))
-                    .foregroundStyle(AppTheme.danger)
+                    .foregroundStyle(palette.danger)
             }
             Button(model.isSnookerFormatSaving ? "保存中..." : "保存赛制") {
                 Task { await model.saveSnookerFormat() }
@@ -512,7 +533,7 @@ struct LiveMatchView: View {
             if !model.formatError.isEmpty {
                 Text(model.formatError)
                     .font(.system(size: 11))
-                    .foregroundStyle(AppTheme.danger)
+                    .foregroundStyle(palette.danger)
             }
             Button(model.isFormatSaving ? "保存中..." : "保存赛制") {
                 Task { await model.saveMatchFormat() }
@@ -567,8 +588,6 @@ struct LiveMatchView: View {
                     } else {
                         actionGrid(model.roundWinActionOptions, winnerActor: 2)
                     }
-                } else if model.gameType == 1 && model.isSnookerV2 {
-                    snookerV2Panel
                 } else if model.gameType == 1 {
                     snookerV1Panel
                 } else if model.gameType == 2 {
@@ -827,16 +846,17 @@ struct LiveMatchView: View {
 
     // MARK: - 斯诺克 V2
 
+    /// 斯诺克 V2 操作区：拨盘卡片本身就是记分区；重置黑球与对方认输请求单独成卡。
+    /// 认输、判局、赛制与邀请裁判都在右上角菜单里。
     private var snookerV2Panel: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            snookerV2Status
-
-            if model.snookerV2State.respottedBlackPending
-                && model.snookerV2State.pendingConcessionActor == 0 {
-                VStack(alignment: .leading, spacing: 8) {
+        let v2 = model.snookerV2State
+        let choosingRespotted = v2.respottedBlackPending && v2.pendingConcessionActor == 0
+        return VStack(spacing: 12) {
+            if choosingRespotted {
+                v2Card {
                     Text("选择重置黑球先打方")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(palette.textSecondary)
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(palette.textPrimary)
                     HStack(spacing: 8) {
                         ForEach([1, 2], id: \.self) { actor in
                             compactAction("\(model.snookerActorLabel(actor))先打") {
@@ -845,54 +865,14 @@ struct LiveMatchView: View {
                         }
                     }
                 }
-            } else if model.isSnookerV2ScorePanelVisible {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("记录本杆结果")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(palette.textSecondary)
-                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
-                        ForEach(model.snookerV2PotOptions) { ball in
-                            Button {
-                                Task { await model.potSnookerV2Ball(ball) }
-                            } label: {
-                                VStack(spacing: 3) {
-                                    Text(ball.label)
-                                        .font(.system(size: 13, weight: .semibold))
-                                    Text("\(String(ball.value)) 分")
-                                        .font(.system(size: 10))
-                                        .foregroundStyle(palette.textMuted)
-                                }
-                                .foregroundStyle(palette.textPrimary)
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 10)
-                                .background(
-                                    ball.value == 1 ? AppTheme.danger.opacity(0.12) : palette.subtle,
-                                    in: RoundedRectangle(cornerRadius: 10)
-                                )
-                                .overlay { RoundedRectangle(cornerRadius: 10).stroke(palette.border) }
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                    if model.snookerV2State.ballOn == "red" && model.snookerV2State.redsRemaining >= 2 {
-                        compactAction("一杆多颗红球") { model.startSnookerV2MultiRed() }
-                    }
-                    if model.snookerV2State.freeBallAvailable {
-                        compactAction("记录自由球", highlighted: true) { model.startSnookerV2FreeBall() }
-                    }
-                    compactAction("合法未进球 / 上手结束") { model.snookerV2NoScore() }
-                    compactAction("记录犯规", danger: true) { model.toggleSnookerFoulEditor() }
-                }
+            } else if model.isSnookerDialVisible {
+                SnookerDialPanel(model: model, palette: palette, colorScheme: colorScheme)
             }
 
-            if model.isSnookerFoulEditorShown && model.isSnookerV2ScorePanelVisible {
-                snookerFoulEditor
-            }
-
-            if model.snookerV2State.pendingConcessionActor > 0 {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("\(model.snookerActorLabel(model.snookerV2State.pendingConcessionActor))提出\(model.snookerV2State.pendingConcessionScope == "match" ? "整场" : "本局")认输")
-                        .font(.system(size: 12, weight: .semibold))
+            if v2.pendingConcessionActor > 0 {
+                v2Card {
+                    Text("\(model.snookerActorLabel(v2.pendingConcessionActor))提出\(v2.pendingConcessionScope == "match" ? "整场" : "本局")认输")
+                        .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(palette.textPrimary)
                     if model.canRespondToSnookerConcession {
                         HStack(spacing: 8) {
@@ -905,146 +885,31 @@ struct LiveMatchView: View {
                         }
                     }
                 }
-            } else if model.currentFrameStarted && !model.snookerV2State.respottedBlackPending {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("局与比赛决定")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(palette.textSecondary)
-                    if model.isReferee {
-                        HStack(spacing: 8) {
-                            compactAction("判给选手1") { model.awardSnookerFrame(winner: 1) }
-                            compactAction("判给选手2") { model.awardSnookerFrame(winner: 2) }
-                        }
-                        compactAction("记录双方已接受的认输", danger: true) {
-                            model.recordRefereeAcceptedConcession()
-                        }
-                    } else {
-                        HStack(spacing: 8) {
-                            compactAction("提出本局认输") { model.offerSnookerConcession(scope: "frame") }
-                            compactAction("认输整场比赛", danger: true) { model.offerSnookerConcession(scope: "match") }
-                        }
-                    }
+            } else if !choosingRespotted && !model.isSnookerDialVisible {
+                // 局间（本局已结束、待开始下一局）只说明当前阶段，下一步按钮在底部栏。
+                v2Card {
+                    Text(model.snookerV2PhaseLabel)
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(palette.textPrimary)
                 }
             }
+        }
+        .sheet(isPresented: Binding(
+            get: { model.isSnookerFoulEditorShown && model.isSnookerDialVisible },
+            set: { if !$0 { model.closeSnookerFoulEditor() } }
+        )) {
+            SnookerFoulSheet(model: model)
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
         }
     }
 
-    private var snookerV2Status: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text(model.snookerV2PhaseLabel)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(palette.textPrimary)
-            HStack {
-                Text("当前击球：\(model.snookerV2StrikerLabel)")
-                Spacer(minLength: 4)
-                Text("目标球：\(model.snookerV2BallOnLabel)")
-            }
-            HStack {
-                Text("红球剩余 \(String(model.snookerV2State.redsRemaining))")
-                Spacer(minLength: 4)
-                Text("第 \(String(model.snookerV2State.visitNo)) 次上手 · 单杆 \(String(model.snookerV2State.currentBreak))")
-            }
-            if model.snookerV2State.freeBallAvailable {
-                Text("裁判已宣告自由球")
-                    .foregroundStyle(palette.brandStrong)
-            }
-            if model.snookerV2State.cueBallInHand {
-                Text("母球为D区手中球")
-                    .foregroundStyle(palette.brandStrong)
-            }
-            if model.snookerV2State.missWarningActive {
-                Text("连续 Miss 警告：再次符合条件的失败将判负本局")
-                    .foregroundStyle(AppTheme.danger)
-            }
-        }
-        .font(.system(size: 11))
-        .foregroundStyle(palette.textSecondary)
-        .padding(10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(palette.subtle, in: RoundedRectangle(cornerRadius: 12))
-    }
-
-    private var snookerFoulEditor: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("犯规裁判决定")
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(palette.textSecondary)
-            if model.snookerV2State.ballOn == "color_choice" {
-                Text("本杆目标彩球")
-                    .font(.system(size: 11))
-                    .foregroundStyle(palette.textMuted)
-                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 6) {
-                    ForEach(model.snookerColorOptions) { ball in
-                        chip(ball.label, active: model.snookerFoulBallOnValue == ball.value) {
-                            model.selectSnookerFoulBallOnValue(ball.value)
-                        }
-                    }
-                }
-            }
-            Text("罚分")
-                .font(.system(size: 11))
-                .foregroundStyle(palette.textMuted)
-            HStack(spacing: 6) {
-                ForEach([4, 5, 6, 7], id: \.self) { value in
-                    chip("\(String(value)) 分", active: model.snookerFoulPenalty == value) {
-                        model.setSnookerFoulPenalty(value)
-                    }
-                }
-            }
-            HStack {
-                Text("犯规杆离台红球")
-                    .font(.system(size: 11))
-                    .foregroundStyle(palette.textMuted)
-                Spacer()
-                Button("−") { model.adjustSnookerFoulReds(-1) }
-                    .buttonStyle(.plain)
-                    .frame(width: 34, height: 34)
-                    .background(palette.subtle, in: RoundedRectangle(cornerRadius: 8))
-                Text(String(model.snookerFoulRedsRemoved))
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(palette.textPrimary)
-                    .frame(minWidth: 24)
-                Button("＋") { model.adjustSnookerFoulReds(1) }
-                    .buttonStyle(.plain)
-                    .frame(width: 34, height: 34)
-                    .background(palette.subtle, in: RoundedRectangle(cornerRadius: 8))
-            }
-            Text("犯规后选择")
-                .font(.system(size: 11))
-                .foregroundStyle(palette.textMuted)
-            ForEach(model.snookerFoulResolutions.indices, id: \.self) { index in
-                let item = model.snookerFoulResolutions[index]
-                chip(item.label, active: model.snookerFoulResolution == item.value) {
-                    model.selectSnookerFoulResolution(item.value)
-                }
-            }
-            toggler("Foul and a Miss", active: model.snookerFoulAndMiss) {
-                model.toggleSnookerFoulAndMiss()
-            }
-            if model.snookerFoulResolution == "offender_replays_original" && model.snookerFoulAndMiss {
-                toggler("具备整球直线条件", active: model.snookerMissSequenceEligible) {
-                    model.toggleSnookerMissSequenceEligible()
-                }
-            }
-            if model.snookerFoulResolution == "incoming_plays" {
-                toggler("宣告自由球", active: model.snookerFreeBallAwarded) {
-                    model.toggleSnookerFreeBallAwarded()
-                }
-            }
-            if model.snookerFoulResolution != "offender_replays_original" {
-                toggler("母球D区手中球", active: model.snookerFoulCueBallInHand) {
-                    model.toggleSnookerFoulCueBallInHand()
-                }
-            }
-            HStack(spacing: 8) {
-                compactAction("取消") { model.toggleSnookerFoulEditor() }
-                compactAction("确认犯规", danger: true) {
-                    Task { await model.submitSnookerV2Foul() }
-                }
-            }
-        }
-        .padding(10)
-        .background(palette.subtle, in: RoundedRectangle(cornerRadius: 12))
+    private func v2Card<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 8, content: content)
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(palette.card, in: RoundedRectangle(cornerRadius: 16))
+            .overlay { RoundedRectangle(cornerRadius: 16).stroke(palette.border) }
     }
 
     private func participantButton(title: String, active: Bool, action: @escaping () -> Void) -> some View {
@@ -1057,34 +922,6 @@ struct LiveMatchView: View {
             .buttonStyle(.plain)
     }
 
-    private func chip(_ title: String, active: Bool, action: @escaping () -> Void) -> some View {
-        Button(title, action: action)
-            .font(.system(size: 11, weight: .semibold))
-            .foregroundStyle(active ? .white : palette.textSecondary)
-            .frame(maxWidth: .infinity)
-            .frame(height: 32)
-            .background(active ? AppTheme.primary : palette.subtle, in: RoundedRectangle(cornerRadius: 8))
-            .overlay { RoundedRectangle(cornerRadius: 8).stroke(palette.border) }
-            .buttonStyle(.plain)
-    }
-
-    private func toggler(_ title: String, active: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack {
-                Text(title)
-                    .font(.system(size: 12))
-                Spacer()
-                Image(systemName: active ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(active ? palette.brandStrong : palette.textMuted)
-            }
-            .foregroundStyle(palette.textPrimary)
-            .padding(.horizontal, 10)
-            .frame(height: 34)
-            .background(active ? palette.brandTint : palette.subtle, in: RoundedRectangle(cornerRadius: 8))
-        }
-        .buttonStyle(.plain)
-    }
-
     private func compactAction(
         _ title: String,
         danger: Bool = false,
@@ -1094,7 +931,7 @@ struct LiveMatchView: View {
         Button(action: action) {
             Text(title)
                 .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(danger ? AppTheme.danger : (highlighted ? palette.brandStrong : palette.textPrimary))
+                .foregroundStyle(danger ? palette.danger : (highlighted ? palette.brandStrong : palette.textPrimary))
                 .frame(maxWidth: .infinity)
                 .frame(height: 38)
                 .background(
@@ -1142,8 +979,8 @@ struct LiveMatchView: View {
 
             if model.isChallengeMatchFinishSlider {
                 SlideToConfirmView(
-                    label: "向右滑动结束对局 ››",
-                    accessibilityLabelText: "向右滑动结束对局"
+                    label: model.canRequestFinish ? "向右滑动发起结束 ››" : "向右滑动结束对局 ››",
+                    accessibilityLabelText: model.canRequestFinish ? "向右滑动发起结束" : "向右滑动结束对局"
                 ) {
                     Task { await model.commitSlide() }
                 }
@@ -1160,15 +997,27 @@ struct LiveMatchView: View {
                     Button(model.finishRequestButtonLabel) { model.requestFinish() }
                         .buttonStyle(.appPrimary)
                 }
+                if model.showCancelUnscoredButton {
+                    Button("取消对局") { model.cancelUnscoredMatch() }
+                        .buttonStyle(.appSecondary)
+                }
             }
 
-            if model.viewerUi.showUndoButton {
+            // 斯诺克 V2 拨盘卡片底部自带"撤销上一杆"，底部栏不再重复。
+            if model.viewerUi.showUndoButton && !model.isSnookerDialVisible {
                 Button("撤销") {
                     Task { await model.undo() }
                 }
                 .buttonStyle(.plain)
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(palette.textSecondary)
+            }
+
+            if model.showUnscoredNineBallWaitHint {
+                Text("尚未记分，开始记分后可结束，或由发起方取消对局")
+                    .font(.system(size: 11))
+                    .foregroundStyle(palette.textMuted)
+                    .multilineTextAlignment(.center)
             }
         }
         .padding(.horizontal, 12)
@@ -1204,7 +1053,7 @@ struct LiveMatchView: View {
                         Task { await model.disputeFinish() }
                     }
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(AppTheme.danger)
+                    .foregroundStyle(palette.danger)
                     .buttonStyle(.plain)
                 }
             }
@@ -1244,7 +1093,7 @@ struct LiveMatchView: View {
                 } else if !model.refereeQRCodeError.isEmpty {
                     Text(model.refereeQRCodeError)
                         .font(.system(size: 13))
-                        .foregroundStyle(AppTheme.danger)
+                        .foregroundStyle(palette.danger)
                     Button("刷新二维码") {
                         Task { await model.refreshRefereeQRCode() }
                     }

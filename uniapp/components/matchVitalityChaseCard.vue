@@ -43,7 +43,7 @@
 					</button>
 				</view>
 				<view v-else class="vc-form">
-					<text class="vc-form-tip">上传球房付费开台订单截图（1–3 张），审核通过后即可兑换会员天数</text>
+					<text class="vc-form-tip">上传球馆付费开台订单截图（1–3 张），审核通过后即可兑换会员天数</text>
 
 					<view v-if="reusableLoading" class="vc-reuse-tip">
 						<text>正在查找同场馆 6 小时内可复用凭证...</text>
@@ -58,7 +58,7 @@
 							@tap="handleReuseVoucher(item)"
 						>
 							<view class="vc-reuse-copy">
-								<text class="vc-reuse-name">{{ item.venue_name || '球房开台订单' }}</text>
+								<text class="vc-reuse-name">{{ item.venue_name || '球馆开台订单' }}</text>
 								<text class="vc-reuse-sub">{{ item.order_no ? `订单号 ${item.order_no}` : `凭证 #${item.id}` }} · {{ item.status === 'approved' ? '已通过' : '待审核' }}</text>
 							</view>
 							<text class="vc-reuse-action">直接关联</text>
@@ -81,7 +81,7 @@
 					<input
 						v-model="venueName"
 						class="vc-input"
-						placeholder="球房名称（选填）"
+						placeholder="球馆名称（选填）"
 						placeholder-class="vc-placeholder"
 					/>
 					<input
@@ -581,7 +581,7 @@ const handleSubmitVoucher = async () => {
 
 .vc-btn-primary {
 	background: #E0AE12;
-	color: #FFFFFF;
+	color: var(--ui-brand-on-primary);
 
 	&.is-disabled {
 		background: #E9E2CF;

@@ -171,7 +171,7 @@ test('match core pages keep the full launch, confirmation, and post-match exits'
   assert.match(resultPage, /startQuickScan\(\{ rematch: context \}\)/)
   assert.doesNotMatch(resultPage, /pending_match_rematch/)
 
-  assert.match(detailPage, /查看双方交锋记录/)
+  assert.match(detailPage, /查看交锋记录/)
   assert.match(detailPage, /handleOpenH2H/)
   assert.match(challengePage, /接受约球/)
   assert.match(challengePage, /查看对局/)

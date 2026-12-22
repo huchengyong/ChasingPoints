@@ -111,7 +111,7 @@ enum AppRoute: Hashable {
         case .friendRequests: "好友申请"
         case .blacklist: "黑名单"
         case .friendHonorWall: "荣誉墙"
-        case .friendPkReport: "PK报表"
+        case .friendPkReport: "PK 报表"
         case .tournamentDetail: "赛事详情"
         case .venueList: "球馆"
         case .venueDetail: "球馆详情"

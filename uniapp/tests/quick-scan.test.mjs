@@ -254,11 +254,12 @@ test('a resolved invite link hands the credential over to the confirm page once'
   const { quickScan } = setup()
   const opponent = { id: 9, nickname: '对手乙', avatar: 'a.png' }
 
-  assert.equal(quickScan.handoffResolved({ identity, inviteToken: 'link.token', opponent }), true)
+  assert.equal(quickScan.handoffResolved({ identity, inviteToken: 'link.token', opponent, vitalityGateEnabled: true }), true)
   const handoff = quickScan.takeHandoff(identity)
   assert.equal(handoff.mode, 'start')
   assert.equal(handoff.inviteToken, 'link.token')
   assert.deepEqual(handoff.opponent, opponent)
+  assert.equal(handoff.vitalityGateEnabled, true)
   assert.equal(quickScan.takeHandoff(identity), null)
 })
 

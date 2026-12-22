@@ -269,7 +269,7 @@ onShow(() => {
 .page-error-state { min-height: 60vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16rpx; padding: 0 48rpx; text-align: center; }
 .page-error-title { font-size: 32rpx; font-weight: 600; color: #231C0B; }
 .page-error-text { font-size: 24rpx; line-height: 1.7; color: #6E6242; }
-.retry-btn { min-width: 200rpx; height: 76rpx; line-height: 76rpx; margin: 12rpx 0 0; padding: 0 32rpx; border-radius: 999rpx; background: #E0AE12; color: #ffffff; font-size: 28rpx; font-weight: 600; }
+.retry-btn { min-width: 200rpx; height: 76rpx; line-height: 76rpx; margin: 12rpx 0 0; padding: 0 32rpx; border-radius: 999rpx; background: #E0AE12; color: var(--ui-brand-on-primary); font-size: 28rpx; font-weight: 600; }
 .retry-btn::after { display: none; }
 .empty-state {
 	display: flex;
@@ -301,13 +301,13 @@ onShow(() => {
 	align-items: center;
 	gap: 20rpx;
 	margin-top: 20rpx;
-	.history-rank { flex-shrink: 0; font-size: 30rpx; font-weight: 700; color: #c69200; }
+	.history-rank { flex-shrink: 0; font-size: 30rpx; font-weight: 700; color: var(--ui-brand-strong); }
 	.history-stats { flex: 1; display: flex; flex-wrap: wrap; gap: 20rpx; font-size: 24rpx; color: #6E6242; }
 }
 .history-absent { display: block; margin-top: 20rpx; font-size: 24rpx; color: #9A8C67; }
 .load-error { display: flex; align-items: center; justify-content: space-between; gap: 20rpx; padding: 18rpx 22rpx; border-radius: 14rpx; border: 1rpx solid #EF4444; background: rgba(239, 68, 68, 0.06); color: #b91c1c; font-size: 24rpx; }
 .load-error-action { flex-shrink: 0; padding: 8rpx 0 8rpx 16rpx; font-weight: 600; }
-.load-more { text-align: center; padding: 24rpx; font-size: 26rpx; color: #c69200; }
+.load-more { text-align: center; padding: 24rpx; font-size: 26rpx; color: var(--ui-brand-strong); }
 .no-more { text-align: center; padding: 24rpx; font-size: 24rpx; color: #9A8C67; }
 
 .season-history-page.dark-mode {

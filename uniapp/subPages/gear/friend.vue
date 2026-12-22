@@ -2,7 +2,7 @@
 	<view class="gear-friend-page" :class="{ 'dark-mode': isDarkMode }">
 		<view v-if="loading" class="state-block">
 			<uni-icons type="spinner-cycle" size="36" color="#E0AE12"></uni-icons>
-			<text class="state-title">加载装备中...</text>
+			<text class="loading-text">加载装备中...</text>
 		</view>
 
 		<view v-else-if="failure" class="state-block">
@@ -13,7 +13,7 @@
 		</view>
 
 		<template v-else>
-			<view class="owner-line">
+			<view v-if="items.length || mainRows.length" class="owner-line">
 				<text class="owner-caption">只展示在用的装备</text>
 			</view>
 
@@ -38,7 +38,6 @@
 
 			<view v-if="!items.length" class="card empty-card">
 				<text class="empty-title">TA 还没有展示装备</text>
-				<text class="empty-desc">TA 登记球杆后，会显示在这里。</text>
 			</view>
 			<template v-else>
 				<view v-if="groups.cues.length" class="group">
@@ -111,7 +110,7 @@ const load = async () => {
 		return
 	}
 	if (!targetUserId.value) {
-		failure.value = { title: '用户不存在', description: '请返回后重新进入。', retryable: false }
+		failure.value = { title: '用户不存在', description: '请返回后重新进入', retryable: false }
 		loading.value = false
 		return
 	}
@@ -127,7 +126,7 @@ const load = async () => {
 			items.value = res.items || []
 			defaults.value = res.defaults || []
 		} else if (res?.reason === 'not_friend') {
-			failure.value = { title: '仅好友可以查看', description: '加为好友后，就能看到 TA 的装备。', retryable: false }
+			failure.value = { title: '仅好友可以查看', description: '加为好友后，就能看到 TA 的装备', retryable: false }
 		} else {
 			failure.value = { title: '装备加载失败', description: res?.message || '请稍后重试', retryable: true }
 		}

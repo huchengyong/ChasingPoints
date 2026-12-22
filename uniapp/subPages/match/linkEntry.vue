@@ -276,7 +276,7 @@ onUnload(stopTimer)
 	margin: 0;
 	border-radius: 18rpx;
 	background: #E0AE12;
-	color: #ffffff;
+	color: var(--ui-brand-on-primary);
 	font-size: 32rpx;
 	font-weight: 600;
 	border: none;

@@ -14,6 +14,8 @@ import (
 	"gorm.io/gorm"
 )
 
+var errSnookerScoreTarget = errors.New("只能记录对手的进球、未进球或自己的犯规")
+
 type snookerActionWriteInput struct {
 	MatchID        int64
 	ClientActionID string
@@ -154,6 +156,19 @@ func executeSnookerAction(ctx context.Context, svcCtx *svc.ServiceContext, userI
 		transition, err := model.ApplySnookerEvent(state, event)
 		if err != nil {
 			return err
+		}
+		if event.Kind == model.SnookerEventKindStroke {
+			// 进球与罚分按实际得分方校验，未进球由对手记录。
+			target := transition.ScoreActor
+			if event.Outcome == model.SnookerOutcomeNoScore {
+				target = event.Actor
+			}
+			if !viewerMayTargetActor(capabilities.ViewerRole, target) {
+				return errSnookerScoreTarget
+			}
+		}
+		if transition.State.FrameEnded && transition.State.FrameEndReason != "" {
+			event.FrameEndReason = transition.State.FrameEndReason
 		}
 		extraData, err := model.EncodeSnookerEvent(event)
 		if err != nil {
@@ -335,6 +350,7 @@ func sameSnookerActionRequest(existing *model.MatchAction, input snookerActionWr
 	expected := input.Event
 	if expected.Kind == model.SnookerEventKindStroke {
 		expected.VisitNo = stored.VisitNo
+		expected.FrameEndReason = stored.FrameEndReason
 	}
 	if expected.Kind == model.SnookerEventKindFrameAction &&
 		(expected.FrameAction == model.SnookerFrameActionAcceptConcession || expected.FrameAction == model.SnookerFrameActionRejectConcession) {
@@ -342,6 +358,10 @@ func sameSnookerActionRequest(existing *model.MatchAction, input snookerActionWr
 			return false, nil
 		}
 		expected.Scope = stored.Scope
+		expected.FrameEndReason = stored.FrameEndReason
+	}
+	if expected.Kind == model.SnookerEventKindFrameAction && expected.FrameAction == model.SnookerFrameActionAwardFrame {
+		expected.FrameEndReason = stored.FrameEndReason
 	}
 	raw, err := model.EncodeSnookerEvent(expected)
 	if err != nil {

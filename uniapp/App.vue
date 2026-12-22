@@ -376,6 +376,7 @@
 				}
 			},
 			handleMatchStart() {
+				const payload = arguments[0]
 				const userStore = useUserStore()
 				if (!userStore.isLoggedIn || !userStore.userId) return
 				const identity = {
@@ -385,6 +386,9 @@
 				const activityStore = useActivityStore()
 				activityStore.markDirty()
 				activityStore.refreshIfDirty(identity).catch(() => {})
+				if (typeof uni.$emit === 'function') {
+					uni.$emit('match-start', payload)
+				}
 			},
 			getSystemThemeInfo() {
 				try {
@@ -533,7 +537,9 @@
 	page {
 		/* 品牌色 */
 		--ui-brand-primary: #E0AE12;
-		--ui-brand-strong: #C69200;
+		/* 品牌金底上的文字：深色字保证对比度 ≥ 4.5:1 */
+		--ui-brand-on-primary: #231C0B;
+		--ui-brand-strong: #8A6200;
 		--ui-brand-gradient-start: #D9A617;
 		--ui-brand-gradient-end: #BB8400;
 		--ui-brand-tint: rgba(224, 174, 18, 0.14);
@@ -554,7 +560,9 @@
 		/* 语义色 */
 		--ui-success: #18B05B;
 		--ui-warning: #F97316;
-		--ui-danger: #EF4444;
+		--ui-danger: #B91C1C;
+		/* 实心破坏性按钮底色，配白字 */
+		--ui-danger-solid: #DC2626;
 		--ui-info: #3B82F6;
 
 		/* 圆角 */
@@ -592,9 +600,10 @@
 	/* 暗色变量由应用最终计算出的主题控制，避免手动浅色与系统暗色互相覆盖。 */
 	.dark-mode {
 		--ui-brand-primary: #E0AE12;
+		--ui-brand-on-primary: #231C0B;
 		--ui-brand-strong: #F0C542;
 		--ui-brand-gradient-start: #E0AE12;
-		--ui-brand-gradient-end: #A97500;
+		--ui-brand-gradient-end: #BB8400;
 		--ui-brand-tint: rgba(224, 174, 18, 0.20);
 
 		--ui-surface-page: #141109;
@@ -609,7 +618,8 @@
 
 		--ui-success: #22C55E;
 		--ui-warning: #F97316;
-		--ui-danger: #EF4444;
+		--ui-danger: #F87171;
+		--ui-danger-solid: #DC2626;
 		--ui-info: #60A5FA;
 
 		--ui-shadow-soft: 0 2rpx 8rpx rgba(0, 0, 0, 0.20);

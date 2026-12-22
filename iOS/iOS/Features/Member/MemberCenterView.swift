@@ -70,10 +70,12 @@ struct MemberCenterView: View {
             Text(model.summary.title)
                 .font(.system(size: 24, weight: .bold))
                 .foregroundStyle(palette.textPrimary)
-            Text(model.summary.description)
-                .font(.system(size: 13))
-                .foregroundStyle(palette.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
+            if !model.summary.description.isEmpty {
+                Text(model.summary.description)
+                    .font(.system(size: 13))
+                    .foregroundStyle(palette.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .appCard(padding: 18)
@@ -83,13 +85,13 @@ struct MemberCenterView: View {
         HStack(spacing: 10) {
             Text(message)
                 .font(.system(size: 12))
-                .foregroundStyle(AppTheme.danger)
+                .foregroundStyle(palette.danger)
             Spacer(minLength: 8)
             Button("重试") {
                 Task { await model.overview.retry() }
             }
             .font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(AppTheme.danger)
+            .foregroundStyle(palette.danger)
         }
         .padding(.horizontal, 11)
         .padding(.vertical, 9)

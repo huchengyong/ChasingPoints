@@ -61,6 +61,9 @@ test('match detail, result and playing pages show both sides with their own iden
     [/matchData\.opponent_vip_level/, /matchData\.opponent_rank_level/]
   ])
   assertTags('subPages/match/playing.vue', [
+    // 斯诺克 V2 记分牌：小头像贴在比分外侧，头像框收在头像内。
+    [/myInfo\.vipLevel/, /myInfo\.rankLevel/, /fit-frame/],
+    [/opponentInfo\.vipLevel/, /opponentInfo\.rankLevel/, /fit-frame/],
     [/myInfo\.vipLevel/, /myInfo\.rankLevel/, /reserve-frame/],
     [/opponentInfo\.vipLevel/, /opponentInfo\.rankLevel/, /reserve-frame/]
   ])

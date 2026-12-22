@@ -145,8 +145,11 @@
 						</view>
 					</template>
 
-					<view v-if="activeListLength > 0" class="load-more">
-						<text>{{ hasMoreCurrent ? '上拉加载更多' : '没有更多记录了' }}</text>
+					<view v-if="activeListLength > 0 && hasMoreCurrent" class="load-more" @tap="handleLoadMore">
+						<text>{{ listLoading ? '加载中…' : '加载更多' }}</text>
+					</view>
+					<view v-else-if="activeListLength > 0" class="load-more">
+						<text>没有更多记录了</text>
 					</view>
 				</view>
 			</template>
@@ -668,7 +671,7 @@ const openRules = () => {
 	line-height: 60rpx;
 	border-radius: 999rpx;
 	background: #E0AE12;
-	color: #FFFFFF;
+	color: var(--ui-brand-on-primary);
 	font-size: 24rpx;
 	font-weight: 700;
 	border: none;
@@ -703,7 +706,7 @@ const openRules = () => {
 
 	&.is-active {
 		background: #E0AE12;
-		color: #FFFFFF;
+		color: var(--ui-brand-on-primary);
 	}
 }
 
@@ -785,7 +788,7 @@ const openRules = () => {
 }
 
 .error-text {
-	color: #EF4444;
+	color: var(--ui-danger);
 	font-weight: 600;
 }
 
@@ -822,7 +825,7 @@ const openRules = () => {
 	padding: 0 32rpx;
 	border-radius: 999rpx;
 	background: #E0AE12;
-	color: #FFFFFF;
+	color: var(--ui-brand-on-primary);
 	font-size: 26rpx;
 	font-weight: 700;
 	border: none;

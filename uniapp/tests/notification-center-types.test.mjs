@@ -10,13 +10,13 @@ const source = [
 ].join('\n')
 
 test('notification center maps all real backend notification types with linear icons and tone styles', () => {
-  assert.deepEqual(resolveNotificationIcon('challenge'), { icon: 'fire', tone: 'success' })
+  assert.deepEqual(resolveNotificationIcon('challenge'), { icon: 'fire', tone: 'brand' })
   assert.deepEqual(resolveNotificationIcon('tournament'), { icon: 'medal', tone: 'brand' })
   assert.deepEqual(resolveNotificationIcon('friend_request'), { icon: 'personadd', tone: 'brand' })
   assert.deepEqual(resolveNotificationIcon('follow'), { icon: 'star', tone: 'brand' })
   assert.deepEqual(resolveNotificationIcon('match_result'), { icon: 'flag', tone: 'info' })
   assert.deepEqual(resolveNotificationIcon('rank_change'), { icon: 'bars', tone: 'info' })
-  assert.deepEqual(resolveNotificationIcon('season_rollover'), { icon: 'refreshempty', tone: 'success' })
+  assert.deepEqual(resolveNotificationIcon('season_rollover'), { icon: 'refreshempty', tone: 'info' })
   assert.deepEqual(resolveNotificationIcon('system'), { icon: 'sound', tone: 'neutral' })
   assert.deepEqual(resolveNotificationIcon('unknown'), { icon: 'notification', tone: 'brand' })
   assert.match(source, /resolveNotificationIcon\(/)

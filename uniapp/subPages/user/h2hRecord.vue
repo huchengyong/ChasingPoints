@@ -68,7 +68,7 @@
 		<view class="hidden-wrapper" v-if="h2hHidden">
 			<uni-icons type="locked" size="52" :color="isDarkMode ? '#9F926E' : '#9A8C67'"></uni-icons>
 			<text class="hidden-title">{{ hiddenEmptyState.title }}</text>
-			<text class="hidden-desc">{{ hiddenEmptyState.description }}</text>
+			<text v-if="hiddenEmptyState.description" class="hidden-desc">{{ hiddenEmptyState.description }}</text>
 		</view>
 
 		<view class="loading-wrapper" v-else-if="pageStatus === 'loading'">
@@ -101,6 +101,7 @@
 					<button
 						class="history-view-button"
 						:class="{ active: historyViewMode === 'calendar' }"
+						:aria-pressed="historyViewMode === 'calendar'"
 						@click="setHistoryViewMode('calendar')"
 					>
 						<text>月历</text>
@@ -108,6 +109,7 @@
 					<button
 						class="history-view-button"
 						:class="{ active: historyViewMode === 'list' }"
+						:aria-pressed="historyViewMode === 'list'"
 						@click="setHistoryViewMode('list')"
 					>
 						<text>列表</text>
@@ -129,16 +131,21 @@
 						:key="cell.dateKey"
 						class="calendar-day"
 						:class="{ outside: !cell.isCurrentMonth, active: cell.hasMatches }"
+						:aria-label="getCalendarCellAriaLabel(cell)"
 					>
 						<text class="calendar-date">{{ cell.day }}</text>
 						<view class="calendar-results" v-if="cell.isCurrentMonth && cell.hasMatches">
 							<view class="calendar-result-line win" v-if="cell.winCount > 0">
 								<view class="calendar-result-dot win"></view>
-								<text class="calendar-result-count">×{{ cell.winCount }}</text>
+								<text class="calendar-result-count">胜{{ cell.winCount }}</text>
 							</view>
 							<view class="calendar-result-line lose" v-if="cell.lossCount > 0">
 								<view class="calendar-result-dot lose"></view>
-								<text class="calendar-result-count">×{{ cell.lossCount }}</text>
+								<text class="calendar-result-count">负{{ cell.lossCount }}</text>
+							</view>
+							<view class="calendar-result-line draw" v-if="cell.drawCount > 0">
+								<view class="calendar-result-dot draw"></view>
+								<text class="calendar-result-count">平{{ cell.drawCount }}</text>
 							</view>
 						</view>
 					</view>
@@ -151,6 +158,10 @@
 					<view class="calendar-legend-item">
 						<view class="calendar-result-dot lose"></view>
 						<text>负</text>
+					</view>
+					<view class="calendar-legend-item">
+						<view class="calendar-result-dot draw"></view>
+						<text>平</text>
 					</view>
 				</view>
 			</view>
@@ -193,7 +204,7 @@
 			</view>
 		</view>
 
-		<view class="action-bar" v-if="showSummaryCard">
+		<view class="action-bar" v-if="showSummaryCard && !routeViewModel.isTargetMode">
 			<button class="primary-action-btn" @click="openPrimaryAction">
 				<text>{{ heroViewModel.primaryActionText }}</text>
 			</button>
@@ -622,6 +633,14 @@ const openPrimaryAction = () => {
 const getAvatarText = (name) => {
 	if (!name) return '?'
 	return name.substring(0, 1).toUpperCase()
+}
+
+const getCalendarCellAriaLabel = (cell) => {
+	if (!cell?.isCurrentMonth || !cell?.hasMatches) {
+		return `${cell?.day || ''}日，无对局`
+	}
+	const drawPart = (cell.drawCount || 0) > 0 ? `${cell.drawCount}平` : ''
+	return `${cell.day}日，${cell.winCount || 0}胜${cell.lossCount || 0}负${drawPart}`
 }
 
 const formatMatchDate = (dateStr) => {

@@ -350,16 +350,16 @@
 	text {
 		font-size: 30rpx;
 		font-weight: 700;
-		color: #ffffff;
+		color: var(--ui-brand-on-primary);
 	}
 
 	&.disabled {
 		opacity: 0.65;
 	}
 
+	// 必填项未填完：保持品牌金，只降低透明度提示暂不能提交（点击仍会提示缺什么）。
 	&.pending {
-		background: linear-gradient(135deg, #f97316 0%, #ea580c 100%);
-		box-shadow: 0 12rpx 24rpx rgba(249, 115, 22, 0.2);
+		opacity: 0.65;
 	}
 }
 

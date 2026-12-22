@@ -4,9 +4,11 @@ import SwiftUI
 struct MatchDetailView: View {
     @EnvironmentObject private var session: SessionStore
     @EnvironmentObject private var navigator: AppNavigator
+    @EnvironmentObject private var toast: ToastCenter
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dismiss) private var dismiss
     @StateObject private var model: MatchDetailModel
+    @State private var isVoucherSheetPresented = false
     private let gearModel: MatchGearCardModel?
 
     init(
@@ -60,6 +62,11 @@ struct MatchDetailView: View {
         .onChange(of: session.identity) { _, _ in
             // 退出或切号后按新身份重新读取，公开详情与参与者详情不能混用。
             Task { await model.load() }
+        }
+        .sheet(isPresented: $isVoucherSheetPresented) {
+            VoucherUploadSheet(session: session, matchId: model.matchId) {
+                Task { await model.load() }
+            }
         }
     }
 
@@ -128,6 +135,24 @@ struct MatchDetailView: View {
                     model: gearModel
                 )
 
+                if MatchVitalityChaseCardView.shouldShow(
+                    viewerRole: data.matchData.viewerRole,
+                    vitalityChange: data.matchData.vitalityChange,
+                    vitalityReason: data.matchData.vitalityReason,
+                    chasePoints: data.matchData.chasePoints
+                ) {
+                    MatchVitalityChaseCardView(
+                        vitalityChange: data.matchData.vitalityChange,
+                        vitalityReason: data.matchData.vitalityReason,
+                        chasePoints: data.matchData.chasePoints,
+                        isSpectating: model.isSpectate || session.identity == nil,
+                        contentPadding: 14,
+                        showsBorder: true,
+                        onUploadVoucher: { isVoucherSheetPresented = true },
+                        onOpenVitalityRules: { navigator.open(.vitalityChaseRules) }
+                    )
+                }
+
                 if data.matchData.gameType == 2, let score = data.scoreBreakdown {
                     ChasingScoreCard(view: score, showEvents: true)
                 } else {
@@ -146,12 +171,12 @@ struct MatchDetailView: View {
         return CardBox {
             VStack(spacing: 12) {
                 HStack(alignment: .top) {
-                    playerColumn(data.player1Info, userId: data.player1UserId, fallback: "玩家1")
+                    playerColumn(data.player1Info, userId: data.player1UserId, fallback: "选手1")
                     Text("VS")
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(palette.textMuted)
                         .padding(.top, 36)
-                    playerColumn(data.player2Info, userId: data.player2UserId, fallback: "玩家2")
+                    playerColumn(data.player2Info, userId: data.player2UserId, fallback: "选手2")
                 }
 
                 Text("\(String(match.player1Score)) : \(String(match.player2Score))")
@@ -172,7 +197,7 @@ struct MatchDetailView: View {
                     statItem(
                         label: "状态",
                         value: statusText(match.status),
-                        tint: match.status == 2 ? palette.success : AppTheme.primary
+                        tint: (match.status == 2 || match.status == 3) ? palette.textMuted : palette.success
                     )
                 }
             }
@@ -293,12 +318,12 @@ struct MatchDetailView: View {
                 .buttonStyle(.appSecondary)
             }
             if showH2H {
-                Button("查看双方交锋记录") { openH2H() }
+                Button("查看交锋记录") { openH2H() }
                     .buttonStyle(.appSecondary)
             }
             if let rematch {
                 Button("再约一场") { navigator.open(.challengeCompose(target: rematch)) }
-                    .buttonStyle(.appSecondary)
+                    .buttonStyle(.appPrimary)
             }
         }
     }
@@ -308,6 +333,7 @@ struct MatchDetailView: View {
         let player1Id = data.player1UserId
         let player2Id = data.player2UserId
         guard player1Id > 0, player2Id > 0 else {
+            toast.show("暂无可用的交锋记录")
             return
         }
         navigator.open(.h2hRecord(
@@ -359,15 +385,10 @@ struct MatchDetailView: View {
                 Text("第 \(String(round.roundNumber)) 局")
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(palette.textPrimary)
-                HStack(spacing: 6) {
-                    Text(LiveMatchText.gameTitle(data.matchData.gameType))
+                if !round.winTypeLabel.isEmpty {
+                    Text(round.winTypeLabel)
                         .font(.system(size: 11))
-                        .foregroundStyle(palette.textMuted)
-                    if !round.winTypeLabel.isEmpty {
-                        Text(round.winTypeLabel)
-                            .font(.system(size: 11))
-                            .foregroundStyle(palette.brandStrong)
-                    }
+                        .foregroundStyle(palette.brandStrong)
                 }
             }
             Spacer()
@@ -406,9 +427,14 @@ private struct CardBox<Content: View>: View {
     @ViewBuilder let content: () -> Content
 
     var body: some View {
+        let palette = AppTheme.palette(for: colorScheme)
         content()
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(14)
-            .background(AppTheme.palette(for: colorScheme).card, in: RoundedRectangle(cornerRadius: 16))
+            .background(palette.card, in: RoundedRectangle(cornerRadius: 16))
+            .overlay {
+                RoundedRectangle(cornerRadius: 16)
+                    .stroke(palette.border, lineWidth: 1)
+            }
     }
 }

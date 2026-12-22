@@ -1,0 +1,357 @@
+package cn.dianzaozao.zhuifen.features.match.live
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextGeometricTransform
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import cn.dianzaozao.zhuifen.ui.components.AppCard
+import cn.dianzaozao.zhuifen.ui.components.MemberAvatarView
+import cn.dianzaozao.zhuifen.ui.theme.AppPalette
+import cn.dianzaozao.zhuifen.ui.theme.AppTheme
+import cn.dianzaozao.zhuifen.ui.theme.LocalAppPalette
+
+private val SYNCED_DOT = androidx.compose.ui.graphics.Color(0xFF18B05B)
+
+/** 斜体窄体大比分，对应设计稿 `font: 900 64px 'Helvetica Neue'; skew(-10deg) scaleX(.82)`。Android 的 skewX 负值才是向右斜。 */
+private val SCORE_STYLE = TextStyle(
+    fontFamily = FontFamily.SansSerif,
+    fontWeight = FontWeight.Black,
+    fontSize = 64.sp,
+    lineHeight = 64.sp,
+    fontFeatureSettings = "tnum",
+    textGeometricTransform = TextGeometricTransform(scaleX = 0.82f, skewX = -0.18f),
+)
+
+/**
+ * 斯诺克 V2 选手视角记分牌：顶部局数 / 局分 / 同步状态，昵称在上，本局大比分居中，
+ * 头像贴在比分外侧下角；当前击球方用金色短条标出，底部是单杆与剩余红球。
+ * 对应小程序 `playing.vue` 的 `snooker-board` 与 iOS `SnookerV2Scoreboard`。
+ */
+@Composable
+internal fun SnookerV2Scoreboard(
+    uiState: LiveMatchUiState,
+    onWithdrawFinish: () -> Unit,
+) {
+    val palette = LocalAppPalette.current
+    val v2 = uiState.snookerV2State
+    val strikerSide = uiState.snookerV2StrikerSide
+
+    AppCard(
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(start = 16.dp, top = 14.dp, end = 16.dp, bottom = 14.dp),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
+            BoardTopRow(uiState = uiState, palette = palette)
+
+            Spacer(modifier = Modifier.height(14.dp))
+            Row(modifier = Modifier.fillMaxWidth()) {
+                PlayerName(
+                    name = uiState.myInfo.nickname.ifEmpty { "我" },
+                    tag = uiState.viewerUi.leftIdentity,
+                    mine = !uiState.isReferee && !uiState.isSpectator,
+                    active = strikerSide == 0,
+                    palette = palette,
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(modifier = Modifier.width(28.dp))
+                PlayerName(
+                    name = uiState.opponentInfo.nickname.ifEmpty { "对手" },
+                    tag = uiState.viewerUi.rightIdentity,
+                    mine = false,
+                    active = strikerSide == 1,
+                    palette = palette,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                FrameScore(
+                    score = uiState.currentFrameMyScore,
+                    info = uiState.myInfo,
+                    label = uiState.viewerUi.leftIdentity,
+                    avatarOnLeft = true,
+                    active = strikerSide == 0,
+                    palette = palette,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = ":",
+                    fontSize = 30.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = palette.textMuted,
+                    modifier = Modifier
+                        .width(28.dp)
+                        .padding(bottom = 6.dp)
+                        .clearAndSetSemantics {},
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                )
+                FrameScore(
+                    score = uiState.currentFrameOpponentScore,
+                    info = uiState.opponentInfo,
+                    label = uiState.viewerUi.rightIdentity,
+                    avatarOnLeft = false,
+                    active = strikerSide == 1,
+                    palette = palette,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(modifier = Modifier.fillMaxWidth().height(3.dp)) {
+                StrikerBar(visible = strikerSide == 0, modifier = Modifier.weight(1f))
+                Spacer(modifier = Modifier.width(28.dp))
+                StrikerBar(visible = strikerSide == 1, modifier = Modifier.weight(1f))
+            }
+
+            HorizontalDivider(
+                thickness = 1.dp,
+                color = palette.border,
+                modifier = Modifier.padding(vertical = 14.dp),
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                BoardStat(label = "单杆", value = v2.currentBreak, palette = palette)
+                Spacer(modifier = Modifier.weight(1f))
+                BoardStat(label = "剩余红球", value = v2.redsRemaining, palette = palette)
+            }
+
+            if (uiState.refereeBound) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    MemberAvatarView(
+                        avatar = uiState.refereeAvatar,
+                        userId = uiState.refereeUserId,
+                        size = 20.dp,
+                        showBadge = false,
+                    )
+                    Text(
+                        text = "本场裁判：${uiState.refereeName.ifEmpty { "裁判" }}",
+                        fontSize = 12.sp,
+                        color = palette.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+
+            if (uiState.showFinishConfirmPanel) {
+                Spacer(modifier = Modifier.height(10.dp))
+                FinishConfirmBanner(uiState = uiState, onWithdrawFinish = onWithdrawFinish)
+            }
+        }
+    }
+}
+
+@Composable
+private fun BoardTopRow(uiState: LiveMatchUiState, palette: AppPalette) {
+    // 左右两栏等宽，局分始终居中。
+    Layout(
+        content = {
+            Text(
+                text = uiState.currentRoundText,
+                fontSize = 13.sp,
+                color = palette.textSecondary,
+                maxLines = 1,
+            )
+            Text(
+                text = "局分 ${uiState.myScore} : ${uiState.opponentScore}",
+                style = TextStyle(
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    fontFeatureSettings = "tnum",
+                ),
+                color = palette.textPrimary,
+                maxLines = 1,
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .clip(CircleShape)
+                        .background(
+                            when {
+                                uiState.isSyncing -> AppTheme.warning
+                                uiState.isConnected -> SYNCED_DOT
+                                else -> palette.danger
+                            },
+                        ),
+                )
+                Text(
+                    text = when {
+                        uiState.isSyncing -> "同步中"
+                        uiState.isConnected -> "已同步"
+                        else -> "未连接"
+                    },
+                    fontSize = 13.sp,
+                    color = palette.textSecondary,
+                    maxLines = 1,
+                )
+            }
+        },
+        modifier = Modifier.fillMaxWidth(),
+    ) { measurables, constraints ->
+        val loose = constraints.copy(minWidth = 0)
+        val center = measurables[1].measure(loose)
+        val side = ((constraints.maxWidth - center.width) / 2).coerceAtLeast(0)
+        val left = measurables[0].measure(loose.copy(maxWidth = side))
+        val right = measurables[2].measure(loose.copy(maxWidth = side))
+        val height = maxOf(left.height, center.height, right.height)
+        layout(constraints.maxWidth, height) {
+            left.placeRelative(0, (height - left.height) / 2)
+            center.placeRelative((constraints.maxWidth - center.width) / 2, (height - center.height) / 2)
+            right.placeRelative(constraints.maxWidth - right.width, (height - right.height) / 2)
+        }
+    }
+}
+
+@Composable
+private fun PlayerName(
+    name: String,
+    tag: String,
+    mine: Boolean,
+    active: Boolean,
+    palette: AppPalette,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = name,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Medium,
+            color = if (active) palette.textPrimary else palette.textSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        Text(
+            text = tag,
+            fontSize = 11.sp,
+            lineHeight = 18.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = if (mine) palette.brandStrong else palette.textSecondary,
+            maxLines = 1,
+            modifier = Modifier
+                .clip(CircleShape)
+                .background(if (mine) AppTheme.primary.copy(alpha = 0.18f) else palette.subtle)
+                .padding(horizontal = 7.dp),
+        )
+    }
+}
+
+@Composable
+private fun FrameScore(
+    score: Int,
+    info: LiveMatchPlayerInfo,
+    label: String,
+    avatarOnLeft: Boolean,
+    active: Boolean,
+    palette: AppPalette,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier.clearAndSetSemantics { contentDescription = "$label 本局 $score 分" },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box {
+            Text(
+                text = score.toString(),
+                style = SCORE_STYLE,
+                color = if (active) palette.textPrimary else palette.textSecondary,
+                maxLines = 1,
+                softWrap = false,
+                // Android 以基线为轴倾斜，字形整体偏右，左移 4dp 回到居中位置。
+                modifier = Modifier.padding(end = 3.dp).offset(x = (-4).dp),
+            )
+            // 头像贴在比分外侧下角，不占比分的居中位置；右侧少移 6dp，抵消比分的左移与右内边距，两侧间隙一致。
+            MemberAvatarView(
+                avatar = info.avatar,
+                userId = info.userId,
+                vipLevel = info.vipLevel,
+                rankLevel = info.rankLevel,
+                size = 32.dp,
+                fitFrame = true,
+                modifier = Modifier
+                    .align(if (avatarOnLeft) Alignment.BottomStart else Alignment.BottomEnd)
+                    .offset(x = if (avatarOnLeft) (-38).dp else 32.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun StrikerBar(visible: Boolean, modifier: Modifier = Modifier) {
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        if (visible) {
+            Box(
+                modifier = Modifier
+                    .width(22.dp)
+                    .height(3.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(AppTheme.primary),
+            )
+        }
+    }
+}
+
+@Composable
+private fun BoardStat(label: String, value: Int, palette: AppPalette) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(text = label, fontSize = 13.sp, color = palette.textSecondary)
+        Text(
+            text = value.toString(),
+            style = TextStyle(
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                fontFeatureSettings = "tnum",
+            ),
+            color = palette.textPrimary,
+        )
+    }
+}

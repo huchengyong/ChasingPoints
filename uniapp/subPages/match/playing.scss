@@ -14,6 +14,11 @@ $text-secondary-dark: #D7C89B;
 
 $me-primary: #0b7aff;
 $opponent-primary: #ff7b54;
+// 按钮标题文字：主色直接做字对比度不足 4.5:1，按亮暗主题各取一档可读的深 / 浅色。
+$me-text-light: #005AC2;
+$opponent-text-light: #B4441F;
+$me-text-dark: #60A5FA;
+$opponent-text-dark: #FF9B7D;
 $gold: #f7c948;
 $brand: #E0AE12;
 $success: #18B05B;
@@ -288,7 +293,7 @@ $danger: #EF4444;
 	line-height: 88rpx;
 	border-radius: 18rpx;
 	background: #E0AE12;
-	color: #ffffff;
+	color: var(--ui-brand-on-primary);
 	font-size: 30rpx;
 	font-weight: 700;
 
@@ -536,20 +541,11 @@ $danger: #EF4444;
 	box-sizing: border-box;
 }
 
-.snooker-v2-status__row,
-.snooker-v2-status__target,
-.snooker-v2-status__meta {
+.snooker-v2-status__row {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
 	gap: 16rpx;
-}
-
-.snooker-v2-status__target,
-.snooker-v2-status__meta {
-	margin-top: 16rpx;
-	font-size: 22rpx;
-	color: $text-secondary-light;
 }
 
 .snooker-v2-status__phase,
@@ -627,20 +623,23 @@ $danger: #EF4444;
 
 	&.active {
 		background: #e0ae12;
-		color: #ffffff;
+		color: var(--ui-brand-on-primary);
 	}
 }
 
 .snooker-target-picker {
-	height: 220rpx;
+	height: 132px;
 	border-radius: 18rpx;
 	background: rgba(224, 174, 18, 0.08);
 	overflow: hidden;
 }
 
 .snooker-target-picker__item {
-	height: 72rpx;
-	line-height: 72rpx;
+	height: 44px;
+	line-height: 44px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
 	text-align: center;
 	font-size: 28rpx;
 	font-weight: 700;
@@ -648,12 +647,12 @@ $danger: #EF4444;
 }
 
 .snooker-target-picker__indicator {
-	height: 72rpx;
+	height: 44px;
 }
 
 .snooker-format-save {
 	background: #e0ae12;
-	color: #ffffff;
+	color: var(--ui-brand-on-primary);
 	font-weight: 700;
 
 	&[disabled] {
@@ -661,69 +660,10 @@ $danger: #EF4444;
 	}
 }
 
-.snooker-v2-alert {
-	display: block;
-	margin-top: 16rpx;
-	padding: 14rpx 18rpx;
-	border-radius: 16rpx;
-	background: rgba(224, 174, 18, 0.14);
-	color: #9a6f00;
-	font-size: 21rpx;
-	line-height: 1.45;
-
-	&.is-danger {
-		background: rgba(239, 68, 68, 0.12);
-		color: #b91c1c;
-	}
-}
-
 .snooker-v2-section {
 	display: flex;
 	flex-direction: column;
 	gap: 20rpx;
-}
-
-.snooker-v2-pot-grid {
-	display: grid;
-	grid-template-columns: repeat(3, minmax(0, 1fr));
-	gap: 14rpx;
-}
-
-.snooker-v2-pot {
-	margin: 0;
-	min-height: 112rpx;
-	padding: 16rpx 10rpx;
-	border-radius: 20rpx;
-	border: 2rpx solid rgba(35, 28, 11, 0.08);
-	background: #ffffff;
-	color: $text-primary-light;
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	justify-content: center;
-	gap: 8rpx;
-	font-size: 23rpx;
-	font-weight: 700;
-	line-height: 1.2;
-	box-sizing: border-box;
-
-	&::after {
-		display: none;
-	}
-
-	&.is-red { border-color: rgba(213, 34, 34, 0.38); }
-	&.is-yellow { border-color: rgba(243, 194, 26, 0.5); }
-	&.is-green { border-color: rgba(32, 160, 92, 0.4); }
-	&.is-brown { border-color: rgba(138, 90, 52, 0.42); }
-	&.is-blue { border-color: rgba(45, 124, 244, 0.42); }
-	&.is-pink { border-color: rgba(239, 113, 178, 0.42); }
-	&.is-black { border-color: rgba(28, 35, 48, 0.5); }
-}
-
-.snooker-v2-pot__score {
-	font-size: 18rpx;
-	font-weight: 500;
-	color: $text-secondary-light;
 }
 
 .snooker-v2-actions {
@@ -754,12 +694,16 @@ $danger: #EF4444;
 
 	&.is-highlight {
 		background: rgba(224, 174, 18, 0.18);
-		color: #9a6f00;
+		color: var(--ui-brand-strong);
 	}
 
 	&.is-danger {
 		background: rgba(239, 68, 68, 0.12);
 		color: #b91c1c;
+	}
+
+	&[disabled] {
+		opacity: 0.48;
 	}
 }
 
@@ -811,7 +755,7 @@ $danger: #EF4444;
 
 	&.active {
 		background: $brand;
-		color: #ffffff;
+		color: var(--ui-brand-on-primary);
 	}
 }
 
@@ -893,7 +837,7 @@ $danger: #EF4444;
 
 	&.is-active {
 		background: $brand;
-		color: #ffffff;
+		color: var(--ui-brand-on-primary);
 	}
 }
 
@@ -1111,11 +1055,11 @@ $danger: #EF4444;
 	letter-spacing: 1rpx;
 
 	&.is-me {
-		color: $me-primary;
+		color: $me-text-light;
 	}
 
 	&.is-opponent {
-		color: $opponent-primary;
+		color: $opponent-text-light;
 	}
 }
 
@@ -1149,7 +1093,7 @@ $danger: #EF4444;
 		border: 2rpx solid rgba(11, 122, 255, 0.2);
 
 		.action-btn__title {
-			color: $me-primary;
+			color: $me-text-light;
 		}
 	}
 
@@ -1158,7 +1102,7 @@ $danger: #EF4444;
 		border: 2rpx solid rgba(255, 123, 84, 0.16);
 
 		.action-btn__title {
-			color: #ca4f28;
+			color: $opponent-text-light;
 		}
 	}
 
@@ -1188,10 +1132,33 @@ $danger: #EF4444;
 }
 
 .footer {
-	padding: 20rpx 24rpx 32rpx;
+	padding: 20rpx 24rpx calc(32rpx + env(safe-area-inset-bottom));
 	display: flex;
 	flex-direction: column;
 	gap: 18rpx;
+
+	&.is-inline-actions {
+		flex-direction: row-reverse;
+		align-items: center;
+		gap: 16rpx;
+
+		.footer-buttons {
+			flex: 1;
+			min-width: 0;
+		}
+
+		.undo-btn {
+			width: 200rpx;
+			flex-shrink: 0;
+		}
+	}
+}
+
+.footer-unscored-hint {
+	font-size: 22rpx;
+	line-height: 1.5;
+	color: $text-secondary-light;
+	text-align: center;
 }
 
 .footer-buttons {
@@ -1218,19 +1185,261 @@ $danger: #EF4444;
 
 .btn-primary {
 	background: linear-gradient(135deg, #D9A617 0%, #BB8400 100%);
-	color: #ffffff;
+	color: var(--ui-brand-on-primary);
 	box-shadow: 0 18rpx 28rpx rgba(224, 174, 18, 0.24);
 }
 
 .btn-secondary {
 	background: linear-gradient(135deg, rgba(224, 174, 18, 0.16) 0%, rgba(224, 174, 18, 0.08) 100%);
-	color: #C69200;
+	color: var(--ui-brand-strong);
 	border: 2rpx solid rgba(224, 174, 18, 0.2);
 }
 
 .undo-btn {
 	background: rgba(35, 28, 11, 0.06);
 	color: $text-primary-light;
+}
+
+/* 斯诺克 V2 彩球拨盘：中心按钮跟随目标球，红球后外圈彩球展开 */
+.snooker-dial {
+	gap: 16rpx;
+	border-color: var(--ui-border-default);
+}
+
+.snooker-dial__status {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 16rpx;
+	min-height: 52rpx;
+	font-size: 34rpx;
+	font-weight: 700;
+	color: var(--ui-text-primary);
+}
+
+.snooker-dial__dot {
+	width: 24rpx;
+	height: 24rpx;
+	border-radius: 50%;
+	box-shadow: 0 0 0 2rpx rgba(35, 28, 11, 0.2);
+}
+
+.snooker-dial__stage {
+	position: relative;
+	align-self: center;
+	width: 600rpx;
+	height: 404rpx;
+}
+
+.snooker-dial__ball {
+	position: absolute;
+	margin: 0;
+	padding: 0;
+	width: 100rpx;
+	height: 100rpx;
+	line-height: 100rpx;
+	border-radius: 50%;
+	border: 0;
+	font-size: 36rpx;
+	font-weight: 700;
+	text-align: center;
+	transform: scale(0.44);
+	box-shadow: 0 0 0 2rpx rgba(35, 28, 11, 0.15);
+	transition: transform 0.14s ease, opacity 0.14s ease;
+
+	&::after {
+		display: none;
+	}
+
+	&.is-open {
+		transform: scale(1);
+	}
+
+	&.is-hidden {
+		opacity: 0;
+	}
+
+	&[disabled] {
+		opacity: 1;
+	}
+
+	&.is-hidden[disabled] {
+		opacity: 0;
+	}
+}
+
+.snooker-dial__hub {
+	position: absolute;
+	left: 196rpx;
+	top: 176rpx;
+	margin: 0;
+	padding: 0;
+	width: 208rpx;
+	height: 208rpx;
+	line-height: 1;
+	border-radius: 50%;
+	border: 0;
+	box-sizing: border-box;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 8rpx;
+	transition: box-shadow 0.15s ease;
+
+	&::after {
+		display: none;
+	}
+
+	&.is-neutral,
+	&.is-neutral[disabled] {
+		background: var(--ui-surface-subtle);
+		border: 2rpx solid var(--ui-border-default);
+		color: var(--ui-text-primary);
+		opacity: 1;
+	}
+}
+
+.snooker-dial__hub-title {
+	font-size: 44rpx;
+	font-weight: 700;
+	line-height: 1;
+
+	&.is-small {
+		font-size: 32rpx;
+	}
+}
+
+.snooker-dial__hub-sub {
+	font-size: 28rpx;
+	font-weight: 600;
+	line-height: 1;
+	font-variant-numeric: tabular-nums;
+}
+
+.snooker-dial__tip {
+	min-height: 36rpx;
+	text-align: center;
+	font-size: 26rpx;
+	line-height: 36rpx;
+	color: var(--ui-text-secondary);
+}
+
+.snooker-dial__free {
+	height: 96rpx;
+	line-height: 96rpx;
+	font-size: 30rpx;
+	border: 2rpx dashed $brand;
+}
+
+.snooker-dial__action {
+	height: 104rpx;
+	line-height: 104rpx;
+	font-size: 30rpx;
+	font-weight: 600;
+}
+
+.snooker-v2-action.is-danger-solid {
+	background: var(--ui-danger);
+	color: #FFFFFF;
+}
+
+.snooker-v2-chip[disabled] {
+	opacity: 0.4;
+}
+
+.snooker-v2-counter button[disabled] {
+	opacity: 0.4;
+}
+
+/* 犯规记录底部弹层 */
+.snooker-sheet-mask {
+	position: fixed;
+	inset: 0;
+	z-index: 120;
+	display: flex;
+	flex-direction: column;
+	justify-content: flex-end;
+	background: rgba(35, 28, 11, 0.4);
+}
+
+.snooker-sheet {
+	max-height: 85vh;
+	overflow-y: auto;
+	box-sizing: border-box;
+	display: flex;
+	flex-direction: column;
+	gap: 28rpx;
+	padding: 20rpx 32rpx calc(32rpx + env(safe-area-inset-bottom));
+	border-radius: 40rpx 40rpx 0 0;
+	border-top: 2rpx solid var(--ui-border-default);
+	background: var(--ui-surface-card);
+
+	.snooker-v2-chip,
+	.snooker-v2-toggle {
+		height: 80rpx;
+		line-height: 80rpx;
+		padding: 0 28rpx;
+		font-size: 26rpx;
+	}
+
+	.snooker-v2-chips.is-column .snooker-v2-chip {
+		text-align: left;
+		border-radius: 20rpx;
+	}
+
+	.snooker-v2-field__label {
+		font-size: 26rpx;
+	}
+
+	.snooker-v2-counter button {
+		width: 80rpx;
+		height: 80rpx;
+		line-height: 80rpx;
+	}
+
+	.snooker-v2-counter text {
+		min-width: 48rpx;
+		text-align: center;
+		font-size: 34rpx;
+		font-weight: 700;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.snooker-v2-action {
+		height: 96rpx;
+		line-height: 96rpx;
+		font-size: 30rpx;
+	}
+}
+
+.snooker-sheet__handle {
+	align-self: center;
+	width: 72rpx;
+	height: 8rpx;
+	border-radius: 4rpx;
+	background: var(--ui-border-default);
+}
+
+.snooker-sheet__head {
+	display: flex;
+	flex-direction: column;
+	gap: 8rpx;
+}
+
+.snooker-sheet__title {
+	font-size: 36rpx;
+	font-weight: 700;
+	color: var(--ui-text-primary);
+
+	&.is-danger {
+		color: var(--ui-danger);
+	}
+}
+
+.snooker-sheet__sub {
+	font-size: 26rpx;
+	color: var(--ui-text-secondary);
 }
 
 .dark-mode {
@@ -1327,8 +1536,14 @@ $danger: #EF4444;
 		background: linear-gradient(180deg, rgba(255, 123, 84, 0.22), rgba(255, 123, 84, 0.08));
 	}
 
-	.action-btn--opponent .action-btn__title {
-		color: #ff9b7d;
+	.action-btn--opponent .action-btn__title,
+	.action-column__title.is-opponent {
+		color: $opponent-text-dark;
+	}
+
+	.action-btn--me .action-btn__title,
+	.action-column__title.is-me {
+		color: $me-text-dark;
 	}
 
 	.btn-secondary {
@@ -1365,10 +1580,7 @@ $danger: #EF4444;
 		color: $text-primary-dark;
 	}
 
-	.snooker-v2-status__target,
-	.snooker-v2-status__meta,
-	.snooker-v2-status__format,
-	.snooker-v2-pot__score {
+	.snooker-v2-status__format {
 		color: $text-secondary-dark;
 	}
 
@@ -1401,16 +1613,11 @@ $danger: #EF4444;
 
 		&.active {
 			background: #e0ae12;
-			color: #ffffff;
+			color: var(--ui-brand-on-primary);
 		}
 	}
 
 	.snooker-target-picker__item {
-		color: $text-primary-dark;
-	}
-
-	.snooker-v2-pot {
-		background: rgba(255, 255, 255, 0.06);
 		color: $text-primary-dark;
 	}
 
@@ -1424,7 +1631,7 @@ $danger: #EF4444;
 	.snooker-v2-chip.active,
 	.snooker-v2-toggle.active {
 		background: $brand;
-		color: #ffffff;
+		color: var(--ui-brand-on-primary);
 	}
 
 	.snooker-ball-btn {
@@ -1456,7 +1663,7 @@ $danger: #EF4444;
 
 		&.is-active {
 			background: $brand;
-			color: #ffffff;
+			color: var(--ui-brand-on-primary);
 		}
 	}
 
@@ -1479,8 +1686,68 @@ $danger: #EF4444;
 		background: rgba(255, 255, 255, 0.08);
 	}
 
+	.footer-unscored-hint {
+		color: #D7C89B;
+	}
+
 	.finish-slider-note {
 		color: #D7C89B;
+	}
+
+	.last-action-banner,
+	.finish-confirmation-panel {
+		background: rgba(224, 174, 18, 0.16);
+		border-color: rgba(224, 174, 18, 0.34);
+	}
+
+	.last-action-banner__label,
+	.finish-countdown {
+		color: #F0C542;
+	}
+
+	.last-action-banner__text,
+	.finish-confirmation-panel__title {
+		color: $text-primary-dark;
+	}
+
+	.finish-confirmation-panel__desc {
+		color: $text-secondary-dark;
+	}
+
+	.finish-action {
+		background: $surface-dark;
+		border-color: $line-dark;
+		color: #F0C542;
+
+		&--primary {
+			background: $brand;
+			border-color: $brand;
+			color: var(--ui-brand-on-primary);
+		}
+	}
+
+	.finish-confirm-dialog {
+		background: $surface-dark;
+		border-color: $line-dark;
+		box-shadow: 0 24rpx 80rpx rgba(0, 0, 0, 0.5);
+
+		&__title {
+			color: $text-primary-dark;
+		}
+
+		&__desc {
+			color: $text-secondary-dark;
+		}
+
+		&__dispute {
+			background: #241D10;
+			border-color: $line-dark;
+			color: $text-primary-dark;
+		}
+	}
+
+	.finish-slider-track-label {
+		color: $text-secondary-dark;
 	}
 }
 
@@ -1497,16 +1764,16 @@ $danger: #EF4444;
 	display: flex;
 	align-items: center;
 	gap: 16rpx;
-	&__label { color: #a16207; font-size: 22rpx; }
-	&__text { color: #713f12; font-size: 24rpx; }
+	&__label { color: var(--ui-brand-strong); font-size: 22rpx; font-weight: 600; }
+	&__text { color: $text-primary-light; font-size: 24rpx; }
 }
 
 .finish-confirmation-panel {
 	display: flex;
 	flex-direction: column;
 	gap: 12rpx;
-	&__title { font-size: 28rpx; font-weight: 700; color: #713f12; }
-	&__desc { font-size: 23rpx; color: #92400e; }
+	&__title { font-size: 28rpx; font-weight: 700; color: $text-primary-light; }
+	&__desc { font-size: 23rpx; color: $text-secondary-light; }
 	&__actions { display: flex; flex-wrap: wrap; gap: 12rpx; }
 }
 
@@ -1514,17 +1781,21 @@ $danger: #EF4444;
 	margin: 0;
 	height: 68rpx;
 	line-height: 68rpx;
-	padding: 0 24rpx;
-	border-radius: 18rpx;
+	padding: 0 28rpx;
+	border-radius: 999rpx;
+	border: 2rpx solid $line-light;
+	box-sizing: border-box;
 	background: #ffffff;
-	color: #92400e;
+	color: var(--ui-brand-strong);
 	font-size: 24rpx;
+	font-weight: 600;
 	&::after { display: none; }
-	&--primary { background: #e0ae12; color: #ffffff; }
+	&--primary { background: #e0ae12; border-color: #e0ae12; color: var(--ui-brand-on-primary); }
+	&[disabled] { opacity: 0.48; }
 }
 
 .finish-countdown {
-	color: #a16207;
+	color: var(--ui-brand-strong);
 	font-variant-numeric: tabular-nums;
 }
 
@@ -1557,19 +1828,21 @@ $danger: #EF4444;
 	gap: 24rpx;
 	padding: 40rpx 36rpx;
 	border-radius: 32rpx;
-	background: #1d180f;
-	box-shadow: 0 24rpx 80rpx rgba(0, 0, 0, 0.32);
+	border: 2rpx solid $line-light;
+	box-sizing: border-box;
+	background: #FFFFFF;
+	box-shadow: 0 24rpx 80rpx rgba(31, 26, 16, 0.16);
 
 	&__title {
 		font-size: 34rpx;
 		font-weight: 700;
-		color: #fff7e1;
+		color: $text-primary-light;
 	}
 
 	&__desc {
 		font-size: 26rpx;
 		line-height: 1.7;
-		color: rgba(255, 247, 225, 0.75);
+		color: $text-secondary-light;
 	}
 
 	&__dispute {
@@ -1578,10 +1851,14 @@ $danger: #EF4444;
 		height: 88rpx;
 		line-height: 88rpx;
 		border-radius: 18rpx;
-		background: rgba(255, 255, 255, 0.1);
-		color: #fff7e1;
+		border: 2rpx solid $line-light;
+		box-sizing: border-box;
+		background: $surface-light;
+		color: $text-secondary-light;
 		font-size: 28rpx;
+		font-weight: 600;
 		&::after { display: none; }
+		&[disabled] { opacity: 0.48; }
 	}
 }
 
@@ -1620,16 +1897,6 @@ $danger: #EF4444;
 	.action-grid.is-three,
 	.jiuqiu-layout {
 		grid-template-columns: 1fr;
-	}
-
-	.snooker-v2-pot-grid {
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-	}
-
-	.snooker-v2-status__target,
-	.snooker-v2-status__meta {
-		align-items: flex-start;
-		flex-direction: column;
 	}
 
 	.snooker-stage {
@@ -1693,7 +1960,7 @@ $danger: #EF4444;
 		z-index: 2;
 
 		text {
-			color: #ffffff;
+			color: var(--ui-brand-on-primary);
 			font-size: 36rpx;
 			font-weight: 700;
 		}
@@ -1712,8 +1979,341 @@ $danger: #EF4444;
 		line-height: 96rpx;
 		text-align: center;
 		font-size: 28rpx;
-		color: #B8860B;
+		color: #6E6242;
 		font-weight: 600;
 		pointer-events: none;
+	}
+}
+
+.dark-mode {
+	.snooker-dial__dot {
+		box-shadow: 0 0 0 2rpx rgba(255, 247, 225, 0.35);
+	}
+
+	.snooker-dial__ball {
+		box-shadow: none;
+
+		&.is-black {
+			box-shadow: 0 0 0 2rpx rgba(255, 247, 225, 0.45);
+		}
+	}
+
+	.snooker-v2-action.is-danger-solid {
+		background: var(--ui-danger);
+		color: #231C0B;
+	}
+
+	.snooker-sheet-mask {
+		background: rgba(0, 0, 0, 0.55);
+	}
+}
+
+/* 斯诺克 V2 选手视角：大比分记分牌（对应原生 SnookerV2Scoreboard） */
+.header-menu-btn {
+	width: 72rpx;
+	height: 72rpx;
+	margin: 0;
+	padding: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: transparent;
+	border: none;
+	line-height: 1;
+
+	&::after {
+		border: none;
+	}
+}
+
+.snooker-board {
+	margin-bottom: 24rpx;
+	padding: 28rpx 32rpx;
+	border-radius: 32rpx;
+	background: var(--ui-surface-card);
+	border: 2rpx solid var(--ui-border-default);
+}
+
+.snooker-board__top {
+	position: relative;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	font-size: 26rpx;
+	color: var(--ui-text-secondary);
+}
+
+.snooker-board__frames {
+	position: absolute;
+	left: 50%;
+	transform: translateX(-50%);
+	font-weight: 600;
+	color: var(--ui-text-primary);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+.snooker-board__sync {
+	display: flex;
+	align-items: center;
+	gap: 12rpx;
+}
+
+.snooker-board__sync-dot {
+	width: 14rpx;
+	height: 14rpx;
+	border-radius: 50%;
+	background: #18B05B;
+
+	&.is-offline {
+		background: var(--ui-danger);
+	}
+
+	&.is-syncing {
+		background: #F59E0B;
+	}
+}
+
+.snooker-board__row {
+	display: flex;
+	align-items: center;
+
+	&.is-names {
+		margin-top: 28rpx;
+	}
+
+	&.is-scores {
+		margin-top: 12rpx;
+	}
+
+	&.is-turn {
+		margin-top: 20rpx;
+		height: 6rpx;
+	}
+}
+
+.snooker-board__name,
+.snooker-board__cell {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.snooker-board__name {
+	gap: 12rpx;
+}
+
+.snooker-board__gap,
+.snooker-board__colon {
+	width: 56rpx;
+	flex-shrink: 0;
+	text-align: center;
+}
+
+.snooker-board__nickname {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: 28rpx;
+	font-weight: 500;
+	color: var(--ui-text-secondary);
+
+	&.is-active {
+		color: var(--ui-text-primary);
+	}
+}
+
+.snooker-board__tag {
+	flex-shrink: 0;
+	padding: 0 14rpx;
+	border-radius: 999rpx;
+	line-height: 36rpx;
+	font-size: 22rpx;
+	font-weight: 600;
+	color: var(--ui-text-secondary);
+	background: var(--ui-surface-subtle);
+
+	&.is-mine {
+		color: var(--ui-brand-strong);
+		background: rgba(224, 174, 18, 0.18);
+	}
+}
+
+.snooker-board__score-wrap {
+	position: relative;
+}
+
+/* 斜体窄体大比分：对应设计稿 font 900 64px skew(-10deg) scaleX(.82) */
+.snooker-board__score {
+	display: inline-block;
+	padding-right: 6rpx;
+	font: 900 128rpx/1 'Helvetica Neue', Arial, sans-serif;
+	letter-spacing: 0.012em;
+	transform: skew(-10deg) scaleX(0.82);
+	font-variant-numeric: tabular-nums;
+	color: var(--ui-text-secondary);
+
+	&.is-active {
+		color: var(--ui-text-primary);
+	}
+}
+
+/* 头像贴在比分外侧下角，不占比分的居中位置 */
+.snooker-board__avatar {
+	position: absolute;
+	bottom: 0;
+	width: 64rpx;
+	height: 64rpx;
+
+	&.is-left {
+		left: -76rpx;
+	}
+
+	&.is-right {
+		right: -76rpx;
+	}
+}
+
+.snooker-board__colon {
+	padding-bottom: 12rpx;
+	font-size: 60rpx;
+	font-weight: 500;
+	color: var(--ui-text-muted);
+}
+
+.snooker-board__turn {
+	width: 44rpx;
+	height: 6rpx;
+	border-radius: 4rpx;
+	background: $brand;
+}
+
+.snooker-board__divider {
+	height: 2rpx;
+	margin: 28rpx 0;
+	background: var(--ui-border-default);
+}
+
+.snooker-board__stats {
+	display: flex;
+	justify-content: space-between;
+	font-size: 26rpx;
+	color: var(--ui-text-secondary);
+}
+
+.snooker-board__stat {
+	margin-left: 12rpx;
+	font-size: 30rpx;
+	font-weight: 600;
+	color: var(--ui-text-primary);
+	font-variant-numeric: tabular-nums;
+}
+
+.snooker-board__referee {
+	margin-top: 20rpx;
+}
+
+/* V2 的拨盘卡片本身就是操作区，不再套一层「记分操作」卡片 */
+.action-panel.is-snooker-v2 {
+	padding: 0;
+	background: transparent;
+	border: none;
+	box-shadow: none;
+}
+
+.snooker-dial__alerts {
+	display: flex;
+	justify-content: center;
+	flex-wrap: wrap;
+	gap: 12rpx;
+}
+
+.snooker-dial__alert {
+	padding: 0 20rpx;
+	border-radius: 999rpx;
+	line-height: 44rpx;
+	font-size: 24rpx;
+	font-weight: 600;
+	color: var(--ui-brand-strong);
+	background: rgba(224, 174, 18, 0.18);
+
+	&.is-danger {
+		color: var(--ui-danger);
+		background: rgba(185, 28, 28, 0.14);
+	}
+}
+
+/* 两条导轨：外圈细线经过彩球中心，内圈刻度贴近中心按钮，弧度 ±80°（截去下方） */
+.snooker-dial__arc {
+	position: absolute;
+	overflow: hidden;
+	pointer-events: none;
+
+	&::before {
+		content: '';
+		position: absolute;
+		left: 0;
+		top: 0;
+		box-sizing: border-box;
+		border-radius: 50%;
+	}
+
+	&.is-outer {
+		left: 76rpx;
+		top: 56rpx;
+		width: 448rpx;
+		height: 186rpx;
+
+		&::before {
+			width: 448rpx;
+			height: 448rpx;
+			border: 2rpx solid rgba(35, 28, 11, 0.14);
+		}
+	}
+
+	&.is-inner {
+		left: 94rpx;
+		top: 74rpx;
+		width: 412rpx;
+		height: 172rpx;
+
+		&::before {
+			width: 412rpx;
+			height: 412rpx;
+			background: repeating-conic-gradient(rgba(35, 28, 11, 0.22) 0deg 0.6deg, transparent 0.6deg 3.4deg);
+			-webkit-mask: radial-gradient(circle, transparent 194rpx, #000 194rpx, #000 206rpx, transparent 206rpx);
+			mask: radial-gradient(circle, transparent 194rpx, #000 194rpx, #000 206rpx, transparent 206rpx);
+		}
+	}
+}
+
+.dark-mode .snooker-dial__arc {
+	&.is-outer::before {
+		border-color: rgba(255, 247, 225, 0.14);
+	}
+
+	&.is-inner::before {
+		background: repeating-conic-gradient(rgba(255, 247, 225, 0.22) 0deg 0.6deg, transparent 0.6deg 3.4deg);
+	}
+}
+
+.snooker-dial__undo {
+	align-self: center;
+	min-height: 88rpx;
+	margin: 0;
+	padding: 0 32rpx;
+	display: flex;
+	align-items: center;
+	gap: 12rpx;
+	background: transparent;
+	border: none;
+	font-size: 30rpx;
+	color: var(--ui-text-secondary);
+
+	&::after {
+		border: none;
 	}
 }

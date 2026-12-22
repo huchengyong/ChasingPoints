@@ -79,7 +79,7 @@ struct DeleteAccountDialog: View {
                 }
 
                 actions {
-                    Button("取消", action: onClose)
+                    Button(model.hasBoundPhone ? "取消" : "知道了", action: onClose)
                         .buttonStyle(.appSecondary)
                         .disabled(model.isSubmitting)
                     if model.hasBoundPhone {

@@ -1,23 +1,25 @@
 <template>
 	<view v-if="visible" class="opponent-sheet-root" :class="{ 'dark-mode': isDarkMode }">
 		<view class="opponent-sheet-mask" @tap="handleClose" @touchmove.stop.prevent="noop"></view>
-		<view class="opponent-sheet">
+		<view class="opponent-sheet" role="dialog" aria-modal="true" aria-label="选择球友">
 			<view class="sheet-handle"></view>
 			<view class="sheet-head">
 				<text class="sheet-title">选择球友</text>
-				<text class="sheet-close" @tap="handleClose">关闭</text>
+				<view class="sheet-close" role="button" aria-label="关闭" @tap="handleClose">
+					<text>关闭</text>
+				</view>
 			</view>
 
 			<scroll-view scroll-y class="sheet-body">
 				<view v-if="loading" class="sheet-state">
 					<uni-icons type="spinner-cycle" size="34" color="#E0AE12"></uni-icons>
-					<text class="sheet-state-text">加载球友中...</text>
+					<text class="sheet-state-text">加载球友中…</text>
 				</view>
 
 				<view v-else-if="loadFailed && opponents.length === 0" class="sheet-state">
 					<text class="sheet-state-title">加载球友失败</text>
 					<text class="sheet-state-text">{{ errorMessage }}</text>
-					<button class="sheet-action-btn" @tap="retryLoad">重新加载</button>
+					<button class="sheet-action-btn" @tap="retryLoad">重试</button>
 				</view>
 
 				<view v-else-if="loaded && opponents.length === 0" class="sheet-state">
@@ -32,6 +34,7 @@
 						:key="item.user_id"
 						class="opponent-item"
 						:class="{ active: selectedId > 0 && item.user_id === selectedId }"
+						:aria-selected="selectedId > 0 && item.user_id === selectedId ? 'true' : 'false'"
 						@tap="handleSelect(item)"
 					>
 						<image class="opponent-avatar" :src="resolveAvatarUrl(item.avatar, item.user_id)" mode="aspectFill"></image>
@@ -262,7 +265,13 @@ onUnmounted(() => {
 }
 
 .sheet-close {
-	padding: 8rpx 4rpx 8rpx 16rpx;
+	min-width: 88rpx;
+	min-height: 64rpx;
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	padding: 12rpx 8rpx 12rpx 24rpx;
+	box-sizing: border-box;
 	font-size: 26rpx;
 	color: #6E6242;
 }
@@ -304,7 +313,7 @@ onUnmounted(() => {
 	padding: 0 44rpx;
 	border-radius: 999rpx;
 	background: #E0AE12;
-	color: #FFFFFF;
+	color: var(--ui-brand-on-primary);
 	font-size: 28rpx;
 	font-weight: 600;
 
@@ -395,7 +404,7 @@ onUnmounted(() => {
 	}
 
 	.opponent-item {
-		background: #141109;
+		background: #241D10;
 		border-color: #3A2E16;
 
 		&.active {

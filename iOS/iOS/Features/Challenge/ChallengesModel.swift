@@ -13,6 +13,7 @@ final class ChallengesModel: ObservableObject {
 
     enum Prompt: Identifiable, Equatable {
         case cancel(ChallengeInfo)
+        case abandon(ChallengeInfo)
         case closeOwn(ChallengeInfo)
         case typeConflict(message: String)
         case vitalityEmpty(VitalityGatePrompt)
@@ -20,6 +21,7 @@ final class ChallengesModel: ObservableObject {
         var id: String {
             switch self {
             case .cancel(let item): "cancel-\(String(item.id))"
+            case .abandon(let item): "abandon-\(String(item.id))"
             case .closeOwn(let item): "close-own-\(String(item.id))"
             case .typeConflict: "type-conflict"
             case .vitalityEmpty: "vitality-empty"
@@ -117,6 +119,10 @@ final class ChallengesModel: ObservableObject {
 
     func statusLabel(_ item: ChallengeInfo) -> String {
         ChallengeRules.statusLabel(item, userId: myUserId)
+    }
+
+    func isOpponentWaiting(_ item: ChallengeInfo) -> Bool {
+        item.status == 1 && (item.waitingUserId ?? 0) > 0 && item.waitingUserId != myUserId
     }
 
     // MARK: - 读取
@@ -316,6 +322,11 @@ final class ChallengesModel: ObservableObject {
     func cancel(_ item: ChallengeInfo) async {
         let api = self.api
         await handleAction(item, request: { try await api.cancel(challengeId: item.id) }, successText: "约球已取消")
+    }
+
+    func abandon(_ item: ChallengeInfo) async {
+        let api = self.api
+        await handleAction(item, request: { try await api.abandon(challengeId: item.id) }, successText: "本次约球已结束")
     }
 
     private func handleAction(

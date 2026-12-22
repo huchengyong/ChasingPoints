@@ -2,7 +2,7 @@
 	<view class="friend-homepage-page" :class="{ 'dark-mode': isDarkMode }">
 		<view v-if="loading" class="loading-state">
 			<uni-icons type="spinner-cycle" size="38" color="#E0AE12"></uni-icons>
-			<text class="loading-text">加载好友主页中...</text>
+			<text class="loading-text">加载中…</text>
 		</view>
 
 		<view v-else-if="friendHomePageError" class="error-state">
@@ -65,7 +65,7 @@
 						<text>PK 报表</text>
 					</button>
 					<button class="secondary-btn" @tap="goToHonorWall">
-						<text>查看荣誉墙</text>
+						<text>荣誉墙</text>
 					</button>
 					<button class="secondary-btn hero-gear-btn" @tap="goToFriendGear">
 						<text>TA 的装备</text>
@@ -76,17 +76,15 @@
 			<view class="section-card">
 				<view class="section-header">
 					<text class="section-title">{{ summary.battleSectionTitle }}</text>
-					<text class="section-tip">{{ summary.battleSectionTip }}</text>
 				</view>
 
 				<view v-if="battleListHidden" class="battle-empty-card">
 					<text class="battle-empty-title">{{ summary.hiddenTitle }}</text>
-					<text class="battle-empty-desc">{{ summary.hiddenDesc }}</text>
 				</view>
 
 				<view v-else-if="battleCardViewModels.length === 0" class="battle-empty-card">
 					<text class="battle-empty-title">{{ summary.emptyTitle }}</text>
-					<text class="battle-empty-desc">{{ summary.emptyDesc }}</text>
+					<text v-if="summary.emptyDesc" class="battle-empty-desc">{{ summary.emptyDesc }}</text>
 				</view>
 
 				<view v-else class="battle-list">
@@ -117,7 +115,6 @@
 										<text>{{ item.relationshipBadge }}</text>
 									</view>
 								</view>
-								<text class="battle-desc">{{ item.relationshipText }}</text>
 								<view class="battle-meta-row">
 									<text class="battle-meta">{{ item.recordText }}</text>
 									<text class="battle-meta">{{ item.lastMatchText }}</text>
@@ -127,8 +124,7 @@
 
 						<view class="battle-right">
 							<text class="battle-win-rate" :class="item.toneClass">{{ item.winRateText }}</text>
-							<text class="battle-sample">{{ item.sampleText }}</text>
-							<text class="battle-link">查看交锋</text>
+							<uni-icons type="right" size="18" :color="isDarkMode ? '#9F926E' : '#9A8C67'"></uni-icons>
 						</view>
 					</view>
 				</view>

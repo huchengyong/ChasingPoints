@@ -69,3 +69,19 @@ func TestFoulDescriptionByViewer(t *testing.T) {
 		}
 	}
 }
+
+func TestSnookerFoulDescriptionRepeatedMiss(t *testing.T) {
+	action := &model.MatchAction{ActionType: model.MatchActionTypeSnookerStroke, Actor: 2, ScoreChange: 7}
+	if got := SnookerFoulDescription("player1", action, model.SnookerFrameEndRepeatedMiss); got != "对手连续3次Miss判负，我方得7分并赢下本局" {
+		t.Fatalf("player1 repeated miss = %q", got)
+	}
+	if got := SnookerFoulDescription("player2", action, model.SnookerFrameEndRepeatedMiss); got != "我方连续3次Miss判负，对手得7分并赢下本局" {
+		t.Fatalf("player2 repeated miss = %q", got)
+	}
+	if got := SnookerFoulDescription("referee", action, model.SnookerFrameEndRepeatedMiss); got != "选手2连续3次Miss判负，选手1得7分并赢下本局" {
+		t.Fatalf("referee repeated miss = %q", got)
+	}
+	if got := SnookerFoulDescription("player1", action, ""); got != "对手犯规，我方得7分" {
+		t.Fatalf("normal foul fallback = %q", got)
+	}
+}

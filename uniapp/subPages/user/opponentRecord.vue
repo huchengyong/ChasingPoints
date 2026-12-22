@@ -9,12 +9,13 @@
     <template v-else>
       <view class="search-section">
         <view class="search-box">
-          <uni-icons type="search" size="20" color="#9A8C67"></uni-icons>
+          <uni-icons type="search" size="20" :color="isDarkMode ? '#9F926E' : '#9A8C67'"></uni-icons>
           <input
             v-model="searchKeyword"
             type="text"
             class="search-input"
-            placeholder-style="color: #9A8C67"
+            :aria-label="viewModel.searchPlaceholder"
+            :placeholder-style="isDarkMode ? 'color: #9F926E' : 'color: #9A8C67'"
             :placeholder="viewModel.searchPlaceholder"
             @confirm="handleSearch"
           />
@@ -60,7 +61,7 @@
         <view class="empty-wrapper" v-else-if="opponentState.status === ASYNC_PAGE_STATUS.EMPTY">
           <uni-icons type="contact" size="64" :color="isDarkMode ? '#9F926E' : '#9A8C67'"></uni-icons>
           <text class="empty-text">{{ emptyState.text }}</text>
-          <text class="empty-hint">{{ emptyState.hint }}</text>
+          <text v-if="emptyState.hint" class="empty-hint">{{ emptyState.hint }}</text>
         </view>
 
         <view class="opponent-items" v-else>
@@ -219,7 +220,7 @@ const emptyState = computed(() => {
   if (searchKeyword.value.trim()) {
     return {
       text: '没有找到匹配的对手',
-      hint: '换个昵称试试，或者下拉刷新后再看'
+      hint: '换个昵称试试'
     }
   }
 

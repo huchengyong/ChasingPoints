@@ -79,8 +79,8 @@ export const normalizeMatchDetailPayload = (match = {}, { perspectiveUserId = 0 
     },
     player1Info: {
       name: shouldSwapPerspective
-        ? (match.player2_name || match.opponent_name || '玩家1')
-        : (match.player1_name || match.my_name || '玩家1'),
+        ? (match.player2_name || match.opponent_name || '选手1')
+        : (match.player1_name || match.my_name || '选手1'),
       avatar: shouldSwapPerspective
         ? (match.player2_avatar || match.opponent_avatar || '')
         : (match.player1_avatar || match.my_avatar || ''),
@@ -94,8 +94,8 @@ export const normalizeMatchDetailPayload = (match = {}, { perspectiveUserId = 0 
     },
     player2Info: {
       name: shouldSwapPerspective
-        ? (match.player1_name || match.my_name || '玩家2')
-        : (match.player2_name || match.opponent_name || '玩家2'),
+        ? (match.player1_name || match.my_name || '选手2')
+        : (match.player2_name || match.opponent_name || '选手2'),
       avatar: shouldSwapPerspective
         ? (match.player1_avatar || match.my_avatar || '')
         : (match.player2_avatar || match.opponent_avatar || ''),

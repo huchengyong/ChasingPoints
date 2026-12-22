@@ -91,6 +91,7 @@ struct ChallengeSummaryResponse: Decodable, Equatable {
     let currentChallenge: ChallengeInfo?
     let receivedPendingCount: Int
     let serverTime: String
+    var vitalityGateEnabled: Bool? = nil
 }
 
 /// `GetPendingChallengesResp`。

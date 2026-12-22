@@ -73,12 +73,26 @@ struct BlacklistView: View {
                                 await model.loadMore()
                             }
                     }
-                    if model.hasMore {
-                        Text("上拉加载更多")
-                            .font(.system(size: 13))
-                            .foregroundStyle(palette.textSecondary)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 10)
+                    if model.hasMore || model.isLoadingMore {
+                        Button {
+                            Task { await model.loadMore() }
+                        } label: {
+                            HStack {
+                                Spacer()
+                                if model.isLoadingMore {
+                                    ProgressView()
+                                } else {
+                                    Text("加载更多")
+                                        .font(.system(size: 13))
+                                        .foregroundStyle(palette.textSecondary)
+                                }
+                                Spacer()
+                            }
+                            .padding(.vertical, 12)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(model.isLoadingMore)
                     }
                 }
             }
@@ -129,7 +143,7 @@ struct BlacklistView: View {
         .padding(12)
         .background(palette.card, in: RoundedRectangle(cornerRadius: 14))
         .overlay {
-            RoundedRectangle(cornerRadius: 14).stroke(palette.brandTint, lineWidth: 1)
+            RoundedRectangle(cornerRadius: 14).stroke(palette.border, lineWidth: 1)
         }
     }
 
@@ -169,8 +183,8 @@ struct BlacklistView: View {
                 .font(.system(size: 40))
                 .accessibilityHidden(true)
             Text("黑名单是空的")
-                .font(.system(size: 14))
-                .foregroundStyle(palette.textMuted)
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(palette.textPrimary)
         }
         .frame(maxWidth: .infinity)
         .padding(.top, 140)
@@ -180,18 +194,18 @@ struct BlacklistView: View {
         HStack(spacing: 8) {
             Text(message)
                 .font(.system(size: 12))
-                .foregroundStyle(palette.textSecondary)
+                .foregroundStyle(palette.danger)
                 .lineLimit(2)
             Spacer(minLength: 0)
             Button("重试") {
                 Task { await model.retry() }
             }
             .font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(palette.brandStrong)
+            .foregroundStyle(palette.danger)
         }
         .padding(.horizontal, 11)
         .padding(.vertical, 9)
-        .background(palette.brandTint, in: RoundedRectangle(cornerRadius: 9))
+        .background(AppTheme.danger.opacity(0.1), in: RoundedRectangle(cornerRadius: 9))
     }
 
     private func remove(_ item: FriendBlacklistItem) {

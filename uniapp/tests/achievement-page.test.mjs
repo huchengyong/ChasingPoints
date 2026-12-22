@@ -200,3 +200,8 @@ test('match result empty copy uses special-record wording', () => {
   assert.match(matchResultSource, /暂无特殊战绩/)
   assert.doesNotMatch(matchResultSource, /暂无特殊成就/)
 })
+
+test('history honors empty state keeps only the title; the section description already explains retention', () => {
+  assert.match(achievementIndexSource, /赛季排名与赛事名次永久保留/)
+  assert.doesNotMatch(achievementIndexSource, /永久陈列在这里/)
+})

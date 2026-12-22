@@ -56,6 +56,24 @@ test('buildH2HHeroViewModel omits streak badge even when max_win_streak is zero'
   assert.deepEqual(viewModel.badges, ['等待首场交锋'])
 })
 
+test('buildH2HHeroViewModel uses single-match momentum badges instead of 五五开 for 1-0 or 0-1 samples', () => {
+  const wonFirst = buildH2HHeroViewModel({
+    stats: { total_matches: 1, my_wins: 1, opponent_wins: 0 },
+    opponent: { name: '代勇' },
+    history: [{ id: 93, result: 1 }]
+  })
+  const lostFirst = buildH2HHeroViewModel({
+    stats: { total_matches: 1, my_wins: 0, opponent_wins: 1 },
+    opponent: { name: '柯秉中' },
+    history: [{ id: 93, result: 2 }]
+  })
+
+  assert.equal(wonFirst.title, '你对代勇略占上风')
+  assert.deepEqual(wonFirst.badges, ['先下一城'])
+  assert.equal(lostFirst.title, '你对柯秉中略处下风')
+  assert.deepEqual(lostFirst.badges, ['首战惜败'])
+})
+
 import { toLocalRFC3339 } from '../utils/format.js'
 
 const localIso = (y, m, d, h) => toLocalRFC3339(new Date(y, m - 1, d, h, 0, 0, 0))

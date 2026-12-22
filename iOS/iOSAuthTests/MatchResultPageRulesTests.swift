@@ -218,6 +218,17 @@ final class MatchResultPageRulesTests: XCTestCase {
             "https://cdn.zhuifen.cn/static/images/achievements/wins_1.png"
         )
     }
+
+    func testFormatSummaryStatValueFormatsRFC3339TimestampsInLocalTimeZone() throws {
+        let shanghai = try XCTUnwrap(TimeZone(identifier: "Asia/Shanghai"))
+        XCTAssertEqual(
+            MatchResultPage.formatSummaryStatValue("2026-12-20T08:20:49Z", timeZone: shanghai),
+            "2026年12月20日 16:20"
+        )
+        XCTAssertEqual(MatchResultPage.formatSummaryStatValue("232 分", timeZone: shanghai), "232 分")
+        XCTAssertEqual(MatchResultPage.formatSummaryStatValue("100%", timeZone: shanghai), "100%")
+        XCTAssertEqual(MatchResultPage.formatSummaryStatValue("", timeZone: shanghai), "")
+    }
 }
 
 private func decodeRewardSummary(_ json: [String: Any]) throws -> MatchRewardSummary {

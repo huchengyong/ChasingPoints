@@ -20,8 +20,8 @@ final class NotificationPreferencesModel: ObservableObject {
 
         var title: String {
             switch self {
-            case .matchResult: "对局结果"
-            case .friendRequest: "好友申请"
+            case .matchResult: "对局结果提醒"
+            case .friendRequest: "好友申请提醒"
             case .challenge: "约球提醒"
             case .tournament: "赛事报名提醒"
             case .follow: "新关注提醒"
@@ -98,6 +98,7 @@ final class NotificationPreferencesModel: ObservableObject {
     @Published private(set) var phase: Phase = .idle
     @Published private(set) var preferences = Preferences()
     @Published private(set) var errorMessage: String?
+    @Published private(set) var failure: LoadFailure?
     @Published private(set) var isSaving = false
 
     let showFollowPreference = AppFlags.canShowSocialPublishing
@@ -117,17 +118,20 @@ final class NotificationPreferencesModel: ObservableObject {
 
         phase = .loading
         errorMessage = nil
+        failure = nil
         do {
             let response: Response = try await session.authorizedRequest("/api/notification/preferences")
             guard session.identity == identity else { return }
             guard response.success != false else {
-                throw APIError(message: response.message ?? "加载通知设置失败", kind: .business)
+                throw APIError(message: response.message ?? "加载通知偏好失败", kind: .business)
             }
             preferences = response.preferences
             phase = .ready
         } catch {
             guard session.identity == identity else { return }
-            errorMessage = error.localizedDescription
+            let loadFailure = LoadFailure(error)
+            failure = loadFailure
+            errorMessage = loadFailure.feedback(resource: "通知偏好").description
             phase = .failed
         }
     }
@@ -185,6 +189,7 @@ final class NotificationPreferencesModel: ObservableObject {
         phase = .idle
         preferences = Preferences()
         errorMessage = nil
+        failure = nil
         isSaving = false
     }
 }

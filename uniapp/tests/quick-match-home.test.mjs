@@ -41,14 +41,14 @@ test('实际预约起止时刻是唯一时间状态，发起页通过底部抽�
   const sheet = readAppFile('components/opponentPickerSheet.vue')
   assert.match(sheet, /getOpponentCandidates\(\{ limit: 30 \}\)/)
   assert.match(sheet, /authGeneration/)
-  assert.match(sheet, /重新加载/)
+  assert.match(sheet, />重试<\/button>/)
   assert.match(sheet, /去添加好友/)
   const selector = readAppFile('subPages/match/opponentSelector.vue')
   assert.match(selector, /formPrefill\.value/)
   assert.match(selector, /`match_mode=\$\{query\.match_mode \|\| 'ranked'\}`/)
   assert.match(selector, /scheduled_start_at=/)
   assert.match(selector, /scheduled_end_at=/)
-  assert.match(selector, /重新加载/)
+  assert.match(selector, />重试<\/button>/)
   assert.match(selector, /去添加好友/)
   assert.match(selector, /\/subPages\/social\/addFriend/)
 })
@@ -102,7 +102,7 @@ test('发送结果、时间基准与弹窗回调按身份和生命周期隔离',
   assert.match(compose, /if \(!isSameIdentity\(identity\) \|\| generation !== pageGeneration\) return/)
   assert.match(compose, /if \(!pageActive \|\| !isSameIdentity\(identity\)\) return/)
   assert.match(compose, /const requestId = \+\+serverTimeRequestSeq/)
-  assert.match(compose, /if \(requestId !== serverTimeRequestSeq\) return false/)
+  assert.match(compose, /if \(requestId !== serverTimeRequestSeq \|\| !isSameIdentity\(identity\)\) return false/)
   assert.match(compose, /if \(current && !slotInitialized\) \{/)
   assert.match(compose, /confirm && pageActive && isSameIdentity\(identity\)/)
   const waiting = readAppFile('subPages/match/challengeWaiting.vue')
@@ -138,9 +138,17 @@ test('发起页「选择球友」空态复用 .opponent-info 且保留提交按�
   const style = readAppFile('subPages/match/challengeCompose.scss')
   assert.match(
     compose,
-    /class="opponent-card empty"[\s\S]*?opponent-avatar is-empty[\s\S]*?class="opponent-info"[\s\S]*?class="opponent-name"[\s\S]*?class="opponent-sub"[\s\S]*?type="right"/
+    /class="opponent-card empty"[\s\S]*?opponent-avatar is-empty[\s\S]*?class="opponent-info"[\s\S]*?class="opponent-name"[\s\S]*?type="right"/
   )
+  // 候选范围由弹窗标签表达，入口卡不再复述
+  assert.doesNotMatch(compose, /好友和最近对手都可以约/)
   const submitBlock = style.match(/\.submit-btn\s*\{[\s\S]*?^\t\}/m)?.[0] || ''
   assert.match(submitBlock, /margin:\s*40rpx 0 0;/)
   assert.doesNotMatch(submitBlock, /margin:\s*0;/)
+})
+
+test('等待页提示不复述下方「退出等待」按钮', () => {
+  const waiting = readAppFile('subPages/match/challengeWaiting.vue')
+  assert.match(waiting, />返回或锁屏后仍会等待<\/text>/)
+  assert.doesNotMatch(waiting, /暂时不打，可以退出等待/)
 })

@@ -221,11 +221,14 @@ final class QuickScanFlowTests: XCTestCase {
         XCTAssertTrue(flowA.handoffResolved(
             identity: sessionA.identity,
             inviteToken: "token.a",
-            opponent: opponent
+            opponent: opponent,
+            vitalityGateEnabled: true
         ))
         XCTAssertNil(flowB.takeHandoff(identity: sessionB.identity), "A 的交接不能从绑定 B 的实例取到")
         XCTAssertNil(flowB.takeHandoff(identity: sessionA.identity))
-        XCTAssertEqual(flowA.takeHandoff(identity: sessionA.identity)?.inviteToken, "token.a")
+        let takenA = flowA.takeHandoff(identity: sessionA.identity)
+        XCTAssertEqual(takenA?.inviteToken, "token.a")
+        XCTAssertEqual(takenA?.vitalityGateEnabled, true)
     }
 
     func testNewScanReplacesUntakenHandoff() async throws {

@@ -105,3 +105,95 @@ test('vitalityCenter hides fake defaults during loading and failure, then render
     await page.cleanup()
   }
 })
+
+test('vitalityCenter handles guest state, log failure retry, and revive card confirmation modal', async () => {
+  const { reactive } = await harness.vueRuntimePromise
+  const recorder = createUniRecorder()
+  let failLogs = true
+  let useCardCalls = 0
+
+  const context = {
+    onShow: [],
+    user: reactive({ userId: 0, authGeneration: 1, isLoggedIn: false }),
+    overview: { markDirty() {} },
+    vcStore: reactive({
+      vitalityStatus: null,
+      clear() { this.vitalityStatus = null },
+      async fetchVitality() {
+        context.vcStore.vitalityStatus = {
+          gate_enabled: true,
+          current_vitality: 0,
+          max_vitality: 3,
+          next_refill_at: '2026-12-10T00:00:00+08:00',
+          is_member: true,
+          member_daily_card_enabled: true,
+          member_daily_card_claimed: true,
+          cards: [{
+            id: 7,
+            card_type: 'member_daily',
+            status: 'available',
+            expires_at: '2026-12-09T23:59:59+08:00'
+          }],
+          checkin_today_done: true,
+          checkin_streak_days: 1,
+          checkin_target_days: 3,
+          checkin_card_valid_days: 7
+        }
+        return context.vcStore.vitalityStatus
+      }
+    }),
+    api: {
+      getVitalityLogs: async () => {
+        if (failLogs) return { success: false, message: '明细暂时不可用' }
+        return {
+          success: true,
+          total: 1,
+          list: [{ id: 1, biz_type: 'revive_card', change_amount: 0, balance_after: 0, remark: '', created_at: '2026-12-09T10:00:00+08:00' }]
+        }
+      },
+      useReviveCard: async () => {
+        useCardCalls += 1
+        return { success: true }
+      }
+    }
+  }
+
+  const page = await harness.mountPage({ context, uni: recorder.uni })
+  try {
+    await Promise.all(context.onShow.map((cb) => cb()))
+    await page.flushPromises()
+    assert.match(page.wrapper.text(), /登录后查看活力中心/)
+    assert.match(page.wrapper.text(), /去登录/)
+    assert.doesNotMatch(page.wrapper.text(), /加载中/)
+
+    // 登录后进入页面：明细失败展示重试，且禁用按钮带原生 disabled，使用复活卡先二次确认。
+    context.user.userId = 12
+    context.user.isLoggedIn = true
+    await Promise.all(context.onShow.map((cb) => cb()))
+    await page.flushPromises()
+    assert.match(page.wrapper.text(), /明细暂时不可用/)
+    assert.doesNotMatch(page.wrapper.text(), /暂无活力变化记录/)
+    assert.doesNotMatch(page.wrapper.text(), /门禁|业务日/)
+
+    failLogs = false
+    await page.wrapper.find('.retry-btn--compact').trigger('tap')
+    await page.flushPromises()
+    assert.equal(page.wrapper.find('.log-delta.is-zero').exists(), true)
+
+    const buttons = page.wrapper.findAll('button.action-btn')
+    assert.equal(buttons[0].attributes('disabled') !== undefined, true)
+    assert.equal(buttons[1].attributes('disabled') !== undefined, true)
+    assert.equal(buttons[2].attributes('disabled') !== undefined, false)
+
+    await buttons[2].trigger('tap')
+    await page.flushPromises()
+    const modal = recorder.lastOf('showModal')?.options
+    assert.equal(modal?.title, '确认使用复活卡')
+    assert.equal(modal?.confirmText, '确认使用')
+    assert.match(modal?.content || '', /会员每日复活卡/)
+    assert.match(modal?.content || '', /不可撤销/)
+    assert.equal(useCardCalls, 0)
+  } finally {
+    await page.cleanup()
+  }
+})

@@ -146,7 +146,7 @@
 				</template>
 
 				<view v-else class="schedule-empty">
-					<text class="schedule-empty-text">赛程公布后将在此更新</text>
+					<text class="schedule-empty-text">赛程待公布</text>
 				</view>
 			</view>
 

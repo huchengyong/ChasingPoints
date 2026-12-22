@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs'
 import { resolveMatchRankingRightsSummary } from '../utils/member-ranking-rights.js'
 import {
   buildMatchRewardHonorWallUrl,
+  formatMatchSummaryStatValue,
   MATCH_REWARD_MAX_ATTEMPTS,
   MATCH_REWARD_RETRY_DELAY_MS,
   resolveMatchRewardSummary,
@@ -12,6 +13,7 @@ import {
   resolveMatchViewerOutcome,
   resolveMatchViewerWin
 } from '../utils/match-result-page.js'
+import { formatDateTime } from '../utils/format.js'
 
 const matchApiSource = readFileSync(new URL('../api/match.js', import.meta.url), 'utf8')
 const matchResultSource = readFileSync(new URL('../subPages/match/matchResult.vue', import.meta.url), 'utf8')
@@ -233,4 +235,13 @@ test('resolveMatchRewardSummary resolves achievement icons stored as static path
   })
 
   assert.equal(summary.rewards[0].icon, 'https://cdn.zhuifen.cn/static/images/achievements/wins_1.png')
+})
+
+test('formatMatchSummaryStatValue formats RFC3339 timestamps to local date time while keeping non-date stats intact', () => {
+  const iso = '2026-12-20T08:20:49Z'
+  assert.equal(formatMatchSummaryStatValue(iso), formatDateTime(iso))
+  assert.doesNotMatch(formatMatchSummaryStatValue(iso), /T\d{2}:\d{2}:\d{2}Z/)
+  assert.equal(formatMatchSummaryStatValue('232 分'), '232 分')
+  assert.equal(formatMatchSummaryStatValue('100%'), '100%')
+  assert.equal(formatMatchSummaryStatValue(''), '')
 })

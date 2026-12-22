@@ -26,17 +26,19 @@ struct NotificationSettingsView: View {
             case .idle, .loading:
                 VStack(spacing: 12) {
                     ProgressView()
-                    Text("正在加载通知偏好...")
+                    Text("正在加载通知偏好…")
                         .font(.system(size: 14))
                         .foregroundStyle(palette.textSecondary)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             case .failed:
+                let feedback = model.failure?.feedback(resource: "通知偏好")
+                    ?? LoadFailure.Feedback(title: "通知偏好加载失败", description: "请稍后重试", actionText: "重试", retryable: true)
                 StateMessageView(
                     icon: "exclamationmark.triangle",
-                    title: "通知偏好加载失败",
-                    detail: model.errorMessage,
-                    actionTitle: "重试",
+                    title: feedback.title,
+                    detail: feedback.description,
+                    actionTitle: feedback.actionText,
                     action: { Task { await model.retry() } }
                 )
             case .ready:

@@ -442,17 +442,17 @@ onShow(() => {
 .page-error-state { min-height: 60vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16rpx; padding: 0 48rpx; text-align: center; }
 .page-error-title { font-size: 32rpx; font-weight: 600; color: #231C0B; }
 .page-error-text { font-size: 24rpx; line-height: 1.7; color: #6E6242; }
-.retry-btn { min-width: 200rpx; height: 76rpx; line-height: 76rpx; margin: 12rpx 0 0; padding: 0 32rpx; border-radius: 999rpx; background: #E0AE12; color: #ffffff; font-size: 28rpx; font-weight: 600; }
+.retry-btn { min-width: 200rpx; height: 76rpx; line-height: 76rpx; margin: 12rpx 0 0; padding: 0 32rpx; border-radius: 999rpx; background: #E0AE12; color: var(--ui-brand-on-primary); font-size: 28rpx; font-weight: 600; }
 .retry-btn::after { display: none; }
-.refresh-error-banner { display: flex; align-items: center; justify-content: space-between; gap: 20rpx; margin-bottom: 20rpx; padding: 18rpx 22rpx; border-radius: 14rpx; background: rgba(239, 68, 68, 0.1); color: #EF4444; font-size: 24rpx; }
-.refresh-error-action { flex-shrink: 0; color: #EF4444; font-weight: 600; }
+.refresh-error-banner { display: flex; align-items: center; justify-content: space-between; gap: 20rpx; margin-bottom: 20rpx; padding: 18rpx 22rpx; border-radius: 14rpx; background: rgba(239, 68, 68, 0.1); color: var(--ui-danger); font-size: 24rpx; }
+.refresh-error-action { flex-shrink: 0; color: var(--ui-danger); font-weight: 600; }
 .notice-card { margin-bottom: 20rpx; padding: 32rpx; border-radius: 20rpx; background: #fff; }
 .switching-card { padding: 48rpx 32rpx; text-align: center; }
 .switching-text { font-size: 26rpx; color: #9A8C67; }
 .section-notice { display: flex; flex-direction: column; align-items: center; gap: 8rpx; padding: 24rpx 0 8rpx; text-align: center; }
 .section-notice-title { font-size: 28rpx; font-weight: 600; color: #231C0B; }
 .section-notice-desc { font-size: 24rpx; line-height: 1.6; color: #9A8C67; }
-.section-notice-action { margin-top: 8rpx; padding: 8rpx 24rpx; font-size: 26rpx; font-weight: 600; color: #C69200; }
+.section-notice-action { margin-top: 8rpx; padding: 8rpx 24rpx; font-size: 26rpx; font-weight: 600; color: var(--ui-brand-strong); }
 .season-content {
 	padding: 20rpx 24rpx;
 }
@@ -532,7 +532,7 @@ onShow(() => {
 	background: #fff;
 	box-sizing: border-box;
 	.history-entry-title { font-size: 28rpx; font-weight: 600; color: #231C0B; }
-	.history-entry-action { display: flex; align-items: center; gap: 8rpx; font-size: 24rpx; color: #9A8C67; }
+	.history-entry-action { display: flex; align-items: center; gap: 8rpx; font-size: 24rpx; color: #6E6242; }
 }
 .unranked-card {
 	display: flex;
@@ -564,7 +564,7 @@ onShow(() => {
 			margin-top: 20rpx;
 			text-align: center;
 			font-size: 26rpx;
-			color: #c69200;
+			color: var(--ui-brand-strong);
 			font-weight: 500;
 		}
 		.record-qualification {
@@ -644,7 +644,7 @@ onShow(() => {
 			flex-direction: column;
 			align-items: flex-end;
 			gap: 4rpx;
-			.rank-wins { font-size: 24rpx; color: #c69200; font-weight: 500; }
+			.rank-wins { font-size: 24rpx; color: var(--ui-brand-strong); font-weight: 500; }
 			.rank-unqualified { font-size: 20rpx; color: #9A8C67; }
 		}
 	&.unqualified .rank-num { background: transparent; }
@@ -659,7 +659,7 @@ onShow(() => {
 		text-align: center;
 		padding: 24rpx;
 		font-size: 26rpx;
-		color: #c69200;
+		color: var(--ui-brand-strong);
 	}
 .no-more {
 	text-align: center;

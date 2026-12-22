@@ -62,3 +62,34 @@ func TestBuildMatchLastActionFromActionKeepsPoolWinDescription(t *testing.T) {
 		t.Fatalf("pool break-clear description = %#v, want 我方炸清，赢下本局", got)
 	}
 }
+
+func TestBuildMatchLastActionFromActionSnookerRepeatedMiss(t *testing.T) {
+	opponentID := int64(2)
+	match := &model.Match{Id: 3, UserId: 1, OpponentId: &opponentID, GameType: 1}
+	extra, err := model.EncodeSnookerEvent(model.SnookerEvent{
+		Version:              model.SnookerEventVersion,
+		Kind:                 model.SnookerEventKindStroke,
+		Actor:                2,
+		VisitNo:              4,
+		Outcome:              model.SnookerOutcomeFoul,
+		BallOnValue:          7,
+		Penalty:              7,
+		FoulAndMiss:          true,
+		MissSequenceEligible: true,
+		FoulResolution:       model.SnookerFoulOffenderReplaysOriginal,
+		FrameEndReason:       model.SnookerFrameEndRepeatedMiss,
+	})
+	if err != nil {
+		t.Fatalf("encode snooker event: %v", err)
+	}
+	action := &model.MatchAction{
+		ActionType:  model.MatchActionTypeSnookerStroke,
+		Actor:       2,
+		ScoreChange: 7,
+		ExtraData:   &extra,
+	}
+	got := buildMatchLastActionFromAction(1, match, action)
+	if got == nil || got.Description != "对手连续3次Miss判负，我方得7分并赢下本局" {
+		t.Fatalf("repeated miss description = %#v", got)
+	}
+}

@@ -73,7 +73,7 @@ export const buildCareerSummaryItems = (summary = {}, gameType = 3, gameTypeLabe
   const specialtyUnlocked = Math.max(0, Number(summary.specialty_unlocked) || 0)
   return [
     { key: 'universal', label: '通用成就', value: `${universalUnlocked}/${universalTotal}` },
-    { key: 'specialty', label: `${gameTypeLabel || labels[selectedGameType]}专精`, value: `${specialtyUnlocked}/${specialtyTotal}` },
+    { key: 'specialty', label: `${gameTypeLabel || labels[selectedGameType]}绝技`, value: `${specialtyUnlocked}/${specialtyTotal}` },
     { key: 'season', label: '赛季荣誉', value: Math.max(0, Number(summary.season_honors) || 0) },
     { key: 'tournament', label: '赛事荣誉', value: Math.max(0, Number(summary.tournament_honors) || 0) }
   ]

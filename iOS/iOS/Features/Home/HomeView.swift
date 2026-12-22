@@ -17,6 +17,8 @@ struct HomeView: View {
     @State private var appearToken = 0
     @State private var scrollViewportHeight: CGFloat = 0
     @State private var nearbySectionMinY: CGFloat = .infinity
+    @State private var isStartMenuPresented = false
+    @State private var isQRCodePresented = false
 
     init(session: SessionStore, model: HomeModel? = nil) {
         _model = StateObject(wrappedValue: model ?? HomeModel(session: session))
@@ -131,6 +133,24 @@ struct HomeView: View {
         .onChange(of: activity.userDataRevision) { _, revision in
             Task { await model.handleUserDataRevisionChanged(revision, isVisible: isVisible) }
         }
+        .confirmationDialog("发起对局", isPresented: $isStartMenuPresented, titleVisibility: .visible) {
+            Button("扫描对手二维码") {
+                navigator.requestScan(isSignedIn: true)
+            }
+            Button("出示我的二维码") {
+                isQRCodePresented = true
+            }
+            Button("选择好友或最近对手") {
+                navigator.open(.opponentSelector)
+            }
+            Button("输入匹配码") {
+                navigator.requestScan(isSignedIn: true, manual: true)
+            }
+            Button("取消", role: .cancel) {}
+        }
+        .sheet(isPresented: $isQRCodePresented) {
+            MatchQRCodeSheet(session: session)
+        }
     }
 
     // MARK: - 开局卡
@@ -199,10 +219,10 @@ struct HomeView: View {
             } label: {
                 Text(card.actionLabel)
                     .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(AppTheme.onPrimary)
                     .frame(maxWidth: .infinity)
-                    .frame(height: 38)
-                    .background(AppTheme.primary, in: Capsule())
+                    .frame(height: 44)
+                    .background(AppTheme.primary, in: RoundedRectangle(cornerRadius: 12))
             }
             .buttonStyle(.plain)
         }
@@ -232,7 +252,7 @@ struct HomeView: View {
     private var startCard: some View {
         HStack(spacing: 8) {
             Button {
-                navigator.requestScan(isSignedIn: true)
+                isStartMenuPresented = true
             } label: {
                 playButtonLabel("发起对局", ghost: false)
             }
@@ -261,10 +281,10 @@ struct HomeView: View {
             } label: {
                 Text("登录 / 注册")
                     .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(AppTheme.onPrimary)
                     .frame(maxWidth: .infinity)
-                    .frame(height: 38)
-                    .background(AppTheme.primary, in: Capsule())
+                    .frame(height: 44)
+                    .background(AppTheme.primary, in: RoundedRectangle(cornerRadius: 12))
             }
             .buttonStyle(.plain)
             .padding(.top, 6)
@@ -277,11 +297,11 @@ struct HomeView: View {
             .font(.system(size: 14, weight: .semibold))
             .foregroundStyle(ghost ? palette.brandStrong : .white)
             .frame(maxWidth: .infinity)
-            .frame(height: 38)
-            .background(ghost ? palette.subtle : AppTheme.primary, in: Capsule())
+            .frame(height: 44)
+            .background(ghost ? palette.subtle : AppTheme.primary, in: RoundedRectangle(cornerRadius: 12))
             .overlay {
                 if ghost {
-                    Capsule().stroke(palette.border)
+                    RoundedRectangle(cornerRadius: 12).stroke(palette.border)
                 }
             }
     }
@@ -309,7 +329,7 @@ struct HomeView: View {
                 Spacer(minLength: 8)
                 Text(card.actionLabel)
                     .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(AppTheme.onPrimary)
                     .padding(.horizontal, 14)
                     .frame(height: 28)
                     .background(AppTheme.primary, in: Capsule())
@@ -469,57 +489,63 @@ struct HomeView: View {
     private func eventCard(_ card: SaiXunCard) -> some View {
         NavigationLink(value: AppRoute.tournamentDetail(id: card.id)) {
             VStack(spacing: 0) {
-                ZStack(alignment: .bottomLeading) {
-                    LinearGradient(
-                        colors: palette.heroColors,
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
+                Color.clear
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 150)
+                    .background {
+                        ZStack {
+                            LinearGradient(
+                                colors: palette.heroColors,
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
 
-                    if card.hasCover, case .remote(let url) = card.coverImage {
-                        RemoteImage(url: url) {
-                            Color.clear
+                            if card.hasCover, case .remote(let url) = card.coverImage {
+                                RemoteImage(url: url) {
+                                    Color.clear
+                                }
+                            }
                         }
                     }
-
-                    LinearGradient(
-                        colors: [.clear, Color.black.opacity(0.8)],
-                        startPoint: UnitPoint(x: 0.5, y: 0.28),
-                        endPoint: .bottom
-                    )
-
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(card.title)
-                            .font(.system(size: 17, weight: .bold))
-                            .foregroundStyle(.white)
-                            .lineLimit(2)
-                        Text(card.metaText)
-                            .font(.system(size: 11))
-                            .foregroundStyle(.white.opacity(0.82))
-                            .lineLimit(1)
+                    .overlay {
+                        LinearGradient(
+                            colors: [.clear, Color.black.opacity(0.8)],
+                            startPoint: UnitPoint(x: 0.5, y: 0.28),
+                            endPoint: .bottom
+                        )
                     }
-                    .padding(.horizontal, 12)
-                    .padding(.bottom, 11)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .frame(height: 150)
-                .overlay(alignment: .topLeading) {
-                    HStack(spacing: 4) {
-                        if card.statusTone == .live {
-                            Circle()
-                                .fill(palette.success)
-                                .frame(width: 5, height: 5)
+                    .overlay(alignment: .bottomLeading) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(card.title)
+                                .font(.system(size: 17, weight: .bold))
+                                .foregroundStyle(.white)
+                                .lineLimit(2)
+                            Text(card.metaText)
+                                .font(.system(size: 11))
+                                .foregroundStyle(.white.opacity(0.82))
+                                .lineLimit(1)
                         }
-                        Text(card.statusLabel)
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(.white)
+                        .padding(.horizontal, 12)
+                        .padding(.bottom, 11)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .padding(.horizontal, 8)
-                    .frame(height: 22)
-                    .background(Color.black.opacity(0.6), in: Capsule())
-                    .padding(10)
-                }
-                .clipped()
+                    .overlay(alignment: .topLeading) {
+                        HStack(spacing: 4) {
+                            if card.statusTone == .live {
+                                Circle()
+                                    .fill(palette.success)
+                                    .frame(width: 5, height: 5)
+                            }
+                            Text(card.statusLabel)
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(.white)
+                        }
+                        .padding(.horizontal, 8)
+                        .frame(height: 22)
+                        .background(Color.black.opacity(0.6), in: Capsule())
+                        .padding(10)
+                    }
+                    .clipped()
 
                 if let highlight = card.highlight {
                     HStack(spacing: 7) {
@@ -793,7 +819,7 @@ struct HomeView: View {
             } label: {
                 Text(action.text)
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(AppTheme.onPrimary)
                     .padding(.horizontal, 18)
                     .frame(height: 34)
                     .background(AppTheme.primary, in: Capsule())

@@ -326,3 +326,22 @@ test('foreground, network, account switch, target exit, and manual disconnect in
   assert.equal(matchWS.reconnectTimer, null)
   assert.equal(matchWS.manualDisconnect, true)
 })
+
+test('connectSocket sets Origin only for APP-PLUS and omits header when empty', async () => {
+  const { readFileSync } = await import('node:fs')
+  const { buildSocketConnectOptions } = await import('../utils/websocket.js')
+  const { NETWORK_CONFIG } = await import('../utils/runtime-config.js')
+
+  const withOrigin = buildSocketConnectOptions('wss://api.zhuifen.cn/api/match/ws?match_id=1&ticket=t', 'https://api.zhuifen.cn')
+  assert.deepEqual(withOrigin.header, { Origin: 'https://api.zhuifen.cn' })
+  assert.equal(withOrigin.url, 'wss://api.zhuifen.cn/api/match/ws?match_id=1&ticket=t')
+
+  const withoutOrigin = buildSocketConnectOptions('wss://api.zhuifen.cn/api/user/ws?ticket=t', '')
+  assert.equal('header' in withoutOrigin, false)
+
+  const defaultOptions = buildSocketConnectOptions('wss://api-zhuifen.kekemate.cn/api/user/ws?ticket=t')
+  assert.deepEqual(defaultOptions.header, { Origin: NETWORK_CONFIG.httpBaseUrl })
+
+  const source = readFileSync(new URL('../utils/websocket.js', import.meta.url), 'utf8')
+  assert.match(source, /\/\/ #ifdef APP-PLUS\n\s*origin = NETWORK_CONFIG\.httpBaseUrl \|\| ''\n\s*\/\/ #endif/)
+})

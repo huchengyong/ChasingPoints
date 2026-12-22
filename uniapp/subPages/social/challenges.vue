@@ -1,32 +1,51 @@
 <template>
 	<view class="challenges-page" :class="{ 'dark-mode': isDarkMode }">
-		<view class="page-tip">
+		<view v-if="tab !== 'history'" class="page-tip">
 			<uni-icons type="info" size="16" :color="accentIconColor"></uni-icons>
-			<text>双方各点一次「进入」即正式开局，未达成的约球不产生比赛。</text>
+			<text>双方各点一次「进入对局」即正式开局，未达成的约球不产生比赛。</text>
 		</view>
 
-		<view class="tab-bar">
-			<view class="tab-item" :class="{ active: tab === 'received' }" @tap="switchTab('received')">
+		<view class="tab-bar" role="tablist">
+			<view
+				class="tab-item"
+				:class="{ active: tab === 'received' }"
+				role="tab"
+				:aria-selected="tab === 'received' ? 'true' : 'false'"
+				:aria-label="receivedCount > 0 ? `收到，${receivedBadgeText}条待回应` : '收到'"
+				@tap="switchTab('received')"
+			>
 				<text class="tab-label">收到</text>
-				<view v-if="receivedCount > 0" class="tab-badge"><text>{{ receivedCount }}</text></view>
+				<view v-if="receivedCount > 0" class="tab-badge" aria-hidden="true"><text>{{ receivedBadgeText }}</text></view>
 			</view>
-			<view class="tab-item" :class="{ active: tab === 'sent' }" @tap="switchTab('sent')">
-				<text class="tab-label">发出</text>
+			<view
+				class="tab-item"
+				:class="{ active: tab === 'sent' }"
+				role="tab"
+				:aria-selected="tab === 'sent' ? 'true' : 'false'"
+				@tap="switchTab('sent')"
+			>
+				<text class="tab-label">进行中</text>
 			</view>
-			<view class="tab-item" :class="{ active: tab === 'history' }" @tap="switchTab('history')">
+			<view
+				class="tab-item"
+				:class="{ active: tab === 'history' }"
+				role="tab"
+				:aria-selected="tab === 'history' ? 'true' : 'false'"
+				@tap="switchTab('history')"
+			>
 				<text class="tab-label">约球记录</text>
 			</view>
 		</view>
 
 		<view v-if="loading" class="loading-state">
 			<uni-icons type="spinner-cycle" size="36" color="#E0AE12"></uni-icons>
-			<text class="loading-text">加载中...</text>
+			<text class="loading-text">加载中…</text>
 		</view>
 
 		<view v-else-if="pageError" class="empty-state error-state">
 			<uni-icons type="info" size="48" :color="isDarkMode ? '#d7c89b' : '#9A8C67'"></uni-icons>
-			<text class="empty-text">{{ pageError.title }}</text>
-			<text class="empty-text">{{ pageError.description }}</text>
+			<text class="empty-title">{{ pageError.title }}</text>
+			<text class="empty-desc">{{ pageError.description }}</text>
 			<button class="retry-btn" @tap="refresh">重试</button>
 		</view>
 
@@ -35,7 +54,11 @@
 				<text>约球记录刷新失败，点击重试</text>
 			</view>
 			<view v-for="item in list" :key="item.id" class="challenge-card">
-				<view class="card-top" @tap="openDetail(item)">
+				<view
+					class="card-top"
+					:role="canOpenDetail(item) ? 'button' : undefined"
+					@tap="canOpenDetail(item) && openDetail(item)"
+				>
 					<memberAvatar class="challenge-avatar" :avatar="opponentOf(item).avatar" :user-id="opponentOf(item).id" :vip-level="opponentOf(item).vipLevel" :size="88" />
 					<view class="challenge-info">
 						<text class="challenge-name">{{ opponentOf(item).nickname || '球友' }}</text>
@@ -50,29 +73,30 @@
 
 				<!-- 收到待回应 -->
 				<view v-if="tab === 'received' && item.status === 0" class="card-actions">
-					<view class="action-btn ghost-btn" @tap.stop="handleReject(item)"><text>这次不了</text></view>
-					<view class="action-btn accept-btn" @tap.stop="handleAccept(item)"><text>接受约球</text></view>
+					<button class="action-btn ghost-btn" :disabled="acting" :aria-disabled="acting ? 'true' : 'false'" @tap.stop="handleReject(item)"><text>这次不了</text></button>
+					<button class="action-btn accept-btn" :disabled="acting" :aria-disabled="acting ? 'true' : 'false'" @tap.stop="handleAccept(item)"><text>接受约球</text></button>
 				</view>
 				<!-- 本人发出待回应 -->
 				<view v-else-if="isMineSentPending(item)" class="card-actions">
-					<view class="action-btn ghost-btn" @tap.stop="handleCancel(item)"><text>取消约球</text></view>
+					<button class="action-btn ghost-btn" :disabled="acting" :aria-disabled="acting ? 'true' : 'false'" @tap.stop="handleCancel(item)"><text>取消约球</text></button>
 				</view>
 				<!-- 已接受未开局 -->
 				<view v-else-if="item.status === 1" class="card-actions">
-					<view class="action-btn accept-btn" @tap.stop="openWaiting(item)"><text>进入对局</text></view>
-					<view class="action-btn ghost-btn" @tap.stop="handleCancel(item)"><text>取消约球</text></view>
+					<button v-if="isOpponentWaiting(item)" class="action-btn ghost-btn" :disabled="acting" :aria-disabled="acting ? 'true' : 'false'" @tap.stop="handleAbandon(item)"><text>放弃约球</text></button>
+					<button v-else class="action-btn ghost-btn" :disabled="acting" :aria-disabled="acting ? 'true' : 'false'" @tap.stop="handleCancel(item)"><text>取消约球</text></button>
+					<button class="action-btn accept-btn" :disabled="acting" :aria-disabled="acting ? 'true' : 'false'" @tap.stop="openWaiting(item)"><text>进入对局</text></button>
 				</view>
 				<!-- 已开局 -->
 				<view v-else-if="item.status === 6 && item.match_id" class="card-actions">
-					<view class="action-btn accept-btn" @tap.stop="openMatch(item)"><text>查看对局</text></view>
+					<button class="action-btn accept-btn" :disabled="acting" :aria-disabled="acting ? 'true' : 'false'" @tap.stop="openMatch(item)"><text>查看对局</text></button>
 				</view>
 				<!-- 终态 -->
 				<view v-else-if="isTerminal(item)" class="card-actions">
-					<view class="action-btn ghost-btn" @tap.stop="rematch(item)"><text>再约一场</text></view>
+					<button class="action-btn ghost-btn" :disabled="acting" :aria-disabled="acting ? 'true' : 'false'" @tap.stop="rematch(item)"><text>再约一场</text></button>
 				</view>
 			</view>
 			<view v-if="tab === 'history' && loadingMoreHistory" class="load-more">
-				<text>加载中...</text>
+				<text>加载中…</text>
 			</view>
 			<view v-else-if="tab === 'history' && historyLoadMoreError" class="load-more load-more-error" @tap="loadMoreHistory">
 				<text>{{ historyLoadMoreError.title }}，点击重试</text>
@@ -83,7 +107,7 @@
 		</view>
 
 		<view v-else class="empty-state">
-			<view class="empty-vs-row">
+			<view class="empty-vs-row" aria-hidden="true">
 				<view class="vs-slot is-me"><text>我</text></view>
 				<text class="vs-badge">VS</text>
 				<view class="vs-slot is-pending"><text>?</text></view>
@@ -98,6 +122,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { onShow, onHide, onUnload } from '@dcloudio/uni-app'
 import {
+	abandonChallenge,
 	acceptChallenge,
 	cancelChallenge,
 	getChallengeDetail,
@@ -139,6 +164,7 @@ const loadingMoreHistory = ref(false)
 const historyLoadMoreError = ref(null)
 const historyLoadMoreSeq = ref(0)
 const loading = ref(true)
+const acting = ref(false)
 const serverTime = ref('')
 const focusId = ref(0)
 const focused = ref(null)
@@ -183,6 +209,7 @@ const pageError = computed(() => (
 ))
 
 const receivedCount = computed(() => activeItems.value.filter((item) => isMineReceivedPending(item)).length)
+const receivedBadgeText = computed(() => (receivedCount.value > 99 ? '99+' : String(receivedCount.value)))
 const list = computed(() => {
 	if (tab.value === 'received') return activeItems.value.filter((item) => isMineReceivedPending(item))
 	if (tab.value === 'sent') {
@@ -199,6 +226,8 @@ const emptyText = computed(() => {
 const myUserId = computed(() => Number(userStore.userId) || 0)
 const isMineReceivedPending = (item) => item.to_user_id === myUserId.value && item.status === 0
 const isMineSentPending = (item) => item.from_user_id === myUserId.value && item.status === 0
+const isOpponentWaiting = (item) => Number(item.status) === 1 && Number(item.waiting_user_id) > 0 && Number(item.waiting_user_id) !== myUserId.value
+const canOpenDetail = (item) => Number(item.status) === 1 || Number(item.status) === 6
 const isTerminal = (item) => [2, 3, 4, 5, 7, 8].includes(Number(item.status))
 
 const opponentOf = (item) => ({
@@ -440,10 +469,37 @@ onUnload(() => {
 })
 
 const requireConfirm = (title, content, confirmText, action) => {
-	uni.showModal({ title, content, confirmText, cancelText: '暂不', success: ({ confirm }) => { if (confirm && pageActive) action() } })
+	uni.showModal({
+		title,
+		content,
+		confirmText,
+		confirmColor: '#DC2626',
+		cancelText: '暂不',
+		success: ({ confirm }) => { if (confirm && pageActive) action() }
+	})
+}
+
+const showAcceptFailureFeedback = (res, identity, fallback = '接受失败') => {
+	const gatePrompt = resolveVitalityGatePrompt(res)
+	if (gatePrompt?.type === 'self_empty') {
+		uni.showModal({
+			title: gatePrompt.title,
+			content: gatePrompt.message,
+			confirmText: gatePrompt.confirmText,
+			cancelText: '知道了',
+			success: ({ confirm }) => {
+				if (confirm && pageActive && isSameIdentity(identity)) uni.navigateTo({ url: '/subPages/user/vitalityCenter' })
+			}
+		})
+	} else {
+		const banTip = res?.ban_until ? `（${formatShortDateTime(res.ban_until)} 解禁）` : ''
+		uni.showToast({ title: `${gatePrompt?.message || res?.message || fallback}${banTip}`, icon: 'none' })
+	}
 }
 
 const handleAccept = (item) => {
+	if (acting.value) return
+	acting.value = true
 	const identity = readIdentity()
 	acceptChallenge({ challenge_id: item.id }).then((res) => {
 		if (!isSameIdentity(identity)) return
@@ -463,7 +519,8 @@ const handleAccept = (item) => {
 				confirmText: '确认接受',
 				cancelText: '暂不接受',
 				success: ({ confirm }) => {
-					if (!confirm || !pageActive || !isSameIdentity(identity)) return
+					if (!confirm || !pageActive || acting.value || !isSameIdentity(identity)) return
+					acting.value = true
 					acceptChallenge({ challenge_id: item.id, confirm_close_own_pending: true }).then((retry) => {
 						if (!isSameIdentity(identity)) return
 						if (retry?.success) {
@@ -474,8 +531,12 @@ const handleAccept = (item) => {
 							fetchList({ force: true })
 						} else {
 							if (!pageActive) return
-							uni.showToast({ title: retry?.message || '接受失败', icon: 'none' })
+							showAcceptFailureFeedback(retry, identity)
 						}
+					}).catch(() => {
+						if (pageActive && isSameIdentity(identity)) uni.showToast({ title: '操作失败', icon: 'none' })
+					}).finally(() => {
+						acting.value = false
 					})
 				}
 			})
@@ -484,9 +545,9 @@ const handleAccept = (item) => {
 		if (res?.type_conflict) {
 			if (!pageActive) return
 			uni.showModal({
-				title: '类型不同，不能直接匹配',
+				title: '约球类型不同',
 				content: res.message || '你们发起的约球类型不同，可先取消已发出的邀请再接受。',
-				confirmText: '查看发出的邀请',
+				confirmText: '查看邀请',
 				cancelText: '知道了',
 				success: ({ confirm }) => {
 					if (confirm && pageActive && isSameIdentity(identity)) {
@@ -502,27 +563,17 @@ const handleAccept = (item) => {
 			return
 		}
 		if (!pageActive) return
-		const gatePrompt = resolveVitalityGatePrompt(res)
-		if (gatePrompt?.type === 'self_empty') {
-			uni.showModal({
-				title: gatePrompt.title,
-				content: gatePrompt.message,
-				confirmText: gatePrompt.confirmText,
-				cancelText: '知道了',
-				success: ({ confirm }) => {
-					if (confirm && pageActive && isSameIdentity(identity)) uni.navigateTo({ url: '/subPages/user/vitalityCenter' })
-				}
-			})
-		} else {
-			const banTip = res?.ban_until ? `（${formatShortDateTime(res.ban_until)} 解禁）` : ''
-			uni.showToast({ title: `${gatePrompt?.message || res?.message || '接受失败'}${banTip}`, icon: 'none' })
-		}
+		showAcceptFailureFeedback(res, identity)
 	}).catch(() => {
 		if (pageActive && isSameIdentity(identity)) uni.showToast({ title: '操作失败', icon: 'none' })
+	}).finally(() => {
+		acting.value = false
 	})
 }
 
 const handleReject = (item) => {
+	if (acting.value) return
+	acting.value = true
 	const identity = readIdentity()
 	rejectChallenge({ challenge_id: item.id }).then((res) => {
 		if (!isSameIdentity(identity)) return
@@ -537,13 +588,17 @@ const handleReject = (item) => {
 		}
 	}).catch(() => {
 		if (pageActive && isSameIdentity(identity)) uni.showToast({ title: '操作失败', icon: 'none' })
+	}).finally(() => {
+		acting.value = false
 	})
 }
 
 const handleCancel = (item) => {
+	if (acting.value) return
 	const identity = readIdentity()
 	requireConfirm('取消本次约球？', '取消后需要重新邀约才能再打。', '取消约球', () => {
-		if (!isSameIdentity(identity)) return
+		if (acting.value || !isSameIdentity(identity)) return
+		acting.value = true
 		cancelChallenge({ challenge_id: item.id }).then((res) => {
 			if (!isSameIdentity(identity)) return
 			if (res?.success) {
@@ -560,6 +615,38 @@ const handleCancel = (item) => {
 			}
 		}).catch(() => {
 			if (pageActive && isSameIdentity(identity)) uni.showToast({ title: '操作失败', icon: 'none' })
+		}).finally(() => {
+			acting.value = false
+		})
+	})
+}
+
+const handleAbandon = (item) => {
+	if (acting.value) return
+	const identity = readIdentity()
+	requireConfirm('放弃本次约球？', '对方将退出等待，约球结束。不会产生比赛和战绩。', '确认放弃', () => {
+		if (acting.value || !isSameIdentity(identity)) return
+		acting.value = true
+		abandonChallenge({ challenge_id: item.id }).then((res) => {
+			if (!isSameIdentity(identity)) return
+			if (res?.success) {
+				markActivityDirty()
+				if (!pageActive) return
+				uni.showToast({ title: '本次约球已结束', icon: 'none' })
+				fetchList({ force: true })
+			} else if (res?.match_id > 0) {
+				markActivityDirty()
+				if (!pageActive) return
+				uni.navigateTo({ url: `/subPages/match/playing?match_id=${res.match_id}` })
+			} else {
+				if (!pageActive) return
+				uni.showToast({ title: res?.message || '操作失败', icon: 'none' })
+				fetchList({ force: true })
+			}
+		}).catch(() => {
+			if (pageActive && isSameIdentity(identity)) uni.showToast({ title: '操作失败', icon: 'none' })
+		}).finally(() => {
+			acting.value = false
 		})
 	})
 }
@@ -603,7 +690,7 @@ const openCompose = () => {
 	box-sizing: border-box;
 	background: #F7F4EC;
 	padding-top: 20rpx;
-	padding-bottom: 32rpx;
+	padding-bottom: calc(32rpx + env(safe-area-inset-bottom));
 }
 .page-tip {
 	margin: 0 24rpx;
@@ -644,7 +731,7 @@ const openCompose = () => {
 		.tab-label {
 			font-size: 26rpx;
 			font-weight: 500;
-			color: #9A8C67;
+			color: #6E6242;
 		}
 
 		&.active {
@@ -697,16 +784,16 @@ const openCompose = () => {
 .history-refresh-error {
 	padding: 16rpx 20rpx;
 	border-radius: 16rpx;
-	background: rgba(224, 91, 76, 0.12);
+	background: rgba(239, 68, 68, 0.10);
 
 	text {
 		font-size: 24rpx;
-		color: #C0533F;
+		color: var(--ui-danger);
 	}
 }
 .challenge-card {
 	background: #ffffff;
-	border: 1rpx solid #ECE5D5;
+	border: 1rpx solid #E9E2CF;
 	border-radius: 24rpx;
 	padding: 26rpx;
 	box-sizing: border-box;
@@ -721,6 +808,7 @@ const openCompose = () => {
 }
 .challenge-info {
 	flex: 1;
+	min-width: 0;
 	display: flex;
 	flex-direction: column;
 	gap: 6rpx;
@@ -729,6 +817,9 @@ const openCompose = () => {
 		font-size: 30rpx;
 		font-weight: 500;
 		color: #231C0B;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 	.challenge-game {
 		font-size: 24rpx;
@@ -740,27 +831,35 @@ const openCompose = () => {
 	}
 }
 .challenge-status {
+	flex-shrink: 0;
 	padding: 8rpx 20rpx;
 	border-radius: 999rpx;
-	background: #F5F0E4;
+	background: #FAF8F2;
 
 	text {
 		font-size: 22rpx;
-		color: #8A7340;
+		color: #9A8C67;
 	}
 
 	&.status-0 {
-		background: rgba(224, 174, 18, 0.16);
+		background: rgba(249, 115, 22, 0.12);
 
 		text {
-			color: #B8860B;
+			color: #F97316;
 		}
 	}
-	&.status-1, &.status-6 {
+	&.status-1 {
 		background: rgba(59, 130, 246, 0.12);
 
 		text {
 			color: #3B82F6;
+		}
+	}
+	&.status-6 {
+		background: rgba(24, 176, 91, 0.12);
+
+		text {
+			color: #18B05B;
 		}
 	}
 }
@@ -772,7 +871,7 @@ const openCompose = () => {
 
 	text {
 		font-size: 24rpx;
-		color: #6C6146;
+		color: #6E6242;
 	}
 }
 .card-actions {
@@ -786,24 +885,49 @@ const openCompose = () => {
 		line-height: 76rpx;
 		border-radius: 18rpx;
 		text-align: center;
+		margin: 0;
+		padding: 0;
+		box-sizing: border-box;
+
+		&::after {
+			display: none;
+		}
 
 		text {
 			font-size: 26rpx;
 		}
+
+		&[disabled] {
+			opacity: 0.5;
+		}
 	}
 	.accept-btn {
 		background: #E0AE12;
+		color: var(--ui-brand-on-primary);
 
 		text {
-			color: #ffffff;
+			color: var(--ui-brand-on-primary);
 			font-weight: 600;
+		}
+
+		&[disabled] {
+			background: #E0AE12;
+			color: var(--ui-brand-on-primary);
 		}
 	}
 	.ghost-btn {
-		background: #F5F0E4;
+		background: #FAF8F2;
+		border: 1rpx solid #E9E2CF;
+		color: #6E6242;
 
 		text {
-			color: #6C6146;
+			color: #6E6242;
+		}
+
+		&[disabled] {
+			background: #FAF8F2;
+			border-color: #E9E2CF;
+			color: #6E6242;
 		}
 	}
 }
@@ -814,6 +938,10 @@ const openCompose = () => {
 	text {
 		font-size: 26rpx;
 		color: #9A8C67;
+	}
+
+	&.load-more-error text {
+		color: var(--ui-danger);
 	}
 }
 .empty-state {
@@ -848,7 +976,7 @@ const openCompose = () => {
 			text {
 				font-size: 30rpx;
 				font-weight: 700;
-				color: #C69200;
+				color: var(--ui-brand-strong);
 			}
 		}
 
@@ -868,13 +996,21 @@ const openCompose = () => {
 		font-size: 26rpx;
 		font-weight: 800;
 		letter-spacing: 2rpx;
-		color: #C69200;
+		color: var(--ui-brand-strong);
 	}
 
-	.empty-text {
-		font-size: 30rpx;
+	.empty-text,
+	.empty-title {
+		font-size: 32rpx;
 		font-weight: 600;
 		color: #231C0B;
+	}
+
+	.empty-desc {
+		margin-top: 12rpx;
+		font-size: 26rpx;
+		line-height: 1.5;
+		color: #6E6242;
 	}
 
 	.empty-cta-btn {
@@ -884,7 +1020,7 @@ const openCompose = () => {
 		padding: 0 40rpx;
 		border-radius: 999rpx;
 		background: #E0AE12;
-		color: #FFFFFF;
+		color: var(--ui-brand-on-primary);
 		font-size: 26rpx;
 		font-weight: 600;
 
@@ -900,8 +1036,9 @@ const openCompose = () => {
 		padding: 0 60rpx;
 		border-radius: 999rpx;
 		background: #E0AE12;
-		color: #ffffff;
+		color: var(--ui-brand-on-primary);
 		font-size: 26rpx;
+		font-weight: 600;
 
 		&::after {
 			display: none;
@@ -958,32 +1095,54 @@ const openCompose = () => {
 			color: #9F926E;
 		}
 	}
+	.history-refresh-error {
+		background: rgba(239, 68, 68, 0.16);
+
+		text {
+			color: var(--ui-danger);
+		}
+	}
 	.challenge-status {
 		background: #241D10;
 
 		text {
-			color: #D7C89B;
+			color: #9F926E;
 		}
 
 		&.status-0 {
-			background: rgba(224, 174, 18, 0.20);
+			background: rgba(249, 115, 22, 0.18);
 
 			text {
-				color: #F0C542;
+				color: #F97316;
 			}
 		}
-		&.status-1, &.status-6 {
+		&.status-1 {
 			background: rgba(96, 165, 250, 0.16);
 
 			text {
 				color: #60A5FA;
 			}
 		}
+		&.status-6 {
+			background: rgba(34, 197, 94, 0.16);
+
+			text {
+				color: #22C55E;
+			}
+		}
 	}
 	.card-actions .ghost-btn {
 		background: #241D10;
+		border-color: #3A2E16;
+		color: #D7C89B;
 
 		text {
+			color: #D7C89B;
+		}
+
+		&[disabled] {
+			background: #241D10;
+			border-color: #3A2E16;
 			color: #D7C89B;
 		}
 	}
@@ -1009,13 +1168,21 @@ const openCompose = () => {
 			color: #F0C542;
 		}
 
-		.empty-text {
+		.empty-text,
+		.empty-title {
 			color: #FFF7E1;
+		}
+
+		.empty-desc {
+			color: #D7C89B;
 		}
 	}
 	.loading-text,
 	.load-more text {
 		color: #9F926E;
+	}
+	.load-more.load-more-error text {
+		color: var(--ui-danger);
 	}
 }
 </style>

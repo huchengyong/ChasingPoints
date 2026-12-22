@@ -51,7 +51,7 @@ struct SlideToConfirmView: View {
                     .overlay {
                         Image(systemName: "arrow.right")
                             .font(.system(size: 16, weight: .bold))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(AppTheme.onPrimary)
                     }
                     .offset(x: min(max(dragOffset, 0), maxTrack))
                     .gesture(

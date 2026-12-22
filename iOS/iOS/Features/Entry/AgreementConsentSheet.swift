@@ -45,7 +45,7 @@ struct AgreementConsentSheet: View {
                 Button(action: onAgree) {
                     Text("同意并继续")
                         .font(.system(size: 16, weight: .bold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(AppTheme.onPrimary)
                         .frame(maxWidth: .infinity)
                         .frame(height: 48)
                         .background(

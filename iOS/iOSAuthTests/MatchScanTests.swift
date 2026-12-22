@@ -41,7 +41,34 @@ final class MatchScanTests: XCTestCase {
             result,
             .startMatch(
                 inviteToken: "signed.invite",
-                opponent: MatchScanOpponent(id: 2002, nickname: "可信对手", avatar: "trusted.png")
+                opponent: MatchScanOpponent(id: 2002, nickname: "可信对手", avatar: "trusted.png"),
+                vitalityGateEnabled: false
+            )
+        )
+    }
+
+    func testPreviewForwardsVitalityGateEnabledFlag() async {
+        let result = await MatchScan.resolvePayload(
+            rawValue: "signed.invite",
+            previewMatchInvite: { _ in
+                MatchInvitePreviewResponse(
+                    success: true,
+                    message: nil,
+                    preview: MatchInvitePreviewInfo(
+                        opponentId: 2002,
+                        opponentName: "可信对手",
+                        opponentAvatar: "trusted.png",
+                        vitalityGateEnabled: true
+                    )
+                )
+            }
+        )
+        XCTAssertEqual(
+            result,
+            .startMatch(
+                inviteToken: "signed.invite",
+                opponent: MatchScanOpponent(id: 2002, nickname: "可信对手", avatar: "trusted.png"),
+                vitalityGateEnabled: true
             )
         )
     }

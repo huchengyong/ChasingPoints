@@ -49,3 +49,11 @@ test('blacklist page is registered in the social subpackage', () => {
   assert.match(pagesSource, /"root": "subPages\/social"/)
   assert.match(pagesSource, /"path": "blacklist"[\s\S]*"navigationBarTitleText": "黑名单"/)
 })
+
+test('blacklist page unifies load-more copy, modal confirmText, accessibility, and safe area', () => {
+  assert.doesNotMatch(pageSource, /上拉加载更多/)
+  assert.match(pageSource, /加载更多/)
+  assert.match(pageSource, /confirmText: '移出'/)
+  assert.match(pageSource, /class="empty-icon" aria-hidden="true"/)
+  assert.match(pageSource, /env\(safe-area-inset-bottom\)/)
+})

@@ -44,6 +44,41 @@ func TestMatchInviteQRCodeAndPreviewUseServerSignedIdentity(t *testing.T) {
 	if preview.Preview.OpponentId != 1001 || preview.Preview.OpponentName != "发起人" {
 		t.Fatalf("preview must use persisted inviter profile: %+v", preview.Preview)
 	}
+	if preview.Preview.VitalityGateEnabled {
+		t.Fatalf("default vitality_gate_enabled must be false: %+v", preview.Preview)
+	}
+
+	resolved, err := NewResolveMatchInviteLogic(matchLogicCtx(2002), svcCtx).ResolveMatchInvite(&types.MatchInviteResolveReq{
+		InviteCode: code,
+	})
+	if err != nil || !resolved.Success || resolved.Preview == nil || resolved.Preview.VitalityGateEnabled {
+		t.Fatalf("resolve invite default vitality_gate_enabled: resp=%+v err=%v", resolved, err)
+	}
+
+	if err := svcCtx.DB.AutoMigrate(&model.VitalityChaseConfig{}); err != nil {
+		t.Fatalf("auto migrate vitality config: %v", err)
+	}
+	svcCtx.VitalityChaseConfigModel = model.NewVitalityChaseConfigModel(svcCtx.DB)
+	cfg := model.DefaultVitalityChaseConfigData()
+	cfg.VitalityGateEnabled = true
+	cfgRecord := &model.VitalityChaseConfig{ConfigKey: model.DefaultVitalityChaseConfigKey}
+	cfgRecord.SetData(cfg)
+	if err := svcCtx.VitalityChaseConfigModel.Upsert(cfgRecord); err != nil {
+		t.Fatalf("seed vitality config: %v", err)
+	}
+
+	previewOn, err := NewPreviewMatchInviteLogic(matchLogicCtx(2002), svcCtx).PreviewMatchInvite(&types.MatchInvitePreviewReq{
+		InviteToken: qrResp.InviteToken,
+	})
+	if err != nil || !previewOn.Success || previewOn.Preview == nil || !previewOn.Preview.VitalityGateEnabled {
+		t.Fatalf("preview invite with gate enabled: resp=%+v err=%v", previewOn, err)
+	}
+	resolvedOn, err := NewResolveMatchInviteLogic(matchLogicCtx(2002), svcCtx).ResolveMatchInvite(&types.MatchInviteResolveReq{
+		InviteCode: code,
+	})
+	if err != nil || !resolvedOn.Success || resolvedOn.Preview == nil || !resolvedOn.Preview.VitalityGateEnabled {
+		t.Fatalf("resolve invite with gate enabled: resp=%+v err=%v", resolvedOn, err)
+	}
 }
 
 func TestMatchInvitePreviewRejectsExpiredAndTamperedTokens(t *testing.T) {

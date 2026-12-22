@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import {
   buildPlayingRoute,
   resolveMatchScanAction,
+  resolveQrMatchStartRoute,
   resolveStartMatchGuardAction,
   shouldPromptOngoingMatch
 } from '../utils/ongoing-match-guard.js'
@@ -182,5 +183,31 @@ test('resolveMatchScanAction identifies referee join payloads', () => {
         join_token: 'token-82'
       }
     }
+  )
+})
+
+test('resolveQrMatchStartRoute builds playing route only when QR modal is open for a newly started match', () => {
+  assert.equal(
+    resolveQrMatchStartRoute({
+      modalVisible: false,
+      payload: { data: { match_id: 99, game_type: 1, opponent_name: '贾德·特鲁姆普' } }
+    }),
+    ''
+  )
+  assert.equal(
+    resolveQrMatchStartRoute({
+      modalVisible: true,
+      initialMatchId: 99,
+      payload: { id: 99, game_type: 1, opponent_name: '贾德·特鲁姆普' }
+    }),
+    ''
+  )
+  assert.equal(
+    resolveQrMatchStartRoute({
+      modalVisible: true,
+      initialMatchId: 0,
+      payload: { data: { match_id: 100, game_type: 1, opponent_name: '贾德·特鲁姆普', opponent_avatar: '' } }
+    }),
+    '/subPages/match/playing?match_id=100&game_type=1&opponent_name=%E8%B4%BE%E5%BE%B7%C2%B7%E7%89%B9%E9%B2%81%E5%A7%86%E6%99%AE&opponent_avatar='
   )
 })

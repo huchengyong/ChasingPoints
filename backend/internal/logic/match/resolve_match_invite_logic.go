@@ -39,10 +39,20 @@ func (l *ResolveMatchInviteLogic) ResolveMatchInvite(req *types.MatchInviteResol
 		Success:     true,
 		InviteToken: resolved.Token,
 		Preview: &types.MatchInvitePreviewInfo{
-			OpponentId:     resolved.Inviter.Id,
-			OpponentName:   resolved.Inviter.Nickname,
-			OpponentAvatar: resolved.Inviter.Avatar,
-			ExpiresAt:      logic.FormatInstant(resolved.ExpiresAt),
+			OpponentId:          resolved.Inviter.Id,
+			OpponentName:        resolved.Inviter.Nickname,
+			OpponentAvatar:      resolved.Inviter.Avatar,
+			ExpiresAt:           logic.FormatInstant(resolved.ExpiresAt),
+			VitalityGateEnabled: loadInviteVitalityGateEnabled(l.svcCtx, l.Logger),
 		},
 	}, nil
+}
+
+func loadInviteVitalityGateEnabled(svcCtx *svc.ServiceContext, logger logx.Logger) bool {
+	_, cfgData, cfgErr := logic.NewVitalityChaseConfigService(svcCtx).GetConfig()
+	if cfgErr != nil {
+		logger.Errorf("读取活力追分配置失败: err=%v", cfgErr)
+		return false
+	}
+	return cfgData.VitalityGateEnabled
 }

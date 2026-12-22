@@ -83,7 +83,6 @@ enum H2HHistoryViewMode: Equatable {
 
 enum H2HRules {
     static let hiddenTitle = "对方已隐藏战绩"
-    static let hiddenDescription = "这位好友暂时没有公开自己的战绩"
 
     // MARK: - 关系与文案
 
@@ -226,6 +225,11 @@ enum H2HRules {
             default: total
             }
         }
+        if recent.count == 1 {
+            if net > 0 { return "先下一城" }
+            if net < 0 { return "首战惜败" }
+            return "五五开"
+        }
         if net >= 2 { return "近期强势" }
         if net <= -2 { return "近期回落" }
         return "五五开"
@@ -359,6 +363,12 @@ enum H2HRules {
             title: "\(String(year))年\(String(month))月",
             cells: cells
         )
+    }
+
+    static func calendarCellAccessibilityLabel(_ cell: H2HCalendarCell) -> String {
+        guard cell.isCurrentMonth, cell.hasMatches else { return "\(String(cell.day))日，无对局" }
+        let drawPart = cell.drawCount > 0 ? "\(String(cell.drawCount))平" : ""
+        return "\(String(cell.day))日，\(String(cell.winCount))胜\(String(cell.lossCount))负\(drawPart)"
     }
 
     static func matchCards(_ history: [MatchListItem]) -> [H2HMatchCard] {

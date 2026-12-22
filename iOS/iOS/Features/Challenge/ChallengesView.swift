@@ -86,7 +86,9 @@ struct ChallengesView: View {
     private var content: some View {
         ScrollView {
             VStack(spacing: 12) {
-                tip
+                if model.tab != .history {
+                    tip
+                }
                 tabBar
                 if let message = model.refreshError {
                     refreshBanner(message)
@@ -102,7 +104,8 @@ struct ChallengesView: View {
             Image(systemName: "info.circle")
                 .font(.system(size: 14, weight: .medium))
                 .foregroundStyle(palette.brandStrong)
-            Text("双方各点一次「进入」即正式开局，未达成的约球不产生比赛。")
+                .accessibilityHidden(true)
+            Text("双方各点一次「进入对局」即正式开局，未达成的约球不产生比赛。")
                 .font(.system(size: 12))
                 .foregroundStyle(palette.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -120,7 +123,7 @@ struct ChallengesView: View {
             tabButton("收到", tab: .received) {
                 badge(model.receivedCount)
             }
-            tabButton("发出", tab: .sent)
+            tabButton("进行中", tab: .sent)
             tabButton("约球记录", tab: .history)
         }
         .padding(4)
@@ -168,12 +171,22 @@ struct ChallengesView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(isActive ? .isSelected : [])
+        .accessibilityLabel(
+            tab == .received && model.receivedCount > 0
+                ? "收到，\(badgeText(model.receivedCount))条待回应"
+                : title
+        )
+    }
+
+    private func badgeText(_ count: Int) -> String {
+        count > 99 ? "99+" : String(count)
     }
 
     @ViewBuilder
     private func badge(_ count: Int) -> some View {
         if count > 0 {
-            Text(String(count))
+            Text(badgeText(count))
                 .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(.white)
                 .padding(.horizontal, 5)
@@ -188,14 +201,15 @@ struct ChallengesView: View {
         case .loading:
             VStack(spacing: 10) {
                 ProgressView()
-                Text("加载中...")
+                Text("加载中…")
                     .font(.system(size: 13))
                     .foregroundStyle(palette.textMuted)
             }
             .frame(maxWidth: .infinity)
             .padding(.top, 90)
         case .failed(let failure):
-            let feedback = failure.feedback(resource: "约球")
+            let resource = model.tab == .history ? "约球记录" : "约球"
+            let feedback = failure.feedback(resource: resource)
             VStack(spacing: 10) {
                 Text(feedback.title)
                     .font(.system(size: 16, weight: .semibold))
@@ -274,37 +288,17 @@ struct ChallengesView: View {
     }
 
     private func card(_ item: ChallengeInfo) -> some View {
-        let opponent = model.opponent(item)
-        return VStack(alignment: .leading, spacing: 10) {
-            Button {
-                model.openDetail(item)
-            } label: {
-                HStack(spacing: 12) {
-                    MemberAvatarView(
-                        avatar: opponent.avatar,
-                        userId: opponent.opponentId,
-                        vipLevel: vipLevel(item),
-                        size: 44,
-                        reserveFrame: true
-                    )
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(ChallengeRules.displayName(opponent.nickname))
-                            .font(.system(size: 15, weight: .medium))
-                            .foregroundStyle(palette.textPrimary)
-                            .lineLimit(1)
-                        Text("\(GameTypeCatalog.label(for: item.gameType)) · \(ChallengeRules.matchModeLabel(item.matchMode))")
-                            .font(.system(size: 12))
-                            .foregroundStyle(palette.textMuted)
-                        Text(ChallengeRules.schedule(item, serverTime: model.serverTime))
-                            .font(.system(size: 12))
-                            .foregroundStyle(palette.textMuted)
-                    }
-                    Spacer(minLength: 6)
-                    statusPill(item)
+        VStack(alignment: .leading, spacing: 10) {
+            if item.status == 1 || item.status == 6 {
+                Button {
+                    model.openDetail(item)
+                } label: {
+                    cardHeader(item)
                 }
-                .contentShape(Rectangle())
+                .buttonStyle(.plain)
+            } else {
+                cardHeader(item)
             }
-            .buttonStyle(.plain)
 
             if !item.message.isEmpty {
                 Text("\"\(item.message)\"")
@@ -323,6 +317,34 @@ struct ChallengesView: View {
         .appCard(padding: 14)
     }
 
+    private func cardHeader(_ item: ChallengeInfo) -> some View {
+        let opponent = model.opponent(item)
+        return HStack(spacing: 12) {
+            MemberAvatarView(
+                avatar: opponent.avatar,
+                userId: opponent.opponentId,
+                vipLevel: vipLevel(item),
+                size: 44,
+                reserveFrame: true
+            )
+            VStack(alignment: .leading, spacing: 3) {
+                Text(ChallengeRules.displayName(opponent.nickname))
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(palette.textPrimary)
+                    .lineLimit(1)
+                Text("\(GameTypeCatalog.label(for: item.gameType)) · \(ChallengeRules.matchModeLabel(item.matchMode))")
+                    .font(.system(size: 12))
+                    .foregroundStyle(palette.textMuted)
+                Text(ChallengeRules.schedule(item, serverTime: model.serverTime))
+                    .font(.system(size: 12))
+                    .foregroundStyle(palette.textMuted)
+            }
+            Spacer(minLength: 6)
+            statusPill(item)
+        }
+        .contentShape(Rectangle())
+    }
+
     private func vipLevel(_ item: ChallengeInfo) -> Int {
         model.opponent(item).direction == .sent ? (item.toVipLevel ?? 0) : (item.fromVipLevel ?? 0)
     }
@@ -338,9 +360,10 @@ struct ChallengesView: View {
 
     private func statusColor(_ item: ChallengeInfo) -> Color {
         switch item.status {
-        case 0: return palette.brandStrong
-        case 1, 6: return palette.info
-        default: return palette.textSecondary
+        case 0: return AppTheme.warning
+        case 1: return palette.info
+        case 6: return palette.success
+        default: return palette.textMuted
         }
     }
 
@@ -361,11 +384,17 @@ struct ChallengesView: View {
             }
         } else if item.status == 1 {
             HStack(spacing: 8) {
+                if model.isOpponentWaiting(item) {
+                    actionButton("放弃约球", primary: false) {
+                        model.prompt = .abandon(item)
+                    }
+                } else {
+                    actionButton("取消约球", primary: false) {
+                        model.prompt = .cancel(item)
+                    }
+                }
                 actionButton("进入对局", primary: true) {
                     model.openWaiting(item)
-                }
-                actionButton("取消约球", primary: false) {
-                    model.prompt = .cancel(item)
                 }
             }
         } else if item.status == 6, (item.matchId ?? 0) > 0 {
@@ -385,11 +414,17 @@ struct ChallengesView: View {
                 .font(.system(size: 13, weight: primary ? .semibold : .regular))
                 .foregroundStyle(primary ? Color.white : palette.textSecondary)
                 .frame(maxWidth: .infinity)
-                .frame(height: 34)
-                .background(primary ? AppTheme.primary : palette.subtle, in: Capsule())
+                .frame(height: 36)
+                .background(primary ? AppTheme.primary : palette.subtle, in: RoundedRectangle(cornerRadius: 12))
+                .overlay {
+                    if !primary {
+                        RoundedRectangle(cornerRadius: 12).stroke(palette.border, lineWidth: 1)
+                    }
+                }
         }
         .buttonStyle(.plain)
         .disabled(model.isActing)
+        .opacity(model.isActing ? 0.5 : 1)
     }
 
     @ViewBuilder
@@ -398,11 +433,11 @@ struct ChallengesView: View {
             ProgressView()
                 .padding(.vertical, 12)
         } else if let error = model.historyLoadMoreError {
-            Button(error) {
+            Button("\(error)，点击重试") {
                 Task { await model.loadMoreHistory() }
             }
             .font(.system(size: 12))
-            .foregroundStyle(palette.textMuted)
+            .foregroundStyle(palette.danger)
             .buttonStyle(.plain)
             .padding(.vertical, 12)
         } else if model.hasMoreHistory {
@@ -423,16 +458,16 @@ struct ChallengesView: View {
             HStack(spacing: 6) {
                 Text(message)
                     .font(.system(size: 12))
-                    .foregroundStyle(palette.textSecondary)
+                    .foregroundStyle(palette.danger)
                     .lineLimit(1)
                 Text("点击重试")
                     .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(palette.brandStrong)
+                    .foregroundStyle(palette.danger)
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 11)
             .padding(.vertical, 9)
-            .background(palette.card.opacity(0.6), in: RoundedRectangle(cornerRadius: 9))
+            .background(AppTheme.danger.opacity(0.1), in: RoundedRectangle(cornerRadius: 9))
         }
         .buttonStyle(.plain)
     }
@@ -448,6 +483,15 @@ struct ChallengesView: View {
                 },
                 secondaryButton: .cancel(Text("暂不"))
             )
+        case .abandon(let item):
+            return Alert(
+                title: Text("放弃本次约球？"),
+                message: Text("对方将退出等待，约球结束。不会产生比赛和战绩。"),
+                primaryButton: .destructive(Text("确认放弃")) {
+                    Task { await model.abandon(item) }
+                },
+                secondaryButton: .cancel(Text("暂不"))
+            )
         case .closeOwn(let item):
             return Alert(
                 title: Text("接受这个约球？"),
@@ -459,9 +503,9 @@ struct ChallengesView: View {
             )
         case .typeConflict(let message):
             return Alert(
-                title: Text("类型不同，不能直接匹配"),
+                title: Text("约球类型不同"),
                 message: Text(message),
-                primaryButton: .default(Text("查看发出的邀请")) {
+                primaryButton: .default(Text("查看邀请")) {
                     Task { await model.switchTab(.sent) }
                 },
                 secondaryButton: .cancel(Text("知道了"))

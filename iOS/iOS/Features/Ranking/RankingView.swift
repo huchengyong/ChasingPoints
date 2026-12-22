@@ -230,7 +230,7 @@ struct RankingView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-                Text(verbatim: "胜率: \(String(item.winRate))%")
+                Text(verbatim: "胜率 \(String(item.winRate))%")
                     .font(.system(size: 14))
                     .foregroundStyle(palette.textSecondary)
                     .lineLimit(1)
@@ -251,7 +251,6 @@ struct RankingView: View {
         StateMessageView(
             icon: "medal",
             title: "暂无排行数据",
-            detail: "快去对战提升排名吧！",
             actionTitle: "发起PK"
         ) {
             navigator.requestScan(isSignedIn: session.identity != nil)
@@ -278,7 +277,7 @@ struct RankingView: View {
                     Text(item.rank > 0 ? "我的排名" : "暂未上榜")
                         .font(.system(size: 16, weight: .medium))
                         .foregroundStyle(palette.textPrimary)
-                    Text(item.rank > 0 ? item.rankName : "完成首场该模式对局后入榜")
+                    Text(item.rank > 0 ? item.rankName : "打一场排位赛即可上榜")
                         .font(.system(size: 14))
                         .foregroundStyle(palette.textSecondary)
                         .lineLimit(1)
@@ -287,10 +286,13 @@ struct RankingView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            Text(item.rank > 0 ? "\(String(item.rankScore))分" : "未记录榜单分数")
-                .font(.system(size: 16, weight: .medium))
-                .foregroundStyle(palette.textPrimary)
-                .lineLimit(1)
+            // 未上榜时左侧已写「暂未上榜」，右侧不再重复。
+            if item.rank > 0 {
+                Text(verbatim: "\(String(item.rankScore))分")
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundStyle(palette.textPrimary)
+                    .lineLimit(1)
+            }
         }
         .padding(.horizontal, 24)
         .padding(.vertical, 16)
@@ -305,17 +307,17 @@ struct RankingView: View {
         return HStack(spacing: 10) {
             Text(feedback.description)
                 .font(.system(size: 12))
-                .foregroundStyle(palette.textSecondary)
+                .foregroundStyle(palette.danger)
             Spacer(minLength: 8)
             Button("重试") {
                 Task { await model.refresh() }
             }
             .font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(palette.brandStrong)
+            .foregroundStyle(palette.danger)
         }
         .padding(.horizontal, 11)
         .padding(.vertical, 9)
-        .background(palette.brandTint, in: RoundedRectangle(cornerRadius: 7))
+        .background(AppTheme.danger.opacity(0.1), in: RoundedRectangle(cornerRadius: 7))
     }
 
     private func failureState(_ failure: LoadFailure) -> some View {
