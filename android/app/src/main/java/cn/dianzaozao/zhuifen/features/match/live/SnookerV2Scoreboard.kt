@@ -39,14 +39,14 @@ import cn.dianzaozao.zhuifen.ui.theme.LocalAppPalette
 
 private val SYNCED_DOT = androidx.compose.ui.graphics.Color(0xFF18B05B)
 
-/** 斜体窄体大比分，对应设计稿 `font: 900 64px 'Helvetica Neue'; skew(-10deg) scaleX(.82)`。 */
+/** 斜体窄体大比分，对应设计稿 `font: 900 64px 'Helvetica Neue'; skew(-10deg) scaleX(.82)`。Android 的 skewX 负值才是向右斜。 */
 private val SCORE_STYLE = TextStyle(
     fontFamily = FontFamily.SansSerif,
     fontWeight = FontWeight.Black,
     fontSize = 64.sp,
     lineHeight = 64.sp,
     fontFeatureSettings = "tnum",
-    textGeometricTransform = TextGeometricTransform(scaleX = 0.82f, skewX = 0.18f),
+    textGeometricTransform = TextGeometricTransform(scaleX = 0.82f, skewX = -0.18f),
 )
 
 /**
@@ -208,10 +208,20 @@ private fun BoardTopRow(uiState: LiveMatchUiState, palette: AppPalette) {
                     modifier = Modifier
                         .size(7.dp)
                         .clip(CircleShape)
-                        .background(if (uiState.isSyncing) AppTheme.warning else SYNCED_DOT),
+                        .background(
+                            when {
+                                uiState.isSyncing -> AppTheme.warning
+                                uiState.isConnected -> SYNCED_DOT
+                                else -> palette.danger
+                            },
+                        ),
                 )
                 Text(
-                    text = if (uiState.isSyncing) "同步中" else "已同步",
+                    text = when {
+                        uiState.isSyncing -> "同步中"
+                        uiState.isConnected -> "已同步"
+                        else -> "未连接"
+                    },
                     fontSize = 13.sp,
                     color = palette.textSecondary,
                     maxLines = 1,
@@ -293,9 +303,10 @@ private fun FrameScore(
                 color = if (active) palette.textPrimary else palette.textSecondary,
                 maxLines = 1,
                 softWrap = false,
-                modifier = Modifier.padding(end = 3.dp),
+                // Android 以基线为轴倾斜，字形整体偏右，左移 4dp 回到居中位置。
+                modifier = Modifier.padding(end = 3.dp).offset(x = (-4).dp),
             )
-            // 头像贴在比分外侧下角，不占比分的居中位置。
+            // 头像贴在比分外侧下角，不占比分的居中位置；右侧少移 6dp，抵消比分的左移与右内边距，两侧间隙一致。
             MemberAvatarView(
                 avatar = info.avatar,
                 userId = info.userId,
@@ -305,7 +316,7 @@ private fun FrameScore(
                 fitFrame = true,
                 modifier = Modifier
                     .align(if (avatarOnLeft) Alignment.BottomStart else Alignment.BottomEnd)
-                    .offset(x = if (avatarOnLeft) (-38).dp else 38.dp),
+                    .offset(x = if (avatarOnLeft) (-38).dp else 32.dp),
             )
         }
     }

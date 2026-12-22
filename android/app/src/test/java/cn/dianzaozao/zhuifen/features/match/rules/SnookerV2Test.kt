@@ -69,22 +69,6 @@ class SnookerV2Test {
     }
 
     @Test
-    fun redCountPagesNeverExceedCrossPlatformActionSheetLimit() {
-        assertEquals(
-            listOf(
-                listOf(1, 2, 3, 4, 5, 6),
-                listOf(7, 8, 9, 10, 11, 12),
-                listOf(13, 14, 15),
-            ),
-            SnookerV2.countPages(minimum = 1, maximum = 15),
-        )
-        assertEquals(
-            listOf(6, 6, 4),
-            SnookerV2.countPages(minimum = 0, maximum = 15, pageSize = 20).map { it.size },
-        )
-    }
-
-    @Test
     fun freeBallOptionsExcludeTrueBallOn() {
         val state = SnookerV2State(ballOn = "blue", freeBallAvailable = true)
         assertEquals(listOf(2, 3, 4, 6, 7), SnookerV2.freeBallOptions(state).map { it.value })

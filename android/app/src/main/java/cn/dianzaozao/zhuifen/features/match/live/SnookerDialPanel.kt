@@ -53,12 +53,10 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -83,7 +81,7 @@ private fun dialColor(rgb: Long, alpha: Float = 1f): Color = Color(0xFF000000L o
 
 /**
  * 斯诺克 V2 彩球拨盘：中心按钮跟随目标球，轻点为当前击球方记分；
- * 红球后外圈彩球展开供直接点选；长按红球记录一杆多颗。对应小程序 `playing.vue` 的 `data-snooker-dial`
+ * 红球后外圈彩球展开供直接点选。对应小程序 `playing.vue` 的 `data-snooker-dial`
  * 与 iOS `SnookerDialPanel`。
  */
 @Composable
@@ -337,7 +335,7 @@ private fun DialBall(
     }
 }
 
-/** 中心按钮用点按 + 长按两个手势：短按记目标球，长按红球记一杆多颗，二者互斥，不会重复记分。 */
+/** 中心按钮：点按记目标球，按住时外环变粗。 */
 @Composable
 private fun DialHub(
     view: SnookerDial.ViewState,
@@ -389,7 +387,6 @@ private fun DialHub(
                             pressing = false
                         },
                         onTap = { scope.launch { model.tapSnookerDialHub() } },
-                        onLongPress = { scope.launch { model.longPressSnookerDialHub() } },
                     )
                 }
                 .clearAndSetSemantics {
@@ -402,14 +399,6 @@ private fun DialHub(
                             scope.launch { model.tapSnookerDialHub() }
                             true
                         }
-                    }
-                    if (view.canMultiRed) {
-                        customActions = listOf(
-                            CustomAccessibilityAction("一杆多颗红球") {
-                                model.startSnookerV2MultiRed()
-                                true
-                            },
-                        )
                     }
                 },
             horizontalAlignment = Alignment.CenterHorizontally,

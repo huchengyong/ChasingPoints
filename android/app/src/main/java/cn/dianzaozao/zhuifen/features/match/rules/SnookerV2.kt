@@ -1,7 +1,6 @@
 package cn.dianzaozao.zhuifen.features.match.rules
 
 import kotlin.math.max
-import kotlin.math.min
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
@@ -225,13 +224,4 @@ object SnookerV2 {
 
     fun minimumPenalty(state: SnookerV2State, ballOnValue: Int = 0): Int =
         max(4, ballOnValue(state, selectedColor = ballOnValue))
-
-    /** 数量选择器分页：跨端动作面板一页最多 6 项。 */
-    fun countPages(minimum: Int?, maximum: Int?, pageSize: Int = 6): List<List<Int>> {
-        val minValue = max(0, minimum ?: 0)
-        val maxValue = max(minValue, maximum ?: 0)
-        val size = min(6, max(1, pageSize))
-        val values = (minValue..maxValue).toList()
-        return values.chunked(size)
-    }
 }

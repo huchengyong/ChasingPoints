@@ -2071,7 +2071,6 @@ class LiveMatchModel(
         val actor = v2.striker
         if (actor == 0) return
         if (ball.value == 1) {
-            // 单击红球默认进 1 颗；一杆多颗另走单独入口。
             submitSnookerV2Stroke(
                 fields = potFields(SnookerV2.potPayload(state = v2, actor = actor, pottedReds = 1)),
                 successMessage = "已记录1颗红球",
@@ -2106,37 +2105,6 @@ class LiveMatchModel(
         potSnookerV2Ball(ball)
     }
 
-    /** 长按红球记录一杆多颗；其余目标球长按等同轻点。 */
-    suspend fun longPressSnookerDialHub() {
-        val view = _state.value.snookerDialView
-        if (view.hub.disabled) return
-        if (view.canMultiRed) {
-            startSnookerV2MultiRed()
-        } else {
-            tapSnookerDialHub()
-        }
-    }
-
-    fun startSnookerV2MultiRed() {
-        val v2 = _state.value.snookerV2State
-        val actor = v2.striker
-        if (actor == 0) return
-        chooseSnookerCount(
-            minimum = 2,
-            maximum = max(0, v2.redsRemaining),
-            label = { count -> "${count.toString()} 颗红球入袋（${count.toString()}分）" },
-        ) { count ->
-            if (count == null) return@chooseSnookerCount
-            scope.launch {
-                val latestV2 = _state.value.snookerV2State
-                submitSnookerV2Stroke(
-                    fields = potFields(SnookerV2.potPayload(state = latestV2, actor = actor, pottedReds = count)),
-                    successMessage = "已记录${count.toString()}颗红球",
-                )
-            }
-        }
-    }
-
     fun startSnookerV2FreeBall() {
         val current = _state.value
         val v2 = current.snookerV2State
@@ -2159,63 +2127,11 @@ class LiveMatchModel(
         presentChoice(options = freeOptions.map { "指定${it.label}为自由球" }) { index ->
             val chosen = freeOptions.getOrNull(index) ?: return@presentChoice
             val freeBallValue = chosen.value
-            if (v2.ballOn == "red") {
-                presentFreeBallResultForRed(ballOnValue = ballOnValue, freeBallValue = freeBallValue)
-            } else {
-                presentFreeBallResultForColor(ballOnValue = ballOnValue, freeBallValue = freeBallValue)
-            }
+            presentFreeBallResult(ballOnValue = ballOnValue, freeBallValue = freeBallValue)
         }
     }
 
-    private fun presentFreeBallResultForRed(ballOnValue: Int, freeBallValue: Int) {
-        presentChoice(options = listOf("自由球入袋", "自由球未入袋")) { index ->
-            val freeBallPotted = index == 0
-            chooseSnookerCount(
-                minimum = 0,
-                maximum = _state.value.snookerV2State.redsRemaining,
-                label = { count ->
-                    if (count == 0) "没有真实红球入袋" else "${count.toString()} 颗真实红球入袋"
-                },
-            ) { pottedReds ->
-                if (pottedReds == null) return@chooseSnookerCount
-                if (!freeBallPotted && pottedReds == 0) {
-                    scope.launch {
-                        val latestV2 = _state.value.snookerV2State
-                        submitSnookerV2Stroke(
-                            fields = noScoreFields(
-                                SnookerV2.noScorePayload(
-                                    state = latestV2,
-                                    actor = latestV2.striker,
-                                    ballOnValue = ballOnValue,
-                                    freeBallValue = freeBallValue,
-                                ),
-                            ),
-                            successMessage = "自由球击球未进，上手已结束",
-                        )
-                    }
-                    return@chooseSnookerCount
-                }
-                scope.launch {
-                    val latestV2 = _state.value.snookerV2State
-                    submitSnookerV2Stroke(
-                        fields = potFields(
-                            SnookerV2.potPayload(
-                                state = latestV2,
-                                actor = latestV2.striker,
-                                ballOnValue = ballOnValue,
-                                pottedReds = pottedReds,
-                                freeBallValue = freeBallValue,
-                                freeBallPotted = freeBallPotted,
-                            ),
-                        ),
-                        successMessage = "自由球结果已记录",
-                    )
-                }
-            }
-        }
-    }
-
-    private fun presentFreeBallResultForColor(ballOnValue: Int, freeBallValue: Int) {
+    private fun presentFreeBallResult(ballOnValue: Int, freeBallValue: Int) {
         presentChoice(
             options = listOf(
                 "仅自由球入袋",
@@ -2249,9 +2165,11 @@ class LiveMatchModel(
                             state = latestV2,
                             actor = latestV2.striker,
                             ballOnValue = ballOnValue,
+                            // 目标球是红球时用红球数上报，其余目标球用 ballOnPotted。
+                            pottedReds = if (latestV2.ballOn == "red" && index != 0) 1 else 0,
                             freeBallValue = freeBallValue,
                             freeBallPotted = index != 1,
-                            ballOnPotted = index != 0,
+                            ballOnPotted = latestV2.ballOn != "red" && index != 0,
                         ),
                     ),
                     successMessage = "自由球结果已记录",
@@ -2514,41 +2432,6 @@ class LiveMatchModel(
         synchronized(stateLock) {
             choiceHandler = null
             mutateStateLocked { it.copy(choice = null) }
-        }
-    }
-
-    private fun chooseSnookerCount(
-        minimum: Int,
-        maximum: Int,
-        label: (Int) -> String,
-        completion: (Int?) -> Unit,
-    ) {
-        val pages = SnookerV2.countPages(minimum = minimum, maximum = maximum)
-        val firstPage = pages.firstOrNull()
-        if (firstPage == null) {
-            completion(null)
-            return
-        }
-        val selectValue: (List<Int>) -> Unit = { values ->
-            presentChoice(options = values.map(label)) { index ->
-                completion(values.getOrNull(index))
-            }
-        }
-        if (pages.size <= 1) {
-            selectValue(firstPage)
-            return
-        }
-        presentChoice(
-            options = pages.map { page ->
-                "${page.first().toString()}–${page.last().toString()} 颗"
-            },
-        ) { index ->
-            val page = pages.getOrNull(index)
-            if (page == null) {
-                completion(null)
-            } else {
-                selectValue(page)
-            }
         }
     }
 
@@ -3217,7 +3100,7 @@ class LiveMatchModel(
         var shouldSchedule = false
         synchronized(stateLock) {
             if (isPreloaded) return
-            val updated = mutateStateLocked { it.copy(nowValue = now()) }
+            val updated = mutateStateLocked { it.copy(nowValue = now(), isConnected = channel.isConnected) }
             if (updated.finishState != "pending_confirmation") {
                 didScheduleSettle = false
                 jobToCancel = settleJob

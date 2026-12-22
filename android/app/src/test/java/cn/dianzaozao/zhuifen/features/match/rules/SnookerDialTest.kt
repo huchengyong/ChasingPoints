@@ -32,18 +32,15 @@ class SnookerDialTest {
         assertEquals("+1", view.hub.sub)
         assertEquals(0xD7263DL, view.hub.paint)
         assertFalse(view.hub.disabled)
-        assertTrue(view.canMultiRed)
-        assertEquals("轻点红球 +1 · 长按一杆多颗", view.tip)
+        assertEquals("轻点红球 +1", view.tip)
         assertEquals(6, view.balls.size)
         assertTrue(view.balls.all { !it.open && it.disabled && !it.hidden })
         assertEquals(0xD7263DL, view.glow)
     }
 
     @Test
-    fun oneRedLeftDropsMultiRed() {
+    fun redHubLabelNamesTheScorer() {
         val view = SnookerDial.view(state(redsRemaining = 1), strikerLabel = "对手")
-        assertFalse(view.canMultiRed)
-        assertEquals("轻点红球 +1", view.tip)
         assertTrue(view.hub.accessibilityLabel.endsWith("对手加 1 分"))
     }
 

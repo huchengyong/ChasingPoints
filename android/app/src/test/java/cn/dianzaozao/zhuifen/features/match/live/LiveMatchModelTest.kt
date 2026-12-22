@@ -1617,13 +1617,21 @@ class LiveMatchModelTest {
     }
 
     @Test
-    fun testSnookerDialLongPressOnRedOpensMultiRedCount() = withServer { server ->
-        val (model, _) = makeSnookerV2Model(server)
+    fun testTickFollowsLiveConnectionDropAndRecovery() = withServer { server ->
+        stubDetail(server, detailJson())
+        val channel = FakeLiveChannel()
+        val (model, _) = makeModel(server, channel = channel)
         try {
-            model.longPressSnookerDialHub()
+            model.start()
+            assertTrue(model.isConnected)
 
-            assertNotNull("长按红球打开一杆多颗选择", model.choice)
-            assertEquals(0, server.requestCount("/api/match/snooker/stroke"))
+            channel.isConnected = false
+            model.tick()
+            assertFalse("断线后不再显示已同步", model.isConnected)
+
+            channel.isConnected = true
+            model.tick()
+            assertTrue("重连后恢复", model.isConnected)
         } finally {
             model.stop()
         }
@@ -1653,24 +1661,6 @@ class LiveMatchModelTest {
             model.tapSnookerDialBall(5)
             val body = server.requests("/api/match/snooker/stroke").first().bodyJson
             assertEquals(5, body.getInt("ball_on_value"))
-            assertEquals(true, body.getBoolean("ball_on_potted"))
-        } finally {
-            model.stop()
-        }
-    }
-
-    @Test
-    fun testSnookerDialLongPressOnColourActsAsTap() = withServer { server ->
-        stubJson(server, "POST", "/api/match/snooker/stroke", jsonObj("success" to true, "server_revision" to 6))
-        val (model, _) = makeSnookerV2Model(
-            server,
-            extra = snookerV2Extra(ballOn = "green", phase = "colors", redsRemaining = 0),
-        )
-        try {
-            model.longPressSnookerDialHub()
-
-            val body = server.requests("/api/match/snooker/stroke").first().bodyJson
-            assertEquals(3, body.getInt("ball_on_value"))
             assertEquals(true, body.getBoolean("ball_on_potted"))
         } finally {
             model.stop()
@@ -1744,28 +1734,6 @@ class LiveMatchModelTest {
     }
 
     @Test
-    fun testSnookerV2MultiRedPicksCountFromPagedSheet() = withServer { server ->
-        stubJson(server, "POST", "/api/match/snooker/stroke", jsonObj("success" to true, "server_revision" to 6))
-        val (model, _) = makeSnookerV2Model(server)
-        try {
-            model.startSnookerV2MultiRed()
-            assertEquals(2, model.choice?.options?.size)
-
-            model.selectChoice(0)
-            assertEquals("2 颗红球入袋（2分）", model.choice?.options?.first()?.title)
-
-            model.selectChoice(1)
-            waitUntil { server.requestCount("/api/match/snooker/stroke") == 1 && model.toastMessage == "已记录3颗红球" }
-
-            val body = server.requests("/api/match/snooker/stroke").first().bodyJson
-            assertEquals(3, body.getInt("potted_reds"))
-            assertEquals("已记录3颗红球", model.toastMessage)
-        } finally {
-            model.stop()
-        }
-    }
-
-    @Test
     fun testSnookerV2FreeBallWalksChoiceSheetsForRed() = withServer { server ->
         stubJson(server, "POST", "/api/match/snooker/stroke", jsonObj("success" to true, "server_revision" to 6))
         val (model, _) = makeSnookerV2Model(server, extra = snookerV2Extra(freeBallAvailable = true))
@@ -1774,15 +1742,12 @@ class LiveMatchModelTest {
             assertEquals("指定黄球为自由球", model.choice?.options?.first()?.title)
 
             model.selectChoice(0)
-            assertEquals(listOf("自由球入袋", "自由球未入袋"), model.choice?.options?.map { it.title })
+            assertEquals(
+                listOf("仅自由球入袋", "仅真实目标球入袋", "自由球与真实目标球同时入袋", "均未入袋"),
+                model.choice?.options?.map { it.title },
+            )
 
-            model.selectChoice(0)
-            assertEquals("0–5 颗", model.choice?.options?.first()?.title)
-
-            model.selectChoice(0)
-            assertEquals("没有真实红球入袋", model.choice?.options?.first()?.title)
-
-            model.selectChoice(1)
+            model.selectChoice(2)
             waitUntil { server.requestCount("/api/match/snooker/stroke") == 1 && model.toastMessage == "自由球结果已记录" }
 
             val body = server.requests("/api/match/snooker/stroke").first().bodyJson
@@ -1790,6 +1755,7 @@ class LiveMatchModelTest {
             assertEquals(2, body.getInt("free_ball_value"))
             assertEquals(true, body.getBoolean("free_ball_potted"))
             assertEquals(1, body.getInt("potted_reds"))
+            assertEquals("红球为目标时不能上报 ball_on_potted", false, body.getBoolean("ball_on_potted"))
             assertEquals("自由球结果已记录", model.toastMessage)
         } finally {
             model.stop()

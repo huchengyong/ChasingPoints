@@ -71,7 +71,6 @@ object SnookerDial {
         val tip: String,
         val hub: Hub,
         val balls: List<Ball>,
-        val canMultiRed: Boolean,
         /** 拨盘背后的光晕颜色；null 表示无光晕（中心按钮为中性色时）。 */
         val glow: Long?,
     )
@@ -106,14 +105,13 @@ object SnookerDial {
 
         val targetBall = SnookerV2.balls.firstOrNull { it.value == target }
         val hub = if (target != 0 && targetBall != null) {
-            val multiRedHint = if (target == 1 && state.redsRemaining >= 2) "；长按记录一杆多颗红球" else ""
             Hub(
                 value = target,
                 title = targetBall.label,
                 sub = "+${target.toString()}",
                 paint = hubPaint[target],
                 ink = ink[target],
-                accessibilityLabel = "${targetBall.label}入袋，${who}加 ${target.toString()} 分$multiRedHint",
+                accessibilityLabel = "${targetBall.label}入袋，${who}加 ${target.toString()} 分",
             )
         } else {
             val title = when {
@@ -132,7 +130,7 @@ object SnookerDial {
         }
 
         val tip = when {
-            target == 1 -> if (state.redsRemaining >= 2) "轻点红球 +1 · 长按一杆多颗" else "轻点红球 +1"
+            target == 1 -> "轻点红球 +1"
             colourChoice -> "轻点进袋的彩球"
             target != 0 -> "轻点记分"
             else -> ""
@@ -148,7 +146,6 @@ object SnookerDial {
             tip = tip,
             hub = hub,
             balls = balls,
-            canMultiRed = target == 1 && state.redsRemaining >= 2,
             glow = if (target != 0) hubPaint[target] else null,
         )
     }
