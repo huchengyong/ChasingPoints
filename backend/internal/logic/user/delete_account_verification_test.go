@@ -32,6 +32,7 @@ func (v *deleteAccountVerifier) Verify(_ context.Context, req oauthverify.Verify
 }
 
 type deleteAccountWechatClient struct {
+	wechatmini.Client
 	identity *wechatmini.Identity
 	err      error
 }

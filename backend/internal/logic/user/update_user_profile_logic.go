@@ -6,8 +6,10 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	logicx "chasing_points/internal/logic"
 	publiclogic "chasing_points/internal/logic/public"
 	seasonlogic "chasing_points/internal/logic/season"
+	"chasing_points/internal/pkg/wechatmini"
 	"chasing_points/internal/svc"
 	"chasing_points/internal/types"
 	"chasing_points/internal/utils"
@@ -71,6 +73,22 @@ func (l *UpdateUserProfileLogic) UpdateUserProfile(req *types.UpdateUserProfileR
 	avatar := strings.TrimSpace(req.Avatar)
 	if avatar == "" {
 		avatar = user.Avatar
+	}
+
+	// 客户端总是同时提交昵称和头像，只检测发生变化的部分。
+	content := logicx.WechatContent{
+		UserID:    userID,
+		LoginCode: req.WechatLoginCode,
+		Scene:     wechatmini.ContentSceneProfile,
+	}
+	if nickname != user.Nickname {
+		content.Text = nickname
+	}
+	if avatar != user.Avatar {
+		content.AvatarURL = avatar
+	}
+	if message := logicx.CheckWechatContent(l.ctx, l.svcCtx, content); message != "" {
+		return &types.UpdateUserProfileResp{Success: false, Message: message}, nil
 	}
 
 	user.Nickname = nickname

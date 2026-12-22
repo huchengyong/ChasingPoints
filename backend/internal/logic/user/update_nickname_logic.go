@@ -5,8 +5,10 @@ import (
 	"errors"
 	"unicode/utf8"
 
+	logicx "chasing_points/internal/logic"
 	publiclogic "chasing_points/internal/logic/public"
 	seasonlogic "chasing_points/internal/logic/season"
+	"chasing_points/internal/pkg/wechatmini"
 	"chasing_points/internal/svc"
 	"chasing_points/internal/types"
 	"chasing_points/internal/utils"
@@ -64,6 +66,17 @@ func (l *UpdateNicknameLogic) UpdateNickname(req *types.UpdateNicknameReq) (resp
 			Success: false,
 			Message: "用户不存在",
 		}, errors.New("用户不存在")
+	}
+
+	if req.Nickname != user.Nickname {
+		if message := logicx.CheckWechatContent(l.ctx, l.svcCtx, logicx.WechatContent{
+			UserID:    userId,
+			LoginCode: req.WechatLoginCode,
+			Scene:     wechatmini.ContentSceneProfile,
+			Text:      req.Nickname,
+		}); message != "" {
+			return &types.UpdateNicknameResp{Success: false, Message: message}, nil
+		}
 	}
 
 	// 更新昵称

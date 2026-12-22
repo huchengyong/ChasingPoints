@@ -393,7 +393,8 @@ service chasing_points-api {
 // ==================== 用户相关 ====================
 // 更新昵称
 type UpdateNicknameReq {
-	Nickname string `json:"nickname"`
+	Nickname        string `json:"nickname"`
+	WechatLoginCode string `json:"wechat_login_code,optional"` // 微信小程序端必传：wx.login 凭证，用于内容安全检测
 }
 
 type UpdateNicknameResp {
@@ -455,8 +456,9 @@ type GetQiniuUploadTokenResp {
 }
 
 type UpdateUserProfileReq {
-	Nickname string `json:"nickname,optional"`
-	Avatar   string `json:"avatar,optional"`
+	Nickname        string `json:"nickname,optional"`
+	Avatar          string `json:"avatar,optional"`
+	WechatLoginCode string `json:"wechat_login_code,optional"` // 微信小程序端必传：wx.login 凭证，用于内容安全检测
 }
 
 type UpdateUserProfileResp {
@@ -2677,6 +2679,7 @@ type SendChallengeReq {
 	Message          string `json:"message,optional"`
 	ScheduledStartAt string `json:"scheduled_start_at"` // 预约开始时刻（RFC3339）
 	ScheduledEndAt   string `json:"scheduled_end_at"` // 预约结束时刻（RFC3339）
+	WechatLoginCode  string `json:"wechat_login_code,optional"` // 微信小程序端必传：wx.login 凭证，用于内容安全检测
 }
 
 type SendChallengeResp {
@@ -4825,15 +4828,16 @@ type GetGearMineResp {
 
 // 登记装备：product_id > 0 选目录型号；否则登记未收录型号
 type CreateGearItemReq {
-	Category       string   `json:"category"` // cue/break_jump
-	ProductId      int64    `json:"product_id,optional"`
-	BrandId        int64    `json:"brand_id,optional"` // 未收录：目录品牌
-	BrandName      string   `json:"brand_name,optional"` // 未收录：目录没有该品牌时自填，不超过 32 字
-	ModelName      string   `json:"model_name,optional"` // 未收录：型号名，不超过 64 字
-	CueStyle       string   `json:"cue_style,optional"`
-	Roles          []string `json:"roles,optional"`
-	TipProductId   int64    `json:"tip_product_id,optional"`
-	ChalkProductId int64    `json:"chalk_product_id,optional"`
+	Category        string   `json:"category"` // cue/break_jump
+	ProductId       int64    `json:"product_id,optional"`
+	BrandId         int64    `json:"brand_id,optional"` // 未收录：目录品牌
+	BrandName       string   `json:"brand_name,optional"` // 未收录：目录没有该品牌时自填，不超过 32 字
+	ModelName       string   `json:"model_name,optional"` // 未收录：型号名，不超过 64 字
+	CueStyle        string   `json:"cue_style,optional"`
+	Roles           []string `json:"roles,optional"`
+	TipProductId    int64    `json:"tip_product_id,optional"`
+	ChalkProductId  int64    `json:"chalk_product_id,optional"`
+	WechatLoginCode string   `json:"wechat_login_code,optional"` // 微信小程序端必传：wx.login 凭证，用于内容安全检测
 }
 
 type GearItemResp {
