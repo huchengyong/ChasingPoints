@@ -2,17 +2,90 @@
 	<view class="playing-container" :class="{ 'dark-mode': isDarkMode }">
 		<view class="header" :style="{ paddingTop: statusBarHeight + 'px' }">
 			<view class="header-content">
-				<view class="header-left"></view>
+				<view class="header-left">
+					<!-- 小程序右上角是系统胶囊，V2 的「···」菜单放在左侧 -->
+					<button
+						v-if="isSnookerV2Layout && snookerV2MenuOptions.length"
+						class="header-menu-btn"
+						aria-label="对局菜单"
+						data-snooker-v2-menu
+						@click="openSnookerV2Menu"
+					>
+						<uni-icons type="more-filled" size="22" :color="isDarkMode ? '#FFF7E1' : '#231C0B'"></uni-icons>
+					</button>
+				</view>
 				<view class="header-center">
 					<text class="game-title">{{ gameTypeName }}</text>
-					<text class="game-subtitle">{{ scoreboardSubtitle }}</text>
+					<text v-if="!isSnookerV2Layout" class="game-subtitle">{{ scoreboardSubtitle }}</text>
 				</view>
 				<view class="header-right"></view>
 			</view>
 		</view>
 
 		<view class="main-content">
-			<view class="scoreboard-card">
+			<view v-if="isSnookerV2Layout" class="snooker-board" data-snooker-board>
+				<view class="snooker-board__top">
+					<text class="snooker-board__round">{{ currentRoundText }}</text>
+					<text class="snooker-board__frames">局分 {{ myScore }} : {{ opponentScore }}</text>
+					<view class="snooker-board__sync" @click="handleRetryRealtimeSync">
+						<text :class="['snooker-board__sync-dot', { 'is-syncing': isSyncing }]"></text>
+						<text>{{ isSyncing ? '同步中' : '已同步' }}</text>
+					</view>
+				</view>
+				<view class="snooker-board__row is-names">
+					<view class="snooker-board__name">
+						<text :class="['snooker-board__nickname', { 'is-active': snookerStrikerSide === 0 }]">{{ myInfo.nickname || '我' }}</text>
+						<text :class="['snooker-board__tag', { 'is-mine': !isReferee && !isSpectatorViewer }]">{{ viewerUi.leftIdentity }}</text>
+					</view>
+					<view class="snooker-board__gap"></view>
+					<view class="snooker-board__name">
+						<text :class="['snooker-board__nickname', { 'is-active': snookerStrikerSide === 1 }]">{{ opponentInfo.nickname || '对手' }}</text>
+						<text class="snooker-board__tag">{{ viewerUi.rightIdentity }}</text>
+					</view>
+				</view>
+				<view class="snooker-board__row is-scores">
+					<view class="snooker-board__cell" :aria-label="`${viewerUi.leftIdentity} 本局 ${currentFrameMyScore} 分`">
+						<view class="snooker-board__score-wrap">
+							<text :class="['snooker-board__score', { 'is-active': snookerStrikerSide === 0 }]">{{ currentFrameMyScore }}</text>
+							<view class="snooker-board__avatar is-left" aria-hidden="true">
+								<memberAvatar :avatar="myInfo.avatar" :user-id="myInfo.userId" :vip-level="myInfo.vipLevel" :rank-level="myInfo.rankLevel" :size="64" fit-frame />
+							</view>
+						</view>
+					</view>
+					<text class="snooker-board__colon" aria-hidden="true">:</text>
+					<view class="snooker-board__cell" :aria-label="`${viewerUi.rightIdentity} 本局 ${currentFrameOpponentScore} 分`">
+						<view class="snooker-board__score-wrap">
+							<text :class="['snooker-board__score', { 'is-active': snookerStrikerSide === 1 }]">{{ currentFrameOpponentScore }}</text>
+							<view class="snooker-board__avatar is-right" aria-hidden="true">
+								<memberAvatar :avatar="opponentInfo.avatar" :user-id="opponentInfo.userId" :vip-level="opponentInfo.vipLevel" :rank-level="opponentInfo.rankLevel" :size="64" fit-frame />
+							</view>
+						</view>
+					</view>
+				</view>
+				<view class="snooker-board__row is-turn">
+					<view class="snooker-board__cell"><view v-if="snookerStrikerSide === 0" class="snooker-board__turn"></view></view>
+					<view class="snooker-board__gap"></view>
+					<view class="snooker-board__cell"><view v-if="snookerStrikerSide === 1" class="snooker-board__turn"></view></view>
+				</view>
+				<view class="snooker-board__divider"></view>
+				<view class="snooker-board__stats">
+					<text>单杆 <text class="snooker-board__stat">{{ snookerV2State.currentBreak }}</text></text>
+					<text>剩余红球 <text class="snooker-board__stat">{{ snookerV2State.redsRemaining }}</text></text>
+				</view>
+				<view v-if="refereeBound" class="viewer-banner__referee snooker-board__referee">
+					<image :src="resolveAvatarUrl(refereeAvatar, refereeUserId)" mode="aspectFill"></image>
+					<text>本场裁判：{{ refereeName || '裁判' }}</text>
+				</view>
+				<view v-if="showFinishConfirmPanel" class="finish-confirmation-panel" role="status">
+					<text class="finish-confirmation-panel__title">{{ finishConfirmView.title }}<text v-if="!finishConfirmView.finishing" class="finish-countdown"> · {{ finishConfirmView.secondsLeft }} 秒</text></text>
+					<text class="finish-confirmation-panel__desc">{{ finishConfirmView.desc }}</text>
+					<view v-if="finishConfirmView.showWithdraw" class="finish-confirmation-panel__actions">
+						<button class="finish-action" :disabled="finishActionBusy" @click="handleWithdrawFinish">撤销结束</button>
+					</view>
+				</view>
+			</view>
+
+			<view v-else class="scoreboard-card">
 				<view class="scoreboard-compact">
 					<view class="player-compact is-me">
 						<view class="player-compact__main">
@@ -103,7 +176,7 @@
 				</view>
 			</view>
 
-			<view v-if="gameType === 1 && isSnookerV2" class="snooker-v2-status snooker-format-overview">
+			<view v-if="gameType === 1 && isSnookerV2 && showSnookerFormatEditor" class="snooker-v2-status snooker-format-overview">
 				<view class="snooker-v2-status__row">
 					<text class="snooker-v2-status__phase">对局赛制</text>
 					<view
@@ -175,8 +248,8 @@
 				</view>
 			</view>
 
-			<view v-if="viewerUi.showActionPanel" class="action-panel">
-					<view class="panel-header">
+			<view v-if="viewerUi.showActionPanel" :class="['action-panel', { 'is-snooker-v2': isSnookerV2Layout }]">
+					<view v-if="!isSnookerV2Layout" class="panel-header">
 						<text class="panel-title">记分操作</text>
 						<text class="panel-desc">{{ actionPanelDescription }}</text>
 					</view>
@@ -210,26 +283,6 @@
 				</view>
 
 				<view v-if="gameType === 1 && isSnookerV2" class="snooker-v2-layout" data-snooker-v2-panel>
-					<view class="snooker-v2-status">
-						<view class="snooker-v2-status__row">
-							<text class="snooker-v2-status__phase">{{ snookerV2PhaseLabel }}</text>
-						</view>
-						<template v-if="currentFrameStarted && snookerV2State.phase !== 'ended'">
-							<view class="snooker-v2-status__target">
-								<text>当前击球：{{ snookerV2StrikerLabel }}</text>
-								<text>目标球：{{ snookerV2BallOnLabel }}</text>
-							</view>
-							<view class="snooker-v2-status__meta">
-								<text>红球剩余 {{ snookerV2State.redsRemaining }}</text>
-								<text>第 {{ snookerV2State.visitNo }} 次上手 · 单杆 {{ snookerV2State.currentBreak }}</text>
-							</view>
-							<text v-if="snookerV2State.freeBallAvailable" class="snooker-v2-alert">{{ isReferee || refereeBound ? '裁判已宣告自由球' : '当前已宣告自由球' }}</text>
-							<text v-if="snookerV2State.cueBallInHand" class="snooker-v2-alert">母球为D区手中球</text>
-							<text v-if="snookerV2State.missWarningActive" class="snooker-v2-alert is-danger">连续 Miss 警告：再次符合条件的失败将判负本局</text>
-						</template>
-						<text v-else class="snooker-v2-idle-hint">{{ snookerV2State.status === 2 ? '本场对局已结束' : '本局已结算，等待开始下一局' }}</text>
-					</view>
-
 					<view v-if="snookerV2State.respottedBlackPending && !snookerV2State.pendingConcessionActor" class="snooker-v2-section">
 						<text class="snooker-v2-section__title">选择重置黑球先打方</text>
 						<view class="snooker-v2-actions is-two">
@@ -243,7 +296,12 @@
 							<view v-if="snookerDialView.dot" class="snooker-dial__dot" :style="{ background: snookerDialView.dot }"></view>
 							<text>{{ snookerDialView.status }}</text>
 						</view>
+						<view v-if="snookerV2Alerts.length" class="snooker-dial__alerts">
+							<text v-for="item in snookerV2Alerts" :key="item.text" :class="['snooker-dial__alert', { 'is-danger': item.danger }]">{{ item.text }}</text>
+						</view>
 						<view class="snooker-dial__stage">
+							<view class="snooker-dial__arc is-outer" aria-hidden="true"></view>
+							<view class="snooker-dial__arc is-inner" aria-hidden="true"></view>
 							<button
 								v-for="ball in snookerDialView.balls"
 								:key="ball.key"
@@ -275,6 +333,10 @@
 							<button class="snooker-v2-action snooker-dial__action" @click="handleSnookerV2NoScore">上手结束</button>
 							<button class="snooker-v2-action snooker-dial__action is-danger" @click="showSnookerFoulEditor = true">记录犯规</button>
 						</view>
+						<button v-if="viewerUi.showUndoButton" class="snooker-dial__undo" @click="handleUndo">
+							<uni-icons type="undo" size="16" :color="isDarkMode ? '#D7C89B' : '#6E6242'"></uni-icons>
+							<text>撤销上一杆</text>
+						</button>
 					</view>
 
 					<view
@@ -334,16 +396,9 @@
 							<button class="snooker-v2-action is-danger" @click="handleSnookerConcessionDecision('accept_concession')">接受</button>
 						</view>
 					</view>
-					<view v-else-if="currentFrameStarted && !snookerV2State.respottedBlackPending" class="snooker-v2-section">
-						<text class="snooker-v2-section__title">局与比赛决定</text>
-						<view class="snooker-v2-actions">
-							<button v-if="!isReferee" class="snooker-v2-action" :disabled="!canOfferCurrentFrameConcession" @click="handleOfferSnookerConcession('frame')">提出本局认输</button>
-							<text v-if="!isReferee && !canOfferCurrentFrameConcession" class="snooker-v2-hint">当前无需罚分即可反超，暂不能认输本局</text>
-							<button v-if="!isReferee" class="snooker-v2-action is-danger" @click="handleOfferSnookerConcession('match')">认输整场比赛</button>
-							<button v-if="isReferee" class="snooker-v2-action" @click="handleRefereeAwardFrame(1)">判给选手1</button>
-							<button v-if="isReferee" class="snooker-v2-action" @click="handleRefereeAwardFrame(2)">判给选手2</button>
-							<button v-if="isReferee" class="snooker-v2-action is-danger" @click="handleRefereeAcceptedConcession">记录双方已接受的认输</button>
-						</view>
+					<view v-else-if="!(snookerV2State.respottedBlackPending && !snookerV2State.pendingConcessionActor) && !isSnookerDialVisible" class="snooker-v2-section">
+						<!-- 局间只说明当前阶段，下一步按钮在底部栏 -->
+						<text class="snooker-v2-section__title">{{ snookerV2PhaseLabel }}</text>
 					</view>
 				</view>
 
@@ -579,7 +634,8 @@
 				<button v-if="!isChallengeMatchFinishSlider && viewerUi.showFinishRequestButton" class="footer-btn btn-primary full-width" @click="handleRequestFinish">{{ finishRequestButtonLabel }}</button>
 				<button v-if="!isChallengeMatchFinishSlider && showCancelUnscoredButton" class="footer-btn btn-secondary full-width" @click="handleCancelUnscoredMatch">取消对局</button>
 			</view>
-			<button v-if="!isMatchSettled && viewerUi.showUndoButton" class="undo-btn" @click="handleUndo">撤销</button>
+			<!-- 斯诺克 V2 拨盘卡片底部自带"撤销上一杆"，底部栏不再重复 -->
+			<button v-if="!isMatchSettled && viewerUi.showUndoButton && !isSnookerDialVisible" class="undo-btn" @click="handleUndo">撤销</button>
 			<text v-if="!isMatchSettled && showUnscoredNineBallWaitHint" class="footer-unscored-hint">尚未记分，开始记分后可结束，或由发起方取消对局</text>
 		</view>
 
@@ -687,7 +743,6 @@ import {
 	buildSnookerV2NoScorePayload,
 	buildSnookerV2PotPayload,
 	canOfferSnookerFrameConcession,
-	getSnookerV2BallOnLabel,
 	getSnookerV2FreeBallOptions,
 	getSnookerV2MinimumPenalty,
 	getSnookerV2PhaseLabel,
@@ -698,6 +753,7 @@ import {
 import { resolveAvatarUrl } from '@/utils/user-profile.js'
 import { shouldInvalidateRankAfterSettlement } from '@/utils/rank-cache.js'
 import { buildSnookerDialView } from '@/utils/snooker-dial.js'
+import { buildSnookerV2Alerts, buildSnookerV2MenuOptions, resolveSnookerStrikerSide } from '@/utils/snooker-v2-layout.js'
 import {
 	SNOOKER_FORMAT_FREE,
 	SNOOKER_FORMAT_RACE_TO,
@@ -1069,7 +1125,6 @@ const snookerActorLabel = (actor) => {
 	return normalizedActor === viewerFixedActor.value ? '我方' : '对手'
 }
 const snookerV2PhaseLabel = computed(() => getSnookerV2PhaseLabel(snookerV2State.value))
-const snookerV2BallOnLabel = computed(() => getSnookerV2BallOnLabel(snookerV2State.value))
 const snookerV2StrikerLabel = computed(() => snookerActorLabel(snookerV2State.value.striker))
 const snookerV2NonStrikerLabel = computed(() => {
 	const striker = snookerV2State.value.striker
@@ -1095,6 +1150,27 @@ const canRespondToSnookerConcession = computed(() => {
 	const pendingActor = snookerV2State.value.pendingConcessionActor
 	return pendingActor > 0 && (isReferee.value || viewerFixedActor.value === (pendingActor === 1 ? 2 : 1))
 })
+// 斯诺克 V2 使用选手视角布局：大比分记分牌 + 彩球拨盘，次要操作收进「···」菜单。
+const isSnookerV2Layout = computed(() => isSnookerV2.value)
+const snookerStrikerSide = computed(() => resolveSnookerStrikerSide({
+	striker: snookerV2State.value.striker,
+	isPlayer1: isPlayer1.value
+}))
+const isSnookerDialVisible = computed(() => isSnookerV2Layout.value &&
+	viewerUi.value.showActionPanel &&
+	currentFrameStarted.value &&
+	!snookerV2State.value.pendingConcessionActor &&
+	!snookerV2State.value.respottedBlackPending)
+const snookerV2Alerts = computed(() => buildSnookerV2Alerts(snookerV2State.value))
+const snookerV2MenuOptions = computed(() => buildSnookerV2MenuOptions({
+	viewerRole: viewerRole.value,
+	showInviteReferee: showInviteRefereeAction.value,
+	canChangeFormat: canChangeSnookerFormat.value,
+	canScore: viewerUi.value.showActionPanel,
+	currentFrameStarted: currentFrameStarted.value,
+	respottedBlackPending: snookerV2State.value.respottedBlackPending,
+	pendingConcessionActor: snookerV2State.value.pendingConcessionActor
+}))
 const canOfferCurrentFrameConcession = computed(() => canOfferSnookerFrameConcession(
 	snookerV2State.value,
 	viewerFixedActor.value,
@@ -2655,6 +2731,40 @@ const handleOfferSnookerConcession = (scope) => {
 			await submitSnookerV2FrameAction({ actor, action: 'offer_concession', scope }, '认输提议已发送')
 		}
 	})
+}
+
+const openSnookerV2Menu = async () => {
+	const options = snookerV2MenuOptions.value
+	const index = await selectActionSheetIndex(options.map((item) => item.title))
+	const option = options[index]
+	if (!option) return
+	switch (option.key) {
+		case 'invite_referee':
+			await openRefereeQrModal()
+			break
+		case 'snooker_format':
+			toggleSnookerFormatEditor()
+			break
+		case 'concede_frame':
+			if (!canOfferCurrentFrameConcession.value) {
+				uni.showToast({ title: '当前无需罚分即可反超，暂不能认输本局', icon: 'none' })
+				return
+			}
+			handleOfferSnookerConcession('frame')
+			break
+		case 'concede_match':
+			handleOfferSnookerConcession('match')
+			break
+		case 'award_frame_1':
+			handleRefereeAwardFrame(1)
+			break
+		case 'award_frame_2':
+			handleRefereeAwardFrame(2)
+			break
+		case 'record_concession':
+			await handleRefereeAcceptedConcession()
+			break
+	}
 }
 
 const handleSnookerConcessionDecision = async (action) => {

@@ -101,6 +101,7 @@ const realModules = [
 	'@/utils/snooker-frame.js',
 	'@/utils/snooker-v2.js',
 	'@/utils/snooker-dial.js',
+	'@/utils/snooker-v2-layout.js',
 	'@/utils/user-profile.js',
 	'@/utils/rank-cache.js',
 	'@/utils/snooker-match-format.js',
@@ -197,12 +198,19 @@ const mountPlaying = async (match, uniOverrides = {}, contextOverrides = {}) => 
 
 const findButton = (page, text) => page.wrapper.findAll('button').find((button) => button.text().includes(text))
 
-test('snooker shows the single-break stat and a tap on the red dial hub records exactly one red', async () => {
+test('snooker v2 board shows frame scores, current break and reds left, and a tap on the red dial hub records exactly one red', async () => {
 	const page = await mountPlaying(buildMatch({ snooker_reds_remaining: 8 }))
 	try {
 		const content = page.wrapper.text()
-		assert.match(content, /单杆 30/)
-		assert.match(content, /单杆 20/)
+		const board = page.wrapper.find('[data-snooker-board]')
+		assert.ok(board.exists(), 'V2 uses the player-view scoreboard')
+		assert.match(board.text(), /局分 \d+ : \d+/)
+		assert.match(board.text(), /单杆\s*0/)
+		assert.match(board.text(), /剩余红球\s*8/)
+		assert.doesNotMatch(content, /记分操作|当前局比分|邀请裁判扫码|局与比赛决定|当前击球：/)
+		assert.ok(page.wrapper.find('[data-snooker-v2-menu]').exists(), 'secondary actions live in the ··· menu')
+		assert.ok(findButton(page, '撤销上一杆'), 'undo sits inside the dial card')
+		assert.ok(!page.wrapper.findAll('button.undo-btn').length, 'the footer undo is not repeated')
 		assert.match(content, /我方击球/)
 		assert.match(content, /轻点红球 \+1 · 长按一杆多颗/)
 
@@ -241,7 +249,6 @@ test('the multi-red hint is hidden when fewer than two reds remain', async () =>
 	try {
 		assert.doesNotMatch(page.wrapper.text(), /长按一杆多颗/)
 		assert.match(page.wrapper.text(), /轻点红球 \+1/)
-		assert.match(page.wrapper.text(), /单杆 30/)
 	} finally {
 		await page.cleanup()
 	}
