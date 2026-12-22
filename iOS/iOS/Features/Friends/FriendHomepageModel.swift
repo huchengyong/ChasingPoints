@@ -7,7 +7,10 @@ final class FriendHomepageModel: ObservableObject {
     let target: FriendHomepageTarget
     let loader: ResourceLoader<FriendHomepageData>
 
+    @Published private(set) var isBlocking = false
+
     private let session: SessionStore
+    private let api: FriendAPI
     private let now: () -> Date
 
     init(
@@ -20,6 +23,7 @@ final class FriendHomepageModel: ObservableObject {
         self.target = target
         self.now = now
         let api = api ?? FriendAPI(session: session)
+        self.api = api
         loader = ResourceLoader(session: session, now: now) {
             try await api.homepage(userId: target.userId)
         }
@@ -67,5 +71,25 @@ final class FriendHomepageModel: ObservableObject {
 
     func refresh() async {
         await loader.refresh()
+    }
+
+    /// 将当前主页用户加入黑名单；成功返回 nil，失败返回可展示的错误信息。
+    func addToBlacklist() async -> String? {
+        guard !isBlocking, target.userId > 0, let identity = session.identity else { return nil }
+        isBlocking = true
+        defer { isBlocking = false }
+        do {
+            let response = try await api.addToBlacklist(friendUserId: target.userId)
+            guard session.identity == identity else { return nil }
+            if response.success {
+                return nil
+            }
+            let message = (response.message ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            return message.isEmpty ? "拉黑失败，请重试" : message
+        } catch {
+            guard session.identity == identity else { return nil }
+            let message = error.localizedDescription.trimmingCharacters(in: .whitespacesAndNewlines)
+            return message.isEmpty ? "拉黑失败，请重试" : message
+        }
     }
 }

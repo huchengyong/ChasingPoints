@@ -21,10 +21,16 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -91,6 +97,9 @@ fun FriendHomepageScreen(
     val user by session.user.collectAsState()
     val loaderState by activeModel.loader.state.collectAsState()
     var isPullRefreshing by remember { mutableStateOf(false) }
+    var showOverflowMenu by remember { mutableStateOf(false) }
+    var showBlockConfirm by remember { mutableStateOf(false) }
+    var isBlocking by remember { mutableStateOf(false) }
 
     LaunchedEffect(activeModel) {
         activeModel.onAppear()
@@ -126,12 +135,93 @@ fun FriendHomepageScreen(
         }
     }
 
+    val canModerateTarget = identity != null &&
+        activeModel.target.userId > 0L &&
+        activeModel.target.userId != identity?.userId
+
     Column(
         modifier = modifier
             .fillMaxSize()
             .background(palette.page),
     ) {
-        FriendTopBar(title = "好友主页", onBack = onBack)
+        FriendTopBar(
+            title = "好友主页",
+            onBack = onBack,
+            actions = {
+                if (canModerateTarget) {
+                    Box {
+                        IconButton(onClick = { showOverflowMenu = true }) {
+                            Icon(
+                                imageVector = Icons.Rounded.MoreVert,
+                                contentDescription = "更多操作",
+                                tint = palette.textPrimary,
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = showOverflowMenu,
+                            onDismissRequest = { showOverflowMenu = false },
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("举报用户") },
+                                onClick = {
+                                    showOverflowMenu = false
+                                    navigator.open(
+                                        AppRoute.Feedback(
+                                            prefill = FriendRules.reportFeedbackPrefill(activeModel.target),
+                                        ),
+                                    )
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("拉黑该用户", color = palette.danger) },
+                                enabled = !isBlocking,
+                                onClick = {
+                                    showOverflowMenu = false
+                                    showBlockConfirm = true
+                                },
+                            )
+                        }
+                    }
+                }
+            },
+        )
+
+        if (showBlockConfirm) {
+            AlertDialog(
+                onDismissRequest = { if (!isBlocking) showBlockConfirm = false },
+                title = { Text("加入黑名单") },
+                text = { Text(FriendRules.blacklistConfirmMessage(activeModel.target.name)) },
+                confirmButton = {
+                    TextButton(
+                        enabled = !isBlocking,
+                        onClick = {
+                            scope.launch {
+                                isBlocking = true
+                                val errorMessage = activeModel.addToBlacklist()
+                                isBlocking = false
+                                showBlockConfirm = false
+                                if (errorMessage == null) {
+                                    toast.show("已加入黑名单")
+                                    onBack()
+                                } else {
+                                    toast.show(errorMessage)
+                                }
+                            }
+                        },
+                    ) {
+                        Text("确认拉黑", fontWeight = FontWeight.SemiBold, color = palette.danger)
+                    }
+                },
+                dismissButton = {
+                    TextButton(
+                        enabled = !isBlocking,
+                        onClick = { showBlockConfirm = false },
+                    ) {
+                        Text("取消")
+                    }
+                },
+            )
+        }
 
         when {
             isFailed -> {

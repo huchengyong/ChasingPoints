@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
@@ -536,5 +537,36 @@ class ParityPolishRegressionTest {
             toastScope.cancel()
             server.shutdown()
         }
+    }
+
+    @Test
+    fun welcomeBrowseWithoutConsentShowsAgreementSheetBeforeContinuing() {
+        var browseCalls = 0
+        var loginCalls = 0
+        composeRule.setContent {
+            ChasingPointsTheme(themeMode = ThemeMode.LIGHT) {
+                WelcomeScreen(
+                    agreementStore = InMemoryEntryFunnelAgreementStore(),
+                    onOpenLogin = { loginCalls++ },
+                    onBrowse = { browseCalls++ },
+                    onOpenUserAgreement = {},
+                    onOpenPrivacyPolicy = {},
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("先逛逛").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("请阅读并同意以下条款").assertExists()
+        assertTrue("未同意前不应进入首页", browseCalls == 0)
+        assertTrue("未同意前不应打开登录页", loginCalls == 0)
+
+        composeRule.onNodeWithText("同意并继续").performClick()
+        composeRule.waitForIdle()
+
+        assertTrue("同意后应回调 onBrowse", browseCalls == 1)
+        assertTrue("点先逛逛后同意不应跳转登录页", loginCalls == 0)
     }
 }

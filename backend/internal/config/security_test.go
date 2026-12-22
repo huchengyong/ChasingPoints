@@ -2,6 +2,7 @@ package config
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -149,5 +150,84 @@ func TestValidateProductionSecurityRejectsHuaweiEnabledWithoutClientID(t *testin
 
 	if err := cfg.ValidateProductionSecurity(); err == nil || !strings.Contains(err.Error(), "Huawei OAuth") {
 		t.Fatalf("expected Huawei enabled without client id to fail startup validation, got %v", err)
+	}
+}
+
+func TestReviewAccountLoadsFromEnvAndValidatesInProduction(t *testing.T) {
+	if os.Getenv("REVIEW_ACCOUNT_SUBPROCESS") == "1" {
+		path := filepath.Join(t.TempDir(), "config.yaml")
+		if err := os.WriteFile(path, []byte(securityConfigYAML), 0o600); err != nil {
+			t.Fatalf("write config: %v", err)
+		}
+		var cfg struct {
+			Security SecurityConfig
+		}
+		if err := conf.Load(path, &cfg, conf.UseEnv()); err != nil {
+			t.Fatalf("load config: %v", err)
+		}
+		if !cfg.Security.ReviewAccount.IsEnabled() {
+			t.Fatalf("expected review accounts to be enabled from env: %+v", cfg.Security.ReviewAccount)
+		}
+		if !cfg.Security.ReviewAccount.MatchesCode("13900001001", "654321") {
+			t.Fatal("expected first review account phone and code to match")
+		}
+		if !cfg.Security.ReviewAccount.MatchesCode("13900001002", "654322") {
+			t.Fatal("expected second review account phone and code to match")
+		}
+		if cfg.Security.ReviewAccount.MatchesCode("13900001001", "654322") {
+			t.Fatal("expected cross-account review code to be rejected")
+		}
+		if cfg.Security.ReviewAccount.MatchesPhone("13900001003") {
+			t.Fatal("expected unknown phone not to match")
+		}
+		return
+	}
+
+	// go-zero 的 proc.Env 会缓存首次读取到的进程环境，用子进程验证独立启动时无需 YAML 区块也能读到 env 标签。
+	cmd := exec.Command(os.Args[0], "-test.run=^TestReviewAccountLoadsFromEnvAndValidatesInProduction$")
+	cmd.Env = append(os.Environ(),
+		"REVIEW_ACCOUNT_SUBPROCESS=1",
+		"REVIEW_ACCOUNT_ENABLED=true",
+		"REVIEW_ACCOUNTS=13900001001:654321,13900001002:654322",
+	)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("env subprocess failed: %v\n%s", err, out)
+	}
+
+	prod := validProductionConfig()
+	if prod.Security.ReviewAccount.IsEnabled() {
+		t.Fatal("expected review account disabled by default")
+	}
+	prod.Security.ReviewAccount = ReviewAccountConfig{Enabled: true}
+	if err := prod.ValidateProductionSecurity(); err == nil || !strings.Contains(err.Error(), "REVIEW_ACCOUNTS is empty") {
+		t.Fatalf("expected empty review accounts error, got %v", err)
+	}
+	prod.Security.ReviewAccount = ReviewAccountConfig{Enabled: true, Accounts: "13900001001"}
+	if err := prod.ValidateProductionSecurity(); err == nil || !strings.Contains(err.Error(), "phone:code") {
+		t.Fatalf("expected missing colon error, got %v", err)
+	}
+	prod.Security.ReviewAccount = ReviewAccountConfig{Enabled: true, Accounts: "bad:654321"}
+	if err := prod.ValidateProductionSecurity(); err == nil || !strings.Contains(err.Error(), "invalid phone") {
+		t.Fatalf("expected invalid phone in REVIEW_ACCOUNTS error, got %v", err)
+	}
+	prod.Security.ReviewAccount = ReviewAccountConfig{Enabled: true, Accounts: "13900001001:12345"}
+	if err := prod.ValidateProductionSecurity(); err == nil || !strings.Contains(err.Error(), "invalid code") {
+		t.Fatalf("expected invalid code in REVIEW_ACCOUNTS error, got %v", err)
+	}
+	prod.Security.ReviewAccount = ReviewAccountConfig{Enabled: true, Accounts: "13900001001:654321,13900001001:654322"}
+	if err := prod.ValidateProductionSecurity(); err == nil || !strings.Contains(err.Error(), "duplicate phone") {
+		t.Fatalf("expected duplicate phone error, got %v", err)
+	}
+	prod.Security.ReviewAccount = ReviewAccountConfig{Enabled: true, Phone: "bad", Code: "654321"}
+	if err := prod.ValidateProductionSecurity(); err == nil || !strings.Contains(err.Error(), "REVIEW_ACCOUNT_PHONE") {
+		t.Fatalf("expected invalid legacy review phone error, got %v", err)
+	}
+	prod.Security.ReviewAccount = ReviewAccountConfig{Enabled: true, Phone: "13900001234", Code: "12345"}
+	if err := prod.ValidateProductionSecurity(); err == nil || !strings.Contains(err.Error(), "REVIEW_ACCOUNT_CODE") {
+		t.Fatalf("expected invalid legacy review code error, got %v", err)
+	}
+	prod.Security.ReviewAccount = ReviewAccountConfig{Enabled: true, Accounts: "13900001001:654321,13900001002:654322"}
+	if err := prod.ValidateProductionSecurity(); err != nil {
+		t.Fatalf("expected valid two-account config to pass, got %v", err)
 	}
 }

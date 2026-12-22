@@ -27,12 +27,12 @@ final class ShareResultTests: XCTestCase {
         )
         XCTAssertEqual(
             ShareResultRules.resolvePosterQrTarget(visibility: "public", matchId: matchId).caption,
-            "微信扫码查看这场比赛"
+            "扫码查看这场比赛"
         )
         for visibility in ["private", nil] {
             let target = ShareResultRules.resolvePosterQrTarget(visibility: visibility, matchId: matchId)
             XCTAssertEqual(target.url, EntryLink.buildLink(.home))
-            XCTAssertEqual(target.caption, "微信扫码打开追分")
+            XCTAssertEqual(target.caption, "扫码打开追分")
         }
         XCTAssertEqual(ShareResultRules.resolvePosterQrTarget(visibility: "public", matchId: 0).url, EntryLink.base)
     }
@@ -150,7 +150,7 @@ final class ShareResultTests: XCTestCase {
         XCTAssertTrue(payload.stats.isEmpty)
         XCTAssertNil(payload.opponentBadge)
         XCTAssertEqual(payload.qrURL, EntryLink.base)
-        XCTAssertEqual(payload.qrCaption, "微信扫码打开追分")
+        XCTAssertEqual(payload.qrCaption, "扫码打开追分")
     }
 
     func testPosterHeightGrowsWithRowsAndNeverBelowMinimum() {

@@ -62,3 +62,37 @@ func TestSendSmsRejectsIPOverHourlyLimitBeforeSending(t *testing.T) {
 		t.Fatal("verification code was saved for a limited request")
 	}
 }
+
+func TestSendSmsSkipsExternalDispatchForReviewAccountsAndEnforcesQuota(t *testing.T) {
+	svcCtx, mr := newAuthRewardTestSvc(t)
+	ctx := context.Background()
+	phones := []string{"13900001001", "13900001002"}
+	svcCtx.Config.Security.ReviewAccount.Enabled = true
+	svcCtx.Config.Security.ReviewAccount.Accounts = "13900001001:654321,13900001002:654322"
+
+	for _, phone := range phones {
+		for _, scene := range []string{sms.SceneLogin, sms.SceneDeleteAccount} {
+			resp, err := NewSendSmsLogic(ctx, svcCtx).SendSms(&types.SendSmsReq{Phone: phone, Scene: scene})
+			if err != nil {
+				t.Fatalf("SendSms(%s, %s) error: %v", phone, scene, err)
+			}
+			if !resp.Success {
+				t.Fatalf("SendSms(%s, %s) resp = %+v, want success", phone, scene, resp)
+			}
+			if mr.Exists(sms.CodeKeyPrefix + scene + ":" + phone) {
+				t.Fatalf("review account %s should not store Redis code for scene %s", phone, scene)
+			}
+		}
+	}
+
+	for i := 0; i < sms.PhoneDailySendLimit; i++ {
+		_ = svcCtx.CodeManager.ReserveSendQuota(ctx, phones[0], "")
+	}
+	resp, err := NewSendSmsLogic(ctx, svcCtx).SendSms(&types.SendSmsReq{Phone: phones[0], Scene: sms.SceneLogin})
+	if err != nil {
+		t.Fatalf("SendSms limited error: %v", err)
+	}
+	if resp.Success || resp.Message != sms.ErrSendLimited.Error() {
+		t.Fatalf("expected quota limit for review phone, got %+v", resp)
+	}
+}

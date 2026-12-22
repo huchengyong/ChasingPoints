@@ -125,4 +125,16 @@ class FriendHomepageModelTest {
         assertEquals("真实对局 10 场", model.summary.totalMatchesText)
         assertEquals(1, model.cards.size)
     }
+
+    @Test
+    fun addToBlacklistHandlesSuccessAndFailure() = runBlocking(Dispatchers.Default) {
+        val session = FriendFixtures.makeSignedInSession(server)
+        val model = FriendHomepageModel(session = session, target = target, now = { now })
+
+        server.stub("POST", "/api/friend/blacklist", StubHttpServer.json("""{"success":true,"message":"ok"}"""))
+        assertEquals(null, model.addToBlacklist())
+
+        server.stub("POST", "/api/friend/blacklist", StubHttpServer.json("""{"success":false,"message":"操作失败"}"""))
+        assertEquals("操作失败", model.addToBlacklist())
+    }
 }

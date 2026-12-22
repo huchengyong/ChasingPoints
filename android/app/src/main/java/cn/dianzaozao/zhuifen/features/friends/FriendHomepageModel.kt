@@ -83,6 +83,24 @@ class FriendHomepageModel(
         loader.refresh()
     }
 
+    /** 将当前主页用户加入黑名单；成功返回 null，失败返回可展示的错误信息。 */
+    suspend fun addToBlacklist(): String? {
+        if (target.userId <= 0L) return null
+        val identity = session.currentIdentity ?: return null
+        return try {
+            val response = api.addToBlacklist(friendUserId = target.userId)
+            if (session.currentIdentity != identity) return null
+            if (response.success) {
+                null
+            } else {
+                response.message?.trim().orEmpty().ifEmpty { "拉黑失败，请重试" }
+            }
+        } catch (error: Throwable) {
+            if (session.currentIdentity != identity) return null
+            error.message?.trim().orEmpty().ifEmpty { "拉黑失败，请重试" }
+        }
+    }
+
     companion object {
         /** 供快照测试与预览直接注入稳定状态，跳过网络请求。 */
         fun preloaded(

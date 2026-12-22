@@ -8,10 +8,13 @@ final class AgreementDocumentTests: XCTestCase {
 
         XCTAssertEqual(document.navigationTitle, "用户协议")
         XCTAssertEqual(document.title, "追分用户服务协议")
-        XCTAssertEqual(document.updatedAt, "更新日期：2024年12月1日")
+        XCTAssertEqual(document.updatedAt, "更新日期：2026年12月22日")
         XCTAssertEqual(document.sections.count, 8)
         XCTAssertEqual(document.sections.first?.title, "一、总则")
         XCTAssertTrue(document.sections.allSatisfy { !$0.paragraphs.isEmpty })
+        let fullText = document.sections.flatMap(\.paragraphs).joined(separator: "\n")
+        XCTAssertTrue(fullText.contains("上海点早早互联网络科技有限公司"))
+        XCTAssertTrue(fullText.contains("service@dianzaozao.com"))
     }
 
     func testPrivacyPolicyMatchesPageStructure() {
@@ -19,9 +22,19 @@ final class AgreementDocumentTests: XCTestCase {
 
         XCTAssertEqual(document.navigationTitle, "隐私政策")
         XCTAssertEqual(document.title, "追分隐私政策")
-        XCTAssertEqual(document.updatedAt, "更新日期：2024年12月1日")
-        XCTAssertFalse(document.sections.isEmpty)
+        XCTAssertEqual(document.updatedAt, "更新日期：2026年12月22日")
+        XCTAssertEqual(document.sections.count, 9)
+        XCTAssertEqual(document.sections.first?.title, "引言")
         XCTAssertTrue(document.sections.allSatisfy { !$0.title.isEmpty && !$0.paragraphs.isEmpty })
+        let fullText = document.sections.flatMap(\.paragraphs).joined(separator: "\n")
+        XCTAssertTrue(fullText.contains("上海点早早互联网络科技有限公司"))
+        XCTAssertTrue(fullText.contains("位置权限"))
+        XCTAssertTrue(fullText.contains("相机权限"))
+        XCTAssertTrue(fullText.contains("相册权限"))
+        XCTAssertTrue(fullText.contains("阿里云短信服务"))
+        XCTAssertTrue(fullText.contains("七牛云对象存储/CDN"))
+        XCTAssertTrue(fullText.contains("设置 → 注销账号"))
+        XCTAssertTrue(fullText.contains("service@dianzaozao.com"))
     }
 
     func testEveryParagraphIsNonEmpty() {

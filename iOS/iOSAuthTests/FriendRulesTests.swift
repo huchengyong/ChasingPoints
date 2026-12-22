@@ -131,4 +131,42 @@ final class FriendRulesTests: XCTestCase {
         XCTAssertEqual(FriendRules.pendingBadgeText(99), "99")
         XCTAssertEqual(FriendRules.pendingBadgeText(100), "99+")
     }
+
+    func testReportFeedbackPrefillIncludesUserNameAndId() {
+        let target = FriendHomepageTarget(
+            userId: 66,
+            name: "球友 D",
+            avatar: "",
+            rankName: "",
+            vipLevel: 0,
+            rankLevel: 0
+        )
+        XCTAssertEqual(
+            FriendRules.reportFeedbackPrefill(target: target),
+            "【用户举报】用户：球友 D（ID:66）\n举报原因："
+        )
+    }
+
+    func testFriendHomepageModelAddToBlacklistHandlesSuccessAndFailure() async throws {
+        let server = MockHTTPServer()
+        let session = await makeRestoredAccountSession(server)
+        defer { MockURLProtocol.server = nil }
+        let target = FriendHomepageTarget(
+            userId: 88,
+            name: "对手甲",
+            avatar: "",
+            rankName: "",
+            vipLevel: 0,
+            rankLevel: 0
+        )
+        let model = FriendHomepageModel(session: session, target: target)
+
+        server.stub("POST", "/api/friend/blacklist", .json(["success": true, "message": "ok"]))
+        let successError = await model.addToBlacklist()
+        XCTAssertNil(successError)
+
+        server.stub("POST", "/api/friend/blacklist", .json(["success": false, "message": "操作失败"]))
+        let failureError = await model.addToBlacklist()
+        XCTAssertEqual(failureError, "操作失败")
+    }
 }

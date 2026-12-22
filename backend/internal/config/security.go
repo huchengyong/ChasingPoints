@@ -1,9 +1,16 @@
 package config
 
 import (
+	"crypto/subtle"
 	"fmt"
 	"net/url"
+	"regexp"
 	"strings"
+)
+
+var (
+	reviewAccountPhonePattern = regexp.MustCompile(`^1[3-9]\d{9}$`)
+	reviewAccountCodePattern  = regexp.MustCompile(`^\d{6}$`)
 )
 
 type SecurityConfig struct {
@@ -11,8 +18,95 @@ type SecurityConfig struct {
 	WebSocketAllowedOrigins  string `json:",env=WEBSOCKET_ALLOWED_ORIGINS,optional"`
 	AllowNativeMissingOrigin bool   `json:",env=ALLOW_NATIVE_MISSING_ORIGIN,default=false"`
 
-	HuaweiOAuth HuaweiOAuthConfig
-	MatchInvite MatchInviteConfig
+	HuaweiOAuth   HuaweiOAuthConfig
+	MatchInvite   MatchInviteConfig
+	ReviewAccount ReviewAccountConfig
+}
+
+// ReviewAccountConfig 配置应用商店审核专用手机号与固定验证码（仅经环境变量注入）。
+// 支持 REVIEW_ACCOUNTS="手机号1:验证码1,手机号2:验证码2" 多账号配置，并兼容单账号 REVIEW_ACCOUNT_PHONE / REVIEW_ACCOUNT_CODE。
+type ReviewAccountConfig struct {
+	Enabled  bool   `json:",env=REVIEW_ACCOUNT_ENABLED,default=false"`
+	Accounts string `json:",env=REVIEW_ACCOUNTS,optional"`
+	Phone    string `json:",env=REVIEW_ACCOUNT_PHONE,optional"`
+	Code     string `json:",env=REVIEW_ACCOUNT_CODE,optional"`
+}
+
+func (r ReviewAccountConfig) parseAccounts() (map[string]string, error) {
+	accounts := make(map[string]string)
+
+	for _, token := range strings.FieldsFunc(r.Accounts, func(ch rune) bool {
+		return ch == ',' || ch == ';' || ch == '\n' || ch == '\r' || ch == '\t' || ch == ' '
+	}) {
+		rawPhone, rawCode, ok := strings.Cut(token, ":")
+		if !ok {
+			return nil, fmt.Errorf("review account is enabled but REVIEW_ACCOUNTS entry %q must use phone:code format", token)
+		}
+		phone := strings.TrimSpace(rawPhone)
+		code := strings.TrimSpace(rawCode)
+		if !reviewAccountPhonePattern.MatchString(phone) {
+			return nil, fmt.Errorf("review account is enabled but REVIEW_ACCOUNTS contains invalid phone %q", phone)
+		}
+		if !reviewAccountCodePattern.MatchString(code) {
+			return nil, fmt.Errorf("review account is enabled but REVIEW_ACCOUNTS contains invalid code for phone %q", phone)
+		}
+		if _, exists := accounts[phone]; exists {
+			return nil, fmt.Errorf("review account is enabled but REVIEW_ACCOUNTS contains duplicate phone %q", phone)
+		}
+		accounts[phone] = code
+	}
+
+	legacyPhone := strings.TrimSpace(r.Phone)
+	legacyCode := strings.TrimSpace(r.Code)
+	if legacyPhone != "" || legacyCode != "" {
+		if !reviewAccountPhonePattern.MatchString(legacyPhone) {
+			return nil, fmt.Errorf("review account is enabled but REVIEW_ACCOUNT_PHONE is missing or invalid")
+		}
+		if !reviewAccountCodePattern.MatchString(legacyCode) {
+			return nil, fmt.Errorf("review account is enabled but REVIEW_ACCOUNT_CODE is missing or invalid")
+		}
+		if _, exists := accounts[legacyPhone]; exists {
+			return nil, fmt.Errorf("review account is enabled but duplicate phone %q is configured", legacyPhone)
+		}
+		accounts[legacyPhone] = legacyCode
+	}
+
+	if len(accounts) == 0 {
+		return nil, fmt.Errorf("review account is enabled but REVIEW_ACCOUNTS is empty")
+	}
+	return accounts, nil
+}
+
+func (r ReviewAccountConfig) IsEnabled() bool {
+	if !r.Enabled {
+		return false
+	}
+	accounts, err := r.parseAccounts()
+	return err == nil && len(accounts) > 0
+}
+
+func (r ReviewAccountConfig) MatchesPhone(phone string) bool {
+	if !r.Enabled {
+		return false
+	}
+	accounts, err := r.parseAccounts()
+	if err != nil {
+		return false
+	}
+	_, ok := accounts[strings.TrimSpace(phone)]
+	return ok
+}
+
+func (r ReviewAccountConfig) MatchesCode(phone, code string) bool {
+	if !r.Enabled {
+		return false
+	}
+	accounts, err := r.parseAccounts()
+	if err != nil {
+		return false
+	}
+	expected, ok := accounts[strings.TrimSpace(phone)]
+	return ok && subtle.ConstantTimeCompare([]byte(strings.TrimSpace(code)), []byte(expected)) == 1
 }
 
 type HuaweiOAuthConfig struct {
@@ -58,6 +152,11 @@ func (s SecurityConfig) ValidateForEnvironment(appEnv string) error {
 	}
 	if s.MatchInvite.TTLSeconds <= 0 {
 		return fmt.Errorf("match invite ttl must be positive")
+	}
+	if s.ReviewAccount.Enabled {
+		if _, err := s.ReviewAccount.parseAccounts(); err != nil {
+			return err
+		}
 	}
 	return nil
 }

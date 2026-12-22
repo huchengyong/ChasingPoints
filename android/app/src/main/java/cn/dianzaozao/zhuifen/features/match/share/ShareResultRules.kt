@@ -87,11 +87,11 @@ object ShareResultRules {
     const val STATS_TITLE: String = "本场数据"
     const val STATS_SUBTITLE: String = "海报展示项与对局总结页保持同一统计口径"
     const val EMPTY_HIGHLIGHTS: String = "当前模式暂无可展示亮点，但战绩已完成记录"
-    const val QR_HINT: String = "微信扫一扫进入小程序"
+    const val QR_HINT: String = "扫码进入追分"
     const val BRAND: String = "追分"
     const val FOOTNOTE: String = "真实对局数据生成，仅供复盘与分享"
-    const val MATCH_QR_CAPTION: String = "微信扫码查看这场比赛"
-    const val HOME_QR_CAPTION: String = "微信扫码打开追分"
+    const val MATCH_QR_CAPTION: String = "扫码查看这场比赛"
+    const val HOME_QR_CAPTION: String = "扫码打开追分"
 
     private val FALLBACK_DATE_FORMATTER: DateTimeFormatter =
         DateTimeFormatter.ofPattern("yyyy/M/d", Locale.SIMPLIFIED_CHINESE)

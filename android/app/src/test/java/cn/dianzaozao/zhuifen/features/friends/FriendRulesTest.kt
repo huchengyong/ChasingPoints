@@ -155,4 +155,20 @@ class FriendRulesTest {
         assertEquals("99", FriendRules.pendingBadgeText(99))
         assertEquals("99+", FriendRules.pendingBadgeText(100))
     }
+
+    @Test
+    fun reportFeedbackPrefillIncludesUserNameAndId() {
+        val target = FriendHomepageTarget(
+            userId = 66L,
+            name = "球友 D",
+            avatar = "",
+            rankName = "",
+            vipLevel = 0,
+            rankLevel = 0,
+        )
+        assertEquals(
+            "【用户举报】用户：球友 D（ID:66）\n举报原因：",
+            FriendRules.reportFeedbackPrefill(target),
+        )
+    }
 }

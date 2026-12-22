@@ -96,4 +96,8 @@ enum FriendRules {
     static func opponentRecordRoute(_ friend: FriendInfo) -> AppRoute {
         .opponentRecord(target: opponentRecordTarget(friend))
     }
+
+    static func reportFeedbackPrefill(target: FriendHomepageTarget) -> String {
+        "【用户举报】用户：\(displayName(target.name))（ID:\(String(target.userId))）\n举报原因："
+    }
 }

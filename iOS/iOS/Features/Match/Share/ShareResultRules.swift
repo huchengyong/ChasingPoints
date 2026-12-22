@@ -59,11 +59,11 @@ enum ShareResultRules {
     static let statsTitle = "本场数据"
     static let statsSubtitle = "海报展示项与对局总结页保持同一统计口径"
     static let emptyHighlights = "当前模式暂无可展示亮点，但战绩已完成记录"
-    static let qrHint = "微信扫一扫进入小程序"
+    static let qrHint = "扫码进入追分"
     static let brand = "追分"
     static let footnote = "真实对局数据生成，仅供复盘与分享"
-    static let matchQrCaption = "微信扫码查看这场比赛"
-    static let homeQrCaption = "微信扫码打开追分"
+    static let matchQrCaption = "扫码查看这场比赛"
+    static let homeQrCaption = "扫码打开追分"
 
     static func highlightsSubtitle(gameTypeName: String) -> String {
         "按\(gameTypeName)模式提炼这场最值得记住的表现"

@@ -33,7 +33,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -79,6 +81,11 @@ private val WelcomePreviewStats = listOf(
     ),
 )
 
+private enum class WelcomeConsentAction {
+    LOGIN,
+    BROWSE,
+}
+
 /** 首次启动的欢迎页，对应 `pages/welcome/index.vue` 与 iOS `WelcomeView.swift`。 */
 @Composable
 fun WelcomeScreen(
@@ -95,10 +102,12 @@ fun WelcomeScreen(
         agreementModel ?: EntryAgreementModel(agreementStore ?: InMemoryEntryFunnelAgreementStore())
     }
     val agreementState by resolvedModel.state.collectAsState()
+    var pendingConsentAction by remember { mutableStateOf<WelcomeConsentAction?>(null) }
 
     fun handlePrimary() {
         when (EntryFunnelRules.welcomePrimaryOutcome(isAgreed = agreementState.hasAgreed)) {
             EntryFunnelRules.WelcomePrimaryOutcome.SHOW_AGREEMENT_SHEET -> {
+                pendingConsentAction = WelcomeConsentAction.LOGIN
                 resolvedModel.requestConsent()
             }
             EntryFunnelRules.WelcomePrimaryOutcome.OPEN_LOGIN -> {
@@ -111,13 +120,28 @@ fun WelcomeScreen(
     fun handleAgreementAccepted() {
         resolvedModel.accept()
         resolvedModel.markWelcomeViewed()
-        onOpenLogin()
+        val action = pendingConsentAction
+        pendingConsentAction = null
+        if (action == WelcomeConsentAction.BROWSE) {
+            resolvedModel.deactivate(current = EntryFunnelPage.WELCOME, remaining = emptyList())
+            onBrowse()
+        } else {
+            onOpenLogin()
+        }
     }
 
     fun handleBrowse() {
-        resolvedModel.markWelcomeViewed()
-        resolvedModel.deactivate(current = EntryFunnelPage.WELCOME, remaining = emptyList())
-        onBrowse()
+        when (EntryFunnelRules.welcomeBrowseOutcome(isAgreed = agreementState.hasAgreed)) {
+            EntryFunnelRules.WelcomeBrowseOutcome.SHOW_AGREEMENT_SHEET -> {
+                pendingConsentAction = WelcomeConsentAction.BROWSE
+                resolvedModel.requestConsent()
+            }
+            EntryFunnelRules.WelcomeBrowseOutcome.BROWSE -> {
+                resolvedModel.markWelcomeViewed()
+                resolvedModel.deactivate(current = EntryFunnelPage.WELCOME, remaining = emptyList())
+                onBrowse()
+            }
+        }
     }
 
     Box(
@@ -247,7 +271,10 @@ fun WelcomeScreen(
         if (agreementState.isSheetPresented) {
             AgreementConsentSheet(
                 onAgree = ::handleAgreementAccepted,
-                onDecline = { resolvedModel.closeSheet() },
+                onDecline = {
+                    pendingConsentAction = null
+                    resolvedModel.closeSheet()
+                },
                 onOpenUserAgreement = onOpenUserAgreement,
                 onOpenPrivacyPolicy = onOpenPrivacyPolicy,
             )
