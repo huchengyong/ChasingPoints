@@ -1137,6 +1137,21 @@ final class LiveMatchModelTests: XCTestCase {
         XCTAssertEqual(model.toastMessage, "选手2犯规，选手1 +7 分")
     }
 
+    func testSnookerV1PlayerFoulGivesPointsToOpponent() async {
+        let server = MockHTTPServer()
+        stubDetail(server, detailJSON(gameType: 1, extra: snookerV1Extra()))
+        server.stub("POST", "/api/match/foul", .json(["success": true, "server_revision": 6]))
+        let (model, _) = await makeModel(server: server)
+        await model.start()
+
+        XCTAssertEqual(model.snookerFoulTitle, "我方犯规，给对手加分")
+        await model.foulByScore(4)
+
+        let body = try? XCTUnwrap(server.requests("/api/match/foul").first).bodyJSON
+        XCTAssertEqual((body?["actor"] as? NSNumber)?.intValue, 1, "选手端只记录自己的犯规")
+        XCTAssertEqual(model.toastMessage, "我方犯规，对手 +4 分")
+    }
+
     func testSnookerV1ScoreBeforeFrameStartsOnlyShowsHint() async {
         let server = MockHTTPServer()
         stubDetail(server, detailJSON(gameType: 1, frameStarted: false, extra: snookerV1Extra()))

@@ -190,6 +190,10 @@ func (l *MatchFoulLogic) MatchFoul(req *types.MatchFoulReq) (resp *types.MatchSc
 		if score < 4 || score > 7 {
 			return l.rejectedFoulResp(userId, match, req.ClientActionId, "斯诺克犯规罚分必须为4至7分"), nil
 		}
+		// 罚分记给对方，按得分方校验：选手只能记录自己的犯规。
+		if !viewerMayTargetActor(capabilities.ViewerRole, 3-req.Actor) {
+			return l.rejectedFoulResp(userId, match, req.ClientActionId, errSnookerScoreTarget.Error()), nil
+		}
 	} else if isNineBallMatch(match) {
 		nineBallScore, ruleErr := resolveNineBallFoulScore(capabilities.ViewerRole, req.Actor, score)
 		if ruleErr != nil {

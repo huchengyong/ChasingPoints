@@ -27,7 +27,7 @@ func validateMatchWriteAuthority(match *model.Match, userId int64) (matchViewerC
 }
 
 // viewerMayTargetActor 要求选手只能记录对手，裁判可记录双方。
-// 犯规时九球追分传犯规方，斯诺克 V2 传获得罚分的一方。
+// 犯规时九球追分传犯规方，斯诺克传获得罚分的一方。
 func viewerMayTargetActor(viewerRole string, actor int) bool {
 	switch viewerRole {
 	case matchViewerRoleReferee:

@@ -1237,7 +1237,7 @@ const snookerScoreTitle = computed(() => isReferee.value
 	: '给对手计分')
 const snookerFoulTitle = computed(() => isReferee.value
 	? `${resolveScoringParticipantLabel({ viewerRole: 'referee', uiActor: snookerFoulingActor.value })}犯规，给${resolveScoringParticipantLabel({ viewerRole: 'referee', uiActor: snookerFoulingActor.value === 1 ? 2 : 1 })}加分`
-	: '对手犯规，给我方加分')
+	: '我方犯规，给对手加分')
 
 // ========== 生命周期 ==========
 onLoad((options) => {
@@ -2846,7 +2846,7 @@ const handleFoulByScore = async (score) => {
 
 		try {
 			showSyncLoading()
-			const foulingActor = isReferee.value ? snookerFoulingActor.value : 2
+			const foulingActor = isReferee.value ? snookerFoulingActor.value : 1
 			const res = await matchFoul(buildActionRequest({
 				match_id: matchId.value,
 				actor: convertActor(foulingActor),

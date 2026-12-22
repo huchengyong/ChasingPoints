@@ -14,6 +14,8 @@ import (
 	"gorm.io/gorm"
 )
 
+var errSnookerScoreTarget = errors.New("只能记录对手的进球、未进球或自己的犯规")
+
 type snookerActionWriteInput struct {
 	MatchID        int64
 	ClientActionID string
@@ -162,7 +164,7 @@ func executeSnookerAction(ctx context.Context, svcCtx *svc.ServiceContext, userI
 				target = event.Actor
 			}
 			if !viewerMayTargetActor(capabilities.ViewerRole, target) {
-				return errors.New("只能记录对手的进球、未进球或自己的犯规")
+				return errSnookerScoreTarget
 			}
 		}
 		if transition.State.FrameEnded && transition.State.FrameEndReason != "" {

@@ -41,7 +41,10 @@ export const endRound = (payload) => (
 		: Promise.resolve({})
 )
 export const startNextRound = noop
-export const matchFoul = noop
+export const matchFoul = (payload) => {
+	globalThis.${GLOBAL_KEY}.fouls.push(payload)
+	return Promise.resolve({ success: true })
+}
 export const matchUndo = (payload) => (
 	typeof globalThis.${GLOBAL_KEY}.matchUndo === 'function'
 		? globalThis.${GLOBAL_KEY}.matchUndo(payload)
@@ -155,6 +158,7 @@ const mountPlaying = async (match, uniOverrides = {}, contextOverrides = {}) => 
 		detail: async () => ({ success: true, match }),
 		currentMatch: { success: true, match: { id: 7 } },
 		strokes: [],
+		fouls: [],
 		endRound: contextOverrides.endRound,
 		matchUndo: contextOverrides.matchUndo,
 		cancelMatch: contextOverrides.cancelMatch,
@@ -400,6 +404,27 @@ test('a free ball with red on asks one result question and reports the true red 
 		assert.equal(page.context.strokes[0].ball_on_potted, false)
 	} finally {
 		await page.cleanup()
+	}
+})
+
+test('on the older snooker panel a player records their own foul and the points go to the opponent', async () => {
+	for (const isPlayer1 of [true, false]) {
+		const page = await mountPlaying(buildMatch({
+			snooker_rules_version: 1,
+			is_player1: isPlayer1,
+			viewer_role: isPlayer1 ? 'player1' : 'player2'
+		}))
+		try {
+			assert.match(page.wrapper.text(), /我方犯规，给对手加分/)
+			assert.doesNotMatch(page.wrapper.text(), /给我方加分/)
+			await findButton(page, '犯规 4 分').trigger('click')
+			await page.flushPromises()
+			assert.equal(page.context.fouls.length, 1)
+			assert.equal(page.context.fouls[0].actor, isPlayer1 ? 1 : 2)
+			assert.equal(page.context.fouls[0].score, 4)
+		} finally {
+			await page.cleanup()
+		}
 	}
 })
 

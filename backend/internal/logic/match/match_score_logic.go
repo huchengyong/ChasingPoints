@@ -52,7 +52,8 @@ func (l *MatchScoreLogic) MatchScore(req *types.MatchScoreReq) (resp *types.Matc
 		l.Logger.Errorf("对局状态不是进行中: matchId=%d, status=%d", match.Id, match.Status)
 		return &types.MatchScoreResp{Success: false}, nil
 	}
-	if _, authorityErr := validateMatchWriteAuthority(match, userId); authorityErr != nil {
+	capabilities, authorityErr := validateMatchWriteAuthority(match, userId)
+	if authorityErr != nil {
 		if authorityErr == errMatchViewerNotParticipant {
 			l.Logger.Errorf("用户不是对局参与者: matchUserId=%d, matchOpponentId=%v, refereeUserId=%v, currentUserId=%d",
 				match.UserId, match.OpponentId, match.RefereeUserId, userId)
@@ -186,6 +187,10 @@ func (l *MatchScoreLogic) MatchScore(req *types.MatchScoreReq) (resp *types.Matc
 			MyScore:                       scoreView.MyScore,
 			OpponentScore:                 scoreView.OpponentScore,
 		}, nil
+	}
+
+	if match.GameType == 1 && !viewerMayTargetActor(capabilities.ViewerRole, req.Actor) {
+		return &types.MatchScoreResp{Success: false, Accepted: false, Message: errSnookerScoreTarget.Error()}, nil
 	}
 
 	roundCount, err := l.svcCtx.MatchModel.GetRoundCount(match.Id)

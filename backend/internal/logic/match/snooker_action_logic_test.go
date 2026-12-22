@@ -232,6 +232,102 @@ func TestSnookerStrokeOnlyAwardsOpponentPoints(t *testing.T) {
 	}
 }
 
+func TestSnookerLegacyScoringOnlyAwardsOpponentPoints(t *testing.T) {
+	for _, tc := range []struct {
+		name                string
+		refereeID, recorder int64
+		foul                bool
+		actor               int
+		allowed             bool
+	}{
+		{"player1 self pot", 0, 101, false, 1, false},
+		{"player1 opponent pot", 0, 101, false, 2, true},
+		{"player2 self pot", 0, 202, false, 2, false},
+		{"player2 opponent pot", 0, 202, false, 1, true},
+		{"player1 own foul", 0, 101, true, 1, true},
+		{"player1 opponent foul", 0, 101, true, 2, false},
+		{"player2 own foul", 0, 202, true, 2, true},
+		{"player2 opponent foul", 0, 202, true, 1, false},
+		{"player after takeover", 303, 101, false, 2, false},
+		{"referee pot", 303, 303, false, 1, true},
+		{"referee foul", 303, 303, true, 2, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			svcCtx := newSnookerActionTestSvc(t)
+			match := seedSnookerActionMatch(t, svcCtx, 1, 0, tc.refereeID)
+			if err := svcCtx.DB.Model(match).Update("snooker_rules_version", model.SnookerRulesVersionLegacy).Error; err != nil {
+				t.Fatalf("switch to legacy rules: %v", err)
+			}
+
+			var resp *types.MatchScoreResp
+			var err error
+			points, scorer := 1, tc.actor
+			if tc.foul {
+				points, scorer = 4, 3-tc.actor
+				resp, err = NewMatchFoulLogic(matchLogicCtx(tc.recorder), svcCtx).MatchFoul(&types.MatchFoulReq{
+					MatchId: 1, Actor: tc.actor, Score: points, ClientActionId: "first",
+				})
+			} else {
+				resp, err = NewMatchScoreLogic(matchLogicCtx(tc.recorder), svcCtx).MatchScore(&types.MatchScoreReq{
+					MatchId: 1, Actor: tc.actor, Score: points, ClientActionId: "first",
+				})
+			}
+			if err != nil || resp.Success != tc.allowed {
+				t.Fatalf("unexpected response: %+v err=%v", resp, err)
+			}
+
+			var want [3]int
+			if tc.allowed {
+				want[scorer] = points
+			}
+			stored, err := svcCtx.MatchModel.FindById(1)
+			if err != nil || stored.CurrentFrameMyScore != want[1] || stored.CurrentFrameOpponentScore != want[2] {
+				t.Fatalf("unexpected stored score: %+v err=%v", stored, err)
+			}
+		})
+	}
+}
+
+func TestSnookerLegacyFrameWinnerMustLeadFrame(t *testing.T) {
+	for _, tc := range []struct {
+		name           string
+		score1, score2 int
+		winner         int
+		allowed        bool
+	}{
+		{"trailing player cannot claim the frame", 10, 40, 1, false},
+		{"tied frame has no winner", 20, 20, 1, false},
+		{"leading player wins the frame", 40, 10, 1, true},
+		{"trailing player can settle for the leader", 10, 40, 2, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			svcCtx := newSnookerActionTestSvc(t)
+			match := seedSnookerActionMatch(t, svcCtx, 1, 0, 0)
+			if err := svcCtx.DB.Model(match).Updates(map[string]any{
+				"snooker_rules_version":        model.SnookerRulesVersionLegacy,
+				"current_frame_my_score":       tc.score1,
+				"current_frame_opponent_score": tc.score2,
+			}).Error; err != nil {
+				t.Fatalf("prepare legacy frame: %v", err)
+			}
+			resp, err := NewEndRoundLogic(matchLogicCtx(101), svcCtx).EndRound(&types.EndRoundReq{
+				MatchId: 1, Winner: tc.winner, WinType: "normal", Score: 1, ClientActionId: "end",
+			})
+			if err != nil || resp.Success != tc.allowed {
+				t.Fatalf("unexpected response: %+v err=%v", resp, err)
+			}
+			var want [3]int
+			if tc.allowed {
+				want[tc.winner] = 1
+			}
+			stored, err := svcCtx.MatchModel.FindById(1)
+			if err != nil || stored.MyScore != want[1] || stored.OpponentScore != want[2] {
+				t.Fatalf("unexpected frame score: %+v err=%v", stored, err)
+			}
+		})
+	}
+}
+
 func TestSnookerFrameAwardEndsRoundAndAlternatesStarter(t *testing.T) {
 	svcCtx := newSnookerActionTestSvc(t)
 	seedSnookerActionMatch(t, svcCtx, 3, 3, 303)

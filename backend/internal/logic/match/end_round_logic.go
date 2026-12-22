@@ -178,6 +178,10 @@ func (l *EndRoundLogic) EndRound(req *types.EndRoundReq) (resp *types.EndRoundRe
 	if match.GameType == 1 && !match.CurrentFrameStarted {
 		return &types.EndRoundResp{Success: false}, nil
 	}
+	if match.GameType == 1 && req.Winner != snookerFrameLeader(match) {
+		l.Logger.Errorf("斯诺克局胜方与本局比分不符: matchId=%d, winner=%d", match.Id, req.Winner)
+		return l.rejectedEndRoundResp(userId, match, req.ClientActionId), nil
+	}
 
 	round := &model.MatchRound{
 		MatchId: match.Id,

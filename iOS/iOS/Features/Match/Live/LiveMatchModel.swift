@@ -454,7 +454,7 @@ final class LiveMatchModel: ObservableObject {
             )
             return "\(foulingLabel)犯规，给\(scoringLabel)加分"
         }
-        return "对手犯规，给我方加分"
+        return "我方犯规，给对手加分"
     }
 
     var snookerV2PhaseLabel: String { SnookerV2.phaseLabel(snookerV2State) }
@@ -1422,7 +1422,7 @@ final class LiveMatchModel: ObservableObject {
 
     func foulByScore(_ score: Int) async {
         guard ensure(canScore, "当前只有裁判可以记分") else { return }
-        let uiActor = isReferee ? snookerFoulingActor : 2
+        let uiActor = isReferee ? snookerFoulingActor : 1
         await send(
             "/api/match/foul",
             payload: actionPayload([

@@ -1550,6 +1550,25 @@ class LiveMatchModelTest {
     }
 
     @Test
+    fun testSnookerV1PlayerFoulGivesPointsToOpponent() = withServer { server ->
+        stubDetail(server, detailJson(gameType = 1, extra = snookerV1Extra()))
+        stubJson(server, "POST", "/api/match/foul", jsonObj("success" to true, "server_revision" to 6))
+        val (model, _) = makeModel(server)
+        try {
+            model.start()
+
+            assertEquals("我方犯规，给对手加分", model.snookerFoulTitle)
+            model.foulByScore(4)
+
+            val body = server.requests("/api/match/foul").first().bodyJson
+            assertEquals(1, body.getInt("actor"))
+            assertEquals("我方犯规，对手 +4 分", model.toastMessage)
+        } finally {
+            model.stop()
+        }
+    }
+
+    @Test
     fun testSnookerV1ScoreBeforeFrameStartsOnlyShowsHint() = withServer { server ->
         stubDetail(server, detailJson(gameType = 1, frameStarted = false, extra = snookerV1Extra()))
         val (model, _) = makeModel(server)

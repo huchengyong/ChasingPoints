@@ -438,7 +438,7 @@ data class LiveMatchUiState(
                 )
                 return "${foulingLabel}犯规，给${scoringLabel}加分"
             }
-            return "对手犯规，给我方加分"
+            return "我方犯规，给对手加分"
         }
 
     val snookerV2PhaseLabel: String get() = SnookerV2.phaseLabel(snookerV2State)
@@ -1977,7 +1977,7 @@ class LiveMatchModel(
     suspend fun foulByScore(score: Int) {
         val current = _state.value
         if (!ensure(current.canScore, "当前只有裁判可以记分")) return
-        val uiActor = if (current.isReferee) current.snookerFoulingActor else 2
+        val uiActor = if (current.isReferee) current.snookerFoulingActor else 1
         send(
             path = "/api/match/foul",
             payload = actionPayload(
