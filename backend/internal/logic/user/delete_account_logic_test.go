@@ -377,3 +377,38 @@ func assertDeletedRows(t *testing.T, db *gorm.DB, table, where string, args ...a
 		t.Fatalf("expected deleted rows from %s, got %d", table, count)
 	}
 }
+
+func TestDeleteAccountReviewPhoneUsesFixedCodeWithoutCodeManager(t *testing.T) {
+	svcCtx, _ := newDeleteAccountTestSvc(t)
+	phone := "13900001001"
+	svcCtx.Config.Security.ReviewAccount.Enabled = true
+	svcCtx.Config.Security.ReviewAccount.Accounts = "13900001001:654321,13900001002:654322"
+	if err := svcCtx.UserModel.Create(&model.User{Id: 888, Phone: &phone, Nickname: "审核账号", Status: 1}); err != nil {
+		t.Fatalf("create review user: %v", err)
+	}
+
+	logic := NewDeleteAccountLogic(accountDeletionCtx(888), svcCtx)
+	badResp, err := logic.DeleteAccount(&types.DeleteAccountReq{
+		ConfirmText: deleteAccountConfirmText,
+		VerifyType:  "sms",
+		SmsCode:     "654322",
+	})
+	if err != nil {
+		t.Fatalf("DeleteAccount cross-account code error: %v", err)
+	}
+	if badResp.Success {
+		t.Fatalf("expected other review account's fixed code to fail, got %+v", badResp)
+	}
+
+	okResp, err := logic.DeleteAccount(&types.DeleteAccountReq{
+		ConfirmText: deleteAccountConfirmText,
+		VerifyType:  "sms",
+		SmsCode:     "654321",
+	})
+	if err != nil {
+		t.Fatalf("DeleteAccount fixed code error: %v", err)
+	}
+	if !okResp.Success {
+		t.Fatalf("expected fixed code deletion to succeed, got %+v", okResp)
+	}
+}

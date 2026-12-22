@@ -5,8 +5,24 @@ import { privacyPolicy, userAgreement } from '../data/legal'
 
 describe('legal content', () => {
   it('keeps updated dates for both legal documents', () => {
-    expect(privacyPolicy.updatedAt).toBeTruthy()
-    expect(userAgreement.updatedAt).toBeTruthy()
+    expect(privacyPolicy.updatedAt).toBe('2026年12月22日')
+    expect(userAgreement.updatedAt).toBe('2026年12月22日')
+  })
+
+  it('contains operator, permission, third-party, and deletion disclosures', () => {
+    const privacyText = [privacyPolicy.intro, ...privacyPolicy.sections.flatMap((section) => section.paragraphs)].join('\n')
+    const agreementText = [userAgreement.intro, ...userAgreement.sections.flatMap((section) => section.paragraphs)].join('\n')
+
+    expect(privacyText).toContain('上海点早早互联网络科技有限公司')
+    expect(privacyText).toContain('service@dianzaozao.com')
+    expect(privacyText).toContain('位置权限')
+    expect(privacyText).toContain('相机权限')
+    expect(privacyText).toContain('相册权限')
+    expect(privacyText).toContain('阿里云短信服务')
+    expect(privacyText).toContain('七牛云对象存储/CDN')
+    expect(privacyText).toContain('设置 → 注销账号')
+    expect(agreementText).toContain('上海点早早互联网络科技有限公司')
+    expect(agreementText).toContain('service@dianzaozao.com')
   })
 
   it('contains at least one section in each document', () => {

@@ -36,17 +36,25 @@ func (l *LoginLogic) Login(req *types.LoginReq) (resp *types.LoginResp, err erro
 		}, fmt.Errorf("手机号格式不正确")
 	}
 
-	// 验证验证码
-	valid, err := l.svcCtx.CodeManager.VerifyCode(l.ctx, req.Phone, req.SmsCode)
-	if err != nil {
-		return &types.LoginResp{
-			Success: false,
-		}, err
-	}
-	if !valid {
-		return &types.LoginResp{
-			Success: false,
-		}, fmt.Errorf("验证码错误")
+	// 验证验证码（审核专用账号只校验固定验证码，不回退到 Redis）
+	if l.svcCtx.Config.Security.ReviewAccount.MatchesPhone(req.Phone) {
+		if !l.svcCtx.Config.Security.ReviewAccount.MatchesCode(req.Phone, req.SmsCode) {
+			return &types.LoginResp{
+				Success: false,
+			}, fmt.Errorf("验证码错误")
+		}
+	} else {
+		valid, err := l.svcCtx.CodeManager.VerifyCode(l.ctx, req.Phone, req.SmsCode)
+		if err != nil {
+			return &types.LoginResp{
+				Success: false,
+			}, err
+		}
+		if !valid {
+			return &types.LoginResp{
+				Success: false,
+			}, fmt.Errorf("验证码错误")
+		}
 	}
 
 	// 查找用户

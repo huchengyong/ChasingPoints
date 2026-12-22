@@ -3,10 +3,13 @@ import SwiftUI
 /// 好友主页，对应小程序 `subPages/social/friendHomepage.vue`。
 struct FriendHomepageView: View {
     @EnvironmentObject private var session: SessionStore
+    @EnvironmentObject private var navigator: AppNavigator
+    @EnvironmentObject private var toast: ToastCenter
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dismiss) private var dismiss
 
     @StateObject private var model: FriendHomepageModel
+    @State private var showBlockConfirm = false
 
     init(session: SessionStore, target: FriendHomepageTarget, model: FriendHomepageModel? = nil) {
         _model = StateObject(wrappedValue: model ?? FriendHomepageModel(session: session, target: target))
@@ -28,9 +31,50 @@ struct FriendHomepageView: View {
         .background(palette.page.ignoresSafeArea())
         .navigationTitle("好友主页")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if canModerateTarget {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Button("举报用户") {
+                            navigator.open(.feedback(prefill: FriendRules.reportFeedbackPrefill(target: model.target)))
+                        }
+                        Button("拉黑该用户", role: .destructive) {
+                            showBlockConfirm = true
+                        }
+                        .disabled(model.isBlocking)
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                    }
+                    .accessibilityLabel("更多操作")
+                }
+            }
+        }
+        .alert("加入黑名单", isPresented: $showBlockConfirm) {
+            Button("取消", role: .cancel) {}
+            Button("确认拉黑", role: .destructive) {
+                Task { await blockUser() }
+            }
+        } message: {
+            Text(FriendRules.blacklistConfirmMessage(model.target.name))
+        }
         .task { await model.onAppear() }
         .onChange(of: session.identity) { _, _ in
             Task { await model.identityChanged() }
+        }
+    }
+
+    private var canModerateTarget: Bool {
+        guard let identity = session.identity else { return false }
+        return model.target.userId > 0 && model.target.userId != identity.userId
+    }
+
+    @MainActor
+    private func blockUser() async {
+        if let errorMessage = await model.addToBlacklist() {
+            toast.show(errorMessage)
+        } else {
+            toast.show("已加入黑名单")
+            dismiss()
         }
     }
 

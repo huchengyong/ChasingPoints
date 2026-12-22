@@ -44,6 +44,24 @@ func (l *SendSmsLogic) SendSms(req *types.SendSmsReq) (resp *types.SendSmsResp, 
 		}, nil
 	}
 
+	// 审核专用账号跳过短信下发，但仍占用发送额度以防止滥用。
+	if l.svcCtx.Config.Security.ReviewAccount.MatchesPhone(req.Phone) &&
+		(scene == sms.SceneLogin || scene == sms.SceneDeleteAccount) {
+		if l.svcCtx.CodeManager != nil {
+			if err := l.svcCtx.CodeManager.ReserveSendQuota(l.ctx, req.Phone, utils.GetClientIP(l.ctx)); err != nil {
+				if errors.Is(err, sms.ErrSendLimited) {
+					return &types.SendSmsResp{Success: false, Message: err.Error()}, nil
+				}
+				l.Logger.Errorf("检查审核账号验证码发送额度失败: %v", err)
+				return &types.SendSmsResp{Success: false, Message: "系统错误，请稍后重试"}, nil
+			}
+		}
+		return &types.SendSmsResp{
+			Success: true,
+			Message: "验证码已发送",
+		}, nil
+	}
+
 	// 检查发送间隔
 	if err := l.svcCtx.CodeManager.CheckSendInterval(l.ctx, req.Phone); err != nil {
 		return &types.SendSmsResp{

@@ -79,12 +79,19 @@ func (l *DeleteAccountLogic) DeleteAccount(req *types.DeleteAccountReq) (resp *t
 	verifyType := strings.ToLower(strings.TrimSpace(req.VerifyType))
 	var verification accountDeletionVerifier
 	if currentUser.Phone != nil && strings.TrimSpace(*currentUser.Phone) != "" {
-		if verifyType != "sms" || strings.TrimSpace(req.SmsCode) == "" || l.svcCtx.CodeManager == nil {
+		isReviewPhone := l.svcCtx.Config.Security.ReviewAccount.MatchesPhone(*currentUser.Phone)
+		if verifyType != "sms" || strings.TrimSpace(req.SmsCode) == "" || (!isReviewPhone && l.svcCtx.CodeManager == nil) {
 			return &types.CommonResp{Success: false, Message: "请使用注销验证码完成身份复核"}, nil
 		}
 		verification = func(_ *gorm.DB, user *model.User) error {
 			if user.Phone == nil || strings.TrimSpace(*user.Phone) == "" {
 				return errAccountDeletionSmsRequired
+			}
+			if l.svcCtx.Config.Security.ReviewAccount.MatchesPhone(*user.Phone) {
+				if !l.svcCtx.Config.Security.ReviewAccount.MatchesCode(*user.Phone, req.SmsCode) {
+					return errAccountDeletionSmsInvalid
+				}
+				return nil
 			}
 			valid, verifyErr := l.svcCtx.CodeManager.VerifyCodeForScene(l.ctx, *user.Phone, sms.SceneDeleteAccount, req.SmsCode)
 			if verifyErr != nil {

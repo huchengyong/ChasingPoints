@@ -36,12 +36,12 @@ class ShareResultRulesTest {
         val matchId = 42L
         val publicTarget = ShareResultRules.resolvePosterQrTarget(visibility = "public", matchId = matchId)
         assertEquals(EntryLink.buildLink(EntryLinkTarget.Match(matchId = matchId)), publicTarget.url)
-        assertEquals("微信扫码查看这场比赛", publicTarget.caption)
+        assertEquals("扫码查看这场比赛", publicTarget.caption)
 
         for (visibility in listOf("private", null)) {
             val target = ShareResultRules.resolvePosterQrTarget(visibility = visibility, matchId = matchId)
             assertEquals(EntryLink.buildLink(EntryLinkTarget.Home), target.url)
-            assertEquals("微信扫码打开追分", target.caption)
+            assertEquals("扫码打开追分", target.caption)
         }
         assertEquals(
             EntryLink.BASE,
@@ -181,7 +181,7 @@ class ShareResultRulesTest {
         assertTrue(payload.stats.isEmpty())
         assertNull(payload.opponentBadge)
         assertEquals(EntryLink.BASE, payload.qrURL)
-        assertEquals("微信扫码打开追分", payload.qrCaption)
+        assertEquals("扫码打开追分", payload.qrCaption)
     }
 
     @Test

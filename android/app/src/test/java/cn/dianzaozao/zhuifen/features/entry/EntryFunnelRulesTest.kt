@@ -248,4 +248,19 @@ class EntryFunnelRulesTest {
         assertFalse(model.feedback.visible)
         assertEquals("登录 / 注册", model.buttonText)
     }
+
+    @Test
+    fun welcomeBrowseAndMainAppMountRespectPrivacyConsent() {
+        assertEquals(
+            EntryFunnelRules.WelcomeBrowseOutcome.SHOW_AGREEMENT_SHEET,
+            EntryFunnelRules.welcomeBrowseOutcome(isAgreed = false),
+        )
+        assertEquals(
+            EntryFunnelRules.WelcomeBrowseOutcome.BROWSE,
+            EntryFunnelRules.welcomeBrowseOutcome(isAgreed = true),
+        )
+        assertFalse(EntryFunnelRules.canMountMainApp(isSessionRestored = false, isWelcomePresented = false))
+        assertFalse(EntryFunnelRules.canMountMainApp(isSessionRestored = true, isWelcomePresented = true))
+        assertTrue(EntryFunnelRules.canMountMainApp(isSessionRestored = true, isWelcomePresented = false))
+    }
 }

@@ -149,7 +149,7 @@ fun DeleteAccountDialogContent(
                     text = if (hasBoundPhone) {
                         "请输入已绑定的完整手机号并完成注销验证码验证。"
                     } else {
-                        "当前账号未绑定手机号，请在微信小程序中完成注销。"
+                        "当前账号未绑定手机号，请通过「帮助、投诉与举报」或联系客服（service@dianzaozao.com）完成注销。"
                     },
                     fontSize = 14.sp,
                     color = palette.textSecondary,

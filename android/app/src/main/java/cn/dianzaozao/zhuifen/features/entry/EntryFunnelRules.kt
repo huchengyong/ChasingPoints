@@ -48,6 +48,11 @@ object EntryFunnelRules {
         OPEN_LOGIN,
     }
 
+    enum class WelcomeBrowseOutcome {
+        SHOW_AGREEMENT_SHEET,
+        BROWSE,
+    }
+
     enum class LoginSubmitGate {
         /** 表单未就绪，按钮不可提交。 */
         BLOCKED,
@@ -66,8 +71,14 @@ object EntryFunnelRules {
     fun shouldShowWelcome(hasViewed: Boolean, isSignedIn: Boolean): Boolean =
         !hasViewed && !isSignedIn
 
+    fun canMountMainApp(isSessionRestored: Boolean, isWelcomePresented: Boolean): Boolean =
+        isSessionRestored && !isWelcomePresented
+
     fun welcomePrimaryOutcome(isAgreed: Boolean): WelcomePrimaryOutcome =
         if (isAgreed) WelcomePrimaryOutcome.OPEN_LOGIN else WelcomePrimaryOutcome.SHOW_AGREEMENT_SHEET
+
+    fun welcomeBrowseOutcome(isAgreed: Boolean): WelcomeBrowseOutcome =
+        if (isAgreed) WelcomeBrowseOutcome.BROWSE else WelcomeBrowseOutcome.SHOW_AGREEMENT_SHEET
 
     fun loginSubmitGate(
         phone: String,

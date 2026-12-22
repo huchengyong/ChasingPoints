@@ -89,4 +89,7 @@ object FriendRules {
 
     fun opponentRecordRoute(friend: FriendInfo): AppRoute =
         AppRoute.OpponentRecord(target = opponentRecordTarget(friend))
+
+    fun reportFeedbackPrefill(target: FriendHomepageTarget): String =
+        "【用户举报】用户：${displayName(target.name)}（ID:${target.userId}）\n举报原因："
 }
