@@ -28,8 +28,8 @@
 					<text class="snooker-board__round">{{ currentRoundText }}</text>
 					<text class="snooker-board__frames">局分 {{ myScore }} : {{ opponentScore }}</text>
 					<view class="snooker-board__sync" @click="handleRetryRealtimeSync">
-						<text :class="['snooker-board__sync-dot', { 'is-syncing': isSyncing }]"></text>
-						<text>{{ isSyncing ? '同步中' : '已同步' }}</text>
+						<text :class="['snooker-board__sync-dot', { 'is-syncing': isSyncing, 'is-offline': syncStatusView.canRetry }]"></text>
+						<text>{{ isSyncing ? '同步中' : syncStatusView.canRetry ? '未连接' : '已同步' }}</text>
 					</view>
 				</view>
 				<view class="snooker-board__row is-names">
@@ -320,7 +320,6 @@
 								@touchstart="handleSnookerDialPressStart"
 								@touchend="snookerDialPressing = false"
 								@touchcancel="snookerDialPressing = false"
-								@longpress="handleSnookerDialLongPress"
 								@click="handleSnookerDialHub"
 							>
 								<text :class="['snooker-dial__hub-title', { 'is-small': snookerDialView.hub.neutral }]">{{ snookerDialView.hub.title }}</text>
@@ -738,7 +737,6 @@ import {
 import { resolveSnookerFinishMatchAction, resolveSnookerNextFrameAction } from '@/utils/snooker-frame.js'
 import {
 	SNOOKER_BALLS,
-	buildSnookerCountPages,
 	buildSnookerV2FoulPayload,
 	buildSnookerV2NoScorePayload,
 	buildSnookerV2PotPayload,
@@ -1131,8 +1129,6 @@ const snookerV2NonStrikerLabel = computed(() => {
 	return striker === 1 || striker === 2 ? snookerActorLabel(striker === 1 ? 2 : 1) : '待确定'
 })
 const snookerDialPressing = ref(false)
-// 长按后部分端仍会补发 click，用标记吞掉这一次，避免重复记分。
-let snookerDialLongPressed = false
 const snookerDialView = computed(() => buildSnookerDialView({
 	state: snookerV2State.value,
 	strikerLabel: snookerV2StrikerLabel.value,
@@ -2476,18 +2472,6 @@ const selectActionSheetIndex = (itemList) => new Promise((resolve) => {
 	})
 })
 
-const selectSnookerCount = async (minimum, maximum, buildLabel) => {
-	const pages = buildSnookerCountPages(minimum, maximum)
-	let values = pages[0] || []
-	if (pages.length > 1) {
-		const pageIndex = await selectActionSheetIndex(pages.map(page => `${page[0]}–${page[page.length - 1]} 颗`))
-		if (pageIndex < 0) return null
-		values = pages[pageIndex]
-	}
-	const selectedIndex = await selectActionSheetIndex(values.map(buildLabel))
-	return selectedIndex < 0 ? null : values[selectedIndex]
-}
-
 const submitSnookerV2Stroke = async (stroke, successMessage) => {
 	if (!ensureViewerCapability(canScore.value, '当前只有裁判可以记分')) return false
 	if (!matchId.value || isSyncing.value || !isSnookerV2.value) return false
@@ -2540,7 +2524,6 @@ const handleSnookerV2Pot = async (item) => {
 	const actor = snookerV2State.value.striker
 	if (!actor) return
 	if (item.value === 1) {
-		// 单击红球默认进 1 颗；一杆多颗另走单独入口。
 		await submitSnookerV2Stroke(buildSnookerV2PotPayload({
 			state: snookerV2State.value,
 			actor,
@@ -2567,40 +2550,13 @@ const handleSnookerDialBall = (value) => {
 }
 
 const handleSnookerDialPressStart = () => {
-	snookerDialLongPressed = false
 	snookerDialPressing.value = !snookerDialView.value.hub.disabled
-}
-
-// 长按红球记录一杆多颗；其余目标球长按等同轻点。
-const handleSnookerDialLongPress = () => {
-	snookerDialPressing.value = false
-	const { hub, canMultiRed } = snookerDialView.value
-	if (hub.disabled) return
-	snookerDialLongPressed = true
-	if (canMultiRed) handleSnookerV2MultiRed()
-	else potSnookerDialValue(hub.value)
 }
 
 const handleSnookerDialHub = () => {
 	snookerDialPressing.value = false
-	if (snookerDialLongPressed) {
-		snookerDialLongPressed = false
-		return
-	}
 	const { hub } = snookerDialView.value
 	if (!hub.disabled && hub.value) potSnookerDialValue(hub.value)
-}
-
-const handleSnookerV2MultiRed = async () => {
-	const actor = snookerV2State.value.striker
-	if (!actor) return
-	const count = await selectSnookerCount(2, Math.max(0, snookerV2State.value.redsRemaining), value => `${value} 颗红球入袋（${value}分）`)
-	if (count === null) return
-	await submitSnookerV2Stroke(buildSnookerV2PotPayload({
-		state: snookerV2State.value,
-		actor,
-		pottedReds: count
-	}), `已记录${count}颗红球`)
 }
 
 const handleSnookerV2FreeBall = async () => {
@@ -2616,26 +2572,7 @@ const handleSnookerV2FreeBall = async () => {
 	if (freeIndex < 0) return
 	const freeBallValue = freeOptions[freeIndex].value
 	const actor = state.striker
-	if (state.ballOn === 'red') {
-		const freeBallResult = await selectActionSheetIndex(['自由球入袋', '自由球未入袋'])
-		if (freeBallResult < 0) return
-		const freeBallPotted = freeBallResult === 0
-		const pottedReds = await selectSnookerCount(0, state.redsRemaining, value => value === 0 ? '没有真实红球入袋' : `${value} 颗真实红球入袋`)
-		if (pottedReds === null) return
-		if (!freeBallPotted && pottedReds === 0) {
-			await submitSnookerV2Stroke(buildSnookerV2NoScorePayload({ state, actor, ballOnValue, freeBallValue }), '自由球击球未进，上手已结束')
-			return
-		}
-		await submitSnookerV2Stroke(buildSnookerV2PotPayload({
-			state,
-			actor,
-			ballOnValue,
-			pottedReds,
-			freeBallValue,
-			freeBallPotted
-		}), '自由球结果已记录')
-		return
-	}
+	const redOn = state.ballOn === 'red'
 	const resultIndex = await selectActionSheetIndex([
 		'仅自由球入袋',
 		'仅真实目标球入袋',
@@ -2651,9 +2588,11 @@ const handleSnookerV2FreeBall = async () => {
 		state,
 		actor,
 		ballOnValue,
+		// 目标球是红球时用红球数上报，其余目标球用 ballOnPotted。
+		pottedReds: redOn && resultIndex !== 0 ? 1 : 0,
 		freeBallValue,
 		freeBallPotted: resultIndex !== 1,
-		ballOnPotted: resultIndex !== 0
+		ballOnPotted: !redOn && resultIndex !== 0
 	}), '自由球结果已记录')
 }
 

@@ -3,7 +3,6 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 
 import {
-  buildSnookerCountPages,
   buildSnookerV2FoulPayload,
   buildSnookerV2NoScorePayload,
   buildSnookerV2PotPayload,
@@ -49,15 +48,6 @@ test('pot options follow red, color choice and ordered clearance ball-on', () =>
   assert.deepEqual(getSnookerV2PotOptions({ currentFrameStarted: true, status: 1, phase: 'color_after_red', ballOn: 'color_choice' }).map(item => item.value), [2, 3, 4, 5, 6, 7])
   assert.deepEqual(getSnookerV2PotOptions({ currentFrameStarted: true, status: 1, phase: 'colors', ballOn: 'pink' }).map(item => item.value), [6])
   assert.deepEqual(getSnookerV2PotOptions({ currentFrameStarted: true, status: 1, phase: 'respotted_black_pending', ballOn: 'black' }), [])
-})
-
-test('red count pages never exceed the cross-platform action sheet limit', () => {
-  assert.deepEqual(buildSnookerCountPages(1, 15), [
-    [1, 2, 3, 4, 5, 6],
-    [7, 8, 9, 10, 11, 12],
-    [13, 14, 15]
-  ])
-  assert.deepEqual(buildSnookerCountPages(0, 15, 20).map(page => page.length), [6, 6, 4])
 })
 
 test('free ball options exclude the true ball on', () => {
@@ -155,7 +145,6 @@ test('playing page contains version split and all referee-assisted v2 actions', 
   assert.match(page, /snookerStroke/)
   assert.match(page, /snookerFrameAction/)
   assert.match(page, /仅真实目标球入袋/)
-  assert.match(page, /buildSnookerCountPages/)
   assert.match(page, /currentFrameStarted && !snookerV2State\.pendingConcessionActor/)
   assert.match(page, /normalizedActor !== 1 && normalizedActor !== 2\) return '待确定'/)
   assert.match(page, /\{\{ snookerActorLabel\(1\) \}\}先打/)

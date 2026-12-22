@@ -22,17 +22,14 @@ test('red ball on: the hub is red +1 for the striker, colours stay closed and di
   assert.equal(view.hub.sub, '+1')
   assert.equal(view.hub.background, '#D7263D')
   assert.equal(view.hub.disabled, false)
-  assert.equal(view.canMultiRed, true)
-  assert.equal(view.tip, '轻点红球 +1 · 长按一杆多颗')
+  assert.equal(view.tip, '轻点红球 +1')
   assert.equal(view.balls.length, 6)
   assert.ok(view.balls.every((ball) => !ball.open && ball.disabled && !ball.hidden))
   assert.match(view.background, /rgba\(215,38,61,0\.1\)/)
 })
 
-test('with one red left the long-press hint and multi-red entry are gone', () => {
+test('the red hub label names the scorer', () => {
   const view = buildSnookerDialView({ state: stateOf({ snooker_reds_remaining: 1 }), strikerLabel: '对手' })
-  assert.equal(view.canMultiRed, false)
-  assert.equal(view.tip, '轻点红球 +1')
   assert.match(view.hub.ariaLabel, /对手加 1 分$/)
 })
 

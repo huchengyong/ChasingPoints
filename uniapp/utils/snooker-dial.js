@@ -78,7 +78,7 @@ export const buildSnookerDialView = ({ state = {}, strikerLabel = '', pressing =
       background: HUB_PAINT[target],
       color: INK[target],
       shadow: hubRing(HUB_PAINT[target], pressing, isDarkMode),
-      ariaLabel: `${ball.label}入袋，${who}加 ${target} 分${target === 1 && state.redsRemaining >= 2 ? '；长按记录一杆多颗红球' : ''}`
+      ariaLabel: `${ball.label}入袋，${who}加 ${target} 分`
     }
   } else {
     const title = colourChoice ? '任选彩球' : (state.phase === 'ended' || state.status === 2 ? '本局结束' : '等待同步')
@@ -96,7 +96,7 @@ export const buildSnookerDialView = ({ state = {}, strikerLabel = '', pressing =
   }
 
   let tip = ''
-  if (target === 1) tip = state.redsRemaining >= 2 ? '轻点红球 +1 · 长按一杆多颗' : '轻点红球 +1'
+  if (target === 1) tip = '轻点红球 +1'
   else if (colourChoice) tip = '轻点进袋的彩球'
   else if (target) tip = '轻点记分'
 
@@ -111,7 +111,6 @@ export const buildSnookerDialView = ({ state = {}, strikerLabel = '', pressing =
     tip,
     hub,
     balls,
-    canMultiRed: target === 1 && state.redsRemaining >= 2,
     background: `radial-gradient(ellipse 70% 45% at 50% 52%, ${glow}, transparent 70%), var(--ui-surface-card)`
   }
 }

@@ -149,15 +149,3 @@ export const buildSnookerV2FoulPayload = ({ state = {}, actor, penalty = 4, ball
 })
 
 export const getSnookerV2MinimumPenalty = (state = {}, ballOnValue = 0) => Math.max(4, snookerBallOnValue(state, ballOnValue) || 0)
-
-export const buildSnookerCountPages = (minimum, maximum, pageSize = 6) => {
-  const min = Math.max(0, Number(minimum) || 0)
-  const max = Math.max(min, Number(maximum) || 0)
-  const size = Math.min(6, Math.max(1, Number(pageSize) || 6))
-  const values = Array.from({ length: max - min + 1 }, (_, index) => min + index)
-  const pages = []
-  for (let index = 0; index < values.length; index += size) {
-    pages.push(values.slice(index, index + size))
-  }
-  return pages
-}

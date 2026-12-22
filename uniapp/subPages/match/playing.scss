@@ -2065,6 +2065,10 @@ $danger: #EF4444;
 	border-radius: 50%;
 	background: #18B05B;
 
+	&.is-offline {
+		background: var(--ui-danger);
+	}
+
 	&.is-syncing {
 		background: #F59E0B;
 	}
