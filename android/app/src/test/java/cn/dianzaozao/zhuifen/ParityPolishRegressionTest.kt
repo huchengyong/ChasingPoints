@@ -1,13 +1,14 @@
 package cn.dianzaozao.zhuifen
 
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
@@ -300,7 +301,7 @@ class ParityPolishRegressionTest {
     }
 
     @Test
-    fun liveMatchSnookerScoreboardCentersScoreAndAvoidsNicknameTruncation() {
+    fun liveMatchSnookerV2ScoreboardPutsNamesAboveFrameScores() {
         val server = StubHttpServer()
         val toastScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         try {
@@ -335,8 +336,8 @@ class ParityPolishRegressionTest {
                 finishState = "none",
                 myScore = 2,
                 opponentScore = 1,
-                currentFrameMyScore = 0,
-                currentFrameOpponentScore = 0,
+                currentFrameMyScore = 18,
+                currentFrameOpponentScore = 33,
                 currentFrameStarted = true,
                 player1Id = 2L,
                 player2Id = 4L,
@@ -381,20 +382,17 @@ class ParityPolishRegressionTest {
             }
             composeRule.waitForIdle()
 
-            val leftScore = composeRule.onNodeWithText("2", useUnmergedTree = true).getBoundsInRoot()
-            val colon = composeRule.onNodeWithText(":", useUnmergedTree = true).getBoundsInRoot()
-            val rightScore = composeRule.onNodeWithText("1", useUnmergedTree = true).getBoundsInRoot()
+            // V2 选手视角：昵称在上，本局分数为大字，局分在顶部一行。
+            val leftScore = composeRule.onNodeWithContentDescription("我方 本局 18 分").getBoundsInRoot()
+            val rightScore = composeRule.onNodeWithContentDescription("对手 本局 33 分").getBoundsInRoot()
+            val leftName = composeRule.onNodeWithText("PerfectIsShi", useUnmergedTree = true).getBoundsInRoot()
 
             val leftCenterY = (leftScore.top.value + leftScore.bottom.value) / 2f
-            val colonCenterY = (colon.top.value + colon.bottom.value) / 2f
             val rightCenterY = (rightScore.top.value + rightScore.bottom.value) / 2f
-            assertTrue("左比分与冒号应水平对齐", abs(leftCenterY - colonCenterY) <= 6f)
-            assertTrue("右比分与冒号应水平对齐", abs(rightCenterY - colonCenterY) <= 6f)
-            assertTrue("比分应按 左 : 右 顺序紧凑排列", leftScore.right <= colon.left && colon.right <= rightScore.left)
-            assertTrue(
-                "左右比分应紧贴冒号，实际间距=${(rightScore.left - leftScore.right).value}dp",
-                (rightScore.left - leftScore.right) <= 40.dp,
-            )
+            assertTrue("左右比分应水平对齐", abs(leftCenterY - rightCenterY) <= 2f)
+            assertTrue("比分应按 左 : 右 顺序排列", leftScore.right <= rightScore.left)
+            assertTrue("昵称应在比分上方", leftName.bottom <= leftScore.top)
+            composeRule.onNodeWithText("局分 2 : 1").assertExists()
 
             listOf("PerfectIsShi", "TimesNewRoma").forEach { nickname ->
                 val node = composeRule.onNodeWithText(nickname, useUnmergedTree = true).fetchSemanticsNode()
@@ -414,7 +412,7 @@ class ParityPolishRegressionTest {
     }
 
     @Test
-    fun liveMatchSnookerDialActionsAlignCompactlyAboveFooter() {
+    fun liveMatchSnookerDialFitsFirstScreenWithoutLegacyCards() {
         val server = StubHttpServer()
         val toastScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         try {
@@ -495,13 +493,12 @@ class ParityPolishRegressionTest {
             }
             composeRule.waitForIdle()
 
-            // 拨盘比原红球按钮高，操作区可能在首屏下方：先滚到记录犯规，再量同屏位置。
-            composeRule.onNodeWithText("记录犯规", useUnmergedTree = true).performScrollTo()
-            composeRule.waitForIdle()
+            // 选手视角布局：记分牌、拨盘、上手结束 / 记录犯规与撤销上一杆都在首屏，不需要滚动。
+            val rootBounds = composeRule.onRoot().getBoundsInRoot()
             val hubBounds = composeRule.onNodeWithContentDescription("红球入袋", substring = true).getBoundsInRoot()
             val noScoreBounds = composeRule.onNodeWithText("上手结束", useUnmergedTree = true).getBoundsInRoot()
             val foulBounds = composeRule.onNodeWithText("记录犯规", useUnmergedTree = true).getBoundsInRoot()
-            val undoBounds = composeRule.onNodeWithText("撤销", useUnmergedTree = true).getBoundsInRoot()
+            val undoBounds = composeRule.onNodeWithText("撤销上一杆", useUnmergedTree = true).getBoundsInRoot()
 
             assertTrue(
                 "拨盘红球中心按钮应在上手结束 / 记录犯规上方 (hub=$hubBounds, noScore=$noScoreBounds)",
@@ -515,11 +512,19 @@ class ParityPolishRegressionTest {
                 abs(noScoreCenterY - foulCenterY) <= 8f,
             )
             assertTrue("上手结束应在左侧、记录犯规在右侧", noScoreBounds.right <= foulBounds.left)
-
+            assertTrue("撤销上一杆应在记录犯规下方", foulBounds.bottom <= undoBounds.top)
             assertTrue(
-                "记录犯规应完整显示在底部撤销栏上方，foul.bottom=${foulBounds.bottom}, undo.top=${undoBounds.top}",
-                foulBounds.bottom <= undoBounds.top,
+                "撤销上一杆应在首屏内，undo.bottom=${undoBounds.bottom}, root.bottom=${rootBounds.bottom}",
+                undoBounds.bottom <= rootBounds.bottom,
             )
+
+            // 旧的记分说明、状态卡、底部撤销栏与赛制卡都不再出现。
+            composeRule.onAllNodesWithText("记分操作").assertCountEquals(0)
+            composeRule.onAllNodesWithText("当前击球：", substring = true).assertCountEquals(0)
+            composeRule.onAllNodesWithText("撤销").assertCountEquals(0)
+            composeRule.onAllNodesWithText("对局赛制").assertCountEquals(0)
+            composeRule.onAllNodesWithText("邀请裁判扫码").assertCountEquals(0)
+            composeRule.onNodeWithText("局分 0 : 0").assertExists()
         } finally {
             toastScope.cancel()
             server.shutdown()

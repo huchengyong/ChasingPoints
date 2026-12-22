@@ -2141,6 +2141,81 @@ class LiveMatchModelTest {
     }
 
     @Test
+    fun testSnookerV2PlayerMenuHoldsInviteFormatAndConcessions() = withServer { server ->
+        val (model, _) = makeSnookerV2Model(server)
+        try {
+            assertTrue(model.isSnookerV2Layout)
+            assertEquals(
+                listOf("邀请裁判", "对局赛制", "提出本局认输", "认输整场比赛"),
+                model.menuOptions.map { it.title },
+            )
+            assertEquals(
+                listOf(false, false, true, true),
+                model.menuOptions.map { it.isDestructive },
+            )
+
+            model.selectMenu(model.menuOptions.first { it.kind == LiveMatchMenuOption.Kind.SNOOKER_FORMAT })
+            assertTrue(model.isSnookerFormatEditorShown)
+
+            model.selectMenu(model.menuOptions.first { it.kind == LiveMatchMenuOption.Kind.CONCEDE_FRAME })
+            assertEquals("提出本局认输", model.confirm?.title)
+        } finally {
+            model.stop()
+        }
+    }
+
+    @Test
+    fun testSnookerV2MenuDropsFrameConcessionWhileRequestPending() = withServer { server ->
+        val (model, _) = makeSnookerV2Model(
+            server,
+            extra = snookerV2Extra(pendingConcessionActor = 2, pendingConcessionScope = "frame", canChangeFormat = false),
+        )
+        try {
+            assertEquals(listOf("邀请裁判", "认输整场比赛"), model.menuOptions.map { it.title })
+            assertFalse(model.isSnookerDialVisible)
+        } finally {
+            model.stop()
+        }
+    }
+
+    @Test
+    fun testSnookerV2RefereeMenuAwardsFrames() = withServer { server ->
+        val (referee, _) = makeSnookerV2Model(server, viewerRole = "referee", extra = snookerV2Extra(canChangeFormat = false))
+        try {
+            assertEquals(
+                listOf("本局判给选手1", "本局判给选手2", "记录双方已接受的认输"),
+                referee.menuOptions.map { it.title },
+            )
+            referee.selectMenu(referee.menuOptions.first { it.kind == LiveMatchMenuOption.Kind.AWARD_FRAME_PLAYER2 })
+            assertEquals("判给选手2本局", referee.confirm?.title)
+        } finally {
+            referee.stop()
+        }
+    }
+
+    @Test
+    fun testSnookerV2StrikerSideFollowsViewerSeat() = withServer { server ->
+        val (asPlayer1, _) = makeSnookerV2Model(server, extra = snookerV2Extra(striker = 2))
+        try {
+            assertEquals(1, asPlayer1.snookerV2StrikerSide)
+            assertTrue(asPlayer1.isSnookerDialVisible)
+        } finally {
+            asPlayer1.stop()
+        }
+        val (asPlayer2, _) = makeSnookerV2Model(
+            server,
+            viewerRole = "player2",
+            isPlayer1 = false,
+            extra = snookerV2Extra(striker = 2),
+        )
+        try {
+            assertEquals(0, asPlayer2.snookerV2StrikerSide)
+        } finally {
+            asPlayer2.stop()
+        }
+    }
+
+    @Test
     fun testSnookerV2MenuConcedeUsesConcessionFlowInsteadOfFinish() = withServer { server ->
         stubJson(server, "POST", "/api/match/snooker/frame-action", jsonObj("success" to true, "server_revision" to 6))
         val (model, _) = makeSnookerV2Model(server)

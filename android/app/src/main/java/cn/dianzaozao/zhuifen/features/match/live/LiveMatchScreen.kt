@@ -234,7 +234,13 @@ fun LiveMatchScreen(
             LiveMatchHeader(
                 uiState = uiState,
                 onBack = { activeModel.requestBack() },
-                onSelectMenu = { option -> activeModel.selectMenu(option) },
+                onSelectMenu = { option ->
+                    if (option.kind == LiveMatchMenuOption.Kind.INVITE_REFEREE) {
+                        scope.launch { activeModel.openRefereeQRCode() }
+                    } else {
+                        activeModel.selectMenu(option)
+                    }
+                },
             )
 
             Box(
@@ -282,13 +288,21 @@ fun LiveMatchScreen(
                                 .padding(start = 12.dp, top = 8.dp, end = 12.dp, bottom = 12.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            ScoreboardCard(
-                                uiState = uiState,
-                                onInviteReferee = { scope.launch { activeModel.openRefereeQRCode() } },
-                                onWithdrawFinish = { scope.launch { activeModel.withdrawFinish() } },
-                            )
+                            if (uiState.isSnookerV2Layout) {
+                                SnookerV2Scoreboard(
+                                    uiState = uiState,
+                                    onWithdrawFinish = { scope.launch { activeModel.withdrawFinish() } },
+                                )
+                            } else {
+                                ScoreboardCard(
+                                    uiState = uiState,
+                                    onInviteReferee = { scope.launch { activeModel.openRefereeQRCode() } },
+                                    onWithdrawFinish = { scope.launch { activeModel.withdrawFinish() } },
+                                )
+                            }
 
-                            if (uiState.gameType == 1 && uiState.isSnookerV2) {
+                            // V2 的赛制从右上角菜单打开，编辑时才出现。
+                            if (uiState.isSnookerV2Layout && uiState.isSnookerFormatEditorShown) {
                                 SnookerFormatOverviewCard(
                                     uiState = uiState,
                                     onToggleEditor = activeModel::toggleSnookerFormatEditor,
@@ -308,11 +322,19 @@ fun LiveMatchScreen(
                                 )
                             }
 
-                            LiveMatchActionArea(
-                                uiState = uiState,
-                                model = activeModel,
-                                scope = scope,
-                            )
+                            if (uiState.isSnookerV2Layout && uiState.viewerUi.showActionPanel) {
+                                SnookerV2Panel(
+                                    uiState = uiState,
+                                    model = activeModel,
+                                    scope = scope,
+                                )
+                            } else {
+                                LiveMatchActionArea(
+                                    uiState = uiState,
+                                    model = activeModel,
+                                    scope = scope,
+                                )
+                            }
                         }
                     }
                 }
@@ -472,16 +494,21 @@ private fun LiveMatchHeader(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Text(
-                    text = uiState.scoreboardSubtitle,
-                    fontSize = 11.sp,
-                    color = palette.textSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                if (!uiState.isSnookerV2Layout) {
+                    Text(
+                        text = uiState.scoreboardSubtitle,
+                        fontSize = 11.sp,
+                        color = palette.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
 
-            Box {
+            // 菜单为空（如观赛斯诺克 V2）时只留占位，标题保持居中。
+            if (uiState.menuOptions.isEmpty()) {
+                Spacer(modifier = Modifier.size(48.dp))
+            } else Box {
                 IconButton(onClick = { menuExpanded = true }) {
                     Icon(
                         imageVector = Icons.Rounded.MoreHoriz,
@@ -495,7 +522,7 @@ private fun LiveMatchHeader(
                     containerColor = palette.card,
                 ) {
                     uiState.menuOptions.forEach { option ->
-                        val isDestructive = option.kind != LiveMatchMenuOption.Kind.SETTINGS
+                        val isDestructive = option.isDestructive
                         DropdownMenuItem(
                             text = {
                                 Text(
@@ -840,7 +867,7 @@ private fun ViewerBanner(
 }
 
 @Composable
-private fun FinishConfirmBanner(
+internal fun FinishConfirmBanner(
     uiState: LiveMatchUiState,
     onWithdrawFinish: () -> Unit,
 ) {
@@ -1203,14 +1230,6 @@ private fun LiveMatchActionArea(
                         }
                     }
 
-                    uiState.gameType == 1 && uiState.isSnookerV2 -> {
-                        SnookerV2Panel(
-                            uiState = uiState,
-                            model = model,
-                            scope = scope,
-                        )
-                    }
-
                     uiState.gameType == 1 -> {
                         SnookerV1Panel(
                             uiState = uiState,
@@ -1541,6 +1560,10 @@ private fun SnookerV1Panel(
 
 // MARK: - 斯诺克 V2 面板
 
+/**
+ * 斯诺克 V2 操作区：拨盘卡片本身就是记分区；重置黑球与对方认输请求单独成卡。
+ * 认输、判局、赛制与邀请裁判都在右上角菜单里。
+ */
 @Composable
 private fun SnookerV2Panel(
     uiState: LiveMatchUiState,
@@ -1549,17 +1572,16 @@ private fun SnookerV2Panel(
 ) {
     val palette = LocalAppPalette.current
     val v2 = uiState.snookerV2State
+    val choosingRespotted = v2.respottedBlackPending && v2.pendingConcessionActor == 0
 
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        SnookerV2StatusCard(uiState = uiState)
-
-        if (v2.respottedBlackPending && v2.pendingConcessionActor == 0) {
+    if (choosingRespotted) {
+        AppCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(12.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     text = "选择重置黑球先打方",
-                    fontSize = 12.sp,
+                    fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = palette.textSecondary,
+                    color = palette.textPrimary,
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -1574,20 +1596,22 @@ private fun SnookerV2Panel(
                     }
                 }
             }
-        } else if (uiState.isSnookerV2ScorePanelVisible) {
-            SnookerDialPanel(uiState = uiState, model = model, scope = scope)
         }
+    } else if (uiState.isSnookerDialVisible) {
+        SnookerDialPanel(uiState = uiState, model = model, scope = scope)
+    }
 
-        if (uiState.isSnookerFoulEditorShown && uiState.isSnookerV2ScorePanelVisible) {
-            SnookerFoulSheet(uiState = uiState, model = model, scope = scope)
-        }
+    if (uiState.isSnookerFoulEditorShown && uiState.isSnookerDialVisible) {
+        SnookerFoulSheet(uiState = uiState, model = model, scope = scope)
+    }
 
-        if (v2.pendingConcessionActor > 0) {
+    if (v2.pendingConcessionActor > 0) {
+        AppCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(12.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val scopeText = if (v2.pendingConcessionScope == "match") "整场" else "本局"
                 Text(
                     text = "${uiState.snookerActorLabel(v2.pendingConcessionActor)}提出${scopeText}认输",
-                    fontSize = 12.sp,
+                    fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = palette.textPrimary,
                 )
@@ -1610,126 +1634,15 @@ private fun SnookerV2Panel(
                     }
                 }
             }
-        } else if (uiState.currentFrameStarted && !v2.respottedBlackPending) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "局与比赛决定",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = palette.textSecondary,
-                )
-                if (uiState.isReferee) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        CompactActionButton(
-                            title = "判给选手1",
-                            onClick = { model.awardSnookerFrame(winner = 1) },
-                            modifier = Modifier.weight(1f),
-                        )
-                        CompactActionButton(
-                            title = "判给选手2",
-                            onClick = { model.awardSnookerFrame(winner = 2) },
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                    CompactActionButton(
-                        title = "记录双方已接受的认输",
-                        danger = true,
-                        onClick = model::recordRefereeAcceptedConcession,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                } else {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        CompactActionButton(
-                            title = "提出本局认输",
-                            onClick = { model.offerSnookerConcession(scope = "frame") },
-                            modifier = Modifier.weight(1f),
-                        )
-                        CompactActionButton(
-                            title = "认输整场比赛",
-                            danger = true,
-                            onClick = { model.offerSnookerConcession(scope = "match") },
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                }
-            }
         }
-    }
-}
-
-@Composable
-private fun SnookerV2StatusCard(uiState: LiveMatchUiState) {
-    val palette = LocalAppPalette.current
-    val v2 = uiState.snookerV2State
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(palette.subtle)
-            .padding(10.dp),
-        verticalArrangement = Arrangement.spacedBy(5.dp),
-    ) {
-        Text(
-            text = uiState.snookerV2PhaseLabel,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = palette.textPrimary,
-        )
-        Row(modifier = Modifier.fillMaxWidth()) {
+    } else if (!choosingRespotted && !uiState.isSnookerDialVisible) {
+        // 局间（本局已结束、待开始下一局）只说明当前阶段，下一步按钮在底部栏。
+        AppCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(12.dp)) {
             Text(
-                text = "当前击球：${uiState.snookerV2StrikerLabel}",
-                fontSize = 11.sp,
-                color = palette.textSecondary,
-                modifier = Modifier.weight(1f),
-            )
-            Text(
-                text = "目标球：${uiState.snookerV2BallOnLabel}",
-                fontSize = 11.sp,
-                color = palette.textSecondary,
-            )
-        }
-        Row(modifier = Modifier.fillMaxWidth()) {
-            Text(
-                text = "红球剩余 ${v2.redsRemaining.toString()}",
-                style = TextStyle(fontSize = 11.sp, fontFeatureSettings = "tnum"),
-                color = palette.textSecondary,
-                modifier = Modifier.weight(1f),
-            )
-            Text(
-                text = "第 ${v2.visitNo.toString()} 次上手 · 单杆 ${v2.currentBreak.toString()}",
-                style = TextStyle(fontSize = 11.sp, fontFeatureSettings = "tnum"),
-                color = palette.textSecondary,
-            )
-        }
-        if (v2.freeBallAvailable) {
-            Text(
-                text = "裁判已宣告自由球",
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Medium,
-                color = palette.brandStrong,
-            )
-        }
-        if (v2.cueBallInHand) {
-            Text(
-                text = "母球为D区手中球",
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Medium,
-                color = palette.brandStrong,
-            )
-        }
-        if (v2.missWarningActive) {
-            Text(
-                text = "连续 Miss 警告：再次符合条件的失败将判负本局",
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Medium,
-                color = palette.danger,
+                text = uiState.snookerV2PhaseLabel,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = palette.textPrimary,
             )
         }
     }
@@ -2021,6 +1934,8 @@ private fun LiveMatchFooter(
     val showFinishButton = !uiState.isChallengeMatchFinishSlider && uiState.viewerUi.showFinishButton
     val showFinishRequestButton = !uiState.isChallengeMatchFinishSlider && uiState.viewerUi.showFinishRequestButton == true
     val showCancelUnscoredButton = !uiState.isChallengeMatchFinishSlider && uiState.showCancelUnscoredButton
+    // 斯诺克 V2 拨盘卡片底部自带"撤销上一杆"，底部栏不再重复。
+    val showFooterUndo = uiState.viewerUi.showUndoButton && !uiState.isSnookerDialVisible
     val primaryActionCount = listOf(
         showFinishButton,
         showFinishRequestButton,
@@ -2029,14 +1944,14 @@ private fun LiveMatchFooter(
     // 对齐 playing.vue / playing.scss：单个主/取消操作与撤销并排紧凑展示，避免九球追分等页面首屏被底部撑高。
     val isInlineFooterActions = !uiState.isChallengeMatchFinishSlider &&
         !showNextSnookerFrame &&
-        uiState.viewerUi.showUndoButton &&
+        showFooterUndo &&
         primaryActionCount == 1
     val hasFooterContent = showNextSnookerFrame ||
         uiState.isChallengeMatchFinishSlider ||
         showFinishButton ||
         showFinishRequestButton ||
         showCancelUnscoredButton ||
-        uiState.viewerUi.showUndoButton ||
+        showFooterUndo ||
         uiState.showUnscoredNineBallWaitHint
 
     if (!hasFooterContent) return
@@ -2127,7 +2042,7 @@ private fun LiveMatchFooter(
                     }
                 }
 
-                if (uiState.viewerUi.showUndoButton) {
+                if (showFooterUndo) {
                     Text(
                         text = "撤销",
                         fontSize = 13.sp,

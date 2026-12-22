@@ -518,8 +518,55 @@ data class LiveMatchUiState(
     val showFinishConfirmPanel: Boolean
         get() = finishConfirmView.visible && !showFinishConfirmDialog
 
+    /** 斯诺克 V2 使用选手视角布局：大比分记分牌 + 彩球拨盘，次要操作收进右上角菜单。 */
+    val isSnookerV2Layout: Boolean get() = gameType == 1 && isSnookerV2
+
+    /** 当前击球方在记分牌上的位置：0 左、1 右、-1 未确定。左侧固定是选手1视角下的己方。 */
+    val snookerV2StrikerSide: Int
+        get() {
+            val striker = snookerV2State.striker
+            if (striker != 1 && striker != 2) return -1
+            val leftActor = if (isPlayer1) 1 else 2
+            return if (striker == leftActor) 0 else 1
+        }
+
+    val isSnookerDialVisible: Boolean
+        get() = isSnookerV2Layout &&
+            viewerUi.showActionPanel &&
+            isSnookerV2ScorePanelVisible &&
+            !snookerV2State.respottedBlackPending
+
+    private val canDecideSnookerFrame: Boolean
+        get() = currentFrameStarted &&
+            !snookerV2State.respottedBlackPending &&
+            snookerV2State.pendingConcessionActor == 0
+
+    private val snookerV2MenuOptions: List<LiveMatchMenuOption>
+        get() = buildList {
+            if (showInviteRefereeAction) {
+                add(LiveMatchMenuOption(kind = LiveMatchMenuOption.Kind.INVITE_REFEREE, title = "邀请裁判"))
+            }
+            if (canChangeSnookerFormat) {
+                add(LiveMatchMenuOption(kind = LiveMatchMenuOption.Kind.SNOOKER_FORMAT, title = "对局赛制"))
+            }
+            if (isReferee) {
+                if (canDecideSnookerFrame && viewerUi.showActionPanel) {
+                    add(LiveMatchMenuOption(kind = LiveMatchMenuOption.Kind.AWARD_FRAME_PLAYER1, title = "本局判给选手1"))
+                    add(LiveMatchMenuOption(kind = LiveMatchMenuOption.Kind.AWARD_FRAME_PLAYER2, title = "本局判给选手2"))
+                    add(LiveMatchMenuOption(kind = LiveMatchMenuOption.Kind.RECORD_CONCESSION, title = "记录双方已接受的认输"))
+                }
+            } else if (!isSpectator) {
+                if (canDecideSnookerFrame && viewerUi.showActionPanel) {
+                    add(LiveMatchMenuOption(kind = LiveMatchMenuOption.Kind.CONCEDE_FRAME, title = "提出本局认输"))
+                }
+                add(LiveMatchMenuOption(kind = LiveMatchMenuOption.Kind.CONCEDE_MATCH, title = "认输整场比赛"))
+            }
+        }
+
     val menuOptions: List<LiveMatchMenuOption>
         get() {
+            // 斯诺克 V2 的邀请裁判、赛制与认输都只在菜单里，约球结束滑块下也要保留。
+            if (isSnookerV2Layout) return snookerV2MenuOptions
             if (isChallengeMatchFinishSlider) {
                 return listOf(LiveMatchMenuOption(kind = LiveMatchMenuOption.Kind.SETTINGS, title = "对局设置"))
             }
@@ -749,6 +796,9 @@ class LiveMatchModel(
     val canRespondToSnookerConcession: Boolean get() = _state.value.canRespondToSnookerConcession
     fun canStartRespottedBlack(actor: Int): Boolean = _state.value.canStartRespottedBlack(actor)
     val isSnookerV2ScorePanelVisible: Boolean get() = _state.value.isSnookerV2ScorePanelVisible
+    val isSnookerV2Layout: Boolean get() = _state.value.isSnookerV2Layout
+    val snookerV2StrikerSide: Int get() = _state.value.snookerV2StrikerSide
+    val isSnookerDialVisible: Boolean get() = _state.value.isSnookerDialVisible
     val isChallengeMatchFinishSlider: Boolean get() = _state.value.isChallengeMatchFinishSlider
     val finishSlideNote: String get() = _state.value.finishSlideNote
     val finishSecondsLeft: Int get() = _state.value.finishSecondsLeft
@@ -3368,6 +3418,13 @@ class LiveMatchModel(
             // 放弃对局与中式八球/美式九球的结束入口是同一动作。
             LiveMatchMenuOption.Kind.FINISH_MATCH -> finishMatch()
             LiveMatchMenuOption.Kind.CONCEDE_MATCH -> offerSnookerConcession(scope = "match")
+            LiveMatchMenuOption.Kind.CONCEDE_FRAME -> offerSnookerConcession(scope = "frame")
+            LiveMatchMenuOption.Kind.SNOOKER_FORMAT -> toggleSnookerFormatEditor()
+            LiveMatchMenuOption.Kind.AWARD_FRAME_PLAYER1 -> awardSnookerFrame(winner = 1)
+            LiveMatchMenuOption.Kind.AWARD_FRAME_PLAYER2 -> awardSnookerFrame(winner = 2)
+            LiveMatchMenuOption.Kind.RECORD_CONCESSION -> recordRefereeAcceptedConcession()
+            // 生成二维码要发请求，由页面在协程里调用 openRefereeQRCode()。
+            LiveMatchMenuOption.Kind.INVITE_REFEREE -> Unit
         }
     }
 

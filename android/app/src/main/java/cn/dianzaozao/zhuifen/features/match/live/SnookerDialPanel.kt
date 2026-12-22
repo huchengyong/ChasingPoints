@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -70,6 +71,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cn.dianzaozao.zhuifen.features.match.rules.SnookerDial
+import cn.dianzaozao.zhuifen.features.match.rules.SnookerV2State
 import cn.dianzaozao.zhuifen.features.settings.SettingsSwitch
 import cn.dianzaozao.zhuifen.ui.theme.AppPalette
 import cn.dianzaozao.zhuifen.ui.theme.AppTheme
@@ -129,6 +131,7 @@ internal fun SnookerDialPanel(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         DialStatus(view = view, palette = palette)
+        DialAlerts(state = uiState.snookerV2State, palette = palette)
         DialStage(view = view, model = model, scope = scope, palette = palette)
         Text(
             text = view.tip,
@@ -156,6 +159,51 @@ internal fun SnookerDialPanel(
                 palette = palette,
                 onClick = model::toggleSnookerFoulEditor,
                 modifier = Modifier.weight(1f),
+            )
+        }
+        if (uiState.viewerUi.showUndoButton) {
+            Row(
+                modifier = Modifier
+                    .heightIn(min = 44.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable(role = Role.Button) { scope.launch { model.undo() } }
+                    .padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.Undo,
+                    contentDescription = null,
+                    tint = palette.textSecondary,
+                    modifier = Modifier.size(16.dp),
+                )
+                Text(text = "撤销上一杆", fontSize = 15.sp, color = palette.textSecondary)
+            }
+        }
+    }
+}
+
+/** 自由球、手中球与连续 Miss 警告以小标签显示在击球方下方。 */
+@Composable
+private fun DialAlerts(state: SnookerV2State, palette: AppPalette) {
+    val alerts = buildList {
+        if (state.freeBallAvailable) add("已宣告自由球" to false)
+        if (state.cueBallInHand) add("母球 D 区手中球" to false)
+        if (state.missWarningActive) add("连续 Miss 警告" to true)
+    }
+    if (alerts.isEmpty()) return
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        alerts.forEach { (text, danger) ->
+            Text(
+                text = text,
+                fontSize = 12.sp,
+                lineHeight = 22.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = if (danger) palette.danger else palette.brandStrong,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(if (danger) palette.danger.copy(alpha = 0.14f) else AppTheme.primary.copy(alpha = 0.18f))
+                    .padding(horizontal = 10.dp),
             )
         }
     }
@@ -195,7 +243,30 @@ private fun DialStage(
     scope: CoroutineScope,
     palette: AppPalette,
 ) {
-    Box(modifier = Modifier.size(SnookerDial.STAGE_WIDTH.dp, SnookerDial.STAGE_HEIGHT.dp)) {
+    val guide = palette.textPrimary
+    Box(
+        modifier = Modifier
+            .size(SnookerDial.STAGE_WIDTH.dp, SnookerDial.STAGE_HEIGHT.dp)
+            .drawBehind {
+                // 两条导轨：外圈细线经过彩球中心，内圈点线贴近中心按钮，弧度 ±80°。
+                val center = Offset(SnookerDial.CENTER_X.dp.toPx(), SnookerDial.CENTER_Y.dp.toPx())
+                listOf(
+                    Triple(SnookerDial.RADIUS, 1.dp.toPx(), null),
+                    Triple(SnookerDial.RADIUS - 12, 6.dp.toPx(), PathEffect.dashPathEffect(floatArrayOf(1.dp.toPx(), 5.dp.toPx()))),
+                ).forEach { (radius, width, effect) ->
+                    val r = radius.dp.toPx()
+                    drawArc(
+                        color = guide.copy(alpha = if (effect == null) 0.14f else 0.22f),
+                        startAngle = -170f,
+                        sweepAngle = 160f,
+                        useCenter = false,
+                        topLeft = Offset(center.x - r, center.y - r),
+                        size = androidx.compose.ui.geometry.Size(r * 2, r * 2),
+                        style = Stroke(width = width, pathEffect = effect),
+                    )
+                }
+            },
+    ) {
         view.balls.forEach { ball ->
             DialBall(
                 ball = ball,
