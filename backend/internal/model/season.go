@@ -79,7 +79,7 @@ func (m *SeasonModel) FindByStartDate(startDate time.Time) (*Season, error) {
 }
 
 func (m *SeasonModel) FindByStartDateWithTx(tx *gorm.DB, startDate time.Time, lock bool) (*Season, error) {
-	startDate = seasonDateOnly(startDate)
+	day, nextDay := seasonDayRange(startDate, nil)
 	db := m.db
 	if tx != nil {
 		db = tx
@@ -88,7 +88,7 @@ func (m *SeasonModel) FindByStartDateWithTx(tx *gorm.DB, startDate time.Time, lo
 		db = db.Clauses(clause.Locking{Strength: "UPDATE"})
 	}
 	var season Season
-	err := db.Where("start_date = ?", startDate).First(&season).Error
+	err := db.Where("start_date >= ? AND start_date < ?", day, nextDay).First(&season).Error
 	if err == gorm.ErrRecordNotFound {
 		return nil, nil
 	}
@@ -103,7 +103,7 @@ func (m *SeasonModel) FindByStartDateCandidates(startDate time.Time) ([]Season, 
 }
 
 func (m *SeasonModel) FindByStartDateCandidatesWithTx(tx *gorm.DB, startDate time.Time, lock bool) ([]Season, error) {
-	startDate = seasonDateOnly(startDate)
+	day, nextDay := seasonDayRange(startDate, nil)
 	db := m.db
 	if tx != nil {
 		db = tx
@@ -112,7 +112,7 @@ func (m *SeasonModel) FindByStartDateCandidatesWithTx(tx *gorm.DB, startDate tim
 		db = db.Clauses(clause.Locking{Strength: "UPDATE"})
 	}
 	var seasons []Season
-	err := db.Where("start_date >= ? AND start_date < ?", startDate, startDate.AddDate(0, 0, 1)).
+	err := db.Where("start_date >= ? AND start_date < ?", day, nextDay).
 		Order("start_date ASC, id ASC").
 		Limit(2).
 		Find(&seasons).Error
@@ -128,13 +128,13 @@ func (m *SeasonModel) FindByEffectiveTimeWithTx(tx *gorm.DB, at time.Time) (*Sea
 }
 
 func (m *SeasonModel) FindByEffectiveTimeInLocationWithTx(tx *gorm.DB, at time.Time, location *time.Location) (*Season, error) {
-	day := seasonDateOnlyInLocation(at, location)
+	day, nextDay := seasonDayRange(at, location)
 	db := m.db
 	if tx != nil {
 		db = tx
 	}
 	var season Season
-	err := db.Where("start_date <= ? AND end_date >= ?", day, day).Order("start_date DESC, id DESC").First(&season).Error
+	err := db.Where("start_date < ? AND end_date >= ?", nextDay, day).Order("start_date DESC, id DESC").First(&season).Error
 	if err == gorm.ErrRecordNotFound {
 		return nil, nil
 	}
@@ -165,13 +165,19 @@ func (m *SeasonModel) CreateIfAbsentWithTx(tx *gorm.DB, season *Season) (bool, e
 	if tx != nil {
 		db = tx
 	}
+	record := *season
+	if db.Dialector.Name() == "mysql" {
+		record.StartDate = seasonDateForWrite(record.StartDate)
+		record.EndDate = seasonDateForWrite(record.EndDate)
+	}
 	result := db.Clauses(clause.OnConflict{
 		Columns:   []clause.Column{{Name: "start_date"}},
 		DoNothing: true,
-	}).Create(season)
+	}).Create(&record)
 	if result.Error != nil {
 		return false, result.Error
 	}
+	season.Id = record.Id
 	return result.RowsAffected > 0, nil
 }
 
@@ -264,15 +270,15 @@ func (m *SeasonModel) ListActive() ([]Season, error) {
 // FindDueUnsettledBatch returns a bounded, stable page of continuous-season
 // windows that ended before dueBefore and have not published settlement.
 func (m *SeasonModel) FindDueUnsettledBatch(startAt, dueBefore, afterEndDate time.Time, afterID int64, limit int) ([]Season, error) {
-	startAt = seasonDateOnly(startAt)
-	dueBefore = seasonDateOnly(dueBefore)
+	startDay, _ := seasonDayRange(startAt, nil)
+	dueDay, _ := seasonDayRange(dueBefore, nil)
 	if limit <= 0 {
 		limit = 20
 	}
 	query := m.db.Table("seasons AS s").
 		Select("s.*").
 		Where("s.status IN ?", []int{0, 1}).
-		Where("s.start_date >= ? AND s.end_date < ?", startAt, dueBefore).
+		Where("s.start_date >= ? AND s.end_date < ?", startDay, dueDay).
 		Where("NOT EXISTS (SELECT 1 FROM season_settlements AS ss WHERE ss.season_id = s.id AND ss.status = ?)", SeasonSettlementStatusCompleted)
 	if !afterEndDate.IsZero() {
 		query = query.Where("(s.end_date > ? OR (s.end_date = ? AND s.id > ?))", afterEndDate, afterEndDate, afterID)
@@ -447,18 +453,19 @@ func (m *SeasonRecordModel) CountAheadInSeason(record *SeasonRecord) (int64, err
 
 const defaultSeasonGameType = 3
 
-func seasonDateOnly(value time.Time) time.Time {
-	return seasonDateOnlyInLocation(value, nil)
-}
-
-func seasonDateOnlyInLocation(value time.Time, location *time.Location) time.Time {
-	if value.IsZero() {
-		return time.Time{}
-	}
+// seasonDayRange 返回 value 在 location（nil 为其自带时区）中的日历日与次日，格式 YYYY-MM-DD。
+// start_date / end_date 是 DATE 列：绑定 time.Time 会被 MySQL 驱动换算到连接时区（loc=Local 的东八区会变成 08:00），
+// 与 DATE 比较时错位一天，所以只能用日期字符串作为查询参数。
+func seasonDayRange(value time.Time, location *time.Location) (day, nextDay string) {
 	if location != nil {
 		value = value.In(location)
 	}
-	return time.Date(value.Year(), value.Month(), value.Day(), 0, 0, 0, 0, time.UTC)
+	return value.Format(time.DateOnly), value.AddDate(0, 0, 1).Format(time.DateOnly)
+}
+
+// seasonDateForWrite 把日历日放到 UTC 正午，驱动换算到连接时区后仍落在同一天，写入 DATE 列时只保留日期。
+func seasonDateForWrite(value time.Time) time.Time {
+	return time.Date(value.Year(), value.Month(), value.Day(), 12, 0, 0, 0, time.UTC)
 }
 
 func normalizeSeasonGameType(gameType int) int {

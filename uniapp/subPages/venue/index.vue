@@ -175,7 +175,7 @@
 import { computed, ref, onMounted } from 'vue'
 import { getVenueList, getNearbyVenues } from '@/api/venue.js'
 import { usePageTheme } from '@/utils/page-theme.js'
-import { getCurrentLocation } from '@/utils/permission-helper.js'
+import { getCurrentLocation, isLocationAuthorized } from '@/utils/permission-helper.js'
 import { buildVenueDetailUrl } from '@/utils/venue-detail.js'
 import {
 	ASYNC_PAGE_STATUS,
@@ -386,7 +386,7 @@ const openLocationSetting = () => {
 	}
 	uni.openSetting({
 		success: ({ authSetting = {} } = {}) => {
-			if (authSetting['scope.userLocation']) {
+			if (isLocationAuthorized(authSetting)) {
 				switchMode('nearby')
 			}
 		}

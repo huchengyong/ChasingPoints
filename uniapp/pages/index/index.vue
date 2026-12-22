@@ -348,7 +348,7 @@ import { buildOngoingMatchCard } from '@/utils/match-core-flow.js'
 import { resolveChallengeQuickCard } from '@/utils/challenge-view.js'
 import { buildPlayingRoute, resolveQrMatchStartRoute } from '@/utils/ongoing-match-guard.js'
 import { buildHomeLiveMatches, shouldOpenPlayingForSpectatorMatch } from '@/utils/spectator-lobby.js'
-import { getCurrentLocation } from '@/utils/permission-helper.js'
+import { getCurrentLocation, isLocationAuthorized } from '@/utils/permission-helper.js'
 import { renderLocalQRCode, waitForQRCodeCanvasReady } from '@/utils/local-qrcode.js'
 import { resolveAvatarUrl } from '@/utils/user-profile.js'
 import {
@@ -676,7 +676,7 @@ const handleNearbyVenueFeedbackAction = () => {
     }
     uni.openSetting({
       success: ({ authSetting = {} } = {}) => {
-        if (authSetting['scope.userLocation']) {
+        if (isLocationAuthorized(authSetting)) {
           retryNearbyVenues()
         }
       }
