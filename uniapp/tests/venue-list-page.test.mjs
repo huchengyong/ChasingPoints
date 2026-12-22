@@ -60,6 +60,7 @@ export const usePageTheme = () => ({ isDarkMode: ref(false) })
 `,
   '@/utils/permission-helper.js': `
 export const getCurrentLocation = (...args) => globalThis.__VENUE_LIST_TEST__.getCurrentLocation(...args)
+export const isLocationAuthorized = (authSetting) => authSetting?.['scope.userFuzzyLocation'] === true
 `
 }
 

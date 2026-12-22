@@ -1,5 +1,14 @@
 const CAMERA_SCOPE = 'scope.camera'
-const LOCATION_SCOPE = 'scope.userLocation'
+
+let locationScope = 'scope.userLocation'
+let locationApi = 'getLocation'
+// #ifdef MP-WEIXIN
+// 微信未向本小程序类目开放精确定位，只能取模糊位置；地图选点 chooseLocation 仍由微信按 scope.userLocation 授权。
+locationScope = 'scope.userFuzzyLocation'
+locationApi = 'getFuzzyLocation'
+// #endif
+
+export const isLocationAuthorized = (authSetting) => authSetting?.[locationScope] === true
 
 const hasPermissionDenied = (error) => {
   const message = String(error?.errMsg || error?.message || '')
@@ -142,7 +151,7 @@ export const requestCameraPermission = ({ uniApi = globalThis.uni } = {}) => req
 })
 
 export const requestLocationPermission = ({ uniApi = globalThis.uni } = {}) => requestPermission({
-  scope: LOCATION_SCOPE,
+  scope: locationScope,
   permissionLabel: '位置信息权限',
   action: '查看附近球房',
   uniApi
@@ -199,8 +208,13 @@ export const getCurrentLocation = async ({
   uniApi = globalThis.uni,
   action = '查看附近球房'
 } = {}) => {
+  // 模糊定位要求微信基础库 2.25.0+，低版本按无法获取位置处理。
+  if (typeof uniApi?.[locationApi] !== 'function') {
+    return { success: false, message: '当前端暂不支持定位' }
+  }
+
   const permission = await requestPermission({
-    scope: LOCATION_SCOPE,
+    scope: locationScope,
     permissionLabel: '位置信息权限',
     action,
     uniApi
@@ -212,7 +226,7 @@ export const getCurrentLocation = async ({
   }
 
   return new Promise((resolve) => {
-    uniApi.getLocation({
+    uniApi[locationApi]({
       type: 'gcj02',
       success: (res) => resolve({
         success: true,
@@ -229,13 +243,13 @@ export const getCurrentLocation = async ({
 
 // 只在已授权时读取，不弹授权框。
 export const getLocationIfAuthorized = async ({ uniApi = globalThis.uni } = {}) => {
-  if (!uniApi || typeof uniApi.getSetting !== 'function' || typeof uniApi.getLocation !== 'function') {
+  if (!uniApi || typeof uniApi.getSetting !== 'function' || typeof uniApi[locationApi] !== 'function') {
     return null
   }
 
   const authorized = await new Promise((resolve) => {
     uniApi.getSetting({
-      success: ({ authSetting = {} } = {}) => resolve(authSetting?.[LOCATION_SCOPE] === true),
+      success: ({ authSetting = {} } = {}) => resolve(isLocationAuthorized(authSetting)),
       fail: () => resolve(false)
     })
   })
@@ -245,7 +259,7 @@ export const getLocationIfAuthorized = async ({ uniApi = globalThis.uni } = {}) 
   }
 
   return new Promise((resolve) => {
-    uniApi.getLocation({
+    uniApi[locationApi]({
       type: 'gcj02',
       success: (res) => {
         const latitude = Number(res?.latitude)
