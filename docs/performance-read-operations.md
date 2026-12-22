@@ -162,6 +162,8 @@ export $(grep -v '^#' .env | grep -v '^$' | xargs)
 RUN_MYSQL_EXPLAIN_TESTS=1 go test ./migrations -run TestMySQLHotReadPlans -count=1 -v
 # 此验收同时覆盖 rebuild/audit 和热读索引的 up → down-to → up 恢复：
 RUN_MYSQL_REBUILD_TESTS=1 go test ./migrations -run TestMySQLCompetitiveReadRebuildCheckpointAndAudit -count=1 -v
+# 赛季排期与修复在不同 MySQL 连接时区（loc）下的日期读写：
+RUN_MYSQL_SEASON_TESTS=1 go test ./migrations -run TestMySQLSeasonLifecycleAcrossConnectionTimezones -count=1 -v
 ```
 
 测试会创建并删除临时数据库。不得将正式库名配置为测试临时库名，也不得在无 `DROP DATABASE` 权限边界审查时运行。
