@@ -57,7 +57,6 @@ enum SnookerDial {
         let tip: String
         let hub: Hub
         let balls: [Ball]
-        let canMultiRed: Bool
         /// 拨盘背后的光晕颜色；nil 表示无光晕（中心按钮为中性色时）。
         let glow: UInt32?
     }
@@ -92,14 +91,13 @@ enum SnookerDial {
 
         let hub: Hub
         if target != 0, let ball = SnookerV2.balls.first(where: { $0.value == target }) {
-            let multiRedHint = target == 1 && state.redsRemaining >= 2 ? "；长按记录一杆多颗红球" : ""
             hub = Hub(
                 value: target,
                 title: ball.label,
                 sub: "+\(String(target))",
                 paint: hubPaint[target],
                 ink: ink[target],
-                accessibilityLabel: "\(ball.label)入袋，\(who)加 \(String(target)) 分\(multiRedHint)"
+                accessibilityLabel: "\(ball.label)入袋，\(who)加 \(String(target)) 分"
             )
         } else {
             let title = colourChoice ? "任选彩球" : (state.phase == "ended" || state.status == 2 ? "本局结束" : "等待同步")
@@ -115,7 +113,7 @@ enum SnookerDial {
 
         let tip: String
         if target == 1 {
-            tip = state.redsRemaining >= 2 ? "轻点红球 +1 · 长按一杆多颗" : "轻点红球 +1"
+            tip = "轻点红球 +1"
         } else if colourChoice {
             tip = "轻点进袋的彩球"
         } else if target != 0 {
@@ -130,7 +128,6 @@ enum SnookerDial {
             tip: tip,
             hub: hub,
             balls: balls,
-            canMultiRed: target == 1 && state.redsRemaining >= 2,
             glow: target != 0 ? hubPaint[target] : nil
         )
     }

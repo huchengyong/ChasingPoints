@@ -1208,6 +1208,23 @@ final class LiveMatchModelTests: XCTestCase {
         return (model, session)
     }
 
+    func testTickFollowsLiveConnectionDropAndRecovery() async {
+        let server = MockHTTPServer()
+        stubDetail(server, detailJSON())
+        let channel = FakeLiveChannel()
+        let (model, _) = await makeModel(server: server, channel: channel)
+        await model.start()
+        XCTAssertTrue(model.isConnected)
+
+        channel.isConnected = false
+        model.tick()
+        XCTAssertFalse(model.isConnected, "断线后不再显示已同步")
+
+        channel.isConnected = true
+        model.tick()
+        XCTAssertTrue(model.isConnected, "重连后恢复")
+    }
+
     func testSnookerV2PotSendsStrokeAndNavigatesOnFinishedMatch() async {
         let server = MockHTTPServer()
         server.stub("POST", "/api/match/snooker/stroke", .json([
@@ -1246,16 +1263,6 @@ final class LiveMatchModelTests: XCTestCase {
         XCTAssertNil(model.choice, "轻点红球不弹出数量选择")
     }
 
-    func testSnookerDialLongPressOnRedOpensMultiRedCount() async {
-        let server = MockHTTPServer()
-        let (model, _) = await makeSnookerV2Model(server)
-
-        await model.longPressSnookerDialHub()
-
-        XCTAssertNotNil(model.choice, "长按红球打开一杆多颗选择")
-        XCTAssertEqual(server.requestCount("/api/match/snooker/stroke"), 0)
-    }
-
     func testSnookerDialClosedColoursDoNotScoreWhileRedIsOn() async {
         let server = MockHTTPServer()
         let (model, _) = await makeSnookerV2Model(server)
@@ -1277,18 +1284,6 @@ final class LiveMatchModelTests: XCTestCase {
         await model.tapSnookerDialBall(5)
         let body = try? XCTUnwrap(server.requests("/api/match/snooker/stroke").first).bodyJSON
         XCTAssertEqual((body?["ball_on_value"] as? NSNumber)?.intValue, 5)
-        XCTAssertEqual(body?["ball_on_potted"] as? Bool, true)
-    }
-
-    func testSnookerDialLongPressOnColourActsAsTap() async {
-        let server = MockHTTPServer()
-        server.stub("POST", "/api/match/snooker/stroke", .json(["success": true, "server_revision": 6]))
-        let (model, _) = await makeSnookerV2Model(server, extra: snookerV2Extra(ballOn: "green", phase: "colors", redsRemaining: 0))
-
-        await model.longPressSnookerDialHub()
-
-        let body = try? XCTUnwrap(server.requests("/api/match/snooker/stroke").first).bodyJSON
-        XCTAssertEqual((body?["ball_on_value"] as? NSNumber)?.intValue, 3)
         XCTAssertEqual(body?["ball_on_potted"] as? Bool, true)
     }
 
@@ -1340,25 +1335,6 @@ final class LiveMatchModelTests: XCTestCase {
         XCTAssertEqual(model.toastMessage, "上手已结束")
     }
 
-    func testSnookerV2MultiRedPicksCountFromPagedSheet() async {
-        let server = MockHTTPServer()
-        server.stub("POST", "/api/match/snooker/stroke", .json(["success": true, "server_revision": 6]))
-        let (model, _) = await makeSnookerV2Model(server)
-
-        model.startSnookerV2MultiRed()
-        XCTAssertEqual(model.choice?.options.count, 2, "2–10 颗分两页")
-
-        model.selectChoice(0)
-        XCTAssertEqual(model.choice?.options.first?.title, "2 颗红球入袋（2分）")
-
-        model.selectChoice(1)
-        await waitUntil { server.requestCount("/api/match/snooker/stroke") == 1 }
-
-        let body = try? XCTUnwrap(server.requests("/api/match/snooker/stroke").first).bodyJSON
-        XCTAssertEqual((body?["potted_reds"] as? NSNumber)?.intValue, 3)
-        XCTAssertEqual(model.toastMessage, "已记录3颗红球")
-    }
-
     func testSnookerV2FreeBallWalksChoiceSheetsForRed() async {
         let server = MockHTTPServer()
         server.stub("POST", "/api/match/snooker/stroke", .json(["success": true, "server_revision": 6]))
@@ -1371,15 +1347,11 @@ final class LiveMatchModelTests: XCTestCase {
         XCTAssertEqual(model.choice?.options.first?.title, "指定黄球为自由球")
 
         model.selectChoice(0)
-        XCTAssertEqual(model.choice?.options.map(\.title), ["自由球入袋", "自由球未入袋"])
+        XCTAssertEqual(model.choice?.options.map(\.title), [
+            "仅自由球入袋", "仅真实目标球入袋", "自由球与真实目标球同时入袋", "均未入袋",
+        ])
 
-        model.selectChoice(0)
-        XCTAssertEqual(model.choice?.options.first?.title, "0–5 颗")
-
-        model.selectChoice(0)
-        XCTAssertEqual(model.choice?.options.first?.title, "没有真实红球入袋")
-
-        model.selectChoice(1)
+        model.selectChoice(2)
         await waitUntil { server.requestCount("/api/match/snooker/stroke") == 1 }
 
         let body = try? XCTUnwrap(server.requests("/api/match/snooker/stroke").first).bodyJSON
@@ -1387,6 +1359,7 @@ final class LiveMatchModelTests: XCTestCase {
         XCTAssertEqual((body?["free_ball_value"] as? NSNumber)?.intValue, 2)
         XCTAssertEqual(body?["free_ball_potted"] as? Bool, true)
         XCTAssertEqual((body?["potted_reds"] as? NSNumber)?.intValue, 1)
+        XCTAssertEqual(body?["ball_on_potted"] as? Bool, false, "红球为目标时不能上报 ball_on_potted")
         XCTAssertEqual(model.toastMessage, "自由球结果已记录")
     }
 

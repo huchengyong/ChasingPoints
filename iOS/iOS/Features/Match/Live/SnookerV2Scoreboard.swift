@@ -112,10 +112,10 @@ struct SnookerV2Scoreboard<FinishPanel: View>: View {
                 Spacer()
                 HStack(spacing: 6) {
                     Circle()
-                        .fill(model.isSyncing ? AppTheme.warning : Self.syncedDot)
+                        .fill(model.isSyncing ? AppTheme.warning : model.isConnected ? Self.syncedDot : palette.danger)
                         .frame(width: 7, height: 7)
                         .accessibilityHidden(true)
-                    Text(model.isSyncing ? "同步中" : "已同步")
+                    Text(model.isSyncing ? "同步中" : model.isConnected ? "已同步" : "未连接")
                         .foregroundStyle(palette.textSecondary)
                 }
             }

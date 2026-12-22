@@ -28,17 +28,14 @@ final class SnookerDialTests: XCTestCase {
         XCTAssertEqual(view.hub.sub, "+1")
         XCTAssertEqual(view.hub.paint, 0xD7263D)
         XCTAssertFalse(view.hub.disabled)
-        XCTAssertTrue(view.canMultiRed)
-        XCTAssertEqual(view.tip, "轻点红球 +1 · 长按一杆多颗")
+        XCTAssertEqual(view.tip, "轻点红球 +1")
         XCTAssertEqual(view.balls.count, 6)
         XCTAssertTrue(view.balls.allSatisfy { !$0.open && $0.disabled && !$0.hidden })
         XCTAssertEqual(view.glow, 0xD7263D)
     }
 
-    func testOneRedLeftDropsMultiRed() {
+    func testRedHubLabelNamesTheScorer() {
         let view = SnookerDial.view(state: state(redsRemaining: 1), strikerLabel: "对手")
-        XCTAssertFalse(view.canMultiRed)
-        XCTAssertEqual(view.tip, "轻点红球 +1")
         XCTAssertTrue(view.hub.accessibilityLabel.hasSuffix("对手加 1 分"))
     }
 

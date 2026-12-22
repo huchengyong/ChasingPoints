@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// 斯诺克 V2 彩球拨盘：中心按钮跟随目标球，轻点为当前击球方记分；
-/// 红球后外圈彩球展开供直接点选；长按红球记录一杆多颗。对应小程序 `playing.vue` 的 `data-snooker-dial`。
+/// 红球后外圈彩球展开供直接点选。对应小程序 `playing.vue` 的 `data-snooker-dial`。
 struct SnookerDialPanel: View {
     @ObservedObject var model: LiveMatchModel
     let palette: AppPalette
@@ -179,7 +179,7 @@ struct SnookerDialPanel: View {
         return palette.textPrimary.opacity(0.15)
     }
 
-    /// 中心按钮用点按 + 长按两个手势：短按记目标球，长按红球记一杆多颗，二者互斥，不会重复记分。
+    /// 中心按钮：点按记目标球；按久了也只记一次，长按手势同时驱动按下时的外环变粗。
     private var hubButton: some View {
         let hub = view.hub
         return VStack(spacing: 4) {
@@ -196,7 +196,7 @@ struct SnookerDialPanel: View {
             Task { await model.tapSnookerDialHub() }
         }
         .onLongPressGesture(minimumDuration: 0.45) {
-            Task { await model.longPressSnookerDialHub() }
+            Task { await model.tapSnookerDialHub() }
         } onPressingChanged: { pressing in
             hubPressing = pressing
         }
@@ -205,9 +205,6 @@ struct SnookerDialPanel: View {
         .accessibilityAddTraits(hub.disabled ? [] : .isButton)
         .accessibilityAction {
             Task { await model.tapSnookerDialHub() }
-        }
-        .accessibilityAction(named: "一杆多颗红球") {
-            if view.canMultiRed { model.startSnookerV2MultiRed() }
         }
     }
 

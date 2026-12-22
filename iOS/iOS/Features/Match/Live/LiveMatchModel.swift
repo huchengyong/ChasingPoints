@@ -1504,7 +1504,6 @@ final class LiveMatchModel: ObservableObject {
         let actor = snookerV2State.striker
         guard actor != 0 else { return }
         if ball.value == 1 {
-            // 单击红球默认进 1 颗；一杆多颗另走单独入口。
             await submitSnookerV2Stroke(
                 potFields(SnookerV2.potPayload(state: snookerV2State, actor: actor, pottedReds: 1)),
                 successMessage: "已记录1颗红球"
@@ -1536,35 +1535,6 @@ final class LiveMatchModel: ObservableObject {
         await potSnookerV2Ball(ball)
     }
 
-    /// 长按红球记录一杆多颗；其余目标球长按等同轻点。
-    func longPressSnookerDialHub() async {
-        let view = snookerDialView
-        guard !view.hub.disabled else { return }
-        if view.canMultiRed {
-            startSnookerV2MultiRed()
-        } else {
-            await tapSnookerDialHub()
-        }
-    }
-
-    func startSnookerV2MultiRed() {
-        let actor = snookerV2State.striker
-        guard actor != 0 else { return }
-        chooseSnookerCount(
-            minimum: 2,
-            maximum: max(0, snookerV2State.redsRemaining),
-            label: { "\(String($0)) 颗红球入袋（\(String($0))分）" }
-        ) { [weak self] count in
-            guard let self, let count else { return }
-            Task {
-                await self.submitSnookerV2Stroke(
-                    self.potFields(SnookerV2.potPayload(state: self.snookerV2State, actor: actor, pottedReds: count)),
-                    successMessage: "已记录\(String(count))颗红球"
-                )
-            }
-        }
-    }
-
     func startSnookerV2FreeBall() {
         let state = snookerV2State
         guard state.freeBallAvailable, state.striker != 0 else { return }
@@ -1585,62 +1555,11 @@ final class LiveMatchModel: ObservableObject {
         presentChoice(options: freeOptions.map { "指定\($0.label)为自由球" }) { [weak self] index in
             guard let self, freeOptions.indices.contains(index) else { return }
             let freeBallValue = freeOptions[index].value
-            if state.ballOn == "red" {
-                self.presentFreeBallResultForRed(
-                    ballOnValue: ballOnValue,
-                    freeBallValue: freeBallValue
-                )
-            } else {
-                self.presentFreeBallResultForColor(
-                    ballOnValue: ballOnValue,
-                    freeBallValue: freeBallValue
-                )
-            }
+            self.presentFreeBallResult(ballOnValue: ballOnValue, freeBallValue: freeBallValue)
         }
     }
 
-    private func presentFreeBallResultForRed(ballOnValue: Int, freeBallValue: Int) {
-        presentChoice(options: ["自由球入袋", "自由球未入袋"]) { [weak self] index in
-            guard let self else { return }
-            let freeBallPotted = index == 0
-            self.chooseSnookerCount(
-                minimum: 0,
-                maximum: self.snookerV2State.redsRemaining,
-                label: { $0 == 0 ? "没有真实红球入袋" : "\(String($0)) 颗真实红球入袋" }
-            ) { [weak self] pottedReds in
-                guard let self, let pottedReds else { return }
-                if !freeBallPotted && pottedReds == 0 {
-                    Task {
-                        await self.submitSnookerV2Stroke(
-                            self.noScoreFields(SnookerV2.noScorePayload(
-                                state: self.snookerV2State,
-                                actor: self.snookerV2State.striker,
-                                ballOnValue: ballOnValue,
-                                freeBallValue: freeBallValue
-                            )),
-                            successMessage: "自由球击球未进，上手已结束"
-                        )
-                    }
-                    return
-                }
-                Task {
-                    await self.submitSnookerV2Stroke(
-                        self.potFields(SnookerV2.potPayload(
-                            state: self.snookerV2State,
-                            actor: self.snookerV2State.striker,
-                            ballOnValue: ballOnValue,
-                            pottedReds: pottedReds,
-                            freeBallValue: freeBallValue,
-                            freeBallPotted: freeBallPotted
-                        )),
-                        successMessage: "自由球结果已记录"
-                    )
-                }
-            }
-        }
-    }
-
-    private func presentFreeBallResultForColor(ballOnValue: Int, freeBallValue: Int) {
+    private func presentFreeBallResult(ballOnValue: Int, freeBallValue: Int) {
         presentChoice(options: [
             "仅自由球入袋",
             "仅真实目标球入袋",
@@ -1663,14 +1582,17 @@ final class LiveMatchModel: ObservableObject {
                 return
             }
             Task {
+                // 目标球是红球时用红球数上报，其余目标球用 ballOnPotted。
+                let redOn = self.snookerV2State.ballOn == "red"
                 await self.submitSnookerV2Stroke(
                     self.potFields(SnookerV2.potPayload(
                         state: self.snookerV2State,
                         actor: self.snookerV2State.striker,
                         ballOnValue: ballOnValue,
+                        pottedReds: redOn && index != 0 ? 1 : 0,
                         freeBallValue: freeBallValue,
                         freeBallPotted: index != 1,
-                        ballOnPotted: index != 0
+                        ballOnPotted: !redOn && index != 0
                     )),
                     successMessage: "自由球结果已记录"
                 )
@@ -1866,36 +1788,6 @@ final class LiveMatchModel: ObservableObject {
     func cancelChoice() {
         choice = nil
         choiceHandler = nil
-    }
-
-    private func chooseSnookerCount(
-        minimum: Int,
-        maximum: Int,
-        label: @escaping (Int) -> String,
-        completion: @escaping (Int?) -> Void
-    ) {
-        let pages = SnookerV2.countPages(minimum: minimum, maximum: maximum)
-        guard let firstPage = pages.first else {
-            completion(nil)
-            return
-        }
-        let selectValue: ([Int]) -> Void = { [weak self] values in
-            guard let self else { return }
-            self.presentChoice(options: values.map(label)) { index in
-                completion(values.indices.contains(index) ? values[index] : nil)
-            }
-        }
-        guard pages.count > 1 else {
-            selectValue(firstPage)
-            return
-        }
-        presentChoice(options: pages.map { "\(String($0[0]))–\(String($0[$0.count - 1])) 颗" }) { index in
-            guard pages.indices.contains(index) else {
-                completion(nil)
-                return
-            }
-            selectValue(pages[index])
-        }
     }
 
     func undo() async {
@@ -2360,6 +2252,7 @@ final class LiveMatchModel: ObservableObject {
     /// 视图每秒调用；归零后等待服务端结束消息，宽限期满仍无消息就回源读取。
     func tick() {
         nowValue = now()
+        if isConnected != channel.isConnected { isConnected = channel.isConnected }
         guard finishState == "pending_confirmation" else {
             didScheduleSettle = false
             settleTask?.cancel()
