@@ -14,6 +14,7 @@ struct SnookerDialPanel: View {
     var body: some View {
         VStack(spacing: 8) {
             status
+            alerts
             stage
             Text(view.tip)
                 .font(.system(size: 13))
@@ -39,6 +40,19 @@ struct SnookerDialPanel: View {
             HStack(spacing: 10) {
                 visitButton("上手结束", danger: false) { model.snookerV2NoScore() }
                 visitButton("记录犯规", danger: true) { model.toggleSnookerFoulEditor() }
+            }
+            if model.viewerUi.showUndoButton {
+                Button {
+                    Task { await model.undo() }
+                } label: {
+                    Label("撤销上一杆", systemImage: "arrow.uturn.backward")
+                        .font(.system(size: 15))
+                        .foregroundStyle(palette.textSecondary)
+                        .padding(.horizontal, 16)
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
             }
         }
         .padding(12)
@@ -76,10 +90,57 @@ struct SnookerDialPanel: View {
         .accessibilityAddTraits(.updatesFrequently)
     }
 
+    /// 自由球、手中球与连续 Miss 警告以小标签显示在击球方下方。
+    @ViewBuilder
+    private var alerts: some View {
+        let state = model.snookerV2State
+        let items: [(String, Bool)] = [
+            state.freeBallAvailable ? ("已宣告自由球", false) : nil,
+            state.cueBallInHand ? ("母球 D 区手中球", false) : nil,
+            state.missWarningActive ? ("连续 Miss 警告", true) : nil,
+        ].compactMap { $0 }
+        if !items.isEmpty {
+            HStack(spacing: 6) {
+                ForEach(items, id: \.0) { text, danger in
+                    Text(text)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(danger ? palette.danger : palette.brandStrong)
+                        .padding(.horizontal, 10)
+                        .frame(height: 22)
+                        .background(
+                            danger ? palette.danger.opacity(0.14) : AppTheme.primary.opacity(0.18),
+                            in: Capsule()
+                        )
+                }
+            }
+        }
+    }
+
     // MARK: - 拨盘
+
+    /// 两条导轨：外圈细线经过彩球中心，内圈点线贴近中心按钮，弧度 ±80°。
+    private func guideArc(radius: Double) -> Path {
+        Path { path in
+            path.addArc(
+                center: CGPoint(x: SnookerDial.center.x, y: SnookerDial.center.y),
+                radius: radius,
+                startAngle: .degrees(-170),
+                endAngle: .degrees(-10),
+                clockwise: false
+            )
+        }
+    }
 
     private var stage: some View {
         ZStack(alignment: .topLeading) {
+            guideArc(radius: SnookerDial.radius)
+                .stroke(palette.textPrimary.opacity(0.14), lineWidth: 1)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            guideArc(radius: SnookerDial.radius - 12)
+                .stroke(palette.textPrimary.opacity(0.22), style: StrokeStyle(lineWidth: 6, dash: [1, 5]))
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
             ForEach(view.balls) { ball in
                 ballButton(ball)
                     .position(x: ball.x, y: ball.y)

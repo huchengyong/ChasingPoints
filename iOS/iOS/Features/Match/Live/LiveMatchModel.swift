@@ -24,10 +24,24 @@ struct LiveMatchMenuOption: Identifiable, Equatable {
         case settings
         case concedeMatch
         case finishMatch
+        case inviteReferee
+        case snookerFormat
+        case concedeFrame
+        case awardFramePlayer1
+        case awardFramePlayer2
+        case recordConcession
     }
 
     let kind: Kind
     let title: String
+
+    /// 认输、判局等会改变比赛走向的菜单项用危险色提示。
+    var isDestructive: Bool {
+        switch kind {
+        case .settings, .inviteReferee, .snookerFormat: false
+        default: true
+        }
+    }
 
     var id: Kind { kind }
 }
@@ -522,7 +536,55 @@ final class LiveMatchModel: ObservableObject {
         finishConfirmView.visible && !showFinishConfirmDialog
     }
 
+    /// 斯诺克 V2 使用选手视角布局：大比分记分牌 + 彩球拨盘，次要操作收进右上角菜单。
+    var isSnookerV2Layout: Bool { gameType == 1 && isSnookerV2 }
+
+    /// 当前击球方在记分牌上的位置：0 左、1 右、-1 未确定。
+    var snookerV2StrikerSide: Int {
+        let striker = snookerV2State.striker
+        guard striker == 1 || striker == 2 else { return -1 }
+        return striker == (isPlayer1 ? 1 : 2) ? 0 : 1
+    }
+
+    var isSnookerDialVisible: Bool {
+        isSnookerV2Layout
+            && viewerUi.showActionPanel
+            && isSnookerV2ScorePanelVisible
+            && !snookerV2State.respottedBlackPending
+    }
+
+    private var canDecideSnookerFrame: Bool {
+        currentFrameStarted
+            && !snookerV2State.respottedBlackPending
+            && snookerV2State.pendingConcessionActor == 0
+    }
+
+    private var snookerV2MenuOptions: [LiveMatchMenuOption] {
+        var options: [LiveMatchMenuOption] = []
+        if showInviteRefereeAction {
+            options.append(LiveMatchMenuOption(kind: .inviteReferee, title: "邀请裁判"))
+        }
+        if canChangeSnookerFormat {
+            options.append(LiveMatchMenuOption(kind: .snookerFormat, title: "对局赛制"))
+        }
+        if isReferee {
+            if canDecideSnookerFrame && viewerUi.showActionPanel {
+                options.append(LiveMatchMenuOption(kind: .awardFramePlayer1, title: "本局判给选手1"))
+                options.append(LiveMatchMenuOption(kind: .awardFramePlayer2, title: "本局判给选手2"))
+                options.append(LiveMatchMenuOption(kind: .recordConcession, title: "记录双方已接受的认输"))
+            }
+        } else if !isSpectator {
+            if canDecideSnookerFrame && viewerUi.showActionPanel {
+                options.append(LiveMatchMenuOption(kind: .concedeFrame, title: "提出本局认输"))
+            }
+            options.append(LiveMatchMenuOption(kind: .concedeMatch, title: "认输整场比赛"))
+        }
+        return options
+    }
+
     var menuOptions: [LiveMatchMenuOption] {
+        // 斯诺克 V2 的邀请裁判、赛制与认输都只在菜单里，约球结束滑块下也要保留。
+        if isSnookerV2Layout { return snookerV2MenuOptions }
         if isChallengeMatchFinishSlider {
             return [LiveMatchMenuOption(kind: .settings, title: "对局设置")]
         }
@@ -2420,6 +2482,18 @@ final class LiveMatchModel: ObservableObject {
             finishMatch()
         case .concedeMatch:
             offerSnookerConcession(scope: "match")
+        case .concedeFrame:
+            offerSnookerConcession(scope: "frame")
+        case .snookerFormat:
+            toggleSnookerFormatEditor()
+        case .awardFramePlayer1:
+            awardSnookerFrame(winner: 1)
+        case .awardFramePlayer2:
+            awardSnookerFrame(winner: 2)
+        case .recordConcession:
+            recordRefereeAcceptedConcession()
+        case .inviteReferee:
+            Task { await openRefereeQRCode() }
         }
     }
 

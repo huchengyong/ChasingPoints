@@ -1670,13 +1670,70 @@ final class LiveMatchModelTests: XCTestCase {
         XCTAssertEqual(model.finishButtonLabel, "结束本场对局")
     }
 
+    func testSnookerV2PlayerMenuHoldsInviteFormatAndConcessions() async {
+        let server = MockHTTPServer()
+        let (model, _) = await makeSnookerV2Model(server)
+
+        XCTAssertTrue(model.isSnookerV2Layout)
+        XCTAssertEqual(model.menuOptions.map(\.title), ["邀请裁判", "对局赛制", "提出本局认输", "认输整场比赛"])
+        XCTAssertEqual(model.menuOptions.map(\.isDestructive), [false, false, true, true])
+
+        model.selectMenu(model.menuOptions.first { $0.kind == .snookerFormat }!)
+        XCTAssertTrue(model.isSnookerFormatEditorShown)
+
+        model.selectMenu(model.menuOptions.first { $0.kind == .concedeFrame }!)
+        XCTAssertEqual(model.confirm?.title, "提出本局认输")
+    }
+
+    func testSnookerV2MenuDropsFrameConcessionWhileRequestPending() async {
+        let server = MockHTTPServer()
+        let (model, _) = await makeSnookerV2Model(
+            server,
+            extra: snookerV2Extra(pendingConcessionActor: 2, pendingConcessionScope: "frame", canChangeFormat: false)
+        )
+
+        XCTAssertEqual(model.menuOptions.map(\.title), ["邀请裁判", "认输整场比赛"])
+        XCTAssertFalse(model.isSnookerDialVisible)
+    }
+
+    func testSnookerV2RefereeMenuAwardsFrames() async {
+        let server = MockHTTPServer()
+        let (model, _) = await makeSnookerV2Model(
+            server,
+            viewerRole: "referee",
+            extra: snookerV2Extra(canChangeFormat: false)
+        )
+
+        XCTAssertEqual(model.menuOptions.map(\.title), ["本局判给选手1", "本局判给选手2", "记录双方已接受的认输"])
+        model.selectMenu(model.menuOptions.first { $0.kind == .awardFramePlayer2 }!)
+        XCTAssertEqual(model.confirm?.title, "判给选手2本局")
+    }
+
+    func testSnookerV2StrikerSideFollowsViewerSeat() async {
+        let first = MockHTTPServer()
+        let (asPlayer1, _) = await makeSnookerV2Model(first, extra: snookerV2Extra(striker: 2))
+        XCTAssertEqual(asPlayer1.snookerV2StrikerSide, 1)
+        XCTAssertTrue(asPlayer1.isSnookerDialVisible)
+        asPlayer1.stop()
+
+        let second = MockHTTPServer()
+        let (asPlayer2, _) = await makeSnookerV2Model(
+            second,
+            viewerRole: "player2",
+            isPlayer1: false,
+            extra: snookerV2Extra(striker: 2)
+        )
+        XCTAssertEqual(asPlayer2.snookerV2StrikerSide, 0)
+    }
+
     func testSnookerV2MenuConcedeUsesConcessionFlowInsteadOfFinish() async {
         let server = MockHTTPServer()
         server.stub("POST", "/api/match/snooker/frame-action", .json(["success": true, "server_revision": 6]))
         let (model, _) = await makeSnookerV2Model(server)
 
-        XCTAssertEqual(model.menuOptions.map(\.title), ["对局设置", "认输整场比赛"])
-        model.selectMenu(model.menuOptions[1])
+        let concede = model.menuOptions.first { $0.kind == .concedeMatch }
+        XCTAssertEqual(concede?.title, "认输整场比赛")
+        model.selectMenu(concede!)
 
         XCTAssertEqual(model.confirm?.title, "认输整场比赛")
         model.acceptConfirm()
