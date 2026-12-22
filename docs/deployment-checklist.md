@@ -78,6 +78,8 @@ REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli -h "$REDIS_HOST" -p "$REDIS_PORT" PING
 
 - [ ] 生产构建使用 `https://api.zhuifen.cn` 和 `wss://ws.zhuifen.cn`，产物中不含开发 API 域名
 - [ ] 微信公众平台已配置 request、socket、uploadFile、downloadFile 合法域名
+- [ ] 微信公众平台「消息推送」已启用：URL 为 `https://api.zhuifen.cn/api/wechat/message-push`，Token 与 EncodingAESKey 和后端 `WECHAT_MINI_MESSAGE_PUSH_TOKEN`、`WECHAT_MINI_MESSAGE_PUSH_ENCODING_AES_KEY` 一致；未启用时收不到头像检测结论，违规头像不会被移除
+- [ ] 内容安全检测已随后端先于小程序上线，并在真机验证：正常昵称可保存、违规昵称被拒绝、违规头像在 30 分钟内被清空
 - [ ] 微信开发者工具开启合法域名校验后完成验收，不能以“关闭校验”作为通过依据
 - [ ] 小程序 AppID、隐私保护指引、位置权限声明和版本号正确
 - [ ] 登录/绑定手机、“我的”页 UserWS、创建对局、计分和结束对局已冒烟验证

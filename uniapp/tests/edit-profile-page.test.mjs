@@ -17,6 +17,7 @@ const GLOBAL_KEY = '__EDIT_PROFILE_PAGE__'
 const harness = createPageHarness({
   pageFile: 'subPages/user/editProfile.vue',
   globalKey: GLOBAL_KEY,
+  realModules: ['@/utils/content-check.js'],
   stubSources: {
     '@/utils/page-theme.js': `
 import { ref } from 'vue'
@@ -99,7 +100,7 @@ test('edit profile does not submit or prefill fallback nickname when real nickna
       detail: { avatarUrl: '/tmp/avatar.jpg' }
     })
     await page.flushPromises()
-    assert.deepEqual(updates, [{ nickname: '', avatar: 'https://cdn.example.com/avatars/1/a.jpg' }])
+    assert.deepEqual(updates, [{ nickname: '', avatar: 'https://cdn.example.com/avatars/1/a.jpg', wechat_login_code: 'login-code' }])
 
     // 真实存在昵称时，预填并提交真实昵称
     context.user.userInfo.nickname = '九球王'
@@ -110,7 +111,7 @@ test('edit profile does not submit or prefill fallback nickname when real nickna
       detail: { avatarUrl: '/tmp/avatar2.jpg' }
     })
     await page.flushPromises()
-    assert.deepEqual(updates[1], { nickname: '九球王', avatar: 'https://cdn.example.com/avatars/1/a.jpg' })
+    assert.deepEqual(updates[1], { nickname: '九球王', avatar: 'https://cdn.example.com/avatars/1/a.jpg', wechat_login_code: 'login-code' })
   } finally {
     await page.cleanup()
   }

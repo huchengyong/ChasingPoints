@@ -1,12 +1,14 @@
 package main
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
 	"chasing_points/internal/config"
+	"chasing_points/internal/pkg/wechatmini"
 
 	"github.com/zeromicro/go-zero/core/logx/logtest"
 	resthandler "github.com/zeromicro/go-zero/rest/handler"
@@ -43,7 +45,7 @@ func TestWechatMessagePushRouteBypassesAccessLogs(t *testing.T) {
 					})),
 				}
 
-				withWechatMessagePushRoute(cfg)(server)
+				withWechatMessagePushRoute(cfg, nil)(server)
 				rr := httptest.NewRecorder()
 				server.Handler.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, tc.path+"?"+query, nil))
 
@@ -58,31 +60,55 @@ func TestWechatMessagePushRouteBypassesAccessLogs(t *testing.T) {
 	}
 }
 
-func TestWechatMessagePushRouteRejectsPostWithoutAccessLog(t *testing.T) {
-	logs := logtest.NewCollector(t)
-	cfg := config.Config{}
-	cfg.WechatMiniProgram.MessagePushToken = "AAAAA"
-	server := &http.Server{
-		Handler: resthandler.DetailedLogHandler(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
-			t.Fatal("message push POST request must not reach go-zero handlers")
-		})),
-	}
+func TestWechatMessagePushRouteHandlesMethodsWithoutAccessLog(t *testing.T) {
+	const signed = "signature=f464b24fc39322e44b38aa78f5edd27bd1441696&timestamp=1714036504&nonce=1514711492&echostr=secret-challenge"
+	const body = `{"Event":"wxa_media_check","trace_id":"trace-1","errcode":0,"result":{"suggest":"risky","label":20002}}`
 
-	withWechatMessagePushRoute(cfg)(server)
-	rr := httptest.NewRecorder()
-	server.Handler.ServeHTTP(
-		rr,
-		httptest.NewRequest(http.MethodPost, "/api/wechat/message-push?echostr=secret-challenge", nil),
-	)
+	for _, tc := range []struct {
+		name      string
+		method    string
+		query     string
+		code      int
+		wantEvent bool
+	}{
+		{name: "signed event", method: http.MethodPost, query: signed, code: http.StatusOK, wantEvent: true},
+		{name: "unsigned event", method: http.MethodPost, query: "echostr=secret-challenge", code: http.StatusForbidden},
+		{name: "unsupported method", method: http.MethodPut, query: signed, code: http.StatusMethodNotAllowed},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			logs := logtest.NewCollector(t)
+			cfg := config.Config{}
+			cfg.WechatMiniProgram.MessagePushToken = "AAAAA"
+			server := &http.Server{
+				Handler: resthandler.DetailedLogHandler(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+					t.Fatal("message push request must not reach go-zero handlers")
+				})),
+			}
+			var received *wechatmini.MediaCheckEvent
+			withWechatMessagePushRoute(cfg, func(_ context.Context, event *wechatmini.MediaCheckEvent) error {
+				received = event
+				return nil
+			})(server)
 
-	if rr.Code != http.StatusMethodNotAllowed {
-		t.Fatalf("status = %d, want %d", rr.Code, http.StatusMethodNotAllowed)
-	}
-	if got := rr.Header().Get("Allow"); got != http.MethodGet {
-		t.Fatalf("Allow = %q, want %q", got, http.MethodGet)
-	}
-	if strings.Contains(logs.String(), "secret-challenge") {
-		t.Fatal("access log must not contain echostr")
+			rr := httptest.NewRecorder()
+			server.Handler.ServeHTTP(rr, httptest.NewRequest(tc.method, "/api/wechat/message-push?"+tc.query, strings.NewReader(body)))
+
+			if rr.Code != tc.code {
+				t.Fatalf("status = %d, want %d", rr.Code, tc.code)
+			}
+			if (received != nil) != tc.wantEvent {
+				t.Fatalf("event delivered = %v, want %v", received != nil, tc.wantEvent)
+			}
+			if tc.wantEvent && (received.TraceID != "trace-1" || received.Result.Passed()) {
+				t.Fatalf("unexpected event: %#v", received)
+			}
+			if tc.code == http.StatusMethodNotAllowed && rr.Header().Get("Allow") != "GET, POST" {
+				t.Fatalf("Allow = %q", rr.Header().Get("Allow"))
+			}
+			if strings.Contains(logs.String(), "secret-challenge") {
+				t.Fatal("access log must not contain echostr")
+			}
+		})
 	}
 }
 
@@ -95,7 +121,7 @@ func TestWechatMessagePushRouteLeavesOtherPathsUntouched(t *testing.T) {
 		}),
 	}
 
-	withWechatMessagePushRoute(config.Config{})(server)
+	withWechatMessagePushRoute(config.Config{}, nil)(server)
 	rr := httptest.NewRecorder()
 	server.Handler.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/api/other?echostr=secret-challenge", nil))
 

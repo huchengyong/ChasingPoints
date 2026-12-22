@@ -1,9 +1,14 @@
 package wechat
 
 import (
+	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
+
+	"chasing_points/internal/pkg/wechatmini"
 )
 
 func TestMessagePushHandlerReturnsChallengeForValidWechatSignature(t *testing.T) {
@@ -104,5 +109,25 @@ func TestMessagePushHandlerReturnsChallengeWithTokenOnly(t *testing.T) {
 	}
 	if got := rr.Body.String(); got != "secret-challenge" {
 		t.Fatalf("body = %q, want challenge string", got)
+	}
+}
+
+func TestMessageEventHandlerAsksWechatToRetryWhenProcessingFails(t *testing.T) {
+	req := httptest.NewRequest(
+		http.MethodPost,
+		"/api/wechat/message-push?signature=f464b24fc39322e44b38aa78f5edd27bd1441696&timestamp=1714036504&nonce=1514711492",
+		strings.NewReader(`{"Event":"wxa_media_check","trace_id":"trace-1"}`),
+	)
+	rr := httptest.NewRecorder()
+
+	MessageEventHandler(wechatmini.MessagePushVerifier{Token: "AAAAA"}, func(context.Context, *wechatmini.MediaCheckEvent) error {
+		return errors.New("database unavailable")
+	}).ServeHTTP(rr, req)
+
+	if rr.Code != http.StatusInternalServerError {
+		t.Fatalf("status = %d, want %d", rr.Code, http.StatusInternalServerError)
+	}
+	if strings.Contains(rr.Body.String(), "database") {
+		t.Fatal("internal error must not leak to the response")
 	}
 }

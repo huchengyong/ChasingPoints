@@ -12,10 +12,12 @@ import (
 	matchlogic "chasing_points/internal/logic/match"
 	ranklogic "chasing_points/internal/logic/rank"
 	tournamentlogic "chasing_points/internal/logic/tournament"
+	userlogic "chasing_points/internal/logic/user"
 	"chasing_points/internal/logic/wstsync"
 	"chasing_points/internal/middleware"
 	"chasing_points/internal/observability"
 	"chasing_points/internal/pkg/httperror"
+	"chasing_points/internal/pkg/wechatmini"
 	"chasing_points/internal/pkg/ws"
 	"chasing_points/internal/svc"
 
@@ -88,7 +90,9 @@ func main() {
 	go logicx.NewChasePointMaintenanceWorker(svcCtx).Start(context.Background())
 
 	fmt.Printf("Starting server at %s:%d...\n", c.Host, c.Port)
-	server.StartWithOpts(withWechatMessagePushRoute(c))
+	server.StartWithOpts(withWechatMessagePushRoute(c, func(ctx context.Context, event *wechatmini.MediaCheckEvent) error {
+		return userlogic.HandleWechatMediaCheck(ctx, svcCtx, event)
+	}))
 }
 
 // registerGlobalMiddlewares 注册全局中间件；先注册的在外层，后台访问控制放在用户会话校验之前，

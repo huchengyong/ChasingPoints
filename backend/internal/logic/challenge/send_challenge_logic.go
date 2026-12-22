@@ -8,6 +8,7 @@ import (
 
 	logicx "chasing_points/internal/logic"
 	"chasing_points/internal/model"
+	"chasing_points/internal/pkg/wechatmini"
 	"chasing_points/internal/svc"
 	"chasing_points/internal/types"
 	"chasing_points/internal/utils"
@@ -71,6 +72,16 @@ func (l *SendChallengeLogic) SendChallenge(req *types.SendChallengeReq) (resp *t
 		return resp, nil
 	}
 	if !eligible {
+		resp.Message = message
+		return resp, nil
+	}
+	// 外部检测放在事务外，避免持锁等待微信接口。
+	if message := logicx.CheckWechatContent(l.ctx, l.svcCtx, logicx.WechatContent{
+		UserID:    userId,
+		LoginCode: req.WechatLoginCode,
+		Scene:     wechatmini.ContentSceneComment,
+		Text:      trimmedMessage,
+	}); message != "" {
 		resp.Message = message
 		return resp, nil
 	}

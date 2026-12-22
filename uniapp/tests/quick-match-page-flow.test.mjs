@@ -77,7 +77,9 @@ export const isChallengeExpired = () => false
 }
 
 // 纯逻辑工具直接复用真实实现，避免在测试里复写业务规则。
-const realModules = ['@/utils/async-page-state.js', '@/utils/request-errors.js', '@/utils/challenge-time.js', '@/utils/vitality-chase.js', '@/utils/format.js']
+const realModules = ['@/utils/async-page-state.js', '@/utils/content-check.js', '@/utils/request-errors.js', '@/utils/challenge-time.js', '@/utils/vitality-chase.js', '@/utils/format.js']
+
+const wechatLogin = ({ success }) => success({ code: 'login-code' })
 
 const defer = () => {
   let resolve
@@ -530,7 +532,7 @@ test('发起页提交链路：重复点击只发一次，切号/卸载后的旧�
     },
     activityDirty: () => { dirtyMarks += 1 },
     globals: {
-      uni: { showToast: (options) => toasts.push(options), switchTab: ({ url }) => routes.push(url) }
+      uni: { login: wechatLogin, showToast: (options) => toasts.push(options), switchTab: ({ url }) => routes.push(url) }
     }
   })
   try {
@@ -580,7 +582,7 @@ test('发起页发送失败保留输入，提交锁释放后可重试', async ()
       }
     },
     globals: {
-      uni: { showToast: () => {}, switchTab: () => {} }
+      uni: { login: wechatLogin, showToast: () => {}, switchTab: () => {} }
     }
   })
   try {
@@ -603,6 +605,48 @@ test('发起页发送失败保留输入，提交锁释放后可重试', async ()
   }
 })
 
+test('发起页附言必须带微信凭证提交，取不到凭证时不发送', async () => {
+  const writes = []
+  const toasts = []
+  let loginWorks = false
+  const page = await mountPage({
+    file: 'subPages/match/challengeCompose.vue',
+    user: { userId: 1, authGeneration: 1 },
+    api: {
+      getChallengeSummary: async () => ({ success: true, server_time: '2026-09-24 12:00:00' }),
+      sendChallenge: async (payload) => {
+        writes.push(payload)
+        return { success: false, message: '仅检查请求体' }
+      }
+    },
+    globals: {
+      uni: {
+        login: ({ success, fail }) => (loginWorks ? success({ code: 'login-code' }) : fail({ errMsg: 'login:fail' })),
+        showToast: (options) => toasts.push(options.title)
+      }
+    }
+  })
+  try {
+    page.runHooks('onLoad', { opponent_id: 2, message: '老地方见' })
+    page.runHooks('onShow')
+    await page.flushPromises()
+
+    await page.wrapper.find('.submit-btn').trigger('tap')
+    await page.flushPromises()
+    assert.deepEqual(writes, [])
+    assert.deepEqual(toasts, ['微信校验失败，请重试'])
+
+    loginWorks = true
+    await page.wrapper.find('.submit-btn').trigger('tap')
+    await page.flushPromises()
+    assert.equal(writes.length, 1)
+    assert.equal(writes[0].message, '老地方见')
+    assert.equal(writes[0].wechat_login_code, 'login-code')
+  } finally {
+    await page.cleanup()
+  }
+})
+
 test('发起页通过底部抽屉页内选人，不跳转内页且保留已填表单与附言', async () => {
   const navigated = []
   let posted
@@ -618,6 +662,7 @@ test('发起页通过底部抽屉页内选人，不跳转内页且保留已填�
     },
     globals: {
       uni: {
+        login: wechatLogin,
         showToast: () => {},
         navigateTo: (options) => navigated.push(options.url)
       }

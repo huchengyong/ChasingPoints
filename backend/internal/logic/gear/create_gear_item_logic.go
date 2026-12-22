@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"strings"
 
+	logicx "chasing_points/internal/logic"
 	"chasing_points/internal/model"
+	"chasing_points/internal/pkg/wechatmini"
 	"chasing_points/internal/svc"
 	"chasing_points/internal/types"
 	"chasing_points/internal/utils"
@@ -44,6 +46,15 @@ func (l *CreateGearItemLogic) CreateGearItem(req *types.CreateGearItemReq) (resp
 	item, err := l.buildItem(userId, req)
 	if err != nil {
 		return l.failed(userId, err, "登记失败"), nil
+	}
+	// 只有未收录型号含自填文字；目录型号的两个字段为空，不触发检测。
+	if message := logicx.CheckWechatContent(l.ctx, l.svcCtx, logicx.WechatContent{
+		UserID:    userId,
+		LoginCode: req.WechatLoginCode,
+		Scene:     wechatmini.ContentSceneProfile,
+		Text:      strings.TrimSpace(item.CustomBrandName + " " + item.CustomModelName),
+	}); message != "" {
+		return fail(message), nil
 	}
 
 	err = withUserLock(l.svcCtx, userId, func(tx *gorm.DB) error {

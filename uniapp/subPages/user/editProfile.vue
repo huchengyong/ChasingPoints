@@ -83,6 +83,7 @@ import { usePageTheme } from '@/utils/page-theme.js'
 import { useUserStore } from '@/store/user.js'
 import { getQiniuUploadToken, updateUserProfile } from '@/api/user.js'
 import bindPhone from '@/components/bindPhone.vue'
+import { withWechatLoginCode } from '@/utils/content-check.js'
 import {
 	prepareAvatarForUpload,
 	buildQiniuAvatarObjectKey,
@@ -163,10 +164,10 @@ const uploadAvatar = async (filePath) => {
 		})
 		if (!avatarUrl) throw new Error('头像地址生成失败')
 
-		const res = await updateUserProfile({
+		const res = await updateUserProfile(await withWechatLoginCode({
 			nickname: userStore.userInfo?.nickname || '',
 			avatar: avatarUrl
-		})
+		}, uni))
 		if (res?.success && res.user_info) {
 			userStore.updateUserInfo(res.user_info)
 		} else {
@@ -221,10 +222,10 @@ const handleSaveNickname = async () => {
 
 	isSaving.value = true
 	try {
-		const res = await updateUserProfile({
+		const res = await updateUserProfile(await withWechatLoginCode({
 			nickname,
 			avatar: userStore.userInfo?.avatar || ''
-		})
+		}, uni))
 		if (res?.user_info) {
 			userStore.updateUserInfo(res.user_info)
 		} else {

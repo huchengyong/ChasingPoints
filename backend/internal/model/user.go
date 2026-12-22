@@ -193,6 +193,12 @@ func (m *UserModel) Update(user *User) error {
 	return m.db.Save(user).Error
 }
 
+// ClearAvatarIfMatches 仅当用户仍在使用指定头像时清空，避免覆盖期间更换的新头像。
+func (m *UserModel) ClearAvatarIfMatches(ctx context.Context, userID int64, avatar string) (bool, error) {
+	result := m.db.WithContext(ctx).Model(&User{}).Where("id = ? AND avatar = ?", userID, avatar).Update("avatar", "")
+	return result.RowsAffected > 0, result.Error
+}
+
 // UpdatePhone 更新用户手机号
 func (m *UserModel) UpdatePhone(userId int64, phone string) error {
 	return m.UpdatePhoneWithTx(nil, userId, phone)

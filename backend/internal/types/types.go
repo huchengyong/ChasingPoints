@@ -1177,15 +1177,16 @@ type CreateFeedbackTicketResp struct {
 }
 
 type CreateGearItemReq struct {
-	Category       string   `json:"category"` // cue/break_jump
-	ProductId      int64    `json:"product_id,optional"`
-	BrandId        int64    `json:"brand_id,optional"`   // 未收录：目录品牌
-	BrandName      string   `json:"brand_name,optional"` // 未收录：目录没有该品牌时自填，不超过 32 字
-	ModelName      string   `json:"model_name,optional"` // 未收录：型号名，不超过 64 字
-	CueStyle       string   `json:"cue_style,optional"`
-	Roles          []string `json:"roles,optional"`
-	TipProductId   int64    `json:"tip_product_id,optional"`
-	ChalkProductId int64    `json:"chalk_product_id,optional"`
+	Category        string   `json:"category"` // cue/break_jump
+	ProductId       int64    `json:"product_id,optional"`
+	BrandId         int64    `json:"brand_id,optional"`   // 未收录：目录品牌
+	BrandName       string   `json:"brand_name,optional"` // 未收录：目录没有该品牌时自填，不超过 32 字
+	ModelName       string   `json:"model_name,optional"` // 未收录：型号名，不超过 64 字
+	CueStyle        string   `json:"cue_style,optional"`
+	Roles           []string `json:"roles,optional"`
+	TipProductId    int64    `json:"tip_product_id,optional"`
+	ChalkProductId  int64    `json:"chalk_product_id,optional"`
+	WechatLoginCode string   `json:"wechat_login_code,optional"` // 微信小程序端必传：wx.login 凭证，用于内容安全检测
 }
 
 type CreateMemberSubscriptionOrderReq struct {
@@ -3701,8 +3702,9 @@ type SendChallengeReq struct {
 	GameType         int    `json:"game_type"`
 	MatchMode        string `json:"match_mode,optional"` // ranked/practice，缺省 ranked；赛制与公开范围由球种和类型决定
 	Message          string `json:"message,optional"`
-	ScheduledStartAt string `json:"scheduled_start_at"` // 预约开始时刻（RFC3339）
-	ScheduledEndAt   string `json:"scheduled_end_at"`   // 预约结束时刻（RFC3339）
+	ScheduledStartAt string `json:"scheduled_start_at"`         // 预约开始时刻（RFC3339）
+	ScheduledEndAt   string `json:"scheduled_end_at"`           // 预约结束时刻（RFC3339）
+	WechatLoginCode  string `json:"wechat_login_code,optional"` // 微信小程序端必传：wx.login 凭证，用于内容安全检测
 }
 
 type SendChallengeResp struct {
@@ -3991,7 +3993,8 @@ type UpdateMatchFormatResp struct {
 }
 
 type UpdateNicknameReq struct {
-	Nickname string `json:"nickname"`
+	Nickname        string `json:"nickname"`
+	WechatLoginCode string `json:"wechat_login_code,optional"` // 微信小程序端必传：wx.login 凭证，用于内容安全检测
 }
 
 type UpdateNicknameResp struct {
@@ -4038,8 +4041,9 @@ type UpdateUserPrivacyResp struct {
 }
 
 type UpdateUserProfileReq struct {
-	Nickname string `json:"nickname,optional"`
-	Avatar   string `json:"avatar,optional"`
+	Nickname        string `json:"nickname,optional"`
+	Avatar          string `json:"avatar,optional"`
+	WechatLoginCode string `json:"wechat_login_code,optional"` // 微信小程序端必传：wx.login 凭证，用于内容安全检测
 }
 
 type UpdateUserProfileResp struct {

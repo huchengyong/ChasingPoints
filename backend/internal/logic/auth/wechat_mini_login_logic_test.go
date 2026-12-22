@@ -16,6 +16,7 @@ import (
 )
 
 type fakeWechatMiniClient struct {
+	wechatmini.Client
 	identity   *wechatmini.Identity
 	phone      string
 	err        error
