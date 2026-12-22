@@ -1578,10 +1578,10 @@ class LiveMatchModelTest {
                 "snapshot" to jsonObj("status" to 2, "server_revision" to 6),
             ),
         )
-        val (model, _) = makeSnookerV2Model(server)
+        val (model, _) = makeSnookerV2Model(server, viewerRole = "player2", isPlayer1 = false)
         try {
             assertEquals(listOf("red"), model.snookerV2PotOptions.map { it.key })
-            assertEquals("我方", model.snookerV2StrikerLabel)
+            assertEquals("对手", model.snookerV2StrikerLabel)
             assertEquals("红球", model.snookerV2BallOnLabel)
 
             model.potSnookerV2Ball(SnookerV2.balls[0])
@@ -1639,7 +1639,7 @@ class LiveMatchModelTest {
 
     @Test
     fun testSnookerDialClosedColoursDoNotScoreWhileRedIsOn() = withServer { server ->
-        val (model, _) = makeSnookerV2Model(server)
+        val (model, _) = makeSnookerV2Model(server, viewerRole = "player2", isPlayer1 = false)
         try {
             model.tapSnookerDialBall(5)
 
@@ -1652,7 +1652,7 @@ class LiveMatchModelTest {
     @Test
     fun testSnookerDialOpenColourRecordsThatColour() = withServer { server ->
         stubJson(server, "POST", "/api/match/snooker/stroke", jsonObj("success" to true, "server_revision" to 6))
-        val (model, _) = makeSnookerV2Model(server, extra = snookerV2Extra(ballOn = "color_choice", phase = "color_after_red"))
+        val (model, _) = makeSnookerV2Model(server, viewerRole = "player2", isPlayer1 = false, extra = snookerV2Extra(ballOn = "color_choice", phase = "color_after_red"))
         try {
             assertTrue("任选彩球时中心按钮不记分", model.snookerDialView.hub.disabled)
             model.tapSnookerDialHub()
@@ -1703,7 +1703,7 @@ class LiveMatchModelTest {
     @Test
     fun testSnookerV2ColorPotUsesServerBallOn() = withServer { server ->
         stubJson(server, "POST", "/api/match/snooker/stroke", jsonObj("success" to true, "server_revision" to 6))
-        val (model, _) = makeSnookerV2Model(server, extra = snookerV2Extra(ballOn = "yellow", phase = "colors"))
+        val (model, _) = makeSnookerV2Model(server, viewerRole = "player2", isPlayer1 = false, extra = snookerV2Extra(ballOn = "yellow", phase = "colors"))
         try {
             model.potSnookerV2Ball(SnookerV2.balls[1])
 
@@ -1717,15 +1717,39 @@ class LiveMatchModelTest {
     }
 
     @Test
+    fun testSnookerPlayerCannotRecordOwnPotOrMiss() = withServer { server ->
+        val (model, _) = makeSnookerV2Model(server, extra = snookerV2Extra(freeBallAvailable = true))
+        try {
+            assertFalse(model.state.value.canRecordSnookerShot)
+            assertTrue(model.state.value.canRecordSnookerFoul)
+            assertFalse(model.menuOptions.any { it.kind == LiveMatchMenuOption.Kind.OPPONENT_MISS })
+            model.tapSnookerDialHub()
+            model.startSnookerV2FreeBall()
+            model.snookerV2NoScore()
+            assertNull(model.choice)
+            assertEquals(0, server.requestCount("/api/match/snooker/stroke"))
+        } finally {
+            model.stop()
+        }
+    }
+
+    @Test
     fun testSnookerV2NoScoreSendsBallOnWithoutScore() = withServer { server ->
         stubJson(server, "POST", "/api/match/snooker/stroke", jsonObj("success" to true, "server_revision" to 6))
-        val (model, _) = makeSnookerV2Model(server)
+        val (model, _) = makeSnookerV2Model(server, viewerRole = "player2", isPlayer1 = false)
         try {
-            model.snookerV2NoScore()
+            model.toggleSnookerFoulEditor()
+            assertFalse(model.isSnookerFoulEditorShown)
+            model.submitSnookerV2Foul()
+            assertEquals(0, server.requestCount("/api/match/snooker/stroke"))
+            val miss = model.menuOptions.single { it.kind == LiveMatchMenuOption.Kind.OPPONENT_MISS }
+            assertEquals("对手未进球", miss.title)
+            model.selectMenu(miss)
             waitUntil { server.requestCount("/api/match/snooker/stroke") == 1 && model.toastMessage == "上手已结束" }
 
             val body = server.requests("/api/match/snooker/stroke").first().bodyJson
             assertEquals("no_score", body.getString("outcome"))
+            assertEquals(1, body.getInt("actor"))
             assertEquals(1, body.getInt("ball_on_value"))
             assertEquals("上手已结束", model.toastMessage)
         } finally {
@@ -1736,7 +1760,7 @@ class LiveMatchModelTest {
     @Test
     fun testSnookerV2FreeBallWalksChoiceSheetsForRed() = withServer { server ->
         stubJson(server, "POST", "/api/match/snooker/stroke", jsonObj("success" to true, "server_revision" to 6))
-        val (model, _) = makeSnookerV2Model(server, extra = snookerV2Extra(freeBallAvailable = true))
+        val (model, _) = makeSnookerV2Model(server, viewerRole = "player2", isPlayer1 = false, extra = snookerV2Extra(freeBallAvailable = true))
         try {
             model.startSnookerV2FreeBall()
             assertEquals("指定黄球为自由球", model.choice?.options?.first()?.title)
@@ -1767,6 +1791,7 @@ class LiveMatchModelTest {
         stubJson(server, "POST", "/api/match/snooker/stroke", jsonObj("success" to true, "server_revision" to 6))
         val (model, _) = makeSnookerV2Model(
             server,
+            viewerRole = "player2", isPlayer1 = false,
             extra = snookerV2Extra(ballOn = "yellow", phase = "colors", freeBallAvailable = true),
         )
         try {
@@ -1965,7 +1990,7 @@ class LiveMatchModelTest {
             release.await(3, TimeUnit.SECONDS)
             StubHttpServer.json(jsonObj("success" to true, "server_revision" to 6).toString())
         }
-        val (model, _) = makeSnookerV2Model(server)
+        val (model, _) = makeSnookerV2Model(server, viewerRole = "player2", isPlayer1 = false)
         try {
             val first = async { model.potSnookerV2Ball(SnookerV2.balls[0]) }
             assertTrue(entered.await(3, TimeUnit.SECONDS))
@@ -1983,7 +2008,7 @@ class LiveMatchModelTest {
     @Test
     fun testSnookerV2BusinessFailureUsesUpdatedHint() = withServer { server ->
         stubJson(server, "POST", "/api/match/snooker/stroke", jsonObj("success" to false))
-        val (model, _) = makeSnookerV2Model(server)
+        val (model, _) = makeSnookerV2Model(server, viewerRole = "player2", isPlayer1 = false)
         try {
             model.potSnookerV2Ball(SnookerV2.balls[0])
 

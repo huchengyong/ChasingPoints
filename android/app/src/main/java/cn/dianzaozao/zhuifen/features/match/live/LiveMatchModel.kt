@@ -536,6 +536,16 @@ data class LiveMatchUiState(
             isSnookerV2ScorePanelVisible &&
             !snookerV2State.respottedBlackPending
 
+    private val hasActiveSnookerStriker: Boolean
+        get() = isSnookerDialVisible && snookerV2State.striker in 1..2
+
+    // 选手记对手的进球和未进球，犯规由本人记录，罚分给对手。
+    val canRecordSnookerShot: Boolean
+        get() = hasActiveSnookerStriker && (isReferee || snookerV2State.striker != viewerFixedActor)
+
+    val canRecordSnookerFoul: Boolean
+        get() = hasActiveSnookerStriker && (isReferee || snookerV2State.striker == viewerFixedActor)
+
     private val canDecideSnookerFrame: Boolean
         get() = currentFrameStarted &&
             !snookerV2State.respottedBlackPending &&
@@ -543,6 +553,9 @@ data class LiveMatchUiState(
 
     private val snookerV2MenuOptions: List<LiveMatchMenuOption>
         get() = buildList {
+            if (!isReferee && canRecordSnookerShot) {
+                add(LiveMatchMenuOption(kind = LiveMatchMenuOption.Kind.OPPONENT_MISS, title = "对手未进球"))
+            }
             if (showInviteRefereeAction) {
                 add(LiveMatchMenuOption(kind = LiveMatchMenuOption.Kind.INVITE_REFEREE, title = "邀请裁判"))
             }
@@ -1347,8 +1360,7 @@ class LiveMatchModel(
             snookerV2State = nextV2,
         )
         if (version == 2) {
-            val hideEditor = !nextV2.currentFrameStarted ||
-                nextV2.pendingConcessionActor > 0 ||
+            val hideEditor = !s.canRecordSnookerFoul || !nextV2.currentFrameStarted ||
                 nextV2.phase == "ended" ||
                 nextV2.phase == "respotted_black_pending"
             if (hideEditor) {
@@ -1998,7 +2010,10 @@ class LiveMatchModel(
     ): Boolean {
         val current = _state.value
         if (!ensure(current.canScore, "当前只有裁判可以记分")) return false
-        if (!current.isSnookerV2) return false
+        if (fields["actor"] != MatchActionValue.IntValue(current.snookerV2State.striker)) return false
+        val isFoul = fields["outcome"] == MatchActionValue.StringValue("foul")
+        val allowed = if (isFoul) current.canRecordSnookerFoul else current.canRecordSnookerShot
+        if (!allowed) return false
         val response = send(
             path = "/api/match/snooker/stroke",
             payload = actionPayload(fields),
@@ -2108,7 +2123,7 @@ class LiveMatchModel(
     fun startSnookerV2FreeBall() {
         val current = _state.value
         val v2 = current.snookerV2State
-        if (!v2.freeBallAvailable || v2.striker == 0) return
+        if (!current.canRecordSnookerShot || !v2.freeBallAvailable) return
         if (v2.ballOn == "color_choice") {
             val colors = current.snookerColorOptions
             presentChoice(options = colors.map { "本杆以${it.label}为目标球" }) { index ->
@@ -2181,7 +2196,7 @@ class LiveMatchModel(
     fun snookerV2NoScore() {
         val current = _state.value
         val v2 = current.snookerV2State
-        if (v2.striker == 0) return
+        if (!current.canRecordSnookerShot) return
         if (v2.ballOn == "color_choice") {
             val colors = current.snookerColorOptions
             presentChoice(options = colors.map { "本杆以${it.label}为目标球" }) { index ->
@@ -2211,7 +2226,7 @@ class LiveMatchModel(
 
     fun toggleSnookerFoulEditor() {
         mutateState { current ->
-            if (!current.currentFrameStarted || current.snookerV2State.pendingConcessionActor != 0) {
+            if (!current.canRecordSnookerFoul) {
                 current
             } else {
                 current.copy(isSnookerFoulEditorShown = !current.isSnookerFoulEditorShown)
@@ -3303,6 +3318,7 @@ class LiveMatchModel(
             LiveMatchMenuOption.Kind.CONCEDE_MATCH -> offerSnookerConcession(scope = "match")
             LiveMatchMenuOption.Kind.CONCEDE_FRAME -> offerSnookerConcession(scope = "frame")
             LiveMatchMenuOption.Kind.SNOOKER_FORMAT -> toggleSnookerFormatEditor()
+            LiveMatchMenuOption.Kind.OPPONENT_MISS -> snookerV2NoScore()
             LiveMatchMenuOption.Kind.AWARD_FRAME_PLAYER1 -> awardSnookerFrame(winner = 1)
             LiveMatchMenuOption.Kind.AWARD_FRAME_PLAYER2 -> awardSnookerFrame(winner = 2)
             LiveMatchMenuOption.Kind.RECORD_CONCESSION -> recordRefereeAcceptedConcession()

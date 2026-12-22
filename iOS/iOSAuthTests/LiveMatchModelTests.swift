@@ -1231,10 +1231,10 @@ final class LiveMatchModelTests: XCTestCase {
             "success": true,
             "snapshot": ["status": 2, "server_revision": 6],
         ]))
-        let (model, _) = await makeSnookerV2Model(server)
+        let (model, _) = await makeSnookerV2Model(server, viewerRole: "player2", isPlayer1: false)
 
         XCTAssertEqual(model.snookerV2PotOptions.map(\.key), ["red"])
-        XCTAssertEqual(model.snookerV2StrikerLabel, "我方")
+        XCTAssertEqual(model.snookerV2StrikerLabel, "对手")
         XCTAssertEqual(model.snookerV2BallOnLabel, "红球")
 
         await model.potSnookerV2Ball(SnookerV2.balls[0])
@@ -1265,7 +1265,7 @@ final class LiveMatchModelTests: XCTestCase {
 
     func testSnookerDialClosedColoursDoNotScoreWhileRedIsOn() async {
         let server = MockHTTPServer()
-        let (model, _) = await makeSnookerV2Model(server)
+        let (model, _) = await makeSnookerV2Model(server, viewerRole: "player2", isPlayer1: false)
 
         await model.tapSnookerDialBall(5)
 
@@ -1275,7 +1275,7 @@ final class LiveMatchModelTests: XCTestCase {
     func testSnookerDialOpenColourRecordsThatColour() async {
         let server = MockHTTPServer()
         server.stub("POST", "/api/match/snooker/stroke", .json(["success": true, "server_revision": 6]))
-        let (model, _) = await makeSnookerV2Model(server, extra: snookerV2Extra(ballOn: "color_choice", phase: "color_after_red"))
+        let (model, _) = await makeSnookerV2Model(server, viewerRole: "player2", isPlayer1: false, extra: snookerV2Extra(ballOn: "color_choice", phase: "color_after_red"))
 
         XCTAssertTrue(model.snookerDialView.hub.disabled, "任选彩球时中心按钮不记分")
         await model.tapSnookerDialHub()
@@ -1311,7 +1311,7 @@ final class LiveMatchModelTests: XCTestCase {
     func testSnookerV2ColorPotUsesServerBallOn() async {
         let server = MockHTTPServer()
         server.stub("POST", "/api/match/snooker/stroke", .json(["success": true, "server_revision": 6]))
-        let (model, _) = await makeSnookerV2Model(server, extra: snookerV2Extra(ballOn: "yellow", phase: "colors"))
+        let (model, _) = await makeSnookerV2Model(server, viewerRole: "player2", isPlayer1: false, extra: snookerV2Extra(ballOn: "yellow", phase: "colors"))
 
         await model.potSnookerV2Ball(SnookerV2.balls[1])
 
@@ -1321,16 +1321,36 @@ final class LiveMatchModelTests: XCTestCase {
         XCTAssertEqual(model.toastMessage, "已记录黄球 2分")
     }
 
-    func testSnookerV2NoScoreSendsBallOnWithoutScore() async {
+    func testSnookerPlayerCannotRecordOwnPotOrMiss() async {
+        let server = MockHTTPServer()
+        let (model, _) = await makeSnookerV2Model(server, extra: snookerV2Extra(freeBallAvailable: true))
+        XCTAssertFalse(model.canRecordSnookerShot)
+        XCTAssertTrue(model.canRecordSnookerFoul)
+        XCTAssertFalse(model.menuOptions.contains { $0.kind == .opponentMiss })
+        await model.tapSnookerDialHub()
+        model.startSnookerV2FreeBall()
+        model.snookerV2NoScore()
+        XCTAssertNil(model.choice)
+        XCTAssertEqual(server.requestCount("/api/match/snooker/stroke"), 0)
+    }
+
+    func testSnookerV2NoScoreSendsBallOnWithoutScore() async throws {
         let server = MockHTTPServer()
         server.stub("POST", "/api/match/snooker/stroke", .json(["success": true, "server_revision": 6]))
-        let (model, _) = await makeSnookerV2Model(server)
+        let (model, _) = await makeSnookerV2Model(server, viewerRole: "player2", isPlayer1: false)
 
-        model.snookerV2NoScore()
+        model.toggleSnookerFoulEditor()
+        XCTAssertFalse(model.isSnookerFoulEditorShown)
+        await model.submitSnookerV2Foul()
+        XCTAssertEqual(server.requestCount("/api/match/snooker/stroke"), 0)
+        let miss = try XCTUnwrap(model.menuOptions.first { $0.kind == .opponentMiss })
+        XCTAssertEqual(miss.title, "对手未进球")
+        model.selectMenu(miss)
         await waitUntil { server.requestCount("/api/match/snooker/stroke") == 1 }
 
         let body = try? XCTUnwrap(server.requests("/api/match/snooker/stroke").first).bodyJSON
         XCTAssertEqual(body?["outcome"] as? String, "no_score")
+        XCTAssertEqual((body?["actor"] as? NSNumber)?.intValue, 1)
         XCTAssertEqual((body?["ball_on_value"] as? NSNumber)?.intValue, 1)
         XCTAssertEqual(model.toastMessage, "上手已结束")
     }
@@ -1340,6 +1360,7 @@ final class LiveMatchModelTests: XCTestCase {
         server.stub("POST", "/api/match/snooker/stroke", .json(["success": true, "server_revision": 6]))
         let (model, _) = await makeSnookerV2Model(
             server,
+            viewerRole: "player2", isPlayer1: false,
             extra: snookerV2Extra(freeBallAvailable: true)
         )
 
@@ -1368,6 +1389,7 @@ final class LiveMatchModelTests: XCTestCase {
         server.stub("POST", "/api/match/snooker/stroke", .json(["success": true, "server_revision": 6]))
         let (model, _) = await makeSnookerV2Model(
             server,
+            viewerRole: "player2", isPlayer1: false,
             extra: snookerV2Extra(ballOn: "yellow", phase: "colors", freeBallAvailable: true)
         )
 
@@ -1535,7 +1557,7 @@ final class LiveMatchModelTests: XCTestCase {
     func testSnookerV2WriteLockDropsDuplicateTap() async {
         let server = MockHTTPServer()
         server.stub("POST", "/api/match/snooker/stroke", .json(["success": true, "server_revision": 6]))
-        let (model, _) = await makeSnookerV2Model(server)
+        let (model, _) = await makeSnookerV2Model(server, viewerRole: "player2", isPlayer1: false)
 
         let first = Task { await model.potSnookerV2Ball(SnookerV2.balls[0]) }
         await Task.yield()
@@ -1548,7 +1570,7 @@ final class LiveMatchModelTests: XCTestCase {
     func testSnookerV2BusinessFailureUsesUpdatedHint() async {
         let server = MockHTTPServer()
         server.stub("POST", "/api/match/snooker/stroke", .json(["success": false]))
-        let (model, _) = await makeSnookerV2Model(server)
+        let (model, _) = await makeSnookerV2Model(server, viewerRole: "player2", isPlayer1: false)
 
         await model.potSnookerV2Ball(SnookerV2.balls[0])
 

@@ -155,6 +155,16 @@ func executeSnookerAction(ctx context.Context, svcCtx *svc.ServiceContext, userI
 		if err != nil {
 			return err
 		}
+		if event.Kind == model.SnookerEventKindStroke {
+			// 进球与罚分按实际得分方校验，未进球由对手记录。
+			target := transition.ScoreActor
+			if event.Outcome == model.SnookerOutcomeNoScore {
+				target = event.Actor
+			}
+			if !viewerMayTargetActor(capabilities.ViewerRole, target) {
+				return errors.New("只能记录对手的进球、未进球或自己的犯规")
+			}
+		}
 		if transition.State.FrameEnded && transition.State.FrameEndReason != "" {
 			event.FrameEndReason = transition.State.FrameEndReason
 		}

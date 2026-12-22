@@ -53,8 +53,10 @@ final class LiveMatchSnapshotTests: XCTestCase {
 
     func testSnookerV2RedsSnapshot() async throws {
         let server = MockHTTPServer()
-        stubDetail(server, detailJSON(gameType: 1, extra: snookerV2Extra()))
-        try await render("live-snooker-v2-reds", server: server)
+        stubDetail(server, detailJSON(gameType: 1, extra: snookerV2Extra(striker: 2)))
+        let model = try await render("live-snooker-v2-reds", server: server)
+        XCTAssertTrue(model.canRecordSnookerShot)
+        XCTAssertFalse(model.canRecordSnookerFoul)
     }
 
     func testSnookerV2ColorsSnapshot() async throws {
@@ -65,7 +67,9 @@ final class LiveMatchSnapshotTests: XCTestCase {
             redsRemaining: 0,
             freeBallAvailable: true
         )))
-        try await render("live-snooker-v2-colors", server: server)
+        let model = try await render("live-snooker-v2-colors", server: server)
+        XCTAssertFalse(model.canRecordSnookerShot)
+        XCTAssertTrue(model.canRecordSnookerFoul)
     }
 
     func testSnookerV2ConcessionSnapshot() async throws {
@@ -85,6 +89,8 @@ final class LiveMatchSnapshotTests: XCTestCase {
         let session = await makeRestoredAccountSession(server)
         let model = LiveMatchModel(session: session, matchId: 88)
         await model.start()
+        XCTAssertTrue(model.canRecordSnookerShot)
+        XCTAssertTrue(model.canRecordSnookerFoul)
         model.toggleSnookerFoulEditor()
         XCTAssertTrue(model.isSnookerFoulEditorShown)
 

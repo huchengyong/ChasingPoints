@@ -130,34 +130,40 @@ internal fun SnookerDialPanel(
     ) {
         DialStatus(view = view, palette = palette)
         DialAlerts(state = uiState.snookerV2State, palette = palette)
-        DialStage(view = view, model = model, scope = scope, palette = palette)
+        if (uiState.canRecordSnookerShot) {
+            DialStage(view = view, model = model, scope = scope, palette = palette)
+        }
         Text(
-            text = view.tip,
+            text = if (uiState.canRecordSnookerShot) view.tip else uiState.snookerV2BallOnLabel,
             fontSize = 13.sp,
             color = palette.textSecondary,
             modifier = Modifier.heightIn(min = 18.dp),
         )
-        if (uiState.snookerV2State.freeBallAvailable) {
+        if (uiState.canRecordSnookerShot && uiState.snookerV2State.freeBallAvailable) {
             FreeBallButton(palette = palette, onClick = model::startSnookerV2FreeBall)
         }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            VisitButton(
-                title = "上手结束",
-                danger = false,
-                palette = palette,
-                onClick = model::snookerV2NoScore,
-                modifier = Modifier.weight(1f),
-            )
-            VisitButton(
-                title = "记录犯规",
-                danger = true,
-                palette = palette,
-                onClick = model::toggleSnookerFoulEditor,
-                modifier = Modifier.weight(1f),
-            )
+        if (uiState.canRecordSnookerFoul) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                if (uiState.isReferee) {
+                    VisitButton(
+                        title = "上手结束",
+                        danger = false,
+                        palette = palette,
+                        onClick = model::snookerV2NoScore,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                VisitButton(
+                    title = if (uiState.isReferee) "记录犯规" else "我方犯规",
+                    danger = true,
+                    palette = palette,
+                    onClick = model::toggleSnookerFoulEditor,
+                    modifier = Modifier.weight(1f),
+                )
+            }
         }
         if (uiState.viewerUi.showUndoButton) {
             Row(

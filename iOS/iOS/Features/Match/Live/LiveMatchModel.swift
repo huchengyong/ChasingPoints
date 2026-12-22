@@ -26,6 +26,7 @@ struct LiveMatchMenuOption: Identifiable, Equatable {
         case finishMatch
         case inviteReferee
         case snookerFormat
+        case opponentMiss
         case concedeFrame
         case awardFramePlayer1
         case awardFramePlayer2
@@ -38,7 +39,7 @@ struct LiveMatchMenuOption: Identifiable, Equatable {
     /// 认输、判局等会改变比赛走向的菜单项用危险色提示。
     var isDestructive: Bool {
         switch kind {
-        case .settings, .inviteReferee, .snookerFormat: false
+        case .settings, .inviteReferee, .snookerFormat, .opponentMiss: false
         default: true
         }
     }
@@ -553,6 +554,19 @@ final class LiveMatchModel: ObservableObject {
             && !snookerV2State.respottedBlackPending
     }
 
+    private var hasActiveSnookerStriker: Bool {
+        isSnookerDialVisible && (1...2).contains(snookerV2State.striker)
+    }
+
+    // 选手记对手的进球和未进球，犯规由本人记录，罚分给对手。
+    var canRecordSnookerShot: Bool {
+        hasActiveSnookerStriker && (isReferee || snookerV2State.striker != viewerFixedActor)
+    }
+
+    var canRecordSnookerFoul: Bool {
+        hasActiveSnookerStriker && (isReferee || snookerV2State.striker == viewerFixedActor)
+    }
+
     private var canDecideSnookerFrame: Bool {
         currentFrameStarted
             && !snookerV2State.respottedBlackPending
@@ -561,6 +575,9 @@ final class LiveMatchModel: ObservableObject {
 
     private var snookerV2MenuOptions: [LiveMatchMenuOption] {
         var options: [LiveMatchMenuOption] = []
+        if !isReferee && canRecordSnookerShot {
+            options.append(LiveMatchMenuOption(kind: .opponentMiss, title: "对手未进球"))
+        }
         if showInviteRefereeAction {
             options.append(LiveMatchMenuOption(kind: .inviteReferee, title: "邀请裁判"))
         }
@@ -940,8 +957,7 @@ final class LiveMatchModel: ObservableObject {
             status: snapshot.status
         ))
         if snookerRulesVersion == 2 {
-            let hideEditor = !snookerV2State.currentFrameStarted
-                || snookerV2State.pendingConcessionActor > 0
+            let hideEditor = !canRecordSnookerFoul || !snookerV2State.currentFrameStarted
                 || ["ended", "respotted_black_pending"].contains(snookerV2State.phase)
             if hideEditor {
                 isSnookerFoulEditorShown = false
@@ -1432,7 +1448,8 @@ final class LiveMatchModel: ObservableObject {
     @discardableResult
     private func submitSnookerV2Stroke(_ fields: [String: MatchActionValue], successMessage: String) async -> Bool {
         guard ensure(canScore, "当前只有裁判可以记分") else { return false }
-        guard isSnookerV2 else { return false }
+        guard fields["actor"] == .int(snookerV2State.striker),
+              fields["outcome"] == .string("foul") ? canRecordSnookerFoul : canRecordSnookerShot else { return false }
         let response = await send(
             "/api/match/snooker/stroke",
             payload: actionPayload(fields),
@@ -1537,7 +1554,7 @@ final class LiveMatchModel: ObservableObject {
 
     func startSnookerV2FreeBall() {
         let state = snookerV2State
-        guard state.freeBallAvailable, state.striker != 0 else { return }
+        guard canRecordSnookerShot, state.freeBallAvailable else { return }
         if state.ballOn == "color_choice" {
             presentChoice(options: snookerColorOptions.map { "本杆以\($0.label)为目标球" }) { [weak self] index in
                 guard let self, self.snookerColorOptions.indices.contains(index) else { return }
@@ -1602,7 +1619,7 @@ final class LiveMatchModel: ObservableObject {
 
     func snookerV2NoScore() {
         let state = snookerV2State
-        guard state.striker != 0 else { return }
+        guard canRecordSnookerShot else { return }
         if state.ballOn == "color_choice" {
             presentChoice(options: snookerColorOptions.map { "本杆以\($0.label)为目标球" }) { [weak self] index in
                 guard let self, self.snookerColorOptions.indices.contains(index) else { return }
@@ -1627,7 +1644,7 @@ final class LiveMatchModel: ObservableObject {
     }
 
     func toggleSnookerFoulEditor() {
-        guard currentFrameStarted, snookerV2State.pendingConcessionActor == 0 else { return }
+        guard canRecordSnookerFoul else { return }
         isSnookerFoulEditorShown.toggle()
     }
 
@@ -2379,6 +2396,8 @@ final class LiveMatchModel: ObservableObject {
             offerSnookerConcession(scope: "frame")
         case .snookerFormat:
             toggleSnookerFormatEditor()
+        case .opponentMiss:
+            snookerV2NoScore()
         case .awardFramePlayer1:
             awardSnookerFrame(winner: 1)
         case .awardFramePlayer2:

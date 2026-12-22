@@ -393,6 +393,9 @@ class ParityPolishRegressionTest {
             assertTrue("比分应按 左 : 右 顺序排列", leftScore.right <= rightScore.left)
             assertTrue("昵称应在比分上方", leftName.bottom <= leftScore.top)
             composeRule.onNodeWithText("局分 2 : 1").assertExists()
+            composeRule.onNodeWithText("我方犯规").assertExists()
+            composeRule.onAllNodesWithText("上手结束").assertCountEquals(0)
+            composeRule.onNodeWithContentDescription("红球入袋", substring = true).assertDoesNotExist()
 
             listOf("PerfectIsShi", "TimesNewRoma").forEach { nickname ->
                 val node = composeRule.onNodeWithText(nickname, useUnmergedTree = true).fetchSemanticsNode()
@@ -413,6 +416,15 @@ class ParityPolishRegressionTest {
 
     @Test
     fun liveMatchSnookerDialFitsFirstScreenWithoutLegacyCards() {
+        assertSnookerDialLayout(isReferee = false)
+    }
+
+    @Test
+    fun liveMatchSnookerRefereeKeepsBothVisitActions() {
+        assertSnookerDialLayout(isReferee = true)
+    }
+
+    private fun assertSnookerDialLayout(isReferee: Boolean) {
         val server = StubHttpServer()
         val toastScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         try {
@@ -439,8 +451,8 @@ class ParityPolishRegressionTest {
                 status = 1,
                 serverRevision = 1L,
                 isPlayer1 = true,
-                viewerRole = "player1",
-                refereeBound = false,
+                viewerRole = if (isReferee) "referee" else "player1",
+                refereeBound = isReferee,
                 canScore = true,
                 canUndo = true,
                 canFinish = false,
@@ -465,7 +477,7 @@ class ParityPolishRegressionTest {
                 canChangeSnookerFormat = true,
                 snookerPhase = "reds",
                 snookerBallOn = "red",
-                snookerStriker = 1,
+                snookerStriker = 2,
                 snookerVisitNo = 1,
                 snookerCurrentBreak = 0,
                 snookerRedsRemaining = 15,
@@ -493,26 +505,21 @@ class ParityPolishRegressionTest {
             }
             composeRule.waitForIdle()
 
-            // 选手视角布局：记分牌、拨盘、上手结束 / 记录犯规与撤销上一杆都在首屏，不需要滚动。
             val rootBounds = composeRule.onRoot().getBoundsInRoot()
             val hubBounds = composeRule.onNodeWithContentDescription("红球入袋", substring = true).getBoundsInRoot()
-            val noScoreBounds = composeRule.onNodeWithText("上手结束", useUnmergedTree = true).getBoundsInRoot()
-            val foulBounds = composeRule.onNodeWithText("记录犯规", useUnmergedTree = true).getBoundsInRoot()
             val undoBounds = composeRule.onNodeWithText("撤销上一杆", useUnmergedTree = true).getBoundsInRoot()
-
-            assertTrue(
-                "拨盘红球中心按钮应在上手结束 / 记录犯规上方 (hub=$hubBounds, noScore=$noScoreBounds)",
-                hubBounds.bottom <= noScoreBounds.top,
-            )
-
-            val noScoreCenterY = (noScoreBounds.top.value + noScoreBounds.bottom.value) / 2f
-            val foulCenterY = (foulBounds.top.value + foulBounds.bottom.value) / 2f
-            assertTrue(
-                "上手结束与记录犯规应同行并排 (noScore=$noScoreBounds, foul=$foulBounds, diff=${abs(noScoreCenterY - foulCenterY)})",
-                abs(noScoreCenterY - foulCenterY) <= 8f,
-            )
-            assertTrue("上手结束应在左侧、记录犯规在右侧", noScoreBounds.right <= foulBounds.left)
-            assertTrue("撤销上一杆应在记录犯规下方", foulBounds.bottom <= undoBounds.top)
+            if (isReferee) {
+                val noScoreBounds = composeRule.onNodeWithText("上手结束", useUnmergedTree = true).getBoundsInRoot()
+                val foulBounds = composeRule.onNodeWithText("记录犯规", useUnmergedTree = true).getBoundsInRoot()
+                assertTrue("上手结束与记录犯规应同行并排", abs(noScoreBounds.top.value - foulBounds.top.value) <= 8f)
+                assertTrue("上手结束应在左侧、记录犯规在右侧", noScoreBounds.right <= foulBounds.left)
+                assertTrue("操作应在拨盘与撤销之间", hubBounds.bottom <= noScoreBounds.top && foulBounds.bottom <= undoBounds.top)
+            } else {
+                composeRule.onAllNodesWithText("上手结束").assertCountEquals(0)
+                composeRule.onAllNodesWithText("记录犯规").assertCountEquals(0)
+            }
+            composeRule.onAllNodesWithText("我方犯规").assertCountEquals(0)
+            assertTrue("撤销上一杆应在拨盘下方", hubBounds.bottom <= undoBounds.top)
             assertTrue(
                 "撤销上一杆应在首屏内，undo.bottom=${undoBounds.bottom}, root.bottom=${rootBounds.bottom}",
                 undoBounds.bottom <= rootBounds.bottom,

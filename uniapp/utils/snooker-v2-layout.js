@@ -18,11 +18,15 @@ export const buildSnookerV2MenuOptions = ({
 	showInviteReferee = false,
 	canChangeFormat = false,
 	canScore = false,
+	canRecordShot = false,
 	currentFrameStarted = false,
 	respottedBlackPending = false,
 	pendingConcessionActor = 0
 } = {}) => {
 	const options = []
+	if (canRecordShot && (viewerRole === 'player1' || viewerRole === 'player2')) {
+		options.push({ key: 'opponent_miss', title: '对手未进球', danger: false })
+	}
 	if (showInviteReferee) options.push({ key: 'invite_referee', title: '邀请裁判', danger: false })
 	if (canChangeFormat) options.push({ key: 'snooker_format', title: '对局赛制', danger: false })
 	const canDecideFrame = canScore && currentFrameStarted && !respottedBlackPending && !pendingConcessionActor

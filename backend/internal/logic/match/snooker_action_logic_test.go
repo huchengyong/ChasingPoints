@@ -65,7 +65,7 @@ func seedSnookerActionMatch(t *testing.T, svcCtx *svc.ServiceContext, id int64, 
 func TestSnookerStrokeUsesAuthoritativeStateRevisionAndPerspective(t *testing.T) {
 	svcCtx := newSnookerActionTestSvc(t)
 	seedSnookerActionMatch(t, svcCtx, 1, 3, 0)
-	logic := NewSnookerStrokeLogic(matchLogicCtx(101), svcCtx)
+	logic := NewSnookerStrokeLogic(matchLogicCtx(202), svcCtx)
 
 	resp, err := logic.SnookerStroke(&types.SnookerStrokeReq{
 		MatchId:        1,
@@ -154,7 +154,7 @@ func TestSnookerStrokeUsesAuthoritativeStateRevisionAndPerspective(t *testing.T)
 func TestSnookerStrokeNoScoreStartsNewVisit(t *testing.T) {
 	svcCtx := newSnookerActionTestSvc(t)
 	seedSnookerActionMatch(t, svcCtx, 2, 3, 0)
-	logic := NewSnookerStrokeLogic(matchLogicCtx(101), svcCtx)
+	logic := NewSnookerStrokeLogic(matchLogicCtx(202), svcCtx)
 	resp, _ := logic.SnookerStroke(&types.SnookerStrokeReq{
 		MatchId:        2,
 		Actor:          1,
@@ -164,6 +164,71 @@ func TestSnookerStrokeNoScoreStartsNewVisit(t *testing.T) {
 	})
 	if !resp.Success || resp.Snapshot.SnookerStriker != 2 || resp.Snapshot.SnookerVisitNo != 2 || resp.Snapshot.SnookerBallOn != model.SnookerBallRed {
 		t.Fatalf("unexpected no-score transition: %+v", resp)
+	}
+
+	// 换手后，原记分者不能再给自己加分，另一方可以继续记分。
+	red := &types.SnookerStrokeReq{
+		MatchId: 2, Actor: 2, Outcome: model.SnookerOutcomePot, PottedReds: 1,
+		ClientActionId: "self-red", BaseRevision: resp.ServerRevision,
+	}
+	if denied, err := logic.SnookerStroke(red); err != nil || denied.Success || denied.ServerRevision != 1 {
+		t.Fatalf("self-scoring after a miss: %+v err=%v", denied, err)
+	}
+	red.ClientActionId = "opponent-red"
+	next, err := NewSnookerStrokeLogic(matchLogicCtx(101), svcCtx).SnookerStroke(red)
+	if err != nil || !next.Success || next.Snapshot.CurrentFrameOpponentScore != 1 || next.Snapshot.SnookerCurrentBreak != 1 {
+		t.Fatalf("opponent scoring after a miss: %+v err=%v", next, err)
+	}
+}
+
+func TestSnookerStrokeOnlyAwardsOpponentPoints(t *testing.T) {
+	for _, tc := range []struct {
+		name                string
+		refereeID, recorder int64
+		outcome             string
+		allowed             bool
+	}{
+		{"self pot", 0, 101, model.SnookerOutcomePot, false},
+		{"opponent pot", 0, 202, model.SnookerOutcomePot, true},
+		{"self miss", 0, 101, model.SnookerOutcomeNoScore, false},
+		{"opponent miss", 0, 202, model.SnookerOutcomeNoScore, true},
+		{"self foul", 0, 101, model.SnookerOutcomeFoul, true},
+		{"opponent foul", 0, 202, model.SnookerOutcomeFoul, false},
+		{"player after takeover", 303, 202, model.SnookerOutcomePot, false},
+		{"referee pot", 303, 303, model.SnookerOutcomePot, true},
+		{"referee foul", 303, 303, model.SnookerOutcomeFoul, true},
+		{"referee miss", 303, 303, model.SnookerOutcomeNoScore, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			svcCtx := newSnookerActionTestSvc(t)
+			seedSnookerActionMatch(t, svcCtx, 1, 3, tc.refereeID)
+			req := &types.SnookerStrokeReq{MatchId: 1, Actor: 1, Outcome: tc.outcome, ClientActionId: "first"}
+			var want1, want2 int
+			switch tc.outcome {
+			case model.SnookerOutcomePot:
+				req.PottedReds = 1
+				want1 = 1
+			case model.SnookerOutcomeFoul:
+				req.Penalty, req.FoulResolution = 4, model.SnookerFoulIncomingPlays
+				want2 = 4
+			}
+			resp, err := NewSnookerStrokeLogic(matchLogicCtx(tc.recorder), svcCtx).SnookerStroke(req)
+			if err != nil || resp == nil || resp.Success != tc.allowed || resp.Accepted != tc.allowed {
+				t.Fatalf("unexpected response: %+v, err=%v", resp, err)
+			}
+			wantActions := 1
+			if !tc.allowed {
+				wantActions, want1, want2 = 0, 0, 0
+			}
+			actions, err := svcCtx.MatchModel.ListActiveActions(1)
+			if err != nil || len(actions) != wantActions || resp.ServerRevision != int64(wantActions) {
+				t.Fatalf("actions=%d revision=%d err=%v", len(actions), resp.ServerRevision, err)
+			}
+			stored, err := svcCtx.MatchModel.FindById(1)
+			if err != nil || stored.CurrentFrameMyScore != want1 || stored.CurrentFrameOpponentScore != want2 {
+				t.Fatalf("unexpected stored score: %+v err=%v", stored, err)
+			}
+		})
 	}
 }
 
@@ -260,17 +325,17 @@ func TestSnookerV2GenericScoreAndFinishAreRejected(t *testing.T) {
 func TestSnookerV2UndoReplaysStrokeState(t *testing.T) {
 	svcCtx := newSnookerActionTestSvc(t)
 	seedSnookerActionMatch(t, svcCtx, 6, 3, 0)
-	strokeLogic := NewSnookerStrokeLogic(matchLogicCtx(101), svcCtx)
+	strokeLogic := NewSnookerStrokeLogic(matchLogicCtx(202), svcCtx)
 	if resp, _ := strokeLogic.SnookerStroke(&types.SnookerStrokeReq{
 		MatchId: 6, Actor: 1, Outcome: model.SnookerOutcomePot, PottedReds: 1, ClientActionId: "undo-red", BaseRevision: 0,
 	}); !resp.Success {
 		t.Fatalf("seed stroke failed: %+v", resp)
 	}
-	undo, err := NewMatchUndoLogic(matchLogicCtx(101), svcCtx).MatchUndo(&types.MatchUndoReq{
+	undo, err := NewMatchUndoLogic(matchLogicCtx(202), svcCtx).MatchUndo(&types.MatchUndoReq{
 		MatchId: 6, ClientActionId: "undo-action", BaseRevision: 1,
 	})
 	if err != nil || !undo.Success || undo.Snapshot.SnookerBallOn != model.SnookerBallRed || undo.Snapshot.SnookerRedsRemaining != 15 ||
-		undo.Snapshot.SnookerVisitNo != 1 || undo.Snapshot.CurrentFrameMyScore != 0 {
+		undo.Snapshot.SnookerVisitNo != 1 || undo.Snapshot.CurrentFrameOpponentScore != 0 {
 		t.Fatalf("undo failed: resp=%+v err=%v", undo, err)
 	}
 }

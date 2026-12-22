@@ -15,12 +15,14 @@ struct SnookerDialPanel: View {
         VStack(spacing: 8) {
             status
             alerts
-            stage
-            Text(view.tip)
+            if model.canRecordSnookerShot {
+                stage
+            }
+            Text(model.canRecordSnookerShot ? view.tip : model.snookerV2BallOnLabel)
                 .font(.system(size: 13))
                 .foregroundStyle(palette.textSecondary)
                 .frame(minHeight: 18)
-            if model.snookerV2State.freeBallAvailable {
+            if model.canRecordSnookerShot && model.snookerV2State.freeBallAvailable {
                 Button {
                     model.startSnookerV2FreeBall()
                 } label: {
@@ -37,9 +39,13 @@ struct SnookerDialPanel: View {
                 }
                 .buttonStyle(.plain)
             }
-            HStack(spacing: 10) {
-                visitButton("上手结束", danger: false) { model.snookerV2NoScore() }
-                visitButton("记录犯规", danger: true) { model.toggleSnookerFoulEditor() }
+            if model.canRecordSnookerFoul {
+                HStack(spacing: 10) {
+                    if model.isReferee {
+                        visitButton("上手结束", danger: false) { model.snookerV2NoScore() }
+                    }
+                    visitButton(model.isReferee ? "记录犯规" : "我方犯规", danger: true) { model.toggleSnookerFoulEditor() }
+                }
             }
             if model.viewerUi.showUndoButton {
                 Button {
