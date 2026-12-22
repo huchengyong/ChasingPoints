@@ -161,6 +161,7 @@ import gearImage from '@/components/gearImage.vue'
 import { createGearItem, getGearBrands, getGearProducts } from '@/api/gear.js'
 import { useGearStore } from '@/store/gear.js'
 import { useUserStore } from '@/store/user.js'
+import { withWechatLoginCode } from '@/utils/content-check.js'
 import { usePageTheme } from '@/utils/page-theme.js'
 import {
 	GEAR_CATEGORY,
@@ -452,7 +453,9 @@ const submitUnlisted = async () => {
 	const identity = currentIdentity()
 	submitting.value = true
 	try {
-		const res = await createGearItem(built.payload)
+		const payload = await withWechatLoginCode(built.payload, uni)
+		if (!sameIdentity(identity)) return
+		const res = await createGearItem(payload)
 		if (!sameIdentity(identity)) return
 		if (!res?.success) throw new Error(res?.message || '登记失败')
 		afterCreated(res.item)

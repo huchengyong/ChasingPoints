@@ -199,7 +199,7 @@ test('the unlisted form validates before sending and builds the right request', 
     await page.wrapper.findAll('.chip').find((chip) => chip.text() === '美式杆').trigger('tap')
     await submit.trigger('tap')
     await page.flushPromises()
-    assert.deepEqual(page.calls.created, [{ category: 'cue', model_name: '手工杆 1', brand_name: '自家小厂', cue_style: 'pool' }])
+    assert.deepEqual(page.calls.created, [{ category: 'cue', model_name: '手工杆 1', brand_name: '自家小厂', cue_style: 'pool', wechat_login_code: 'login-code' }])
     assert.equal(page.recorder.lastOf('redirectTo').options.url, '/subPages/gear/item?id=7&added=1')
   } finally {
     await page.cleanup()
@@ -216,7 +216,7 @@ test('choosing a catalog brand in the unlisted form sends brand_id and hides the
     await page.wrapper.findAll('.unlisted-form .chip').find((chip) => chip.text() === '斯诺克 / 中式杆').trigger('tap')
     await page.wrapper.find('.submit-btn').trigger('tap')
     await page.flushPromises()
-    assert.deepEqual(page.calls.created, [{ category: 'cue', model_name: '新型号', brand_id: 10, cue_style: 'snooker' }])
+    assert.deepEqual(page.calls.created, [{ category: 'cue', model_name: '新型号', brand_id: 10, cue_style: 'snooker', wechat_login_code: 'login-code' }])
   } finally {
     await page.cleanup()
   }

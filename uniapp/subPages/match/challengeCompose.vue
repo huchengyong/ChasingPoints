@@ -97,6 +97,7 @@ import { sendChallenge, getChallengeSummary } from '@/api/challenge.js'
 import opponentPickerSheet from '@/components/opponentPickerSheet.vue'
 import { useActivityStore } from '@/store/activity.js'
 import { useUserStore } from '@/store/user.js'
+import { withWechatLoginCode } from '@/utils/content-check.js'
 import { GAME_TYPE_OPTIONS } from '@/utils/game-types.js'
 import { usePageTheme } from '@/utils/page-theme.js'
 import { resolveAvatarUrl } from '@/utils/user-profile.js'
@@ -333,14 +334,19 @@ const submit = async () => {
 	const generation = pageGeneration
 	try {
 		// 赛制与公开范围由服务端按球种和比赛类型生成，这里只提交选择本身。
-		const res = await sendChallenge({
+		let payload = {
 			to_user_id: opponent.value.id,
 			game_type: gameType.value,
 			match_mode: matchMode.value,
 			message: message.value,
 			scheduled_start_at: scheduledStartAt.value,
 			scheduled_end_at: scheduledEndAt.value
-		})
+		}
+		if (message.value.trim()) {
+			payload = await withWechatLoginCode(payload, uni)
+			if (!isSameIdentity(identity) || generation !== pageGeneration) return
+		}
+		const res = await sendChallenge(payload)
 		// 发送结果按发起时的身份与页面世代隔离：切号或离开后旧响应不弹窗、不标脏、不导航。
 		if (!isSameIdentity(identity) || generation !== pageGeneration) return
 		if (!res?.success) {

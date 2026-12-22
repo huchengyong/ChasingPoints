@@ -55,6 +55,7 @@ export const createUniRecorder = (overrides = {}) => {
     $on: () => {},
     $off: () => {},
     $emit: () => {},
+    login: ({ success }) => success({ code: 'login-code' }),
     ...Object.fromEntries(names.map((name) => [name, record(name)])),
     ...overrides
   }

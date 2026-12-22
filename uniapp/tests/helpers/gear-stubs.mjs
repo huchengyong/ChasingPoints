@@ -68,6 +68,7 @@ export const gearRealModules = [
   '@/utils/gear-form.js',
   '@/utils/gear-match.js',
   '@/utils/async-page-state.js',
+  '@/utils/content-check.js',
   '@/utils/game-types.js'
 ]
 
