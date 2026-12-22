@@ -14,6 +14,7 @@ import (
 	tournamentlogic "chasing_points/internal/logic/tournament"
 	"chasing_points/internal/logic/wstsync"
 	"chasing_points/internal/middleware"
+	"chasing_points/internal/observability"
 	"chasing_points/internal/pkg/httperror"
 	"chasing_points/internal/pkg/ws"
 	"chasing_points/internal/svc"
@@ -42,6 +43,7 @@ func main() {
 
 	server := newAPIServer(c)
 	defer server.Stop()
+	observability.RedactAuthFailureLogs()
 
 	svcCtx := svc.NewServiceContext(c)
 	if err := logicx.EnsureDefaultRulesContent(svcCtx); err != nil {
