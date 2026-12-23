@@ -2,7 +2,8 @@ import Foundation
 
 /// 斯诺克 V2 彩球拨盘的纯展示逻辑，逐条对应小程序 `utils/snooker-dial.js`：
 /// 中心按钮跟随目标球。裁判逐杆记录，红球后外圈彩球直接展开；
-/// 选手单向给对手记分，轻点红球 +1，随时可长按红球展开彩球。
+/// 选手单向给对手记分，轻点红球 +1，随时可按住红球展开彩球，
+/// 滑到彩球上松手记分，在别处松手回到红球。
 /// 坐标以 pt 计，舞台 300×202，中心 (150, 140)，外圈半径 112，彩球 50，中心按钮 104。
 enum SnookerDial {
     static let stageWidth: Double = 300
@@ -26,6 +27,8 @@ enum SnookerDial {
         let label: String
         /// 彩球展开：全尺寸、带分值、可点。
         let open: Bool
+        /// 滑选时手指正停在这颗彩球上。
+        let active: Bool
         let hidden: Bool
         let paint: UInt32
         let ink: UInt32
@@ -75,22 +78,39 @@ enum SnookerDial {
         return (center.x + radius * sin(angle), center.y - radius * cos(angle))
     }
 
+    /// 滑选时手指离中心多远才算选中彩球：越过中心按钮即可，滑过头也算，太远视为取消。
+    private static let pickDistance: ClosedRange<Double> = 65...170
+
+    /// 滑选：手指位置（舞台坐标）对应的彩球分值，不在任何彩球方向上时返回 0。
+    static func pickBall(x: Double, y: Double) -> Int {
+        let dx = x - center.x
+        let dy = center.y - y
+        let angle = atan2(dx, dy) * 180 / .pi
+        guard pickDistance.contains(hypot(dx, dy)), abs(angle) <= 90,
+              let nearest = angles.indices.min(by: { abs(angles[$0] - angle) < abs(angles[$1] - angle) })
+        else { return 0 }
+        return nearest + 2
+    }
+
     /// - Parameters:
     ///   - strikerLabel: 得分方文案（对手 / 选手1 / 选手2）。
     ///   - oneWay: 选手视角，只给对手记分，不要求逐杆记录。
-    ///   - colorsOpen: 选手视角下是否已长按展开彩球。
+    ///   - colorsOpen: 选手视角下是否正按住红球展开彩球。
+    ///   - activeBall: 滑选时手指所在的彩球分值，0 表示不在彩球上。
     static func view(
         state: SnookerV2State,
         strikerLabel: String,
         oneWay: Bool = false,
-        colorsOpen: Bool = false
+        colorsOpen: Bool = false,
+        activeBall: Int = 0
     ) -> ViewState {
         let options = SnookerV2.potOptions(state)
         // 选手视角下，台面还有红球时中心按钮始终是红球，不论上一杆记了什么。
         let redStaysOn = oneWay && !options.isEmpty && state.redsRemaining > 0
             && ["red", "color_choice"].contains(state.ballOn)
         let colourChoice = redStaysOn ? colorsOpen : state.ballOn == "color_choice" && !options.isEmpty
-        let target = colourChoice ? 0 : redStaysOn ? 1 : options.count == 1 ? options[0].value : 0
+        let sliding = redStaysOn && colourChoice
+        let target = colourChoice ? (sliding ? activeBall : 0) : redStaysOn ? 1 : options.count == 1 ? options[0].value : 0
         let ended = options.isEmpty
         let who = strikerLabel.isEmpty ? "击球方" : strikerLabel
 
@@ -101,6 +121,7 @@ enum SnookerDial {
                 key: ball.key,
                 label: ball.label,
                 open: colourChoice,
+                active: sliding && ball.value == activeBall,
                 hidden: ended,
                 paint: paint[ball.value],
                 ink: ink[ball.value],
@@ -122,11 +143,11 @@ enum SnookerDial {
                 accessibilityLabel: "\(ball.label)入袋，\(who)加 \(String(target)) 分"
             )
         } else if oneWay && colourChoice {
-            // 展开后的中心按钮：还有红球时收起彩球；最后一颗红球之后表示彩球没进。
+            // 展开后的中心按钮：按住滑选时表示松手取消；最后一颗红球之后表示彩球没进。
             hub = Hub(
                 value: 0,
                 action: redStaysOn ? .close : .miss,
-                title: redStaysOn ? "收起" : "没进",
+                title: redStaysOn ? "取消" : "没进",
                 sub: "",
                 paint: 0,
                 ink: 0,
@@ -146,7 +167,9 @@ enum SnookerDial {
         }
 
         let tip: String
-        if redStaysOn && !colourChoice {
+        if sliding {
+            tip = "滑到彩球上松手记分"
+        } else if redStaysOn {
             tip = "轻点红球 +1，长按选彩球"
         } else if target == 1 {
             tip = "轻点红球 +1"
@@ -160,7 +183,7 @@ enum SnookerDial {
 
         return ViewState(
             status: ended ? hub.title : (oneWay ? "给\(who)记分" : "\(who)击球"),
-            dot: ended ? nil : (colourChoice ? 0xE0AE12 : paint[target]),
+            dot: ended ? nil : (colourChoice && target == 0 ? 0xE0AE12 : paint[target]),
             tip: tip,
             canOpenColors: redStaysOn && !colourChoice,
             hub: hub,

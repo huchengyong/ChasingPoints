@@ -1,13 +1,20 @@
 import SwiftUI
 
-/// 斯诺克 V2 彩球拨盘：中心按钮跟随目标球，轻点记分；选手长按红球展开彩球，
+/// 斯诺克 V2 彩球拨盘：中心按钮跟随目标球，轻点记分；选手按住红球滑选彩球，
 /// 裁判在红球后直接看到展开的彩球。对应小程序 `playing.vue` 的 `data-snooker-dial`。
 struct SnookerDialPanel: View {
     @ObservedObject var model: LiveMatchModel
     let palette: AppPalette
     let colorScheme: ColorScheme
 
-    @State private var hubPressing = false
+    private static let stageSpace = "snookerDialStage"
+
+    private enum HubTouch: Equatable {
+        case idle, pressing, held
+    }
+
+    /// 手势被系统打断时会自动回到 idle，据此收起彩球且不记分。
+    @GestureState private var hubTouch = HubTouch.idle
 
     private var view: SnookerDial.ViewState { model.snookerDialView }
 
@@ -155,11 +162,43 @@ struct SnookerDialPanel: View {
             ForEach(view.balls) { ball in
                 ballButton(ball)
                     .position(x: ball.x, y: ball.y)
+                    .zIndex(ball.active ? 1 : 0)
             }
             hubButton
                 .position(x: SnookerDial.center.x, y: SnookerDial.center.y)
         }
         .frame(width: SnookerDial.stageWidth, height: SnookerDial.stageHeight)
+        .coordinateSpace(name: Self.stageSpace)
+        .onChange(of: hubTouch) { _, touch in
+            if touch == .idle { model.closeSnookerDialColors() }
+        }
+    }
+
+    /// 按住红球展开彩球，手指滑到彩球上松手记分，在别处松手取消。
+    private var holdAndSlide: some Gesture {
+        LongPressGesture(minimumDuration: 0.35)
+            .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .named(Self.stageSpace)))
+            .updating($hubTouch) { value, touch, _ in
+                switch value {
+                case .first: touch = .pressing
+                case .second: touch = .held
+                }
+            }
+            .onChanged { value in
+                guard case let .second(_, drag) = value else { return }
+                guard let drag else {
+                    if !model.openSnookerDialColors() {
+                        Task { await model.tapSnookerDialHub() }
+                    }
+                    return
+                }
+                model.slideSnookerDial(x: drag.location.x, y: drag.location.y)
+            }
+            .onEnded { _ in
+                let value = model.releaseSnookerDial()
+                guard value != 0, let ball = SnookerV2.balls.first(where: { $0.value == value }) else { return }
+                Task { await model.potSnookerV2Ball(ball) }
+            }
     }
 
     private func ballButton(_ ball: SnookerDial.Ball) -> some View {
@@ -172,7 +211,7 @@ struct SnookerDialPanel: View {
                 .frame(width: SnookerDial.ballSize, height: SnookerDial.ballSize)
                 .background(Color(hex: ball.paint), in: Circle())
                 .overlay { Circle().stroke(ballEdge(ball), lineWidth: 1) }
-                .scaleEffect(ball.open ? 1 : 0.44)
+                .scaleEffect(ball.active ? 1.3 : ball.open ? 1 : 0.44)
                 .opacity(ball.hidden ? 0 : 1)
         }
         .buttonStyle(.plain)
@@ -190,7 +229,7 @@ struct SnookerDialPanel: View {
         return palette.textPrimary.opacity(0.15)
     }
 
-    /// 中心按钮：点按记目标球，选手长按红球展开彩球；长按手势同时驱动按下时的外环变粗。
+    /// 中心按钮：点按记目标球，选手按住红球滑选彩球；按住手势同时驱动按下时的外环变粗。
     private var hubButton: some View {
         let hub = view.hub
         return VStack(spacing: 4) {
@@ -201,16 +240,12 @@ struct SnookerDialPanel: View {
                     .font(.system(size: 14, weight: .semibold).monospacedDigit())
             }
         }
-        .modifier(SnookerHubFace(hub: hub, pressed: hubPressing && !hub.disabled, palette: palette))
+        .modifier(SnookerHubFace(hub: hub, pressed: hubTouch == .pressing && !hub.disabled, palette: palette))
         .contentShape(Circle())
         .onTapGesture {
             Task { await model.tapSnookerDialHub() }
         }
-        .onLongPressGesture(minimumDuration: 0.35) {
-            Task { await model.longPressSnookerDialHub() }
-        } onPressingChanged: { pressing in
-            hubPressing = pressing
-        }
+        .gesture(holdAndSlide)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(hub.accessibilityLabel)
         .accessibilityAddTraits(hub.disabled ? [] : .isButton)
@@ -219,7 +254,7 @@ struct SnookerDialPanel: View {
         }
         .accessibilityActions {
             if view.canOpenColors {
-                Button("选彩球") { Task { await model.longPressSnookerDialHub() } }
+                Button("选彩球") { model.openSnookerDialColors() }
             }
         }
     }

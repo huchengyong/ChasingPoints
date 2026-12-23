@@ -1293,7 +1293,7 @@ final class LiveMatchModelTests: XCTestCase {
 
         // 没有先记红球也能长按选彩球。
         XCTAssertEqual(model.snookerDialView.tip, "轻点红球 +1，长按选彩球")
-        await model.longPressSnookerDialHub()
+        XCTAssertTrue(model.openSnookerDialColors())
         XCTAssertTrue(model.isSnookerDialColorsOpen)
         XCTAssertEqual(server.requestCount("/api/match/snooker/stroke"), 0, "长按本身不记分")
 
@@ -1307,12 +1307,34 @@ final class LiveMatchModelTests: XCTestCase {
         XCTAssertEqual(model.snookerDialView.hub.value, 1)
     }
 
-    func testSnookerDialSecondLongPressTargetClosesColours() async {
+    func testSnookerDialSlidePicksBallUnderFingerOnRelease() async {
+        let server = MockHTTPServer()
+        let (model, _) = await makeSnookerV2Model(server, extra: snookerV2Extra(striker: 2))
+        let blue = SnookerDial.ballCenter(5)
+
+        model.slideSnookerDial(x: blue.x, y: blue.y)
+        XCTAssertEqual(model.releaseSnookerDial(), 0, "没按住展开时滑动无效")
+
+        model.openSnookerDialColors()
+        model.slideSnookerDial(x: blue.x, y: blue.y)
+        XCTAssertEqual(model.snookerDialView.hub.title, "蓝球")
+        XCTAssertEqual(model.releaseSnookerDial(), 5)
+        XCTAssertFalse(model.isSnookerDialColorsOpen, "松手回到红球")
+        XCTAssertEqual(model.snookerDialView.hub.value, 1)
+
+        model.openSnookerDialColors()
+        model.slideSnookerDial(x: blue.x, y: blue.y)
+        model.slideSnookerDial(x: SnookerDial.center.x, y: SnookerDial.center.y)
+        XCTAssertEqual(model.releaseSnookerDial(), 0, "滑回中心松手不记分")
+        XCTAssertFalse(model.isSnookerDialColorsOpen)
+    }
+
+    func testSnookerDialHubClosesOpenColours() async {
         let server = MockHTTPServer()
         let (model, _) = await makeSnookerV2Model(server, extra: snookerV2Extra(striker: 2))
 
-        await model.longPressSnookerDialHub()
-        XCTAssertEqual(model.snookerDialView.hub.title, "收起")
+        model.openSnookerDialColors()
+        XCTAssertEqual(model.snookerDialView.hub.title, "取消")
         await model.tapSnookerDialHub()
 
         XCTAssertFalse(model.isSnookerDialColorsOpen)
