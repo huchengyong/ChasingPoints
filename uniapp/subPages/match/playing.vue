@@ -305,7 +305,7 @@
 							<button
 								v-for="ball in snookerDialView.balls"
 								:key="ball.key"
-								:class="['snooker-dial__ball', `is-${ball.key}`, { 'is-open': ball.open, 'is-hidden': ball.hidden }]"
+								:class="['snooker-dial__ball', `is-${ball.key}`, { 'is-open': ball.open, 'is-active': ball.active, 'is-hidden': ball.hidden }]"
 								:style="{ left: `${ball.left}rpx`, top: `${ball.top}rpx`, background: ball.background, color: ball.color }"
 								:disabled="ball.disabled"
 								:aria-label="ball.ariaLabel"
@@ -318,8 +318,9 @@
 								:aria-label="snookerDialView.hub.ariaLabel"
 								data-snooker-dial-hub
 								@touchstart="handleSnookerDialPressStart"
-								@touchend="snookerDialPressing = false"
-								@touchcancel="snookerDialPressing = false"
+								@touchmove.stop.prevent="handleSnookerDialSlide"
+								@touchend="handleSnookerDialRelease"
+								@touchcancel="closeSnookerDialColors"
 								@longpress="handleSnookerDialLongPress"
 								@click="handleSnookerDialHub"
 							>
@@ -754,7 +755,7 @@ import {
 } from '@/utils/snooker-v2.js'
 import { resolveAvatarUrl } from '@/utils/user-profile.js'
 import { shouldInvalidateRankAfterSettlement } from '@/utils/rank-cache.js'
-import { buildSnookerDialView } from '@/utils/snooker-dial.js'
+import { buildSnookerDialView, pickSnookerDialBall } from '@/utils/snooker-dial.js'
 import { buildSnookerV2Alerts, buildSnookerV2MenuOptions, resolveSnookerStrikerSide } from '@/utils/snooker-v2-layout.js'
 import {
 	SNOOKER_FORMAT_FREE,
@@ -1141,11 +1142,13 @@ const snookerFoulScorerLabel = computed(() => {
 })
 const snookerDialPressing = ref(false)
 const snookerDialColorsOpen = ref(false)
+const snookerDialActiveBall = ref(0)
 const snookerDialView = computed(() => buildSnookerDialView({
 	state: snookerShotState.value,
 	strikerLabel: snookerActorLabel(snookerShotState.value.striker),
 	oneWay: !isReferee.value,
 	colorsOpen: snookerDialColorsOpen.value,
+	activeBall: snookerDialActiveBall.value,
 	pressing: snookerDialPressing.value,
 	isDarkMode: isDarkMode.value
 }))
@@ -1900,7 +1903,7 @@ const clearFinishCountdownTimers = () => {
 
 // 局面推进后，旧局面上展开的彩球和犯规弹层不再适用。
 watch(() => [snookerV2State.value.striker, snookerV2State.value.ballOn, snookerV2State.value.redsRemaining].join(), () => {
-	snookerDialColorsOpen.value = false
+	closeSnookerDialColors()
 	showSnookerFoulEditor.value = false
 })
 
@@ -2573,8 +2576,23 @@ const potSnookerDialValue = (value) => {
 // 外圈彩球只在展开后可点。
 const handleSnookerDialBall = (value) => {
 	if (!snookerDialView.value.balls.some(ball => ball.value === value && !ball.disabled)) return
-	snookerDialColorsOpen.value = false
+	closeSnookerDialColors()
 	potSnookerDialValue(value)
+}
+
+const closeSnookerDialColors = () => {
+	snookerDialPressing.value = false
+	snookerDialColorsOpen.value = false
+	snookerDialActiveBall.value = 0
+}
+
+// 舞台的屏幕位置，按下时测量，供滑选换算手指落在哪颗彩球上。
+let snookerDialStageRect = null
+const measureSnookerDialStage = () => {
+	snookerDialStageRect = null
+	uni.createSelectorQuery().select('.snooker-dial__stage').boundingClientRect((rect) => {
+		snookerDialStageRect = rect
+	}).exec()
 }
 
 // 部分平台长按后仍会补发 click，用这个标记避免一次长按算两次操作。
@@ -2583,12 +2601,26 @@ let snookerDialLongPressed = false
 const handleSnookerDialPressStart = () => {
 	snookerDialLongPressed = false
 	snookerDialPressing.value = !snookerDialView.value.hub.disabled
+	if (snookerDialView.value.canOpenColors) measureSnookerDialStage()
+}
+
+const handleSnookerDialSlide = (event) => {
+	if (!snookerDialColorsOpen.value) return
+	const touch = event?.touches?.[0] || event?.changedTouches?.[0]
+	snookerDialActiveBall.value = pickSnookerDialBall(touch, snookerDialStageRect)
+}
+
+// 按住红球滑到彩球上松手即记分；在别处松手只回到红球。按住期间局面被推进时彩球已收起，不会误记。
+const handleSnookerDialRelease = () => {
+	const value = snookerDialColorsOpen.value ? snookerDialActiveBall.value : 0
+	closeSnookerDialColors()
+	if (value) potSnookerDialValue(value)
 }
 
 const activateSnookerDialHub = () => {
 	const { hub } = snookerDialView.value
 	if (hub.disabled) return
-	if (hub.action === 'close') snookerDialColorsOpen.value = false
+	if (hub.action === 'close') closeSnookerDialColors()
 	else if (hub.action === 'miss') handleSnookerV2NoScore()
 	else if (hub.value) potSnookerDialValue(hub.value)
 }
@@ -2602,7 +2634,7 @@ const handleSnookerDialHub = () => {
 	activateSnookerDialHub()
 }
 
-// 选手长按红球展开彩球，其余情况长按等同轻点。
+// 选手按住红球展开彩球，其余情况长按等同轻点。
 const handleSnookerDialLongPress = () => {
 	snookerDialPressing.value = false
 	snookerDialLongPressed = true

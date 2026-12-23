@@ -146,7 +146,8 @@ const buildMatch = (overrides = {}) => ({
 const mountPlaying = async (match, uniOverrides = {}, contextOverrides = {}) => {
 	const recorder = createUniRecorder({
 		getSystemInfoSync: () => ({ statusBarHeight: 20 }),
-		createSelectorQuery: () => ({ in: () => ({ select: () => ({ boundingClientRect: () => ({ exec: () => {} }) }) }) }),
+		// 拨盘舞台 300×202px，中心按钮圆心在 (200, 340)。
+		createSelectorQuery: () => ({ select: () => ({ boundingClientRect: (callback) => ({ exec: () => callback?.({ left: 50, top: 200, width: 300, height: 202 }) }) }) }),
 		...uniOverrides
 	})
 	const wsHandlers = new Map()
@@ -280,26 +281,84 @@ test('after a red the next red needs no colour first', async () => {
 	}
 })
 
-test('long-press opens the colours at any time, scores the picked one and returns to the red', async () => {
+// 蓝球圆心：中心右上方 14.4°、112px 处。
+const ON_BLUE = { clientX: 228, clientY: 232 }
+const holdRed = async (page) => {
+	const hub = page.wrapper.find('[data-snooker-dial-hub]')
+	await hub.trigger('touchstart')
+	await hub.trigger('longpress')
+	return hub
+}
+
+test('holding the red opens the colours; sliding to one and letting go scores it and returns to the red', async () => {
+	for (const extra of [{}, { snooker_phase: 'color_after_red', snooker_ball_on: 'color_choice' }]) {
+		const page = await mountPlaying(buildMatch({ snooker_striker: 2, ...extra }))
+		try {
+			assert.match(page.wrapper.text(), /轻点红球 \+1，长按选彩球/)
+			const blue = page.wrapper.find('button[aria-label="蓝球入袋，对手加 5 分"]')
+			assert.equal(blue.text(), '', 'colours stay closed until the long-press')
+			const hub = await holdRed(page)
+			assert.equal(blue.text(), '5')
+			assert.match(hub.text(), /取消/)
+			assert.match(page.wrapper.text(), /滑到彩球上松手记分/)
+			await hub.trigger('touchmove', { touches: [ON_BLUE] })
+			assert.match(hub.text(), /蓝球\s*\+5/, 'the centre names the ball under the finger')
+			assert.ok(blue.classes().includes('is-active'))
+			assert.equal(page.context.strokes.length, 0, 'nothing is scored before letting go')
+			await hub.trigger('touchend')
+			await hub.trigger('click')
+			await page.flushPromises()
+			assert.equal(page.context.strokes.length, 1)
+			assert.equal(page.context.strokes[0].actor, 2)
+			assert.equal(page.context.strokes[0].ball_on_value, 5)
+			assert.equal(page.context.strokes[0].ball_on_potted, true)
+			assert.equal(page.context.strokes[0].potted_reds, 0)
+			assert.match(hub.text(), /红球\s*\+1/, 'the red button comes back')
+			assert.equal(blue.text(), '')
+		} finally {
+			await page.cleanup()
+		}
+	}
+})
+
+test('letting go of a held red anywhere but on a colour scores nothing and returns to the red', async () => {
 	const page = await mountPlaying(buildMatch({ snooker_striker: 2 }))
 	try {
-		const hub = page.wrapper.find('[data-snooker-dial-hub]')
-		assert.match(page.wrapper.text(), /轻点红球 \+1，长按选彩球/)
-		await hub.trigger('touchstart')
-		await hub.trigger('longpress')
-		await hub.trigger('click')
-		await page.flushPromises()
-		assert.equal(page.context.strokes.length, 0, 'the long-press itself never scores')
-		assert.equal(page.recorder.callsOf('showToast').length, 0)
+		const releases = [
+			async () => {},
+			async (hub) => {
+				await hub.trigger('touchmove', { touches: [ON_BLUE] })
+				await hub.trigger('touchmove', { touches: [{ clientX: 200, clientY: 340 }] })
+			}
+		]
+		for (const slide of releases) {
+			const hub = await holdRed(page)
+			await slide(hub)
+			await hub.trigger('touchend')
+			await hub.trigger('click')
+			await page.flushPromises()
+			assert.match(hub.text(), /红球\s*\+1/)
+		}
+		const hub = await holdRed(page)
+		await hub.trigger('touchmove', { touches: [ON_BLUE] })
+		await hub.trigger('touchcancel')
+		assert.match(hub.text(), /红球\s*\+1/, 'an interrupted touch is not a pick')
+		assert.equal(page.context.strokes.length, 0)
+	} finally {
+		await page.cleanup()
+	}
+})
 
-		await page.wrapper.find('button[aria-label="蓝球入袋，对手加 5 分"]').trigger('click')
+test('a pushed frame change while holding drops the pick', async () => {
+	const page = await mountPlaying(buildMatch({ snooker_striker: 2 }))
+	try {
+		const hub = await holdRed(page)
+		await hub.trigger('touchmove', { touches: [ON_BLUE] })
+		page.context.emitWs('sync', buildMatch({ match_id: 7, server_revision: 6, snooker_striker: 1 }))
 		await page.flushPromises()
-		assert.equal(page.context.strokes.length, 1)
-		assert.equal(page.context.strokes[0].actor, 2)
-		assert.equal(page.context.strokes[0].ball_on_value, 5)
-		assert.equal(page.context.strokes[0].ball_on_potted, true)
-		assert.equal(page.context.strokes[0].potted_reds, 0)
-		assert.match(hub.text(), /红球\s*\+1/, 'the red button comes back')
+		await hub.trigger('touchend')
+		await page.flushPromises()
+		assert.equal(page.context.strokes.length, 0)
 	} finally {
 		await page.cleanup()
 	}
@@ -315,30 +374,6 @@ test('after the last red the hub records a missed colour in one tap, without ask
 		assert.equal(page.context.strokes[0].outcome, 'no_score')
 		assert.equal(page.context.strokes[0].actor, 2)
 		assert.equal(page.recorder.callsOf('showActionSheet').length, 0)
-	} finally {
-		await page.cleanup()
-	}
-})
-
-test('long-press on the red opens the colours and tapping one records that colour', async () => {
-	const page = await mountPlaying(buildMatch({ viewer_role: 'player2', is_player1: false, snooker_phase: 'color_after_red', snooker_ball_on: 'color_choice' }))
-	try {
-		const hub = page.wrapper.find('[data-snooker-dial-hub]')
-		const blue = page.wrapper.find('button[aria-label="蓝球入袋，对手加 5 分"]')
-		assert.equal(blue.text(), '', 'colours stay closed until the long-press')
-		await hub.trigger('touchstart')
-		await hub.trigger('longpress')
-		await hub.trigger('click')
-		await page.flushPromises()
-		assert.equal(page.context.strokes.length, 0, 'a long-press never scores a red')
-		assert.match(hub.text(), /收起/)
-		assert.equal(blue.text(), '5')
-		await blue.trigger('click')
-		await page.flushPromises()
-		assert.equal(page.context.strokes.length, 1)
-		assert.equal(page.context.strokes[0].actor, 1)
-		assert.equal(page.context.strokes[0].ball_on_value, 5)
-		assert.equal(page.context.strokes[0].ball_on_potted, true)
 	} finally {
 		await page.cleanup()
 	}
