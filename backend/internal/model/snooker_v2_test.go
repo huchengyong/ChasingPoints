@@ -56,13 +56,14 @@ func TestSnookerV2FormatAndRoundInitialization(t *testing.T) {
 	}
 }
 
-func TestSnookerV2ColorWithoutRecordedRedScoresAsItsOwnVisit(t *testing.T) {
+// 旧版本曾接受未记红球的彩球，重放时仍要得到当时的比分；新提交由 SnookerColorNeedsRed 拦截。
+func TestSnookerV2ReplaysLegacyColorWithoutRecordedRed(t *testing.T) {
 	state, _ := NewSnookerRoundStateV2(1, 1)
 	black := newStrokeEvent(state, 1, SnookerOutcomePot)
 	black.BallOnValue = 7
 	black.BallOnPotted = true
-	if SnookerStrokeFollowsState(state, black) {
-		t.Fatal("a color with red on needs inference")
+	if SnookerStrokeFollowsState(state, black) || !SnookerColorNeedsRed(state, black) {
+		t.Fatal("a new color with red on must be refused")
 	}
 	for i := 1; i <= 3; i++ {
 		state = recordStrokeForTest(t, state, black)

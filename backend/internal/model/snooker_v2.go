@@ -63,6 +63,9 @@ var ErrInvalidSnookerEvent = errors.New("invalid snooker event")
 // ErrSnookerNotStriker 表示本杆的 actor 不是当前击球方。
 var ErrSnookerNotStriker = errors.New("只能记录当前击球方的击球")
 
+// ErrSnookerRedRequired 表示台面还有红球，却没有先记红球就记彩球。
+var ErrSnookerRedRequired = errors.New("先记一颗红球，再选彩球")
+
 // SnookerEvent is the versioned event stored in MatchAction.ExtraData.
 type SnookerEvent struct {
 	Version              int    `json:"version"`
@@ -262,7 +265,7 @@ func applySnookerStroke(state SnookerRoundState, event SnookerEvent) (SnookerTra
 // settleSnookerTurn 用本杆推断没有单独记录的「未进球」，让选手单向记分时不必手动换手：
 //   - 进球或犯规的一方不是当前击球方：原击球方的上手已经结束；
 //   - 红球后又记同一方打进红球：上一颗彩球没进，双方都已轮过一次；
-//   - 红球为目标时直接记彩球：红球没有单独记录，只计彩球分，并归入新的上手，避免虚增单杆。
+//   - 红球为目标时直接记彩球：仅用于重放旧记录，只计彩球分，并归入新的上手，避免虚增单杆；新提交见 SnookerColorNeedsRed。
 //
 // 未进球动作本身不参与推断。
 func settleSnookerTurn(state SnookerRoundState, event SnookerEvent) SnookerRoundState {
@@ -280,8 +283,7 @@ func settleSnookerTurn(state SnookerRoundState, event SnookerEvent) SnookerRound
 		endSnookerVisitWithoutScore(&state)
 		endSnookerVisitWithoutScore(&state)
 	}
-	if event.Outcome == SnookerOutcomePot && event.BallOnPotted && event.BallOnValue >= 2 && event.BallOnValue <= 7 &&
-		event.FreeBallValue == 0 && state.BallOn == SnookerBallRed && state.RedsRemaining > 0 {
+	if isSnookerColorWithoutRed(state, event) {
 		if state.CurrentBreak > 0 {
 			endSnookerVisitWithoutScore(&state)
 			endSnookerVisitWithoutScore(&state)
@@ -290,6 +292,19 @@ func settleSnookerTurn(state SnookerRoundState, event SnookerEvent) SnookerRound
 		state.BallOn = SnookerBallColorChoice
 	}
 	return state
+}
+
+func isSnookerColorWithoutRed(state SnookerRoundState, event SnookerEvent) bool {
+	return event.Outcome == SnookerOutcomePot && event.BallOnPotted && event.BallOnValue >= 2 && event.BallOnValue <= 7 &&
+		event.FreeBallValue == 0 && state.BallOn == SnookerBallRed && state.RedsRemaining > 0
+}
+
+// SnookerColorNeedsRed 表示台面还有红球，而本杆击球方在这颗彩球之前没有记录红球。
+func SnookerColorNeedsRed(state SnookerRoundState, event SnookerEvent) bool {
+	if event.Actor != state.Striker {
+		endSnookerVisitWithoutScore(&state)
+	}
+	return isSnookerColorWithoutRed(state, event)
 }
 
 // SnookerStrokeFollowsState 表示本杆与当前局面一致，不需要推断换手或漏记的红球。
