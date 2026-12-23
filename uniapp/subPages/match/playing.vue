@@ -300,20 +300,25 @@
 							<text v-for="item in snookerV2Alerts" :key="item.text" :class="['snooker-dial__alert', { 'is-danger': item.danger }]">{{ item.text }}</text>
 						</view>
 						<view v-if="canRecordSnookerStroke" class="snooker-dial__stage">
-							<view class="snooker-dial__arc is-outer" aria-hidden="true"></view>
-							<view class="snooker-dial__arc is-inner" aria-hidden="true"></view>
 							<button
 								v-for="ball in snookerDialView.balls"
 								:key="ball.key"
-								:class="['snooker-dial__ball', `is-${ball.key}`, { 'is-open': ball.open, 'is-active': ball.active, 'is-hidden': ball.hidden }]"
-								:style="{ left: `${ball.left}rpx`, top: `${ball.top}rpx`, background: ball.background, color: ball.color }"
+								:class="['snooker-dial__segment', `is-${ball.key}`, { 'is-open': ball.open, 'is-active': ball.active, 'is-hidden': ball.hidden }]"
+								:style="{ background: ball.background, boxShadow: ball.shadow, transform: `rotate(${ball.rotate}deg) scale(${ball.scale})` }"
 								:disabled="ball.disabled"
 								:aria-label="ball.ariaLabel"
 								@click="handleSnookerDialBall(ball.value)"
-							>{{ ball.open ? ball.value : '' }}</button>
+							></button>
+							<text
+								v-for="ball in snookerDialView.balls"
+								:key="`${ball.key}-value`"
+								:class="['snooker-dial__value', { 'is-open': ball.open }]"
+								:style="{ left: `${ball.x}rpx`, top: `${ball.y}rpx`, color: ball.color }"
+								aria-hidden="true"
+							>{{ ball.value }}</text>
 							<button
-								:class="['snooker-dial__hub', { 'is-neutral': snookerDialView.hub.neutral }]"
-								:style="snookerDialView.hub.neutral ? {} : { background: snookerDialView.hub.background, color: snookerDialView.hub.color, boxShadow: snookerDialView.hub.shadow }"
+								:class="['snooker-dial__hub', { 'is-neutral': snookerDialView.hub.neutral, 'is-ringed': !snookerDialView.open }]"
+								:style="snookerDialView.hub.neutral ? {} : { background: snookerDialView.hub.background, color: snookerDialView.hub.color }"
 								:disabled="snookerDialView.hub.disabled"
 								:aria-label="snookerDialView.hub.ariaLabel"
 								data-snooker-dial-hub
@@ -2573,7 +2578,7 @@ const potSnookerDialValue = (value) => {
 	if (item) handleSnookerV2Pot(item)
 }
 
-// 外圈彩球只在展开后可点。
+// 外圈彩边只在展开后可点。
 const handleSnookerDialBall = (value) => {
 	if (!snookerDialView.value.balls.some(ball => ball.value === value && !ball.disabled)) return
 	closeSnookerDialColors()
@@ -2586,7 +2591,7 @@ const closeSnookerDialColors = () => {
 	snookerDialActiveBall.value = 0
 }
 
-// 舞台的屏幕位置，按下时测量，供滑选换算手指落在哪颗彩球上。
+// 舞台的屏幕位置，按下时测量，供滑选换算手指落在哪段彩边上。
 let snookerDialStageRect = null
 const measureSnookerDialStage = () => {
 	snookerDialStageRect = null
@@ -2610,7 +2615,7 @@ const handleSnookerDialSlide = (event) => {
 	snookerDialActiveBall.value = pickSnookerDialBall(touch, snookerDialStageRect)
 }
 
-// 按住红球滑到彩球上松手即记分；在别处松手只回到红球。按住期间局面被推进时彩球已收起，不会误记。
+// 按住红球滑到彩边上松手即记分；在别处松手只回到红球。按住期间局面被推进时彩边已收起，不会误记。
 const handleSnookerDialRelease = () => {
 	const value = snookerDialColorsOpen.value ? snookerDialActiveBall.value : 0
 	closeSnookerDialColors()
@@ -2634,7 +2639,7 @@ const handleSnookerDialHub = () => {
 	activateSnookerDialHub()
 }
 
-// 选手按住红球展开彩球，其余情况长按等同轻点。
+// 选手按住红球展开彩边，其余情况长按等同轻点。
 const handleSnookerDialLongPress = () => {
 	snookerDialPressing.value = false
 	snookerDialLongPressed = true

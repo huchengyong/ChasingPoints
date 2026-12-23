@@ -146,8 +146,8 @@ const buildMatch = (overrides = {}) => ({
 const mountPlaying = async (match, uniOverrides = {}, contextOverrides = {}) => {
 	const recorder = createUniRecorder({
 		getSystemInfoSync: () => ({ statusBarHeight: 20 }),
-		// 拨盘舞台 300×202px，中心按钮圆心在 (200, 340)。
-		createSelectorQuery: () => ({ select: () => ({ boundingClientRect: (callback) => ({ exec: () => callback?.({ left: 50, top: 200, width: 300, height: 202 }) }) }) }),
+		// 拨盘舞台 202×202px，中心按钮圆心在 (200, 340)。
+		createSelectorQuery: () => ({ select: () => ({ boundingClientRect: (callback) => ({ exec: () => callback?.({ left: 99, top: 239, width: 202, height: 202 }) }) }) }),
 		...uniOverrides
 	})
 	const wsHandlers = new Map()
@@ -281,8 +281,8 @@ test('after a red the next red needs no colour first', async () => {
 	}
 })
 
-// 蓝球圆心：中心右上方 14.4°、112px 处。
-const ON_BLUE = { clientX: 228, clientY: 232 }
+// 蓝色彩边在中心左下方。
+const ON_BLUE = { clientX: 164, clientY: 403 }
 const holdRed = async (page) => {
 	const hub = page.wrapper.find('[data-snooker-dial-hub]')
 	await hub.trigger('touchstart')
@@ -296,11 +296,11 @@ test('holding the red opens the colours; sliding to one and letting go scores it
 		try {
 			assert.match(page.wrapper.text(), /轻点红球 \+1，长按选彩球/)
 			const blue = page.wrapper.find('button[aria-label="蓝球入袋，对手加 5 分"]')
-			assert.equal(blue.text(), '', 'colours stay closed until the long-press')
+			assert.ok(!blue.classes().includes('is-open'), 'colours stay closed until the long-press')
 			const hub = await holdRed(page)
-			assert.equal(blue.text(), '5')
+			assert.ok(blue.classes().includes('is-open'))
 			assert.match(hub.text(), /取消/)
-			assert.match(page.wrapper.text(), /滑到彩球上松手记分/)
+			assert.match(page.wrapper.text(), /滑到彩边上松手记分/)
 			await hub.trigger('touchmove', { touches: [ON_BLUE] })
 			assert.match(hub.text(), /蓝球\s*\+5/, 'the centre names the ball under the finger')
 			assert.ok(blue.classes().includes('is-active'))
@@ -314,7 +314,7 @@ test('holding the red opens the colours; sliding to one and letting go scores it
 			assert.equal(page.context.strokes[0].ball_on_potted, true)
 			assert.equal(page.context.strokes[0].potted_reds, 0)
 			assert.match(hub.text(), /红球\s*\+1/, 'the red button comes back')
-			assert.equal(blue.text(), '')
+			assert.ok(!blue.classes().includes('is-open'))
 		} finally {
 			await page.cleanup()
 		}
@@ -383,7 +383,7 @@ test('closed colour dots do not score while a red is on', async () => {
 	const page = await mountPlaying(buildMatch({ snooker_striker: 2 }))
 	try {
 		const blue = page.wrapper.find('button[aria-label="蓝球入袋，对手加 5 分"]')
-		assert.equal(blue.text(), '')
+		assert.ok(!blue.classes().includes('is-open'))
 		await blue.trigger('click')
 		await page.flushPromises()
 		assert.equal(page.context.strokes.length, 0)
