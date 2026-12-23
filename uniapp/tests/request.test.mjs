@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 
 import {
   classifyRequestError,
@@ -145,7 +146,7 @@ test('created request errors preserve status, payload, category and actual silen
   assert.equal(shouldIgnoreRequestError(createRequestError()), false)
 })
 
-const createSessionHandlerHarness = ({ initialToken = 'old-token', initialGeneration = 1, delay = 1 } = {}) => {
+const createSessionHandlerHarness = ({ initialToken = 'old-token', initialGeneration = 1, delay = 1, invalidRoute } = {}) => {
   let currentToken = initialToken
   let currentGeneration = initialGeneration
   const calls = []
@@ -160,6 +161,7 @@ const createSessionHandlerHarness = ({ initialToken = 'old-token', initialGenera
     },
     showToast: (title) => calls.push(['toast', title]),
     reLaunch: (url) => calls.push(['reLaunch', url]),
+    invalidRoute,
     delay
   })
   return {
@@ -187,6 +189,20 @@ test('session invalid handler clears session once, toasts once and navigates onc
   assert.equal(harness.calls.filter(([type]) => type === 'reLaunch').length, 1)
   assert.deepEqual(firstError.responseData, payload)
   assert.deepEqual(secondError.responseData, payload)
+})
+
+test('session invalid handler opens login by default and honors a platform-specific landing page', async () => {
+  const byDefault = createSessionHandlerHarness()
+  await byDefault.handle({ sessionKey: 'old-token' }).catch(() => {})
+  assert.deepEqual(byDefault.calls.filter(([type]) => type === 'reLaunch'), [['reLaunch', '/pages/login/login']])
+
+  const miniProgram = createSessionHandlerHarness({ invalidRoute: '/pages/index/index' })
+  await miniProgram.handle({ sessionKey: 'old-token' }).catch(() => {})
+  assert.deepEqual(miniProgram.calls.filter(([type]) => type === 'reLaunch'), [['reLaunch', '/pages/index/index']])
+
+  const requestSource = readFileSync(new URL('../utils/request.js', import.meta.url), 'utf8')
+  assert.match(requestSource, /\/\/ #ifdef MP-WEIXIN\nsessionInvalidRoute = '\/pages\/index\/index'\n\/\/ #endif/)
+  assert.match(requestSource, /invalidRoute: sessionInvalidRoute/)
 })
 
 test('a silent caller cannot suppress global invalid-session navigation for a concurrent visible caller', async () => {

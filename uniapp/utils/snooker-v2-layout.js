@@ -1,5 +1,5 @@
 // 斯诺克 V2 选手视角布局：大比分记分牌 + 彩球拨盘，邀请裁判、赛制、认输与判局收进「···」菜单。
-// 与原生 iOS / Android 的 `snookerV2MenuOptions`、`snookerV2StrikerSide` 保持 1:1。
+// 与原生 iOS / Android 的 `snookerV2MenuOptions`、`snookerV2StrikerSide` 对应；「换我打」是拨盘下的按钮，不进菜单。
 
 /**
  * 当前击球方在记分牌上的位置：0 左、1 右、-1 未确定。左侧固定是当前视角下的己方（裁判 / 观赛为选手1）。
@@ -18,15 +18,11 @@ export const buildSnookerV2MenuOptions = ({
 	showInviteReferee = false,
 	canChangeFormat = false,
 	canScore = false,
-	canRecordShot = false,
 	currentFrameStarted = false,
 	respottedBlackPending = false,
 	pendingConcessionActor = 0
 } = {}) => {
 	const options = []
-	if (canRecordShot && (viewerRole === 'player1' || viewerRole === 'player2')) {
-		options.push({ key: 'opponent_miss', title: '对手未进球', danger: false })
-	}
 	if (showInviteReferee) options.push({ key: 'invite_referee', title: '邀请裁判', danger: false })
 	if (canChangeFormat) options.push({ key: 'snooker_format', title: '对局赛制', danger: false })
 	const canDecideFrame = canScore && currentFrameStarted && !respottedBlackPending && !pendingConcessionActor

@@ -6,12 +6,23 @@
 		}
 	},
 	"pages": [
+		// 小程序审核要求先浏览再登录：微信端不注册欢迎页，首页必须排在登录页之前作为启动页
+		// #ifndef MP-WEIXIN
 		{
 			"path": "pages/welcome/index",
 			"style": {
 				"navigationBarTitleText": "欢迎",
 				"navigationStyle": "custom",
 				"navigationBarTextStyle": "white"
+			}
+		},
+		// #endif
+		{
+			"path": "pages/index/index",
+			"style": {
+				"navigationStyle": "custom",
+				"navigationBarTitleText": "追分",
+				"navigationBarBackgroundColor": "@background"
 			}
 		},
 		{
@@ -21,14 +32,6 @@
 				"navigationStyle": "custom",
 				"navigationBarTextStyle": "white",
 				"backgroundColor": "@background"
-			}
-		},
-		{
-			"path": "pages/index/index",
-			"style": {
-				"navigationStyle": "custom",
-				"navigationBarTitleText": "追分",
-				"navigationBarBackgroundColor": "@background"
 			}
 		},
 		{

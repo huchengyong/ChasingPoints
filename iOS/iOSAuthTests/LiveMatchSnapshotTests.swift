@@ -55,8 +55,20 @@ final class LiveMatchSnapshotTests: XCTestCase {
         let server = MockHTTPServer()
         stubDetail(server, detailJSON(gameType: 1, extra: snookerV2Extra(striker: 2)))
         let model = try await render("live-snooker-v2-reds", server: server)
-        XCTAssertTrue(model.canRecordSnookerShot)
-        XCTAssertFalse(model.canRecordSnookerFoul)
+        XCTAssertTrue(model.canRecordSnookerStroke)
+        XCTAssertTrue(model.canRecordSnookerMiss)
+    }
+
+    func testSnookerV2OpenColorsSnapshot() async throws {
+        let server = MockHTTPServer()
+        stubDetail(server, detailJSON(gameType: 1, extra: snookerV2Extra(striker: 2)))
+        let session = await makeRestoredAccountSession(server)
+        let model = LiveMatchModel(session: session, matchId: 88)
+        await model.start()
+        await model.longPressSnookerDialHub()
+        XCTAssertTrue(model.isSnookerDialColorsOpen)
+
+        try await render(name: "live-snooker-v2-open-colors", session: session, model: model)
     }
 
     func testSnookerV2ColorsSnapshot() async throws {
@@ -68,8 +80,8 @@ final class LiveMatchSnapshotTests: XCTestCase {
             freeBallAvailable: true
         )))
         let model = try await render("live-snooker-v2-colors", server: server)
-        XCTAssertFalse(model.canRecordSnookerShot)
-        XCTAssertTrue(model.canRecordSnookerFoul)
+        XCTAssertTrue(model.canRecordSnookerStroke)
+        XCTAssertFalse(model.canRecordSnookerMiss)
     }
 
     func testSnookerV2ConcessionSnapshot() async throws {
@@ -89,8 +101,8 @@ final class LiveMatchSnapshotTests: XCTestCase {
         let session = await makeRestoredAccountSession(server)
         let model = LiveMatchModel(session: session, matchId: 88)
         await model.start()
-        XCTAssertTrue(model.canRecordSnookerShot)
-        XCTAssertTrue(model.canRecordSnookerFoul)
+        XCTAssertTrue(model.canRecordSnookerStroke)
+        XCTAssertTrue(model.canRecordSnookerMiss)
         model.toggleSnookerFoulEditor()
         XCTAssertTrue(model.isSnookerFoulEditorShown)
 

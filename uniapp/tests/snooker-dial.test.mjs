@@ -81,3 +81,23 @@ test('ball positions sit on one arc inside the 600rpx stage', () => {
   }
   assert.equal(balls[0].left + balls[5].left, 600 - 100, 'the arc is symmetric')
 })
+
+test('one-way scoring always shows the red, and opens the colours only on request', () => {
+  const fresh = buildSnookerDialView({ state: stateOf(), strikerLabel: '对手', oneWay: true })
+  assert.deepEqual([fresh.hub.value, fresh.canOpenColors, fresh.tip], [1, true, '轻点红球 +1，长按选彩球'])
+  const state = stateOf({ snooker_phase: 'color_after_red', snooker_ball_on: 'color_choice' })
+  const closed = buildSnookerDialView({ state, strikerLabel: '对手', oneWay: true })
+  assert.deepEqual([closed.status, closed.hub.value, closed.hub.disabled, closed.canOpenColors], ['给对手记分', 1, false, true])
+  assert.equal(closed.tip, '轻点红球 +1，长按选彩球')
+  assert.ok(closed.balls.every((ball) => !ball.open && ball.disabled))
+
+  const open = buildSnookerDialView({ state, strikerLabel: '对手', oneWay: true, colorsOpen: true })
+  assert.deepEqual([open.hub.title, open.hub.action, open.hub.disabled, open.canOpenColors], ['收起', 'close', false, false])
+  assert.ok(open.balls.every((ball) => ball.open && !ball.disabled))
+})
+
+test('one-way scoring after the last red opens the colours and offers a missed-colour hub', () => {
+  const view = buildSnookerDialView({ state: stateOf({ snooker_phase: 'color_after_red', snooker_ball_on: 'color_choice', snooker_reds_remaining: 0 }), strikerLabel: '对手', oneWay: true })
+  assert.deepEqual([view.hub.title, view.hub.action, view.hub.disabled], ['没进', 'miss', false])
+  assert.ok(view.balls.every((ball) => ball.open))
+})

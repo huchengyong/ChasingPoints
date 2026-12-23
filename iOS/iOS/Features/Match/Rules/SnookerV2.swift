@@ -137,6 +137,23 @@ enum SnookerV2 {
         )
     }
 
+    /// 选手单向记分用：把局面推进到轮 actor 击球。原击球方没有单独记录的「未进球」由此推断，
+    /// 与后端 `settleSnookerTurn` 一致，提交后仍以服务端快照为准。
+    static func settleTurn(_ state: SnookerV2State, actor: Int) -> SnookerV2State {
+        guard (1...2).contains(state.striker), (1...2).contains(actor), state.striker != actor else { return state }
+        var next = state
+        if state.phase == "color_after_red" {
+            next.phase = state.redsRemaining > 0 ? "reds" : "colors"
+            next.ballOn = state.redsRemaining > 0 ? "red" : "yellow"
+        }
+        next.striker = actor
+        next.currentBreak = 0
+        next.freeBallAvailable = false
+        next.cueBallInHand = false
+        next.missWarningActive = false
+        return next
+    }
+
     static func ballOnValue(_ state: SnookerV2State, selectedColor: Int = 0) -> Int {
         if state.ballOn == "red" { return 1 }
         if state.ballOn == "color_choice" {

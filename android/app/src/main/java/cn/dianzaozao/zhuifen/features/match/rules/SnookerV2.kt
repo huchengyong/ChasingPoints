@@ -117,6 +117,25 @@ object SnookerV2 {
             status = payload.status ?: 1,
         )
 
+    /**
+     * 选手单向记分用：把局面推进到轮 [actor] 击球。原击球方没有单独记录的「未进球」由此推断，
+     * 与后端 `settleSnookerTurn` 一致，提交后仍以服务端快照为准。
+     */
+    fun settleTurn(state: SnookerV2State, actor: Int): SnookerV2State {
+        if (state.striker !in 1..2 || actor !in 1..2 || state.striker == actor) return state
+        val afterColor = state.phase == "color_after_red"
+        val redsLeft = state.redsRemaining > 0
+        return state.copy(
+            phase = if (!afterColor) state.phase else if (redsLeft) "reds" else "colors",
+            ballOn = if (!afterColor) state.ballOn else if (redsLeft) "red" else "yellow",
+            striker = actor,
+            currentBreak = 0,
+            freeBallAvailable = false,
+            cueBallInHand = false,
+            missWarningActive = false,
+        )
+    }
+
     fun ballOnValue(state: SnookerV2State, selectedColor: Int = 0): Int {
         if (state.ballOn == "red") return 1
         if (state.ballOn == "color_choice") {

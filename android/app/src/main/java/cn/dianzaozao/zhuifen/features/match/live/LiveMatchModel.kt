@@ -146,6 +146,7 @@ data class LiveMatchUiState(
     val snookerFoulingActor: Int = 1,
     // 斯诺克 V2：服务端权威局面与犯规编辑器草稿
     val snookerV2State: SnookerV2State = SnookerV2State(),
+    val isSnookerDialColorsOpen: Boolean = false,
     val isSnookerFoulEditorShown: Boolean = false,
     val snookerFoulPenalty: Int = 4,
     val snookerFoulBallOnValue: Int = 2,
@@ -443,24 +444,42 @@ data class LiveMatchUiState(
 
     val snookerV2PhaseLabel: String get() = SnookerV2.phaseLabel(snookerV2State)
     val snookerV2BallOnLabel: String get() = SnookerV2.ballOnLabel(snookerV2State)
-    val snookerV2StrikerLabel: String get() = snookerActorLabel(snookerV2State.striker)
     val snookerV2PotOptions: List<SnookerBall> get() = SnookerV2.potOptions(snookerV2State)
     val snookerColorOptions: List<SnookerBall> get() = SnookerV2.balls.drop(1)
-    val snookerV2NonStrikerLabel: String
+
+    // 选手单向记分：进球只记对手，犯规只记自己，换手由下一杆推断；裁判按当前击球方逐杆记录。
+    val snookerShotState: SnookerV2State
+        get() = if (isReferee) {
+            snookerV2State
+        } else {
+            SnookerV2.settleTurn(snookerV2State, actor = if (viewerFixedActor == 1) 2 else 1)
+        }
+    val snookerFoulState: SnookerV2State
+        get() = if (isReferee) snookerV2State else SnookerV2.settleTurn(snookerV2State, actor = viewerFixedActor)
+    val snookerFoulActorLabel: String get() = snookerActorLabel(snookerFoulState.striker)
+    val snookerFoulScorerLabel: String
         get() {
-            val striker = snookerV2State.striker
-            return if (striker == 1 || striker == 2) snookerActorLabel(if (striker == 1) 2 else 1) else "待确定"
+            val actor = snookerFoulState.striker
+            return if (actor == 1 || actor == 2) snookerActorLabel(if (actor == 1) 2 else 1) else "待确定"
         }
     val snookerDialView: SnookerDial.ViewState
-        get() = SnookerDial.view(snookerV2State, strikerLabel = snookerV2StrikerLabel)
+        get() {
+            val state = snookerShotState
+            return SnookerDial.view(
+                state = state,
+                strikerLabel = snookerActorLabel(state.striker),
+                oneWay = !isReferee,
+                colorsOpen = isSnookerDialColorsOpen,
+            )
+        }
     val snookerFoulResolutions: List<SnookerFoulResolutionOption>
         get() = listOf(
-            SnookerFoulResolutionOption(value = "incoming_plays", label = "${snookerV2NonStrikerLabel}从现状击球"),
-            SnookerFoulResolutionOption(value = "offender_plays_from_left", label = "由${snookerV2StrikerLabel}从现状继续"),
-            SnookerFoulResolutionOption(value = "offender_replays_original", label = "复原球位，由${snookerV2StrikerLabel}重打"),
+            SnookerFoulResolutionOption(value = "incoming_plays", label = "${snookerFoulScorerLabel}从现状击球"),
+            SnookerFoulResolutionOption(value = "offender_plays_from_left", label = "由${snookerFoulActorLabel}从现状继续"),
+            SnookerFoulResolutionOption(value = "offender_replays_original", label = "复原球位，由${snookerFoulActorLabel}重打"),
         )
     val snookerFoulMinimumPenalty: Int
-        get() = SnookerV2.minimumPenalty(snookerV2State, ballOnValue = snookerFoulBallOnValue)
+        get() = SnookerV2.minimumPenalty(snookerFoulState, ballOnValue = snookerFoulBallOnValue)
 
     val canRespondToSnookerConcession: Boolean
         get() {
@@ -536,15 +555,12 @@ data class LiveMatchUiState(
             isSnookerV2ScorePanelVisible &&
             !snookerV2State.respottedBlackPending
 
-    private val hasActiveSnookerStriker: Boolean
+    val canRecordSnookerStroke: Boolean
         get() = isSnookerDialVisible && snookerV2State.striker in 1..2
 
-    // 选手记对手的进球和未进球，犯规由本人记录，罚分给对手。
-    val canRecordSnookerShot: Boolean
-        get() = hasActiveSnookerStriker && (isReferee || snookerV2State.striker != viewerFixedActor)
-
-    val canRecordSnookerFoul: Boolean
-        get() = hasActiveSnookerStriker && (isReferee || snookerV2State.striker == viewerFixedActor)
+    /** 未进球只能记当前击球方；选手只能记对手，轮到自己时不可用。 */
+    val canRecordSnookerMiss: Boolean
+        get() = canRecordSnookerStroke && (isReferee || snookerV2State.striker != viewerFixedActor)
 
     private val canDecideSnookerFrame: Boolean
         get() = currentFrameStarted &&
@@ -553,9 +569,6 @@ data class LiveMatchUiState(
 
     private val snookerV2MenuOptions: List<LiveMatchMenuOption>
         get() = buildList {
-            if (!isReferee && canRecordSnookerShot) {
-                add(LiveMatchMenuOption(kind = LiveMatchMenuOption.Kind.OPPONENT_MISS, title = "对手未进球"))
-            }
             if (showInviteRefereeAction) {
                 add(LiveMatchMenuOption(kind = LiveMatchMenuOption.Kind.INVITE_REFEREE, title = "邀请裁判"))
             }
@@ -734,6 +747,7 @@ class LiveMatchModel(
     val snookerScoringActor: Int get() = _state.value.snookerScoringActor
     val snookerFoulingActor: Int get() = _state.value.snookerFoulingActor
     val snookerV2State: SnookerV2State get() = _state.value.snookerV2State
+    val isSnookerDialColorsOpen: Boolean get() = _state.value.isSnookerDialColorsOpen
     val isSnookerFoulEditorShown: Boolean get() = _state.value.isSnookerFoulEditorShown
     val snookerFoulPenalty: Int get() = _state.value.snookerFoulPenalty
     val snookerFoulBallOnValue: Int get() = _state.value.snookerFoulBallOnValue
@@ -799,11 +813,12 @@ class LiveMatchModel(
     val snookerFoulTitle: String get() = _state.value.snookerFoulTitle
     val snookerV2PhaseLabel: String get() = _state.value.snookerV2PhaseLabel
     val snookerV2BallOnLabel: String get() = _state.value.snookerV2BallOnLabel
-    val snookerV2StrikerLabel: String get() = _state.value.snookerV2StrikerLabel
+    val snookerFoulState: SnookerV2State get() = _state.value.snookerFoulState
+    val snookerFoulActorLabel: String get() = _state.value.snookerFoulActorLabel
     val snookerV2PotOptions: List<SnookerBall> get() = _state.value.snookerV2PotOptions
     val snookerColorOptions: List<SnookerBall> get() = _state.value.snookerColorOptions
     val snookerFoulResolutions: List<SnookerFoulResolutionOption> get() = _state.value.snookerFoulResolutions
-    val snookerV2NonStrikerLabel: String get() = _state.value.snookerV2NonStrikerLabel
+    val snookerFoulScorerLabel: String get() = _state.value.snookerFoulScorerLabel
     val snookerDialView: SnookerDial.ViewState get() = _state.value.snookerDialView
     val snookerFoulMinimumPenalty: Int get() = _state.value.snookerFoulMinimumPenalty
     val canRespondToSnookerConcession: Boolean get() = _state.value.canRespondToSnookerConcession
@@ -1351,6 +1366,7 @@ class LiveMatchModel(
                 status = snapshot.status,
             ),
         )
+        val previousV2 = s.snookerV2State
         s = s.copy(
             snookerRulesVersion = version,
             snookerFormat = formatState.format,
@@ -1360,18 +1376,25 @@ class LiveMatchModel(
             snookerV2State = nextV2,
         )
         if (version == 2) {
-            val hideEditor = !s.canRecordSnookerFoul || !nextV2.currentFrameStarted ||
+            // 局面推进后，旧局面上展开的彩球和选手的犯规草稿不再适用。
+            val advanced = previousV2.striker != nextV2.striker ||
+                previousV2.ballOn != nextV2.ballOn ||
+                previousV2.redsRemaining != nextV2.redsRemaining
+            if (advanced) s = s.copy(isSnookerDialColorsOpen = false)
+            val hideEditor = !s.canRecordSnookerStroke || !nextV2.currentFrameStarted ||
                 nextV2.phase == "ended" ||
                 nextV2.phase == "respotted_black_pending"
-            if (hideEditor) {
+            if (hideEditor || (advanced && !s.isReferee)) {
                 s = s.copy(isSnookerFoulEditorShown = false)
-            } else if (!s.isSnookerFoulEditorShown) {
+            }
+            if (!hideEditor && !s.isSnookerFoulEditorShown) {
                 // 裁判正在编辑时保留草稿，避免推送把刚选的罚分冲回默认值。
-                val target = SnookerV2.ballOnValue(nextV2)
+                val foulState = s.snookerFoulState
+                val target = SnookerV2.ballOnValue(foulState)
                 val foulBallOn = if (target >= 2) target else 2
                 s = s.copy(
                     snookerFoulBallOnValue = foulBallOn,
-                    snookerFoulPenalty = SnookerV2.minimumPenalty(nextV2, ballOnValue = foulBallOn),
+                    snookerFoulPenalty = SnookerV2.minimumPenalty(foulState, ballOnValue = foulBallOn),
                     snookerFoulRedsRemoved = 0,
                 )
             }
@@ -2010,10 +2033,10 @@ class LiveMatchModel(
     ): Boolean {
         val current = _state.value
         if (!ensure(current.canScore, "当前只有裁判可以记分")) return false
-        if (fields["actor"] != MatchActionValue.IntValue(current.snookerV2State.striker)) return false
+        if (!current.canRecordSnookerStroke) return false
         val isFoul = fields["outcome"] == MatchActionValue.StringValue("foul")
-        val allowed = if (isFoul) current.canRecordSnookerFoul else current.canRecordSnookerShot
-        if (!allowed) return false
+        val actor = (if (isFoul) current.snookerFoulState else current.snookerShotState).striker
+        if (fields["actor"] != MatchActionValue.IntValue(actor)) return false
         val response = send(
             path = "/api/match/snooker/stroke",
             payload = actionPayload(fields),
@@ -2082,9 +2105,15 @@ class LiveMatchModel(
     )
 
     suspend fun potSnookerV2Ball(ball: SnookerBall) {
-        val v2 = _state.value.snookerV2State
-        val actor = v2.striker
+        val shot = _state.value.snookerShotState
+        val actor = shot.striker
         if (actor == 0) return
+        // 选手可以连续记红球，也可以不先记红球就直接记彩球；目标球以这次点的球为准，漏记部分由服务端推断。
+        val v2 = if (shot.ballOn == "red" || shot.ballOn == "color_choice") {
+            shot.copy(ballOn = if (ball.value == 1) "red" else "color_choice")
+        } else {
+            shot
+        }
         if (ball.value == 1) {
             submitSnookerV2Stroke(
                 fields = potFields(SnookerV2.potPayload(state = v2, actor = actor, pottedReds = 1)),
@@ -2105,25 +2134,41 @@ class LiveMatchModel(
         )
     }
 
-    /** 拨盘中心按钮轻点：为当前击球方记目标球。 */
+    /** 拨盘中心按钮轻点：记目标球；彩球展开时收起彩球，或记彩球没进。 */
     suspend fun tapSnookerDialHub() {
         val hub = _state.value.snookerDialView.hub
-        if (hub.disabled) return
-        val ball = SnookerV2.balls.firstOrNull { it.value == hub.value } ?: return
-        potSnookerV2Ball(ball)
+        when (hub.action) {
+            SnookerDial.HubAction.POT -> {
+                val ball = SnookerV2.balls.firstOrNull { it.value == hub.value } ?: return
+                potSnookerV2Ball(ball)
+            }
+            SnookerDial.HubAction.CLOSE -> mutateState { it.copy(isSnookerDialColorsOpen = false) }
+            SnookerDial.HubAction.MISS -> snookerV2NoScore()
+            SnookerDial.HubAction.NONE -> Unit
+        }
     }
 
-    /** 外圈彩球只在红球后的任选彩球阶段可点。 */
+    /** 选手长按红球展开彩球，其余情况长按等同轻点。 */
+    suspend fun longPressSnookerDialHub() {
+        if (_state.value.snookerDialView.canOpenColors) {
+            mutateState { it.copy(isSnookerDialColorsOpen = true) }
+        } else {
+            tapSnookerDialHub()
+        }
+    }
+
+    /** 外圈彩球只在展开后可点。 */
     suspend fun tapSnookerDialBall(value: Int) {
         if (_state.value.snookerDialView.balls.none { it.value == value && !it.disabled }) return
         val ball = SnookerV2.balls.firstOrNull { it.value == value } ?: return
+        mutateState { it.copy(isSnookerDialColorsOpen = false) }
         potSnookerV2Ball(ball)
     }
 
     fun startSnookerV2FreeBall() {
         val current = _state.value
-        val v2 = current.snookerV2State
-        if (!current.canRecordSnookerShot || !v2.freeBallAvailable) return
+        val v2 = current.snookerShotState
+        if (!current.canRecordSnookerStroke || !v2.freeBallAvailable) return
         if (v2.ballOn == "color_choice") {
             val colors = current.snookerColorOptions
             presentChoice(options = colors.map { "本杆以${it.label}为目标球" }) { index ->
@@ -2136,7 +2181,7 @@ class LiveMatchModel(
     }
 
     private fun continueFreeBall(ballOnValue: Int) {
-        val v2 = _state.value.snookerV2State
+        val v2 = _state.value.snookerShotState
         val freeOptions = SnookerV2.freeBallOptions(v2, ballOnValue = ballOnValue)
         if (freeOptions.isEmpty()) return
         presentChoice(options = freeOptions.map { "指定${it.label}为自由球" }) { index ->
@@ -2157,7 +2202,7 @@ class LiveMatchModel(
         ) { index ->
             if (index == 3) {
                 scope.launch {
-                    val latestV2 = _state.value.snookerV2State
+                    val latestV2 = _state.value.snookerShotState
                     submitSnookerV2Stroke(
                         fields = noScoreFields(
                             SnookerV2.noScorePayload(
@@ -2173,7 +2218,7 @@ class LiveMatchModel(
                 return@presentChoice
             }
             scope.launch {
-                val latestV2 = _state.value.snookerV2State
+                val latestV2 = _state.value.snookerShotState
                 submitSnookerV2Stroke(
                     fields = potFields(
                         SnookerV2.potPayload(
@@ -2193,40 +2238,20 @@ class LiveMatchModel(
         }
     }
 
-    fun snookerV2NoScore() {
+    /** 结束当前击球方的上手；彩球没进时不需要补报打的是哪颗。 */
+    suspend fun snookerV2NoScore() {
         val current = _state.value
         val v2 = current.snookerV2State
-        if (!current.canRecordSnookerShot) return
-        if (v2.ballOn == "color_choice") {
-            val colors = current.snookerColorOptions
-            presentChoice(options = colors.map { "本杆以${it.label}为目标球" }) { index ->
-                val chosen = colors.getOrNull(index) ?: return@presentChoice
-                submitSnookerV2NoScore(ballOnValue = chosen.value)
-            }
-            return
-        }
-        submitSnookerV2NoScore(ballOnValue = SnookerV2.ballOnValue(v2))
-    }
-
-    private fun submitSnookerV2NoScore(ballOnValue: Int) {
-        scope.launch {
-            val latestV2 = _state.value.snookerV2State
-            submitSnookerV2Stroke(
-                fields = noScoreFields(
-                    SnookerV2.noScorePayload(
-                        state = latestV2,
-                        actor = latestV2.striker,
-                        ballOnValue = ballOnValue,
-                    ),
-                ),
-                successMessage = "上手已结束",
-            )
-        }
+        if (!current.canRecordSnookerMiss) return
+        submitSnookerV2Stroke(
+            fields = noScoreFields(SnookerV2.noScorePayload(state = v2, actor = v2.striker)),
+            successMessage = if (current.isReferee) "上手已结束" else "轮到我打",
+        )
     }
 
     fun toggleSnookerFoulEditor() {
         mutateState { current ->
-            if (!current.canRecordSnookerFoul) {
+            if (!current.canRecordSnookerStroke) {
                 current
             } else {
                 current.copy(isSnookerFoulEditorShown = !current.isSnookerFoulEditorShown)
@@ -2281,7 +2306,7 @@ class LiveMatchModel(
 
     suspend fun submitSnookerV2Foul() {
         val current = _state.value
-        val minimum = SnookerV2.minimumPenalty(current.snookerV2State, ballOnValue = current.snookerFoulBallOnValue)
+        val minimum = current.snookerFoulMinimumPenalty
         if (current.snookerFoulPenalty < minimum) {
             toast("当前目标球至少罚${minimum.toString()}分")
             return
@@ -2289,8 +2314,8 @@ class LiveMatchModel(
         val submitted = submitSnookerV2Stroke(
             fields = foulFields(
                 SnookerV2.foulPayload(
-                    state = current.snookerV2State,
-                    actor = current.snookerV2State.striker,
+                    state = current.snookerFoulState,
+                    actor = current.snookerFoulState.striker,
                     penalty = current.snookerFoulPenalty,
                     ballOnValue = current.snookerFoulBallOnValue,
                     redsRemoved = current.snookerFoulRedsRemoved,
@@ -3318,7 +3343,6 @@ class LiveMatchModel(
             LiveMatchMenuOption.Kind.CONCEDE_MATCH -> offerSnookerConcession(scope = "match")
             LiveMatchMenuOption.Kind.CONCEDE_FRAME -> offerSnookerConcession(scope = "frame")
             LiveMatchMenuOption.Kind.SNOOKER_FORMAT -> toggleSnookerFormatEditor()
-            LiveMatchMenuOption.Kind.OPPONENT_MISS -> snookerV2NoScore()
             LiveMatchMenuOption.Kind.AWARD_FRAME_PLAYER1 -> awardSnookerFrame(winner = 1)
             LiveMatchMenuOption.Kind.AWARD_FRAME_PLAYER2 -> awardSnookerFrame(winner = 2)
             LiveMatchMenuOption.Kind.RECORD_CONCESSION -> recordRefereeAcceptedConcession()

@@ -2,14 +2,17 @@ package cn.dianzaozao.zhuifen
 
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
@@ -396,7 +399,8 @@ class ParityPolishRegressionTest {
             composeRule.onNodeWithText("局分 2 : 1").assertExists()
             composeRule.onNodeWithText("我方犯规").assertExists()
             composeRule.onAllNodesWithText("上手结束").assertCountEquals(0)
-            composeRule.onNodeWithContentDescription("红球入袋", substring = true).assertDoesNotExist()
+            // 轮到自己时也能直接给对手记分，换手由下一杆推断。
+            composeRule.onNodeWithContentDescription("红球入袋，对手加 1 分").assertExists()
 
             listOf("PerfectIsShi", "TimesNewRoma").forEach { nickname ->
                 val node = composeRule.onNodeWithText(nickname, useUnmergedTree = true).fetchSemanticsNode()
@@ -518,8 +522,22 @@ class ParityPolishRegressionTest {
             } else {
                 composeRule.onAllNodesWithText("上手结束").assertCountEquals(0)
                 composeRule.onAllNodesWithText("记录犯规").assertCountEquals(0)
+                val switchBounds = composeRule.onNodeWithText("换我打", useUnmergedTree = true).getBoundsInRoot()
+                val foulBounds = composeRule.onNodeWithText("我方犯规", useUnmergedTree = true).getBoundsInRoot()
+                assertTrue("换我打应在左侧、我方犯规在右侧", switchBounds.right <= foulBounds.left)
+                assertTrue("操作应在拨盘与撤销之间", hubBounds.bottom <= switchBounds.top && foulBounds.bottom <= undoBounds.top)
+
+                // 长按红球展开彩球，且不会同时记一颗红球。
+                composeRule.onNodeWithText("轻点红球 +1，长按选彩球").assertExists()
+                composeRule.onNodeWithContentDescription("红球入袋", substring = true)
+                    .performTouchInput { longClick() }
+                composeRule.waitForIdle()
+                composeRule.onNodeWithText("轻点进袋的彩球").assertExists()
+                composeRule.onNodeWithContentDescription("收起彩球").performTouchInput { click() }
+                composeRule.waitForIdle()
+                composeRule.onNodeWithText("轻点红球 +1，长按选彩球").assertExists()
+                assertTrue("长按不应提交记分", server.requests("/api/match/snooker/stroke").isEmpty())
             }
-            composeRule.onAllNodesWithText("我方犯规").assertCountEquals(0)
             assertTrue("撤销上一杆应在拨盘下方", hubBounds.bottom <= undoBounds.top)
             assertTrue(
                 "撤销上一杆应在首屏内，undo.bottom=${undoBounds.bottom}, root.bottom=${rootBounds.bottom}",
