@@ -60,6 +60,9 @@ const (
 
 var ErrInvalidSnookerEvent = errors.New("invalid snooker event")
 
+// ErrSnookerNotStriker 表示本杆的 actor 不是当前击球方。
+var ErrSnookerNotStriker = errors.New("只能记录当前击球方的击球")
+
 // SnookerEvent is the versioned event stored in MatchAction.ExtraData.
 type SnookerEvent struct {
 	Version              int    `json:"version"`
@@ -236,8 +239,9 @@ func applySnookerStroke(state SnookerRoundState, event SnookerEvent) (SnookerTra
 	if state.Phase == SnookerPhaseRespottedBlackPending {
 		return SnookerTransition{}, errors.New("请先确定重置黑球先打方")
 	}
+	state = settleSnookerTurn(state, event)
 	if event.Actor != state.Striker {
-		return SnookerTransition{}, errors.New("只能记录当前击球方的击球")
+		return SnookerTransition{}, ErrSnookerNotStriker
 	}
 	if event.VisitNo != state.VisitNo {
 		return SnookerTransition{}, errors.New("上手编号已过期")
@@ -253,6 +257,60 @@ func applySnookerStroke(state SnookerRoundState, event SnookerEvent) (SnookerTra
 	default:
 		return SnookerTransition{}, errors.New("无效的击球结果")
 	}
+}
+
+// settleSnookerTurn 用本杆推断没有单独记录的「未进球」，让选手单向记分时不必手动换手：
+//   - 进球或犯规的一方不是当前击球方：原击球方的上手已经结束；
+//   - 红球后又记同一方打进红球：上一颗彩球没进，双方都已轮过一次；
+//   - 红球为目标时直接记彩球：红球没有单独记录，只计彩球分，并归入新的上手，避免虚增单杆。
+//
+// 未进球动作本身不参与推断。
+func settleSnookerTurn(state SnookerRoundState, event SnookerEvent) SnookerRoundState {
+	if state.Striker != 1 && state.Striker != 2 {
+		return state
+	}
+	if event.Outcome != SnookerOutcomePot && event.Outcome != SnookerOutcomeFoul {
+		return state
+	}
+	missedColor := event.Outcome == SnookerOutcomePot && event.BallOnValue == 1 &&
+		state.BallOn == SnookerBallColorChoice && state.RedsRemaining > 0
+	if event.Actor != state.Striker {
+		endSnookerVisitWithoutScore(&state)
+	} else if missedColor {
+		endSnookerVisitWithoutScore(&state)
+		endSnookerVisitWithoutScore(&state)
+	}
+	if event.Outcome == SnookerOutcomePot && event.BallOnPotted && event.BallOnValue >= 2 && event.BallOnValue <= 7 &&
+		event.FreeBallValue == 0 && state.BallOn == SnookerBallRed && state.RedsRemaining > 0 {
+		if state.CurrentBreak > 0 {
+			endSnookerVisitWithoutScore(&state)
+			endSnookerVisitWithoutScore(&state)
+		}
+		state.Phase = SnookerPhaseColorAfterRed
+		state.BallOn = SnookerBallColorChoice
+	}
+	return state
+}
+
+// SnookerStrokeFollowsState 表示本杆与当前局面一致，不需要推断换手或漏记的红球。
+func SnookerStrokeFollowsState(state SnookerRoundState, event SnookerEvent) bool {
+	settled := settleSnookerTurn(state, event)
+	return settled.VisitNo == state.VisitNo && settled.BallOn == state.BallOn
+}
+
+// SnookerStrokeVisitNo 返回本杆所属的上手编号，已计入本杆推断出的换手。
+func SnookerStrokeVisitNo(state SnookerRoundState, event SnookerEvent) int {
+	return settleSnookerTurn(state, event).VisitNo
+}
+
+func endSnookerVisitWithoutScore(state *SnookerRoundState) {
+	if state.Phase == SnookerPhaseColorAfterRed {
+		advanceAfterColorFollowingRed(state)
+	}
+	state.FreeBallAvailable = false
+	state.CueBallInHand = false
+	resetSnookerMissSequence(state)
+	startNextSnookerVisit(state, otherSnookerActor(state.Striker))
 }
 
 func applySnookerPot(state SnookerRoundState, event SnookerEvent) (SnookerTransition, error) {
@@ -345,9 +403,13 @@ func applySnookerNoScore(state SnookerRoundState, event SnookerEvent) (SnookerTr
 		event.RedsRemoved != 0 || event.FoulAndMiss || event.MissSequenceEligible || event.FoulResolution != "" || event.FreeBallAwarded || event.CueBallInHand {
 		return SnookerTransition{}, errors.New("未进球动作包含无效字段")
 	}
-	ballOnValue, err := snookerBallOnValue(state, event.BallOnValue)
-	if err != nil {
-		return SnookerTransition{}, err
+	ballOnValue := 0
+	// 自选彩球没进时不要求补报打的是哪颗，未进球不影响分数。
+	if state.BallOn != SnookerBallColorChoice || event.BallOnValue != 0 || event.FreeBallValue != 0 {
+		var err error
+		if ballOnValue, err = snookerBallOnValue(state, event.BallOnValue); err != nil {
+			return SnookerTransition{}, err
+		}
 	}
 	if event.FreeBallValue != 0 {
 		if !state.FreeBallAvailable || event.FreeBallValue < 2 || event.FreeBallValue > 7 || event.FreeBallValue == ballOnValue {
@@ -355,13 +417,7 @@ func applySnookerNoScore(state SnookerRoundState, event SnookerEvent) (SnookerTr
 		}
 	}
 
-	if state.Phase == SnookerPhaseColorAfterRed {
-		advanceAfterColorFollowingRed(&state)
-	}
-	state.FreeBallAvailable = false
-	state.CueBallInHand = false
-	resetSnookerMissSequence(&state)
-	startNextSnookerVisit(&state, otherSnookerActor(event.Actor))
+	endSnookerVisitWithoutScore(&state)
 	syncSnookerLegacyFields(&state)
 	return SnookerTransition{State: state}, nil
 }

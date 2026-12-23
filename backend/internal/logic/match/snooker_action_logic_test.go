@@ -1,6 +1,7 @@
 package match
 
 import (
+	"fmt"
 	"testing"
 	"time"
 
@@ -178,6 +179,86 @@ func TestSnookerStrokeNoScoreStartsNewVisit(t *testing.T) {
 	next, err := NewSnookerStrokeLogic(matchLogicCtx(101), svcCtx).SnookerStroke(red)
 	if err != nil || !next.Success || next.Snapshot.CurrentFrameOpponentScore != 1 || next.Snapshot.SnookerCurrentBreak != 1 {
 		t.Fatalf("opponent scoring after a miss: %+v err=%v", next, err)
+	}
+}
+
+func TestSnookerPlayersScoreOneWayWithoutRecordingMisses(t *testing.T) {
+	svcCtx := newSnookerActionTestSvc(t)
+	seedSnookerActionMatch(t, svcCtx, 1, 3, 0)
+	red := func(recorder int64, actor int, id string, revision int64) *types.SnookerActionResp {
+		t.Helper()
+		resp, err := NewSnookerStrokeLogic(matchLogicCtx(recorder), svcCtx).SnookerStroke(&types.SnookerStrokeReq{
+			MatchId: 1, Actor: actor, Outcome: model.SnookerOutcomePot, BallOnValue: 1, PottedReds: 1,
+			ClientActionId: id, BaseRevision: revision,
+		})
+		if err != nil {
+			t.Fatalf("%s: %v", id, err)
+		}
+		return resp
+	}
+
+	// 首局由选手1开球，选手1仍可直接给选手2记分。
+	for i, id := range []string{"red-a", "red-b"} {
+		if resp := red(101, 2, id, int64(i)); !resp.Success || resp.Snapshot.SnookerStriker != 2 || resp.Snapshot.CurrentFrameOpponentScore != i+1 {
+			t.Fatalf("%s: %+v", id, resp)
+		}
+	}
+	if resp := red(202, 1, "red-c", 2); !resp.Success || resp.Snapshot.SnookerStriker != 1 || resp.Snapshot.CurrentFrameOpponentScore != 1 {
+		t.Fatalf("switch back: %+v", resp)
+	}
+	if resp := red(202, 2, "red-self", 3); resp.Success || resp.Message != errSnookerScoreTarget.Error() {
+		t.Fatalf("self scoring must stay forbidden: %+v", resp)
+	}
+
+	actions, _ := svcCtx.MatchModel.ListActiveActions(1)
+	visits := make([]int, 0, len(actions))
+	for _, action := range actions {
+		event, err := model.DecodeSnookerEvent(action.ExtraData)
+		if err != nil {
+			t.Fatalf("decode: %v", err)
+		}
+		visits = append(visits, event.VisitNo)
+	}
+	if fmt.Sprint(visits) != "[2 4 5]" {
+		t.Fatalf("visits=%v", visits)
+	}
+
+	// 重复提交按同一动作处理，撤销一次就回到自动换手之前。
+	if resp := red(202, 1, "red-c", 2); !resp.Success || resp.ServerRevision != 3 {
+		t.Fatalf("idempotent replay: %+v", resp)
+	}
+	undo, err := NewMatchUndoLogic(matchLogicCtx(202), svcCtx).MatchUndo(&types.MatchUndoReq{MatchId: 1, ClientActionId: "undo-c", BaseRevision: 3})
+	if err != nil || !undo.Success || undo.Snapshot.SnookerStriker != 2 || undo.Snapshot.CurrentFrameOpponentScore != 0 {
+		t.Fatalf("undo: %+v err=%v", undo, err)
+	}
+}
+
+func TestSnookerRefereeStillRecordsCurrentStrikerOnly(t *testing.T) {
+	svcCtx := newSnookerActionTestSvc(t)
+	seedSnookerActionMatch(t, svcCtx, 1, 3, 303)
+	logic := NewSnookerStrokeLogic(matchLogicCtx(303), svcCtx)
+	resp, err := logic.SnookerStroke(&types.SnookerStrokeReq{
+		MatchId: 1, Actor: 2, Outcome: model.SnookerOutcomePot, PottedReds: 1, ClientActionId: "ref-wrong",
+	})
+	if err != nil || resp.Success || resp.Message != model.ErrSnookerNotStriker.Error() || resp.ServerRevision != 0 {
+		t.Fatalf("referee off-turn pot: %+v err=%v", resp, err)
+	}
+	black := &types.SnookerStrokeReq{
+		MatchId: 1, Actor: 1, Outcome: model.SnookerOutcomePot, BallOnValue: 7, BallOnPotted: true, ClientActionId: "ref-black",
+	}
+	if resp, err = logic.SnookerStroke(black); err != nil || resp.Success || resp.ServerRevision != 0 {
+		t.Fatalf("referee black with red on: %+v err=%v", resp, err)
+	}
+}
+
+func TestSnookerPlayerMayRecordColorWithoutARed(t *testing.T) {
+	svcCtx := newSnookerActionTestSvc(t)
+	seedSnookerActionMatch(t, svcCtx, 1, 3, 0)
+	resp, err := NewSnookerStrokeLogic(matchLogicCtx(101), svcCtx).SnookerStroke(&types.SnookerStrokeReq{
+		MatchId: 1, Actor: 2, Outcome: model.SnookerOutcomePot, BallOnValue: 5, BallOnPotted: true, ClientActionId: "blue",
+	})
+	if err != nil || !resp.Success || resp.Snapshot.CurrentFrameOpponentScore != 5 || resp.Snapshot.SnookerRedsRemaining != 15 {
+		t.Fatalf("color without a red: %+v err=%v", resp, err)
 	}
 }
 

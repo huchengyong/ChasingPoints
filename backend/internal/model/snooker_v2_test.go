@@ -56,13 +56,25 @@ func TestSnookerV2FormatAndRoundInitialization(t *testing.T) {
 	}
 }
 
-func TestSnookerV2RejectsBlackAtOpening(t *testing.T) {
+func TestSnookerV2ColorWithoutRecordedRedScoresAsItsOwnVisit(t *testing.T) {
 	state, _ := NewSnookerRoundStateV2(1, 1)
 	black := newStrokeEvent(state, 1, SnookerOutcomePot)
 	black.BallOnValue = 7
 	black.BallOnPotted = true
-	if _, err := ApplySnookerEvent(state, black); err == nil {
-		t.Fatal("expected opening black rejection")
+	if SnookerStrokeFollowsState(state, black) {
+		t.Fatal("a color with red on needs inference")
+	}
+	for i := 1; i <= 3; i++ {
+		state = recordStrokeForTest(t, state, black)
+		if state.Player1Score != 7*i || state.CurrentBreak != 7 || state.VisitNo != 2*i-1 || state.Striker != 1 ||
+			state.BallOn != SnookerBallRed || state.RedsRemaining != 15 {
+			t.Fatalf("unexpected state after black %d: %+v", i, state)
+		}
+	}
+	black.Actor = 2
+	state = recordStrokeForTest(t, state, black)
+	if state.Player2Score != 7 || state.Striker != 2 || state.CurrentBreak != 7 {
+		t.Fatalf("unexpected state after the other side pots black: %+v", state)
 	}
 }
 
@@ -122,8 +134,7 @@ func TestSnookerV2LastRedColorMissStartsYellow(t *testing.T) {
 
 func TestSnookerV2RejectsIllegalActorAndClearanceBall(t *testing.T) {
 	state, _ := NewSnookerRoundStateV2(1, 1)
-	wrongActor := newStrokeEvent(state, 2, SnookerOutcomePot)
-	wrongActor.PottedReds = 1
+	wrongActor := newStrokeEvent(state, 2, SnookerOutcomeNoScore)
 	if _, err := ApplySnookerEvent(state, wrongActor); err == nil {
 		t.Fatal("expected non-striker rejection")
 	}
@@ -137,6 +148,75 @@ func TestSnookerV2RejectsIllegalActorAndClearanceBall(t *testing.T) {
 	wrongColor.BallOnPotted = true
 	if _, err := ApplySnookerEvent(state, wrongColor); err == nil {
 		t.Fatal("expected clearance order rejection")
+	}
+}
+
+// recordStrokeForTest 与服务端一致：上手编号由本杆推断出的换手决定。
+func recordStrokeForTest(t *testing.T, state SnookerRoundState, event SnookerEvent) SnookerRoundState {
+	t.Helper()
+	event.VisitNo = SnookerStrokeVisitNo(state, event)
+	return applyStrokeForTest(t, state, event)
+}
+
+func redStroke(actor int) SnookerEvent {
+	return SnookerEvent{Version: SnookerEventVersion, Kind: SnookerEventKindStroke, Actor: actor, Outcome: SnookerOutcomePot, BallOnValue: 1, PottedReds: 1}
+}
+
+func TestSnookerV2PotByOtherSideSwitchesTurn(t *testing.T) {
+	state, _ := NewSnookerRoundStateV2(1, 1)
+	state = recordStrokeForTest(t, state, redStroke(1))
+	state = recordStrokeForTest(t, state, redStroke(2))
+	if state.Player1Score != 1 || state.Player2Score != 1 || state.Striker != 2 || state.VisitNo != 2 ||
+		state.CurrentBreak != 1 || state.RedsRemaining != 13 || state.BallOn != SnookerBallColorChoice {
+		t.Fatalf("unexpected state after the other side pots: %+v", state)
+	}
+}
+
+func TestSnookerV2RepeatedRedsDoNotNeedAColor(t *testing.T) {
+	state, _ := NewSnookerRoundStateV2(1, 1)
+	for i := 0; i < 3; i++ {
+		state = recordStrokeForTest(t, state, redStroke(1))
+	}
+	// 每次都是新的上手，单杆不能把几次上手的红球加在一起。
+	if state.Player1Score != 3 || state.Striker != 1 || state.VisitNo != 5 || state.CurrentBreak != 1 || state.RedsRemaining != 12 {
+		t.Fatalf("unexpected state after three single reds: %+v", state)
+	}
+}
+
+func TestSnookerV2OtherSideContinuesAfterLastRed(t *testing.T) {
+	state, _ := NewSnookerRoundStateV2(1, 1)
+	state.RedsRemaining = 1
+	state = recordStrokeForTest(t, state, redStroke(1))
+	if _, err := ApplySnookerEvent(state, redStroke(1)); err == nil {
+		t.Fatal("no red is left to pot")
+	}
+	yellow := newStrokeEvent(state, 2, SnookerOutcomePot)
+	yellow.BallOnValue = 2
+	yellow.BallOnPotted = true
+	state = recordStrokeForTest(t, state, yellow)
+	if state.Player2Score != 2 || state.BallOn != SnookerBallGreen || state.Striker != 2 {
+		t.Fatalf("clearance should start at yellow for the other side: %+v", state)
+	}
+}
+
+func TestSnookerV2FoulByOtherSideSwitchesTurnFirst(t *testing.T) {
+	state, _ := NewSnookerRoundStateV2(1, 1)
+	state = recordStrokeForTest(t, state, redStroke(1))
+	foul := newStrokeEvent(state, 2, SnookerOutcomeFoul)
+	foul.Penalty = 4
+	foul.FoulResolution = SnookerFoulIncomingPlays
+	state = recordStrokeForTest(t, state, foul)
+	if state.Player1Score != 5 || state.Striker != 1 || state.BallOn != SnookerBallRed {
+		t.Fatalf("unexpected state after the other side fouls: %+v", state)
+	}
+}
+
+func TestSnookerV2MissedColorNeedsNoNomination(t *testing.T) {
+	state, _ := NewSnookerRoundStateV2(1, 1)
+	state = recordStrokeForTest(t, state, redStroke(1))
+	state = recordStrokeForTest(t, state, newStrokeEvent(state, 1, SnookerOutcomeNoScore))
+	if state.Striker != 2 || state.BallOn != SnookerBallRed || state.VisitNo != 2 {
+		t.Fatalf("unexpected state after a missed color: %+v", state)
 	}
 }
 
@@ -173,7 +253,9 @@ func TestSnookerV2RejectsInconsistentNoScoreFields(t *testing.T) {
 
 	state.Phase = SnookerPhaseColorAfterRed
 	state.BallOn = SnookerBallColorChoice
+	state.FreeBallAvailable = true
 	missingColor := newStrokeEvent(state, 1, SnookerOutcomeNoScore)
+	missingColor.FreeBallValue = 3
 	if _, err := ApplySnookerEvent(state, missingColor); err == nil {
 		t.Fatal("expected missing nominated color rejection")
 	}

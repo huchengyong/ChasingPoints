@@ -147,7 +147,14 @@ func executeSnookerAction(ctx context.Context, svcCtx *svc.ServiceContext, userI
 
 		event := input.Event
 		if event.Kind == model.SnookerEventKindStroke {
-			event.VisitNo = state.VisitNo
+			// 裁判按当前击球方和目标球逐杆记录；选手只记对手，漏记的部分由下一杆自动推断。
+			if capabilities.ViewerRole == matchViewerRoleReferee && !model.SnookerStrokeFollowsState(state, event) {
+				if event.Actor != state.Striker {
+					return model.ErrSnookerNotStriker
+				}
+				return errors.New("与当前目标球不一致")
+			}
+			event.VisitNo = model.SnookerStrokeVisitNo(state, event)
 		}
 		if event.Kind == model.SnookerEventKindFrameAction &&
 			(event.FrameAction == model.SnookerFrameActionAcceptConcession || event.FrameAction == model.SnookerFrameActionRejectConcession) {
