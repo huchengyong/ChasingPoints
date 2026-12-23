@@ -24,7 +24,7 @@ test('red ball on: the hub is red +1 for the striker, colours stay closed and di
   assert.equal(view.hub.disabled, false)
   assert.equal(view.tip, '轻点红球 +1')
   assert.equal(view.balls.length, 6)
-  assert.ok(view.balls.every((ball) => !ball.open && ball.disabled && !ball.hidden))
+  assert.ok(view.balls.every((ball) => !ball.open && ball.disabled && ball.hidden))
   assert.match(view.background, /rgba\(215,38,61,0\.1\)/)
 })
 
@@ -77,8 +77,8 @@ test('the six colours split the hub border evenly, clockwise from the top', () =
   const scales = (options) => buildSnookerDialView({ state: stateOf({ snooker_phase: 'color_after_red', snooker_ball_on: 'color_choice' }), strikerLabel: '对手', oneWay: true, ...options }).balls.map((ball) => ball.scale)
   const { balls } = buildSnookerDialView({ state: stateOf() })
   assert.deepEqual(balls.map((ball) => ball.rotate), [0, 60, 120, 180, 240, 300])
-  assert.equal(balls[0].x + balls[5].x, 404, 'left and right mirror each other')
-  assert.equal(balls[0].y + balls[2].y, 404, 'top and bottom mirror each other')
+  assert.equal(balls[0].x + balls[5].x, 448, 'left and right mirror each other')
+  assert.equal(balls[0].y + balls[2].y, 448, 'top and bottom mirror each other')
   const [idle] = scales()
   const [pressed] = scales({ pressing: true })
   const open = scales({ colorsOpen: true, activeBall: 5 })
@@ -108,11 +108,28 @@ test('one-way scoring after the last red opens the colours and offers a missed-c
   assert.ok(view.balls.every((ball) => ball.open))
 })
 
+test('the colour ring shows only while a colour can be chosen', () => {
+  const afterRed = { snooker_phase: 'color_after_red', snooker_ball_on: 'color_choice' }
+  const clearance = { snooker_phase: 'colors', snooker_ball_on: 'yellow', snooker_reds_remaining: 0 }
+  const cases = [
+    ['no red recorded yet', {}, {}, true],
+    ['holding too early', {}, { pressing: true, colorsOpen: true }, true],
+    ['red recorded', afterRed, {}, false],
+    ['colours open', afterRed, { colorsOpen: true }, false],
+    ['colour after the last red', { ...afterRed, snooker_reds_remaining: 0 }, {}, false],
+    ['clearance', clearance, {}, true]
+  ]
+  for (const [name, state, options, hidden] of cases) {
+    const { balls } = buildSnookerDialView({ state: stateOf(state), strikerLabel: '对手', oneWay: true, ...options })
+    assert.ok(balls.every((ball) => ball.hidden === hidden), name)
+  }
+})
+
 test('sliding picks the nearest colour past the hub and nothing elsewhere', () => {
-  const rect = { left: 99, top: 239, width: 202, height: 202 }
+  const rect = { left: 88, top: 228, width: 224, height: 224 }
   const { balls } = buildSnookerDialView({ state: stateOf(), strikerLabel: '对手', oneWay: true })
   for (const ball of balls) {
-    assert.equal(pickSnookerDialBall({ clientX: 99 + ball.x / 2, clientY: 239 + ball.y / 2 }, rect), ball.value, ball.label)
+    assert.equal(pickSnookerDialBall({ clientX: 88 + ball.x / 2, clientY: 228 + ball.y / 2 }, rect), ball.value, ball.label)
   }
   assert.equal(pickSnookerDialBall({ clientX: 199, clientY: 270 }, rect), 7, 'just left of the top is black')
   assert.equal(pickSnookerDialBall({ clientX: 200, clientY: 340 }, rect), 0, 'on the hub')

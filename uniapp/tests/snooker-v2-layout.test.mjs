@@ -17,7 +17,7 @@ const playerInFrame = {
 
 test('player menu holds invite, format and both concessions while a frame is in play', () => {
   const options = buildSnookerV2MenuOptions(playerInFrame)
-  assert.deepEqual(options.map((item) => item.title), ['邀请裁判', '对局赛制', '提出本局认输', '认输整场比赛'])
+  assert.deepEqual(options.map((item) => item.title), ['邀请裁判', '对局赛制', '认输本局', '认输整场比赛'])
   assert.deepEqual(options.map((item) => item.danger), [false, false, true, true])
 })
 

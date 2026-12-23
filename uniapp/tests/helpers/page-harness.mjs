@@ -46,7 +46,7 @@ export const createUniRecorder = (overrides = {}) => {
   const names = [
     'navigateTo', 'redirectTo', 'switchTab', 'navigateBack', 'reLaunch', 'showToast', 'showModal',
     'showLoading', 'hideLoading', 'showActionSheet', 'setNavigationBarTitle', 'hideTabBar', 'showTabBar',
-    'stopPullDownRefresh'
+    'stopPullDownRefresh', 'vibrateShort'
   ]
   const uni = {
     getStorageSync: (key) => storage.get(key) ?? '',

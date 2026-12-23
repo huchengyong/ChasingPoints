@@ -1224,27 +1224,147 @@ $danger: #EF4444;
 	box-shadow: 0 0 0 2rpx rgba(35, 28, 11, 0.2);
 }
 
+.snooker-dial__row {
+	position: relative;
+	display: flex;
+	justify-content: center;
+}
+
 .snooker-dial__stage {
 	position: relative;
-	align-self: center;
-	width: 404rpx;
-	height: 404rpx;
+	width: 448rpx;
+	height: 448rpx;
+	transition: opacity 0.14s ease;
+
+	&.is-dimmed {
+		opacity: 0.3;
+	}
+}
+
+/* 拨盘两侧的圆按钮：左侧认输（对方超分才出现），右侧犯规 */
+.snooker-dial__side {
+	position: absolute;
+	top: 50%;
+	margin: -52rpx 0 0;
+	padding: 0;
+	width: 104rpx;
+	height: 104rpx;
+	line-height: 100rpx;
+	border-radius: 50%;
+	box-sizing: border-box;
+	font-size: 28rpx;
+	font-weight: 600;
+	text-align: center;
+
+	&::after {
+		display: none;
+	}
+
+	&.is-concede {
+		left: 0;
+		color: var(--ui-text-primary);
+		background: var(--ui-surface-subtle);
+		border: 2rpx solid var(--ui-border-default);
+	}
+
+	&.is-foul {
+		right: 0;
+		color: var(--ui-danger);
+		background: linear-gradient(rgba(185, 28, 28, 0.1), rgba(185, 28, 28, 0.1)), var(--ui-surface-card);
+		border: 2rpx solid rgba(185, 28, 28, 0.35);
+	}
+}
+
+/* 犯规扇面：左半圆裁成四段 45° 扇形，两侧各留 1° 间隔，圆心是犯规按钮 */
+.snooker-dial__foul-segment {
+	position: absolute;
+	right: 52rpx;
+	top: 50%;
+	margin-top: -190rpx;
+	width: 190rpx;
+	height: 380rpx;
+	border-radius: 190rpx 0 0 190rpx;
+	background: linear-gradient(rgba(185, 28, 28, 0.2), rgba(185, 28, 28, 0.2)), var(--ui-surface-card);
+	transform-origin: 100% 50%;
+	opacity: 0;
+	pointer-events: none;
+	transition: transform 0.14s ease, opacity 0.14s ease;
+
+	&.is-open {
+		opacity: 1;
+	}
+
+	&.is-open.is-disabled {
+		opacity: 0.4;
+	}
+
+	&.is-active {
+		background: var(--ui-danger);
+	}
+
+	&.is-4 {
+		-webkit-clip-path: polygon(100% 50%, 98.08% -4.99%, 23.6% 10.44%);
+		clip-path: polygon(100% 50%, 98.08% -4.99%, 23.6% 10.44%);
+	}
+
+	&.is-5 {
+		-webkit-clip-path: polygon(100% 50%, 20.87% 11.79%, -9.98% 49.04%);
+		clip-path: polygon(100% 50%, 20.87% 11.79%, -9.98% 49.04%);
+	}
+
+	&.is-6 {
+		-webkit-clip-path: polygon(100% 50%, -9.98% 50.96%, 20.87% 88.21%);
+		clip-path: polygon(100% 50%, -9.98% 50.96%, 20.87% 88.21%);
+	}
+
+	&.is-7 {
+		-webkit-clip-path: polygon(100% 50%, 23.6% 89.56%, 98.08% 104.99%);
+		clip-path: polygon(100% 50%, 23.6% 89.56%, 98.08% 104.99%);
+	}
+}
+
+.snooker-dial__foul-value {
+	position: absolute;
+	right: 52rpx;
+	top: 50%;
+	width: 60rpx;
+	height: 60rpx;
+	line-height: 60rpx;
+	font-size: 34rpx;
+	font-weight: 700;
+	text-align: center;
+	color: var(--ui-danger);
+	opacity: 0;
+	pointer-events: none;
+	transition: opacity 0.14s ease;
+
+	&.is-open {
+		opacity: 1;
+	}
+
+	&.is-open.is-disabled {
+		opacity: 0.4;
+	}
+
+	&.is-active {
+		color: #FFFFFF;
+	}
 }
 
 /* 每段是一个圆，裁成 1°～59° 的扇形再旋转到位；点击范围同样只在扇形内 */
 .snooker-dial__segment {
 	position: absolute;
-	left: 8rpx;
-	top: 8rpx;
+	left: 4rpx;
+	top: 4rpx;
 	margin: 0;
 	padding: 0;
-	width: 388rpx;
-	height: 388rpx;
+	width: 440rpx;
+	height: 440rpx;
 	border: 0;
 	border-radius: 50%;
 	-webkit-clip-path: polygon(50% 50%, 51.05% -9.99%, 101.43% 19.1%);
 	clip-path: polygon(50% 50%, 51.05% -9.99%, 101.43% 19.1%);
-	transition: transform 0.14s ease;
+	transition: transform 0.14s ease, opacity 0.14s ease;
 
 	&::after {
 		display: none;
@@ -1280,8 +1400,8 @@ $danger: #EF4444;
 
 .snooker-dial__hub {
 	position: absolute;
-	left: 90rpx;
-	top: 90rpx;
+	left: 112rpx;
+	top: 112rpx;
 	margin: 0;
 	padding: 0;
 	width: 224rpx;
@@ -2016,6 +2136,10 @@ $danger: #EF4444;
 		color: #231C0B;
 	}
 
+	.snooker-dial__foul-value.is-active {
+		color: #231C0B;
+	}
+
 	.snooker-sheet-mask {
 		background: rgba(0, 0, 0, 0.55);
 	}
@@ -2223,6 +2347,22 @@ $danger: #EF4444;
 	font-weight: 600;
 	color: var(--ui-text-primary);
 	font-variant-numeric: tabular-nums;
+}
+
+.snooker-board__remaining {
+	display: flex;
+	align-items: center;
+	gap: 12rpx;
+}
+
+.snooker-board__over {
+	padding: 0 14rpx;
+	border-radius: 999rpx;
+	line-height: 36rpx;
+	font-size: 22rpx;
+	font-weight: 600;
+	color: var(--ui-danger);
+	background: rgba(185, 28, 28, 0.14);
 }
 
 .snooker-board__referee {

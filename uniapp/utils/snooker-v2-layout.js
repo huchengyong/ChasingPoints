@@ -33,7 +33,7 @@ export const buildSnookerV2MenuOptions = ({
 			options.push({ key: 'record_concession', title: '记录双方已接受的认输', danger: true })
 		}
 	} else if (viewerRole !== 'spectator') {
-		if (canDecideFrame) options.push({ key: 'concede_frame', title: '提出本局认输', danger: true })
+		if (canDecideFrame) options.push({ key: 'concede_frame', title: '认输本局', danger: true })
 		options.push({ key: 'concede_match', title: '认输整场比赛', danger: true })
 	}
 	return options

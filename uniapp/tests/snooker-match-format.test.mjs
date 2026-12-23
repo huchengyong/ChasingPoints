@@ -65,6 +65,6 @@ test('playing page keeps free-format normal finish separate from match concessio
 	assert.match(page, /finishButtonLabel/)
 	assert.match(page, /isFreeNormalFinish/)
 	assert.doesNotMatch(page, /snookerFormat === 'free'/)
-	assert.match(page, /handleOfferSnookerConcession\('match'\)/)
+	assert.match(page, /handleOfferSnookerMatchConcession\(\)/)
 	assert.match(page, /gameType === 1[\s\S]*canStartNextSnookerFrameValue/)
 })
