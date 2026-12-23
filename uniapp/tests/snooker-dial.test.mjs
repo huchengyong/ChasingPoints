@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { buildSnookerDialView } from '../utils/snooker-dial.js'
+import { buildSnookerDialView, pickSnookerDialBall } from '../utils/snooker-dial.js'
 import { normalizeSnookerV2State } from '../utils/snooker-v2.js'
 
 const stateOf = (overrides = {}) => normalizeSnookerV2State({
@@ -92,7 +92,7 @@ test('one-way scoring always shows the red, and opens the colours only on reques
   assert.ok(closed.balls.every((ball) => !ball.open && ball.disabled))
 
   const open = buildSnookerDialView({ state, strikerLabel: '对手', oneWay: true, colorsOpen: true })
-  assert.deepEqual([open.hub.title, open.hub.action, open.hub.disabled, open.canOpenColors], ['收起', 'close', false, false])
+  assert.deepEqual([open.hub.title, open.hub.action, open.hub.disabled, open.canOpenColors], ['取消', 'close', false, false])
   assert.ok(open.balls.every((ball) => ball.open && !ball.disabled))
 })
 
@@ -100,4 +100,23 @@ test('one-way scoring after the last red opens the colours and offers a missed-c
   const view = buildSnookerDialView({ state: stateOf({ snooker_phase: 'color_after_red', snooker_ball_on: 'color_choice', snooker_reds_remaining: 0 }), strikerLabel: '对手', oneWay: true })
   assert.deepEqual([view.hub.title, view.hub.action, view.hub.disabled], ['没进', 'miss', false])
   assert.ok(view.balls.every((ball) => ball.open))
+})
+
+test('sliding picks the nearest colour past the hub and nothing elsewhere', () => {
+  const rect = { left: 50, top: 200, width: 300, height: 202 }
+  const balls = buildSnookerDialView({ state: stateOf(), strikerLabel: '对手', oneWay: true }).balls
+  for (const ball of balls) {
+    const touch = { clientX: 50 + (ball.left + 50) / 2, clientY: 200 + (ball.top + 50) / 2 }
+    assert.equal(pickSnookerDialBall(touch, rect), ball.value, ball.label)
+  }
+  assert.equal(pickSnookerDialBall({ clientX: 200, clientY: 340 }, rect), 0, 'on the hub')
+  assert.equal(pickSnookerDialBall({ clientX: 200, clientY: 460 }, rect), 0, 'below the hub')
+  assert.equal(pickSnookerDialBall({ clientX: 228, clientY: 60 }, rect), 0, 'far away')
+  assert.equal(pickSnookerDialBall({ clientX: 228, clientY: 232 }, null), 0, 'not measured yet')
+})
+
+test('the hub previews the colour under the finger', () => {
+  const view = buildSnookerDialView({ state: stateOf(), strikerLabel: '对手', oneWay: true, colorsOpen: true, activeBall: 5 })
+  assert.deepEqual([view.hub.title, view.hub.sub, view.tip], ['蓝球', '+5', '滑到彩球上松手记分'])
+  assert.deepEqual(view.balls.filter((ball) => ball.active).map((ball) => ball.value), [5])
 })

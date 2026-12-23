@@ -120,4 +120,19 @@ final class SnookerDialTests: XCTestCase {
         before.redsRemaining = 0
         XCTAssertEqual(SnookerV2.settleTurn(before, actor: 2).ballOn, "yellow")
     }
+
+    func testSlidePicksNearestColourPastTheHub() {
+        for value in 2...7 {
+            let point = SnookerDial.ballCenter(value)
+            XCTAssertEqual(SnookerDial.pickBall(x: point.x, y: point.y), value)
+        }
+        XCTAssertEqual(SnookerDial.pickBall(x: 150, y: 140), 0, "中心按钮上")
+        XCTAssertEqual(SnookerDial.pickBall(x: 150, y: 260), 0, "中心按钮下方")
+        XCTAssertEqual(SnookerDial.pickBall(x: 178, y: -40), 0, "太远")
+
+        let view = SnookerDial.view(state: state(), strikerLabel: "对手", oneWay: true, colorsOpen: true, activeBall: 5)
+        XCTAssertEqual(view.hub.sub, "+5")
+        XCTAssertEqual(view.tip, "滑到彩球上松手记分")
+        XCTAssertEqual(view.balls.filter(\.active).map(\.value), [5])
+    }
 }

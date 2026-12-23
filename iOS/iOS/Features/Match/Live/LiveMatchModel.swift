@@ -162,6 +162,7 @@ final class LiveMatchModel: ObservableObject {
     // 斯诺克 V2：服务端权威局面与犯规编辑器草稿。
     @Published private(set) var snookerV2State = SnookerV2State()
     @Published private(set) var isSnookerDialColorsOpen = false
+    @Published private(set) var snookerDialActiveBall = 0
     @Published private(set) var isSnookerFoulEditorShown = false
     @Published private(set) var snookerFoulPenalty = 4
     @Published private(set) var snookerFoulBallOnValue = 2
@@ -479,7 +480,8 @@ final class LiveMatchModel: ObservableObject {
             state: state,
             strikerLabel: snookerActorLabel(state.striker),
             oneWay: !isReferee,
-            colorsOpen: isSnookerDialColorsOpen
+            colorsOpen: isSnookerDialColorsOpen,
+            activeBall: snookerDialActiveBall
         )
     }
     var snookerFoulResolutions: [(value: String, label: String)] {
@@ -968,7 +970,7 @@ final class LiveMatchModel: ObservableObject {
             let advanced = previousV2.striker != snookerV2State.striker
                 || previousV2.ballOn != snookerV2State.ballOn
                 || previousV2.redsRemaining != snookerV2State.redsRemaining
-            if advanced { isSnookerDialColorsOpen = false }
+            if advanced { closeSnookerDialColors() }
             let hideEditor = !canRecordSnookerStroke || !snookerV2State.currentFrameStarted
                 || ["ended", "respotted_black_pending"].contains(snookerV2State.phase)
             if hideEditor || (advanced && !isReferee) {
@@ -1565,7 +1567,7 @@ final class LiveMatchModel: ObservableObject {
             guard let ball = SnookerV2.balls.first(where: { $0.value == hub.value }) else { return }
             await potSnookerV2Ball(ball)
         case .close:
-            isSnookerDialColorsOpen = false
+            closeSnookerDialColors()
         case .miss:
             await snookerV2NoScore()
         case .none:
@@ -1573,20 +1575,38 @@ final class LiveMatchModel: ObservableObject {
         }
     }
 
-    /// 选手长按红球展开彩球，其余情况长按等同轻点。
-    func longPressSnookerDialHub() async {
-        if snookerDialView.canOpenColors {
-            isSnookerDialColorsOpen = true
-        } else {
-            await tapSnookerDialHub()
-        }
+    /// 选手按住红球展开彩球；当前不能展开时返回 false，长按等同轻点。
+    @discardableResult
+    func openSnookerDialColors() -> Bool {
+        guard snookerDialView.canOpenColors else { return false }
+        isSnookerDialColorsOpen = true
+        return true
+    }
+
+    /// 按住滑动：坐标为拨盘舞台坐标。
+    func slideSnookerDial(x: Double, y: Double) {
+        guard isSnookerDialColorsOpen else { return }
+        let value = SnookerDial.pickBall(x: x, y: y)
+        if value != snookerDialActiveBall { snookerDialActiveBall = value }
+    }
+
+    /// 松手：返回手指所在的彩球分值，0 表示取消。按住期间局面被推进时彩球已收起，不会误记。
+    func releaseSnookerDial() -> Int {
+        let value = isSnookerDialColorsOpen ? snookerDialActiveBall : 0
+        closeSnookerDialColors()
+        return value
+    }
+
+    func closeSnookerDialColors() {
+        if isSnookerDialColorsOpen { isSnookerDialColorsOpen = false }
+        if snookerDialActiveBall != 0 { snookerDialActiveBall = 0 }
     }
 
     /// 外圈彩球只在展开后可点。
     func tapSnookerDialBall(_ value: Int) async {
         guard snookerDialView.balls.contains(where: { $0.value == value && !$0.disabled }),
               let ball = SnookerV2.balls.first(where: { $0.value == value }) else { return }
-        isSnookerDialColorsOpen = false
+        closeSnookerDialColors()
         await potSnookerV2Ball(ball)
     }
 
@@ -2585,7 +2605,7 @@ final class LiveMatchModel: ObservableObject {
         snookerScoringActor = 1
         snookerFoulingActor = 1
         snookerV2State = SnookerV2State()
-        isSnookerDialColorsOpen = false
+        closeSnookerDialColors()
         isSnookerFoulEditorShown = false
         snookerFoulPenalty = 4
         snookerFoulBallOnValue = 2

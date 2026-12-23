@@ -65,8 +65,9 @@ final class LiveMatchSnapshotTests: XCTestCase {
         let session = await makeRestoredAccountSession(server)
         let model = LiveMatchModel(session: session, matchId: 88)
         await model.start()
-        await model.longPressSnookerDialHub()
-        XCTAssertTrue(model.isSnookerDialColorsOpen)
+        XCTAssertTrue(model.openSnookerDialColors())
+        let blue = SnookerDial.ballCenter(5)
+        model.slideSnookerDial(x: blue.x, y: blue.y)
 
         try await render(name: "live-snooker-v2-open-colors", session: session, model: model)
     }

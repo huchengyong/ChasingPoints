@@ -11,6 +11,7 @@ import cn.dianzaozao.zhuifen.core.waitUntil
 import cn.dianzaozao.zhuifen.features.match.rules.LiveMatchSnapshot
 import cn.dianzaozao.zhuifen.features.match.rules.PoolMatchFormat
 import cn.dianzaozao.zhuifen.features.match.rules.SnookerMatchFormat
+import cn.dianzaozao.zhuifen.features.match.rules.SnookerDial
 import cn.dianzaozao.zhuifen.features.match.rules.SnookerV2
 import java.time.Instant
 import java.util.UUID
@@ -1673,7 +1674,7 @@ class LiveMatchModelTest {
         val (model, _) = makeSnookerV2Model(server, viewerRole = "player2", isPlayer1 = false)
         try {
             assertEquals("轻点红球 +1，长按选彩球", model.snookerDialView.tip)
-            model.longPressSnookerDialHub()
+            assertTrue(model.openSnookerDialColors())
             assertTrue(model.isSnookerDialColorsOpen)
             assertEquals("长按本身不记分", 0, server.requestCount("/api/match/snooker/stroke"))
 
@@ -1691,12 +1692,36 @@ class LiveMatchModelTest {
     }
 
     @Test
+    fun testSnookerDialSlidePicksBallUnderFingerOnRelease() = withServer { server ->
+        val (model, _) = makeSnookerV2Model(server, extra = snookerV2Extra(striker = 2))
+        try {
+            val (x, y) = SnookerDial.ballCenter(5)
+            model.slideSnookerDial(x, y)
+            assertEquals("没按住展开时滑动无效", 0, model.releaseSnookerDial())
+
+            model.openSnookerDialColors()
+            model.slideSnookerDial(x, y)
+            assertEquals("蓝球", model.snookerDialView.hub.title)
+            assertEquals(5, model.releaseSnookerDial())
+            assertFalse("松手回到红球", model.isSnookerDialColorsOpen)
+            assertEquals(1, model.snookerDialView.hub.value)
+
+            model.openSnookerDialColors()
+            model.slideSnookerDial(x, y)
+            model.slideSnookerDial(SnookerDial.CENTER_X, SnookerDial.CENTER_Y)
+            assertEquals("滑回中心松手不记分", 0, model.releaseSnookerDial())
+        } finally {
+            model.stop()
+        }
+    }
+
+    @Test
     fun testSnookerDialHubClosesOpenColours() = withServer { server ->
         stubJson(server, "POST", "/api/match/snooker/stroke", jsonObj("success" to true, "server_revision" to 6))
         val (model, _) = makeSnookerV2Model(server, extra = snookerV2Extra(striker = 2))
         try {
-            model.longPressSnookerDialHub()
-            assertEquals("收起", model.snookerDialView.hub.title)
+            model.openSnookerDialColors()
+            assertEquals("取消", model.snookerDialView.hub.title)
             model.tapSnookerDialHub()
 
             assertFalse(model.isSnookerDialColorsOpen)

@@ -2,10 +2,8 @@ package cn.dianzaozao.zhuifen
 
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -14,6 +12,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import cn.dianzaozao.zhuifen.app.ActivityStore
@@ -527,16 +526,33 @@ class ParityPolishRegressionTest {
                 assertTrue("换我打应在左侧、我方犯规在右侧", switchBounds.right <= foulBounds.left)
                 assertTrue("操作应在拨盘与撤销之间", hubBounds.bottom <= switchBounds.top && foulBounds.bottom <= undoBounds.top)
 
-                // 长按红球展开彩球，且不会同时记一颗红球。
+                // 按住红球展开彩球，原地松手回到红球且不记分；滑到蓝球上松手记蓝球。
                 composeRule.onNodeWithText("轻点红球 +1，长按选彩球").assertExists()
-                composeRule.onNodeWithContentDescription("红球入袋", substring = true)
-                    .performTouchInput { longClick() }
+                val redHub = composeRule.onNodeWithContentDescription("红球入袋", substring = true)
+                redHub.performTouchInput {
+                    down(center)
+                    advanceEventTime(viewConfiguration.longPressTimeoutMillis + 100)
+                    move()
+                }
                 composeRule.waitForIdle()
-                composeRule.onNodeWithText("轻点进袋的彩球").assertExists()
-                composeRule.onNodeWithContentDescription("收起彩球").performTouchInput { click() }
+                composeRule.onNodeWithText("滑到彩球上松手记分").assertExists()
+                composeRule.onRoot().performTouchInput { up() }
                 composeRule.waitForIdle()
                 composeRule.onNodeWithText("轻点红球 +1，长按选彩球").assertExists()
-                assertTrue("长按不应提交记分", server.requests("/api/match/snooker/stroke").isEmpty())
+                assertTrue("原地松手不应提交记分", server.requests("/api/match/snooker/stroke").isEmpty())
+
+                redHub.performTouchInput {
+                    down(center)
+                    advanceEventTime(viewConfiguration.longPressTimeoutMillis + 100)
+                    moveBy(Offset(28.dp.toPx(), -108.dp.toPx()))
+                }
+                composeRule.waitForIdle()
+                composeRule.onNodeWithText("蓝球", useUnmergedTree = true).assertExists()
+                composeRule.onRoot().performTouchInput { up() }
+                composeRule.waitUntil(5_000) { server.requests("/api/match/snooker/stroke").isNotEmpty() }
+                val stroke = server.requests("/api/match/snooker/stroke").single().bodyJson
+                assertTrue("滑到蓝球上松手应记蓝球", stroke.getInt("ball_on_value") == 5 && stroke.getBoolean("ball_on_potted"))
+                composeRule.onNodeWithText("轻点红球 +1，长按选彩球").assertExists()
             }
             assertTrue("撤销上一杆应在拨盘下方", hubBounds.bottom <= undoBounds.top)
             assertTrue(

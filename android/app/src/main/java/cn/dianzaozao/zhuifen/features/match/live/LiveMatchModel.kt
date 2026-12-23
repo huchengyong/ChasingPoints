@@ -147,6 +147,7 @@ data class LiveMatchUiState(
     // 斯诺克 V2：服务端权威局面与犯规编辑器草稿
     val snookerV2State: SnookerV2State = SnookerV2State(),
     val isSnookerDialColorsOpen: Boolean = false,
+    val snookerDialActiveBall: Int = 0,
     val isSnookerFoulEditorShown: Boolean = false,
     val snookerFoulPenalty: Int = 4,
     val snookerFoulBallOnValue: Int = 2,
@@ -470,6 +471,7 @@ data class LiveMatchUiState(
                 strikerLabel = snookerActorLabel(state.striker),
                 oneWay = !isReferee,
                 colorsOpen = isSnookerDialColorsOpen,
+                activeBall = snookerDialActiveBall,
             )
         }
     val snookerFoulResolutions: List<SnookerFoulResolutionOption>
@@ -1380,7 +1382,7 @@ class LiveMatchModel(
             val advanced = previousV2.striker != nextV2.striker ||
                 previousV2.ballOn != nextV2.ballOn ||
                 previousV2.redsRemaining != nextV2.redsRemaining
-            if (advanced) s = s.copy(isSnookerDialColorsOpen = false)
+            if (advanced) s = s.copy(isSnookerDialColorsOpen = false, snookerDialActiveBall = 0)
             val hideEditor = !s.canRecordSnookerStroke || !nextV2.currentFrameStarted ||
                 nextV2.phase == "ended" ||
                 nextV2.phase == "respotted_black_pending"
@@ -2142,26 +2144,44 @@ class LiveMatchModel(
                 val ball = SnookerV2.balls.firstOrNull { it.value == hub.value } ?: return
                 potSnookerV2Ball(ball)
             }
-            SnookerDial.HubAction.CLOSE -> mutateState { it.copy(isSnookerDialColorsOpen = false) }
+            SnookerDial.HubAction.CLOSE -> closeSnookerDialColors()
             SnookerDial.HubAction.MISS -> snookerV2NoScore()
             SnookerDial.HubAction.NONE -> Unit
         }
     }
 
-    /** 选手长按红球展开彩球，其余情况长按等同轻点。 */
-    suspend fun longPressSnookerDialHub() {
-        if (_state.value.snookerDialView.canOpenColors) {
-            mutateState { it.copy(isSnookerDialColorsOpen = true) }
-        } else {
-            tapSnookerDialHub()
-        }
+    /** 选手按住红球展开彩球；当前不能展开时返回 false，长按等同轻点。 */
+    fun openSnookerDialColors(): Boolean {
+        if (!_state.value.snookerDialView.canOpenColors) return false
+        mutateState { it.copy(isSnookerDialColorsOpen = true) }
+        return true
+    }
+
+    /** 按住滑动：坐标为拨盘舞台坐标。 */
+    fun slideSnookerDial(x: Double, y: Double) {
+        val current = _state.value
+        if (!current.isSnookerDialColorsOpen) return
+        val value = SnookerDial.pickBall(x, y)
+        if (value != current.snookerDialActiveBall) mutateState { it.copy(snookerDialActiveBall = value) }
+    }
+
+    /** 松手：返回手指所在的彩球分值，0 表示取消。按住期间局面被推进时彩球已收起，不会误记。 */
+    fun releaseSnookerDial(): Int {
+        val current = _state.value
+        closeSnookerDialColors()
+        return if (current.isSnookerDialColorsOpen) current.snookerDialActiveBall else 0
+    }
+
+    fun closeSnookerDialColors() {
+        if (!_state.value.isSnookerDialColorsOpen) return
+        mutateState { it.copy(isSnookerDialColorsOpen = false, snookerDialActiveBall = 0) }
     }
 
     /** 外圈彩球只在展开后可点。 */
     suspend fun tapSnookerDialBall(value: Int) {
         if (_state.value.snookerDialView.balls.none { it.value == value && !it.disabled }) return
         val ball = SnookerV2.balls.firstOrNull { it.value == value } ?: return
-        mutateState { it.copy(isSnookerDialColorsOpen = false) }
+        closeSnookerDialColors()
         potSnookerV2Ball(ball)
     }
 
