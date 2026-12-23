@@ -9,7 +9,7 @@ import kotlin.math.sin
 /**
  * 斯诺克 V2 彩球拨盘的纯展示逻辑，逐条对应小程序 `utils/snooker-dial.js` 与 iOS `SnookerDial.swift`：
  * 中心按钮跟随目标球。裁判逐杆记录，红球后外圈彩边直接展开；
- * 选手单向给对手记分，轻点红球 +1，随时可按住红球展开彩边，
+ * 选手单向给对手记分，轻点红球 +1，记过红球后可按住红球展开彩边，
  * 滑到彩边上松手记分，在别处松手回到红球。
  * 六种彩球是贴在中心按钮边框上的彩边，从正上方起顺时针各占 60°：黄、绿、咖啡、蓝、粉、黑。
  * 坐标以 dp 计，舞台 202×202，中心 (101, 101)，中心按钮 112。
@@ -81,6 +81,8 @@ object SnookerDial {
         val tip: String,
         /** 长按中心按钮可展开彩边。 */
         val canOpenColors: Boolean,
+        /** 台面还有红球且还没记红球：先记红球才能选彩球。 */
+        val needsRed: Boolean,
         /** 彩边已展开。 */
         val open: Boolean,
         val hub: Hub,
@@ -134,7 +136,8 @@ object SnookerDial {
         // 选手视角下，台面还有红球时中心按钮始终是红球，不论上一杆记了什么。
         val redStaysOn = oneWay && options.isNotEmpty() && state.redsRemaining > 0 &&
             state.ballOn in listOf("red", "color_choice")
-        val colourChoice = if (redStaysOn) colorsOpen else state.ballOn == "color_choice" && options.isNotEmpty()
+        val needsRed = redStaysOn && state.ballOn == "red"
+        val colourChoice = if (redStaysOn) colorsOpen && !needsRed else state.ballOn == "color_choice" && options.isNotEmpty()
         val sliding = redStaysOn && colourChoice
         val target = when {
             sliding -> activeBall
@@ -180,7 +183,7 @@ object SnookerDial {
                 sub = "",
                 paint = 0,
                 ink = 0,
-                accessibilityLabel = if (redStaysOn) "收起彩边" else "${who}彩球没进，换我打",
+                accessibilityLabel = if (redStaysOn) "收起彩边" else "彩球没进",
             )
         } else {
             val title = when {
@@ -201,7 +204,7 @@ object SnookerDial {
 
         val tip = when {
             sliding -> "滑到彩边上松手记分"
-            redStaysOn -> "轻点红球 +1，长按选彩球"
+            redStaysOn && !needsRed -> "轻点红球 +1，长按选彩球"
             target == 1 -> "轻点红球 +1"
             colourChoice -> "轻点进袋的彩球"
             target != 0 -> "轻点记分"
@@ -209,14 +212,16 @@ object SnookerDial {
         }
 
         return ViewState(
-            status = if (ended) hub.title else if (oneWay) "给${who}记分" else "${who}击球",
+            // 选手两端界面相同，点按一律给对方加分，不标轮到谁。
+            status = if (ended) hub.title else if (oneWay) "" else "${who}击球",
             dot = when {
-                ended -> null
+                ended || oneWay -> null
                 colourChoice && target == 0 -> CHOICE_DOT
                 else -> paint[target]
             },
             tip = tip,
-            canOpenColors = redStaysOn && !colourChoice,
+            canOpenColors = redStaysOn && !needsRed && !colourChoice,
+            needsRed = needsRed,
             open = colourChoice,
             hub = hub,
             balls = balls,
