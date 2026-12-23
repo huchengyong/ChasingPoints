@@ -61,7 +61,7 @@ final class LiveMatchSnapshotTests: XCTestCase {
 
     func testSnookerV2OpenColorsSnapshot() async throws {
         let server = MockHTTPServer()
-        stubDetail(server, detailJSON(gameType: 1, extra: snookerV2Extra(striker: 2)))
+        stubDetail(server, detailJSON(gameType: 1, extra: snookerV2Extra(ballOn: "color_choice", phase: "color_after_red", striker: 2)))
         let session = await makeRestoredAccountSession(server)
         let model = LiveMatchModel(session: session, matchId: 88)
         await model.start()

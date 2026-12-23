@@ -86,20 +86,28 @@ final class SnookerDialTests: XCTestCase {
         XCTAssertLessThanOrEqual(SnookerDial.hubSize / 2 + active, SnookerDial.stageSize / 2, "最宽时不超出舞台")
     }
 
-    func testOneWayAlwaysShowsRedAndOpensColoursOnRequest() {
-        for state in [state(), state(phase: "color_after_red", ballOn: "color_choice")] {
-            let closed = SnookerDial.view(state: state, strikerLabel: "对手", oneWay: true)
-            XCTAssertEqual(closed.status, "给对手记分")
-            XCTAssertEqual(closed.hub.value, 1)
-            XCTAssertTrue(closed.canOpenColors)
-            XCTAssertEqual(closed.tip, "轻点红球 +1，长按选彩球")
-            XCTAssertTrue(closed.balls.allSatisfy(\.disabled))
+    func testOneWayColoursNeedARecordedRedFirst() {
+        let view = SnookerDial.view(state: state(), strikerLabel: "对手", oneWay: true, colorsOpen: true, activeBall: 5)
+        XCTAssertEqual(view.hub.value, 1)
+        XCTAssertTrue(view.needsRed)
+        XCTAssertFalse(view.canOpenColors)
+        XCTAssertEqual(view.tip, "轻点红球 +1")
+        XCTAssertTrue(view.balls.allSatisfy { !$0.open && !$0.active && $0.disabled })
+    }
 
-            let open = SnookerDial.view(state: state, strikerLabel: "对手", oneWay: true, colorsOpen: true)
-            XCTAssertEqual(open.hub.action, .close)
-            XCTAssertFalse(open.canOpenColors)
-            XCTAssertTrue(open.balls.allSatisfy(\.open))
-        }
+    func testOneWayAlwaysShowsRedAndOpensColoursOnRequest() {
+        let state = self.state(phase: "color_after_red", ballOn: "color_choice")
+        let closed = SnookerDial.view(state: state, strikerLabel: "对手", oneWay: true)
+        XCTAssertEqual(closed.status, "")
+        XCTAssertEqual(closed.hub.value, 1)
+        XCTAssertTrue(closed.canOpenColors)
+        XCTAssertEqual(closed.tip, "轻点红球 +1，长按选彩球")
+        XCTAssertTrue(closed.balls.allSatisfy(\.disabled))
+
+        let open = SnookerDial.view(state: state, strikerLabel: "对手", oneWay: true, colorsOpen: true)
+        XCTAssertEqual(open.hub.action, .close)
+        XCTAssertFalse(open.canOpenColors)
+        XCTAssertTrue(open.balls.allSatisfy(\.open))
     }
 
     func testOneWayAfterLastRedOffersMissedColour() {
@@ -134,7 +142,7 @@ final class SnookerDialTests: XCTestCase {
         XCTAssertEqual(SnookerDial.pickBall(x: 101, y: 46), 0, "仍在中心按钮边缘内")
         XCTAssertEqual(SnookerDial.pickBall(x: 101, y: -80), 0, "太远")
 
-        let view = SnookerDial.view(state: state(), strikerLabel: "对手", oneWay: true, colorsOpen: true, activeBall: 5)
+        let view = SnookerDial.view(state: state(phase: "color_after_red", ballOn: "color_choice"), strikerLabel: "对手", oneWay: true, colorsOpen: true, activeBall: 5)
         XCTAssertEqual(view.hub.sub, "+5")
         XCTAssertEqual(view.tip, "滑到彩边上松手记分")
         XCTAssertEqual(view.balls.filter(\.active).map(\.value), [5])

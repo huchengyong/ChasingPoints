@@ -2,7 +2,7 @@ import Foundation
 
 /// 斯诺克 V2 彩球拨盘的纯展示逻辑，逐条对应小程序 `utils/snooker-dial.js`：
 /// 中心按钮跟随目标球。裁判逐杆记录，红球后外圈彩边直接展开；
-/// 选手单向给对手记分，轻点红球 +1，随时可按住红球展开彩边，
+/// 选手单向给对手记分，轻点红球 +1，记过红球后可按住红球展开彩边，
 /// 滑到彩边上松手记分，在别处松手回到红球。
 /// 六种彩球是贴在中心按钮边框上的彩边，从正上方起顺时针各占 60°：黄、绿、咖啡、蓝、粉、黑。
 /// 坐标以 pt 计，舞台 202×202，中心 (101, 101)，中心按钮 112。
@@ -67,6 +67,8 @@ enum SnookerDial {
         let tip: String
         /// 长按中心按钮可展开彩边。
         let canOpenColors: Bool
+        /// 台面还有红球且还没记红球：先记红球才能选彩球。
+        let needsRed: Bool
         /// 彩边已展开。
         let open: Bool
         let hub: Hub
@@ -117,7 +119,8 @@ enum SnookerDial {
         // 选手视角下，台面还有红球时中心按钮始终是红球，不论上一杆记了什么。
         let redStaysOn = oneWay && !options.isEmpty && state.redsRemaining > 0
             && ["red", "color_choice"].contains(state.ballOn)
-        let colourChoice = redStaysOn ? colorsOpen : state.ballOn == "color_choice" && !options.isEmpty
+        let needsRed = redStaysOn && state.ballOn == "red"
+        let colourChoice = redStaysOn ? colorsOpen && !needsRed : state.ballOn == "color_choice" && !options.isEmpty
         let sliding = redStaysOn && colourChoice
         let target = colourChoice ? (sliding ? activeBall : 0) : redStaysOn ? 1 : options.count == 1 ? options[0].value : 0
         let ended = options.isEmpty
@@ -157,7 +160,7 @@ enum SnookerDial {
                 sub: "",
                 paint: 0,
                 ink: 0,
-                accessibilityLabel: redStaysOn ? "收起彩边" : "\(who)彩球没进，换我打"
+                accessibilityLabel: redStaysOn ? "收起彩边" : "彩球没进"
             )
         } else {
             let title = colourChoice ? "任选彩球" : (state.phase == "ended" || state.status == 2 ? "本局结束" : "等待同步")
@@ -175,7 +178,7 @@ enum SnookerDial {
         let tip: String
         if sliding {
             tip = "滑到彩边上松手记分"
-        } else if redStaysOn {
+        } else if redStaysOn && !needsRed {
             tip = "轻点红球 +1，长按选彩球"
         } else if target == 1 {
             tip = "轻点红球 +1"
@@ -188,10 +191,12 @@ enum SnookerDial {
         }
 
         return ViewState(
-            status: ended ? hub.title : (oneWay ? "给\(who)记分" : "\(who)击球"),
-            dot: ended ? nil : (colourChoice && target == 0 ? 0xE0AE12 : paint[target]),
+            // 选手两端界面相同，点按一律给对方加分，不标轮到谁。
+            status: ended ? hub.title : (oneWay ? "" : "\(who)击球"),
+            dot: ended || oneWay ? nil : (colourChoice && target == 0 ? 0xE0AE12 : paint[target]),
             tip: tip,
-            canOpenColors: redStaysOn && !colourChoice,
+            canOpenColors: redStaysOn && !needsRed && !colourChoice,
+            needsRed: needsRed,
             open: colourChoice,
             hub: hub,
             balls: balls,

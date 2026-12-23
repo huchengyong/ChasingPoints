@@ -20,7 +20,9 @@ struct SnookerDialPanel: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            status
+            if !view.status.isEmpty {
+                status
+            }
             alerts
             if model.canRecordSnookerStroke {
                 stage
@@ -50,13 +52,8 @@ struct SnookerDialPanel: View {
                 HStack(spacing: 10) {
                     if model.isReferee {
                         visitButton("上手结束", danger: false) { Task { await model.snookerV2NoScore() } }
-                    } else {
-                        visitButton("换我打", danger: false) { Task { await model.snookerV2NoScore() } }
-                            .disabled(!model.canRecordSnookerMiss)
-                            .opacity(model.canRecordSnookerMiss ? 1 : 0.4)
-                            .accessibilityLabel("对手没进球，换我打")
                     }
-                    visitButton(model.isReferee ? "记录犯规" : "我方犯规", danger: true) { model.toggleSnookerFoulEditor() }
+                    visitButton(model.isReferee ? "记录犯规" : "犯规", danger: true) { model.toggleSnookerFoulEditor() }
                 }
             }
             if model.viewerUi.showUndoButton {
@@ -165,7 +162,7 @@ struct SnookerDialPanel: View {
                 guard case let .second(_, drag) = value else { return }
                 guard let drag else {
                     if !model.openSnookerDialColors() {
-                        Task { await model.tapSnookerDialHub() }
+                        Task { await model.holdSnookerDialHub() }
                     }
                     return
                 }
@@ -325,12 +322,14 @@ struct SnookerFoulSheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("\(model.snookerFoulActorLabel)犯规")
+                    Text(model.isReferee ? "\(model.snookerFoulActorLabel)犯规" : "犯规")
                         .font(.system(size: 20, weight: .bold))
                         .foregroundStyle(palette.danger)
-                    Text("罚分加给\(model.snookerFoulScorerLabel)")
-                        .font(.system(size: 14))
-                        .foregroundStyle(palette.textSecondary)
+                    if model.isReferee {
+                        Text("罚分加给\(model.snookerFoulScorerLabel)")
+                            .font(.system(size: 14))
+                            .foregroundStyle(palette.textSecondary)
+                    }
                 }
 
                 if model.snookerFoulState.ballOn == "color_choice" {
