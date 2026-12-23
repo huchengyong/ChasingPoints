@@ -14,7 +14,8 @@ import {
   getSnookerV2PotOptions,
   getSnookerV2RemainingPoints,
   isSnookerRulesV2,
-  normalizeSnookerV2State
+  normalizeSnookerV2State,
+  settleSnookerTurn
 } from '../utils/snooker-v2.js'
 
 test('normalizeSnookerV2State exposes authoritative visit and referee state', () => {
@@ -157,4 +158,13 @@ test('scan confirm starts new snooker matches with free format without pre-scan 
   assert.doesNotMatch(page, /chooseSnookerFormatThenScan|chooseSnookerStartFormat|snookerBestOfFrames|snookerStartingActor/)
   assert.match(helper, /snooker_format = 'free'/)
   assert.match(helper, /snooker_target_wins = 0/)
+})
+
+test('settling the turn gives the other side a fresh visit on the right ball', () => {
+  const state = { striker: 1, phase: 'color_after_red', ballOn: 'color_choice', redsRemaining: 3, currentBreak: 8, freeBallAvailable: true }
+  assert.equal(settleSnookerTurn(state, 1), state)
+  const next = settleSnookerTurn(state, 2)
+  assert.deepEqual([next.striker, next.phase, next.ballOn, next.currentBreak, next.freeBallAvailable], [2, 'reds', 'red', 0, false])
+  assert.equal(settleSnookerTurn({ ...state, redsRemaining: 0 }, 2).ballOn, 'yellow')
+  assert.equal(settleSnookerTurn({ ...state, striker: 0 }, 2).striker, 0)
 })

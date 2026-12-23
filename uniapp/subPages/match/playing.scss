@@ -1339,6 +1339,10 @@ $danger: #EF4444;
 	font-weight: 600;
 }
 
+.snooker-dial__action[disabled] {
+	opacity: 0.4;
+}
+
 .snooker-v2-action.is-danger-solid {
 	background: var(--ui-danger);
 	color: #FFFFFF;

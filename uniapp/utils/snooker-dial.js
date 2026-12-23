@@ -1,6 +1,7 @@
 import { SNOOKER_BALLS, getSnookerV2PotOptions } from './snooker-v2.js'
 
-// 斯诺克 V2 彩球拨盘的纯展示逻辑：中心按钮跟随目标球，红球后外圈彩球展开供直接点选。
+// 斯诺克 V2 彩球拨盘的纯展示逻辑：中心按钮跟随目标球。
+// 裁判逐杆记录，红球后外圈彩球直接展开；选手单向给对手记分，轻点红球 +1，随时可长按红球展开彩球。
 // 坐标以 rpx 计，舞台 600×404，中心 (300, 280)，外圈半径 224，彩球 100，中心按钮 208。
 
 export const SNOOKER_DIAL_PAINT = ['', '#D7263D', '#F2C230', '#1E8E4E', '#8B5A2B', '#1F6FD1', '#F49AC1', '#1A1A1A']
@@ -42,14 +43,18 @@ const hubRing = (hex, pressing, isDarkMode) => {
 /**
  * @param {object} options
  * @param {object} options.state normalizeSnookerV2State 的结果
- * @param {string} options.strikerLabel 当前击球方文案（我方 / 对手 / 选手1）
+ * @param {string} options.strikerLabel 得分方文案（对手 / 选手1 / 选手2）
+ * @param {boolean} [options.oneWay] 选手视角：只给对手记分，不要求逐杆记录
+ * @param {boolean} [options.colorsOpen] 选手视角下是否已长按展开彩球
  * @param {boolean} [options.pressing] 中心按钮是否正被按住
  * @param {boolean} [options.isDarkMode]
  */
-export const buildSnookerDialView = ({ state = {}, strikerLabel = '', pressing = false, isDarkMode = false } = {}) => {
+export const buildSnookerDialView = ({ state = {}, strikerLabel = '', oneWay = false, colorsOpen = false, pressing = false, isDarkMode = false } = {}) => {
   const options = getSnookerV2PotOptions(state)
-  const colourChoice = state.ballOn === 'color_choice' && options.length > 0
-  const target = !colourChoice && options.length === 1 ? options[0].value : 0
+  // 选手视角下，台面还有红球时中心按钮始终是红球，不论上一杆记了什么。
+  const redStaysOn = oneWay && options.length > 0 && state.redsRemaining > 0 && ['red', 'color_choice'].includes(state.ballOn)
+  const colourChoice = redStaysOn ? colorsOpen : (state.ballOn === 'color_choice' && options.length > 0)
+  const target = colourChoice ? 0 : (redStaysOn ? 1 : (options.length === 1 ? options[0].value : 0))
   const ended = options.length === 0
   const who = strikerLabel || '击球方'
 
@@ -80,6 +85,20 @@ export const buildSnookerDialView = ({ state = {}, strikerLabel = '', pressing =
       shadow: hubRing(HUB_PAINT[target], pressing, isDarkMode),
       ariaLabel: `${ball.label}入袋，${who}加 ${target} 分`
     }
+  } else if (oneWay && colourChoice) {
+    // 展开后的中心按钮：还有红球时收起彩球；最后一颗红球之后表示彩球没进。
+    hub = {
+      value: 0,
+      action: redStaysOn ? 'close' : 'miss',
+      neutral: true,
+      disabled: false,
+      title: redStaysOn ? '收起' : '没进',
+      sub: '',
+      background: '',
+      color: '',
+      shadow: 'none',
+      ariaLabel: redStaysOn ? '收起彩球' : `${who}彩球没进，换我打`
+    }
   } else {
     const title = colourChoice ? '任选彩球' : (state.phase === 'ended' || state.status === 2 ? '本局结束' : '等待同步')
     hub = {
@@ -96,7 +115,8 @@ export const buildSnookerDialView = ({ state = {}, strikerLabel = '', pressing =
   }
 
   let tip = ''
-  if (target === 1) tip = '轻点红球 +1'
+  if (redStaysOn && !colourChoice) tip = '轻点红球 +1，长按选彩球'
+  else if (target === 1) tip = '轻点红球 +1'
   else if (colourChoice) tip = '轻点进袋的彩球'
   else if (target) tip = '轻点记分'
 
@@ -106,9 +126,10 @@ export const buildSnookerDialView = ({ state = {}, strikerLabel = '', pressing =
     : rgba(HUB_PAINT[target], 0.10)
 
   return {
-    status: ended ? hub.title : `${who}击球`,
+    status: ended ? hub.title : (oneWay ? `给${who}记分` : `${who}击球`),
     dot: ended ? '' : (colourChoice ? '#E0AE12' : SNOOKER_DIAL_PAINT[target]),
     tip,
+    canOpenColors: redStaysOn && !colourChoice,
     hub,
     balls,
     background: `radial-gradient(ellipse 70% 45% at 50% 52%, ${glow}, transparent 70%), var(--ui-surface-card)`
