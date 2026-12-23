@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// 斯诺克 V2 彩球拨盘：中心按钮跟随目标球，轻点记分；选手按住红球滑选彩球，
-/// 裁判在红球后直接看到展开的彩球。对应小程序 `playing.vue` 的 `data-snooker-dial`。
+/// 裁判在红球后直接看到展开的彩边。对应小程序 `playing.vue` 的 `data-snooker-dial`。
 struct SnookerDialPanel: View {
     @ObservedObject var model: LiveMatchModel
     let palette: AppPalette
@@ -13,7 +13,7 @@ struct SnookerDialPanel: View {
         case idle, pressing, held
     }
 
-    /// 手势被系统打断时会自动回到 idle，据此收起彩球且不记分。
+    /// 手势被系统打断时会自动回到 idle，据此收起彩边且不记分。
     @GestureState private var hubTouch = HubTouch.idle
 
     private var view: SnookerDial.ViewState { model.snookerDialView }
@@ -136,45 +136,22 @@ struct SnookerDialPanel: View {
 
     // MARK: - 拨盘
 
-    /// 两条导轨：外圈细线经过彩球中心，内圈点线贴近中心按钮，弧度 ±80°。
-    private func guideArc(radius: Double) -> Path {
-        Path { path in
-            path.addArc(
-                center: CGPoint(x: SnookerDial.center.x, y: SnookerDial.center.y),
-                radius: radius,
-                startAngle: .degrees(-170),
-                endAngle: .degrees(-10),
-                clockwise: false
-            )
-        }
-    }
-
     private var stage: some View {
         ZStack(alignment: .topLeading) {
-            guideArc(radius: SnookerDial.radius)
-                .stroke(palette.textPrimary.opacity(0.14), lineWidth: 1)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-            guideArc(radius: SnookerDial.radius - 12)
-                .stroke(palette.textPrimary.opacity(0.22), style: StrokeStyle(lineWidth: 6, dash: [1, 5]))
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
             ForEach(view.balls) { ball in
-                ballButton(ball)
-                    .position(x: ball.x, y: ball.y)
-                    .zIndex(ball.active ? 1 : 0)
+                segmentButton(ball)
             }
             hubButton
                 .position(x: SnookerDial.center.x, y: SnookerDial.center.y)
         }
-        .frame(width: SnookerDial.stageWidth, height: SnookerDial.stageHeight)
+        .frame(width: SnookerDial.stageSize, height: SnookerDial.stageSize)
         .coordinateSpace(name: Self.stageSpace)
         .onChange(of: hubTouch) { _, touch in
             if touch == .idle { model.closeSnookerDialColors() }
         }
     }
 
-    /// 按住红球展开彩球，手指滑到彩球上松手记分，在别处松手取消。
+    /// 按住红球展开彩边，手指滑到彩边上松手记分，在别处松手取消。
     private var holdAndSlide: some Gesture {
         LongPressGesture(minimumDuration: 0.35)
             .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .named(Self.stageSpace)))
@@ -201,35 +178,45 @@ struct SnookerDialPanel: View {
             }
     }
 
-    private func ballButton(_ ball: SnookerDial.Ball) -> some View {
-        Button {
+    private var hubPressed: Bool { hubTouch == .pressing && !view.hub.disabled }
+
+    private func segmentButton(_ ball: SnookerDial.Ball) -> some View {
+        let shape = SnookerRingSegment(
+            index: ball.value - 2,
+            thickness: SnookerDial.ringThickness(open: ball.open, active: ball.active, pressed: hubPressed)
+        )
+        let label = SnookerDial.ballCenter(ball.value)
+        return Button {
             Task { await model.tapSnookerDialBall(ball.value) }
         } label: {
-            Text(ball.open ? String(ball.value) : "")
-                .font(.system(size: 18, weight: .bold))
-                .foregroundStyle(Color(hex: ball.ink))
-                .frame(width: SnookerDial.ballSize, height: SnookerDial.ballSize)
-                .background(Color(hex: ball.paint), in: Circle())
-                .overlay { Circle().stroke(ballEdge(ball), lineWidth: 1) }
-                .scaleEffect(ball.active ? 1.3 : ball.open ? 1 : 0.44)
+            shape
+                .fill(Color(hex: ball.paint))
+                .overlay {
+                    // 暗色卡片上给黑色彩边描浅边。
+                    if colorScheme == .dark && ball.paint == SnookerDial.black {
+                        shape.stroke(palette.textPrimary.opacity(0.45), lineWidth: 1)
+                    }
+                }
+                .overlay {
+                    Text(String(ball.value))
+                        .font(.system(size: 17, weight: .bold))
+                        .foregroundStyle(Color(hex: ball.ink))
+                        .opacity(ball.open ? 1 : 0)
+                        .position(x: label.x, y: label.y)
+                }
+                .contentShape(shape)
+                .contentShape(.accessibility, shape)
                 .opacity(ball.hidden ? 0 : 1)
         }
         .buttonStyle(.plain)
-        // 不用 .disabled：它会把收起的小彩球调暗；收起时只拦截点击，模型也会忽略。
+        // 不用 .disabled：它会把收起的彩边调暗；收起时只拦截点击，模型也会忽略。
         .allowsHitTesting(!ball.disabled)
         .accessibilityLabel(ball.accessibilityLabel)
         .accessibilityHidden(ball.hidden || ball.disabled)
+        .animation(.easeOut(duration: 0.15), value: hubPressed)
     }
 
-    /// 亮色下每颗小球描细边，避免黄、粉球在白底上发虚；暗色下只给黑球描浅边。
-    private func ballEdge(_ ball: SnookerDial.Ball) -> Color {
-        if colorScheme == .dark {
-            return ball.paint == SnookerDial.black ? palette.textPrimary.opacity(0.45) : .clear
-        }
-        return palette.textPrimary.opacity(0.15)
-    }
-
-    /// 中心按钮：点按记目标球，选手按住红球滑选彩球；按住手势同时驱动按下时的外环变粗。
+    /// 中心按钮：点按记目标球，选手按住红球滑选彩球；按住手势同时驱动按下时的彩边变宽。
     private var hubButton: some View {
         let hub = view.hub
         return VStack(spacing: 4) {
@@ -240,8 +227,9 @@ struct SnookerDialPanel: View {
                     .font(.system(size: 14, weight: .semibold).monospacedDigit())
             }
         }
-        .modifier(SnookerHubFace(hub: hub, pressed: hubTouch == .pressing && !hub.disabled, palette: palette))
-        .contentShape(Circle())
+        .modifier(SnookerHubFace(hub: hub, palette: palette))
+        // 彩边收起时按在彩边上等同按中心按钮。
+        .contentShape(Circle().inset(by: view.open ? 0 : -SnookerDial.ringIdle))
         .onTapGesture {
             Task { await model.tapSnookerDialHub() }
         }
@@ -287,7 +275,6 @@ struct SnookerDialPanel: View {
 /// 中心按钮外观：彩色时外圈留缝 + 同色细环，按住时环变粗；中性色（任选彩球 / 本局结束）无环。
 private struct SnookerHubFace: ViewModifier {
     let hub: SnookerDial.Hub
-    let pressed: Bool
     let palette: AppPalette
 
     func body(content: Content) -> some View {
@@ -301,21 +288,29 @@ private struct SnookerHubFace: ViewModifier {
                     Circle().stroke(palette.border, lineWidth: 1)
                 }
             }
-            .background {
-                if !hub.neutral {
-                    Circle()
-                        .stroke(edge.opacity(pressed ? 0.9 : 0.7), lineWidth: pressed ? 4 : 1)
-                        .frame(width: size + (pressed ? 14 : 10), height: size + (pressed ? 14 : 10))
-                    Circle()
-                        .fill(edge.opacity(pressed ? 0.12 : 0.08))
-                        .frame(width: size + (pressed ? 32 : 28), height: size + (pressed ? 32 : 28))
-                }
-            }
-            .animation(.easeOut(duration: 0.15), value: pressed)
+    }
+}
+
+/// 贴在中心按钮边框上的一段彩边：占 60°，两侧各留 1° 间隔。
+private struct SnookerRingSegment: Shape {
+    let index: Int
+    var thickness: Double
+
+    var animatableData: Double {
+        get { thickness }
+        set { thickness = newValue }
     }
 
-    private var edge: Color {
-        hub.paint == SnookerDial.black ? palette.textPrimary : Color(hex: hub.paint)
+    func path(in rect: CGRect) -> Path {
+        let center = CGPoint(x: rect.midX, y: rect.midY)
+        let inner = SnookerDial.hubSize / 2
+        let start = Angle.degrees(Double(index) * SnookerDial.segmentAngle - 89)
+        let end = Angle.degrees(Double(index + 1) * SnookerDial.segmentAngle - 91)
+        var path = Path()
+        path.addArc(center: center, radius: inner + thickness, startAngle: start, endAngle: end, clockwise: false)
+        path.addArc(center: center, radius: inner, startAngle: end, endAngle: start, clockwise: true)
+        path.closeSubpath()
+        return path
     }
 }
 

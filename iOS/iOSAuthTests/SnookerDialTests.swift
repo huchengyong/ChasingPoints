@@ -72,15 +72,18 @@ final class SnookerDialTests: XCTestCase {
         XCTAssertTrue(view.balls.allSatisfy(\.hidden))
     }
 
-    func testBallsSitOnOneSymmetricArcInsideTheStage() {
-        let balls = SnookerDial.view(state: state(), strikerLabel: "").balls
-        let half = SnookerDial.ballSize / 2
-        for ball in balls {
-            XCTAssertGreaterThanOrEqual(ball.x - half, 0, ball.label)
-            XCTAssertLessThanOrEqual(ball.x + half, SnookerDial.stageWidth, ball.label)
-            XCTAssertGreaterThanOrEqual(ball.y - half, 0, ball.label)
-        }
-        XCTAssertEqual(balls[0].x + balls[5].x, SnookerDial.stageWidth, accuracy: 0.001)
+    func testColoursSplitTheHubBorderEvenlyClockwiseFromTheTop() {
+        let points = (2...7).map(SnookerDial.ballCenter)
+        XCTAssertEqual(points[0].x + points[5].x, SnookerDial.stageSize, accuracy: 0.001)
+        XCTAssertEqual(points[0].y + points[2].y, SnookerDial.stageSize, accuracy: 0.001)
+        XCTAssertGreaterThan(points[0].x, SnookerDial.center.x, "黄色在右上")
+
+        let idle = SnookerDial.ringThickness(open: false, active: false, pressed: false)
+        let pressed = SnookerDial.ringThickness(open: false, active: false, pressed: true)
+        let open = SnookerDial.ringThickness(open: true, active: false, pressed: false)
+        let active = SnookerDial.ringThickness(open: true, active: true, pressed: false)
+        XCTAssertTrue(idle < pressed && pressed < open && open < active)
+        XCTAssertLessThanOrEqual(SnookerDial.hubSize / 2 + active, SnookerDial.stageSize / 2, "最宽时不超出舞台")
     }
 
     func testOneWayAlwaysShowsRedAndOpensColoursOnRequest() {
@@ -126,13 +129,14 @@ final class SnookerDialTests: XCTestCase {
             let point = SnookerDial.ballCenter(value)
             XCTAssertEqual(SnookerDial.pickBall(x: point.x, y: point.y), value)
         }
-        XCTAssertEqual(SnookerDial.pickBall(x: 150, y: 140), 0, "中心按钮上")
-        XCTAssertEqual(SnookerDial.pickBall(x: 150, y: 260), 0, "中心按钮下方")
-        XCTAssertEqual(SnookerDial.pickBall(x: 178, y: -40), 0, "太远")
+        XCTAssertEqual(SnookerDial.pickBall(x: 100, y: 31), 7, "正上方偏左是黑球")
+        XCTAssertEqual(SnookerDial.pickBall(x: 101, y: 101), 0, "中心按钮上")
+        XCTAssertEqual(SnookerDial.pickBall(x: 101, y: 46), 0, "仍在中心按钮边缘内")
+        XCTAssertEqual(SnookerDial.pickBall(x: 101, y: -80), 0, "太远")
 
         let view = SnookerDial.view(state: state(), strikerLabel: "对手", oneWay: true, colorsOpen: true, activeBall: 5)
         XCTAssertEqual(view.hub.sub, "+5")
-        XCTAssertEqual(view.tip, "滑到彩球上松手记分")
+        XCTAssertEqual(view.tip, "滑到彩边上松手记分")
         XCTAssertEqual(view.balls.filter(\.active).map(\.value), [5])
     }
 }

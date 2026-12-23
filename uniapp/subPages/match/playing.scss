@@ -1200,7 +1200,7 @@ $danger: #EF4444;
 	color: $text-primary-light;
 }
 
-/* 斯诺克 V2 彩球拨盘：中心按钮跟随目标球，红球后外圈彩球展开 */
+/* 斯诺克 V2 彩球拨盘：中心按钮跟随目标球，六段彩边贴在按钮边框上，选彩球时展开 */
 .snooker-dial {
 	gap: 16rpx;
 	border-color: var(--ui-border-default);
@@ -1227,60 +1227,65 @@ $danger: #EF4444;
 .snooker-dial__stage {
 	position: relative;
 	align-self: center;
-	width: 600rpx;
+	width: 404rpx;
 	height: 404rpx;
 }
 
-.snooker-dial__ball {
+/* 每段是一个圆，裁成 1°～59° 的扇形再旋转到位；点击范围同样只在扇形内 */
+.snooker-dial__segment {
 	position: absolute;
+	left: 8rpx;
+	top: 8rpx;
 	margin: 0;
 	padding: 0;
-	width: 100rpx;
-	height: 100rpx;
-	line-height: 100rpx;
-	border-radius: 50%;
+	width: 388rpx;
+	height: 388rpx;
 	border: 0;
-	font-size: 36rpx;
-	font-weight: 700;
-	text-align: center;
-	transform: scale(0.44);
-	box-shadow: 0 0 0 2rpx rgba(35, 28, 11, 0.15);
-	transition: transform 0.14s ease, opacity 0.14s ease;
+	border-radius: 50%;
+	-webkit-clip-path: polygon(50% 50%, 51.05% -9.99%, 101.43% 19.1%);
+	clip-path: polygon(50% 50%, 51.05% -9.99%, 101.43% 19.1%);
+	transition: transform 0.14s ease;
 
 	&::after {
 		display: none;
-	}
-
-	&.is-open {
-		transform: scale(1);
-	}
-
-	&.is-active {
-		transform: scale(1.3);
-		z-index: 1;
-	}
-
-	&.is-hidden {
-		opacity: 0;
 	}
 
 	&[disabled] {
 		opacity: 1;
 	}
 
+	&.is-hidden,
 	&.is-hidden[disabled] {
 		opacity: 0;
 	}
 }
 
+.snooker-dial__value {
+	position: absolute;
+	width: 60rpx;
+	height: 60rpx;
+	margin: -30rpx 0 0 -30rpx;
+	line-height: 60rpx;
+	font-size: 34rpx;
+	font-weight: 700;
+	text-align: center;
+	opacity: 0;
+	pointer-events: none;
+	transition: opacity 0.14s ease;
+
+	&.is-open {
+		opacity: 1;
+	}
+}
+
 .snooker-dial__hub {
 	position: absolute;
-	left: 196rpx;
-	top: 176rpx;
+	left: 90rpx;
+	top: 90rpx;
 	margin: 0;
 	padding: 0;
-	width: 208rpx;
-	height: 208rpx;
+	width: 224rpx;
+	height: 224rpx;
 	line-height: 1;
 	border-radius: 50%;
 	border: 0;
@@ -1290,10 +1295,21 @@ $danger: #EF4444;
 	align-items: center;
 	justify-content: center;
 	gap: 8rpx;
-	transition: box-shadow 0.15s ease;
+	overflow: visible;
 
 	&::after {
 		display: none;
+	}
+
+	/* 彩边收起时按在彩边上等同按中心按钮 */
+	&.is-ringed::before {
+		content: '';
+		position: absolute;
+		left: -12rpx;
+		top: -12rpx;
+		right: -12rpx;
+		bottom: -12rpx;
+		border-radius: 50%;
 	}
 
 	&.is-neutral,
@@ -1999,14 +2015,6 @@ $danger: #EF4444;
 		box-shadow: 0 0 0 2rpx rgba(255, 247, 225, 0.35);
 	}
 
-	.snooker-dial__ball {
-		box-shadow: none;
-
-		&.is-black {
-			box-shadow: 0 0 0 2rpx rgba(255, 247, 225, 0.45);
-		}
-	}
-
 	.snooker-v2-action.is-danger-solid {
 		background: var(--ui-danger);
 		color: #231C0B;
@@ -2252,60 +2260,6 @@ $danger: #EF4444;
 	&.is-danger {
 		color: var(--ui-danger);
 		background: rgba(185, 28, 28, 0.14);
-	}
-}
-
-/* 两条导轨：外圈细线经过彩球中心，内圈刻度贴近中心按钮，弧度 ±80°（截去下方） */
-.snooker-dial__arc {
-	position: absolute;
-	overflow: hidden;
-	pointer-events: none;
-
-	&::before {
-		content: '';
-		position: absolute;
-		left: 0;
-		top: 0;
-		box-sizing: border-box;
-		border-radius: 50%;
-	}
-
-	&.is-outer {
-		left: 76rpx;
-		top: 56rpx;
-		width: 448rpx;
-		height: 186rpx;
-
-		&::before {
-			width: 448rpx;
-			height: 448rpx;
-			border: 2rpx solid rgba(35, 28, 11, 0.14);
-		}
-	}
-
-	&.is-inner {
-		left: 94rpx;
-		top: 74rpx;
-		width: 412rpx;
-		height: 172rpx;
-
-		&::before {
-			width: 412rpx;
-			height: 412rpx;
-			background: repeating-conic-gradient(rgba(35, 28, 11, 0.22) 0deg 0.6deg, transparent 0.6deg 3.4deg);
-			-webkit-mask: radial-gradient(circle, transparent 194rpx, #000 194rpx, #000 206rpx, transparent 206rpx);
-			mask: radial-gradient(circle, transparent 194rpx, #000 194rpx, #000 206rpx, transparent 206rpx);
-		}
-	}
-}
-
-.dark-mode .snooker-dial__arc {
-	&.is-outer::before {
-		border-color: rgba(255, 247, 225, 0.14);
-	}
-
-	&.is-inner::before {
-		background: repeating-conic-gradient(rgba(255, 247, 225, 0.22) 0deg 0.6deg, transparent 0.6deg 3.4deg);
 	}
 }
 

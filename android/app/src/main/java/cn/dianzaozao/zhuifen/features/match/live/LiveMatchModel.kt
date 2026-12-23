@@ -2136,7 +2136,7 @@ class LiveMatchModel(
         )
     }
 
-    /** 拨盘中心按钮轻点：记目标球；彩球展开时收起彩球，或记彩球没进。 */
+    /** 拨盘中心按钮轻点：记目标球；彩边展开时收起彩边，或记彩球没进。 */
     suspend fun tapSnookerDialHub() {
         val hub = _state.value.snookerDialView.hub
         when (hub.action) {
@@ -2150,7 +2150,7 @@ class LiveMatchModel(
         }
     }
 
-    /** 选手按住红球展开彩球；当前不能展开时返回 false，长按等同轻点。 */
+    /** 选手按住红球展开彩边；当前不能展开时返回 false，长按等同轻点。 */
     fun openSnookerDialColors(): Boolean {
         if (!_state.value.snookerDialView.canOpenColors) return false
         mutateState { it.copy(isSnookerDialColorsOpen = true) }
@@ -2165,7 +2165,7 @@ class LiveMatchModel(
         if (value != current.snookerDialActiveBall) mutateState { it.copy(snookerDialActiveBall = value) }
     }
 
-    /** 松手：返回手指所在的彩球分值，0 表示取消。按住期间局面被推进时彩球已收起，不会误记。 */
+    /** 松手：返回手指所在的彩球分值，0 表示取消。按住期间局面被推进时彩边已收起，不会误记。 */
     fun releaseSnookerDial(): Int {
         val current = _state.value
         closeSnookerDialColors()
@@ -2177,7 +2177,7 @@ class LiveMatchModel(
         mutateState { it.copy(isSnookerDialColorsOpen = false, snookerDialActiveBall = 0) }
     }
 
-    /** 外圈彩球只在展开后可点。 */
+    /** 外圈彩边只在展开后可点。 */
     suspend fun tapSnookerDialBall(value: Int) {
         if (_state.value.snookerDialView.balls.none { it.value == value && !it.disabled }) return
         val ball = SnookerV2.balls.firstOrNull { it.value == value } ?: return

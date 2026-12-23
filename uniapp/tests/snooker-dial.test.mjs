@@ -60,8 +60,8 @@ test('black hub uses a theme-aware edge and glow', () => {
   const dark = buildSnookerDialView({ state, isDarkMode: true, pressing: true })
   assert.match(light.background, /rgba\(35,28,11,0\.05\)/)
   assert.match(dark.background, /rgba\(255,247,225,0\.06\)/)
-  assert.match(dark.hub.shadow, /rgba\(255,247,225,0\.6\)/)
-  assert.match(light.hub.shadow, /^0 0 0 10rpx var\(--ui-surface-card\)/)
+  assert.match(dark.balls[5].shadow, /rgba\(255,247,225,0\.45\)/)
+  assert.equal(light.balls[5].shadow, 'none')
 })
 
 test('a finished frame hides the colours and disables the hub', () => {
@@ -73,13 +73,18 @@ test('a finished frame hides the colours and disables the hub', () => {
   assert.ok(view.balls.every((ball) => ball.hidden))
 })
 
-test('ball positions sit on one arc inside the 600rpx stage', () => {
+test('the six colours split the hub border evenly, clockwise from the top', () => {
+  const scales = (options) => buildSnookerDialView({ state: stateOf(), strikerLabel: '对手', oneWay: true, ...options }).balls.map((ball) => ball.scale)
   const { balls } = buildSnookerDialView({ state: stateOf() })
-  for (const ball of balls) {
-    assert.ok(ball.left >= 0 && ball.left + 100 <= 600, `${ball.label} fits horizontally`)
-    assert.ok(ball.top >= 0, `${ball.label} fits vertically`)
-  }
-  assert.equal(balls[0].left + balls[5].left, 600 - 100, 'the arc is symmetric')
+  assert.deepEqual(balls.map((ball) => ball.rotate), [0, 60, 120, 180, 240, 300])
+  assert.equal(balls[0].x + balls[5].x, 404, 'left and right mirror each other')
+  assert.equal(balls[0].y + balls[2].y, 404, 'top and bottom mirror each other')
+  const [idle] = scales()
+  const [pressed] = scales({ pressing: true })
+  const open = scales({ colorsOpen: true, activeBall: 5 })
+  assert.ok(idle < pressed && pressed < open[0] && open[0] < open[3], 'the ring grows when pressed, opened and picked')
+  assert.equal(open[3], 1, 'the picked colour is drawn at full size')
+  assert.equal(new Set(scales()).size, 1)
 })
 
 test('one-way scoring always shows the red, and opens the colours only on request', () => {
@@ -103,20 +108,20 @@ test('one-way scoring after the last red opens the colours and offers a missed-c
 })
 
 test('sliding picks the nearest colour past the hub and nothing elsewhere', () => {
-  const rect = { left: 50, top: 200, width: 300, height: 202 }
-  const balls = buildSnookerDialView({ state: stateOf(), strikerLabel: '对手', oneWay: true }).balls
+  const rect = { left: 99, top: 239, width: 202, height: 202 }
+  const { balls } = buildSnookerDialView({ state: stateOf(), strikerLabel: '对手', oneWay: true })
   for (const ball of balls) {
-    const touch = { clientX: 50 + (ball.left + 50) / 2, clientY: 200 + (ball.top + 50) / 2 }
-    assert.equal(pickSnookerDialBall(touch, rect), ball.value, ball.label)
+    assert.equal(pickSnookerDialBall({ clientX: 99 + ball.x / 2, clientY: 239 + ball.y / 2 }, rect), ball.value, ball.label)
   }
+  assert.equal(pickSnookerDialBall({ clientX: 199, clientY: 270 }, rect), 7, 'just left of the top is black')
   assert.equal(pickSnookerDialBall({ clientX: 200, clientY: 340 }, rect), 0, 'on the hub')
-  assert.equal(pickSnookerDialBall({ clientX: 200, clientY: 460 }, rect), 0, 'below the hub')
-  assert.equal(pickSnookerDialBall({ clientX: 228, clientY: 60 }, rect), 0, 'far away')
-  assert.equal(pickSnookerDialBall({ clientX: 228, clientY: 232 }, null), 0, 'not measured yet')
+  assert.equal(pickSnookerDialBall({ clientX: 200, clientY: 285 }, rect), 0, 'still on the hub edge')
+  assert.equal(pickSnookerDialBall({ clientX: 200, clientY: 160 }, rect), 0, 'far away')
+  assert.equal(pickSnookerDialBall({ clientX: 164, clientY: 403 }, null), 0, 'not measured yet')
 })
 
 test('the hub previews the colour under the finger', () => {
   const view = buildSnookerDialView({ state: stateOf(), strikerLabel: '对手', oneWay: true, colorsOpen: true, activeBall: 5 })
-  assert.deepEqual([view.hub.title, view.hub.sub, view.tip], ['蓝球', '+5', '滑到彩球上松手记分'])
+  assert.deepEqual([view.hub.title, view.hub.sub, view.tip], ['蓝球', '+5', '滑到彩边上松手记分'])
   assert.deepEqual(view.balls.filter((ball) => ball.active).map((ball) => ball.value), [5])
 })

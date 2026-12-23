@@ -1,9 +1,10 @@
 import { SNOOKER_BALLS, getSnookerV2PotOptions } from './snooker-v2.js'
 
 // 斯诺克 V2 彩球拨盘的纯展示逻辑：中心按钮跟随目标球。
-// 裁判逐杆记录，红球后外圈彩球直接展开；选手单向给对手记分，轻点红球 +1，
-// 随时可按住红球展开彩球，滑到彩球上松手记分，在别处松手回到红球。
-// 坐标以 rpx 计，舞台 600×404，中心 (300, 280)，外圈半径 224，彩球 100，中心按钮 208。
+// 裁判逐杆记录，红球后外圈彩边直接展开；选手单向给对手记分，轻点红球 +1，
+// 随时可按住红球展开彩边，滑到彩边上松手记分，在别处松手回到红球。
+// 六种彩球是贴在中心按钮边框上的彩边，从正上方起顺时针各占 60°：黄、绿、咖啡、蓝、粉、黑。
+// 坐标以 rpx 计，舞台 404×404，中心 (202, 202)，中心按钮 224。
 
 export const SNOOKER_DIAL_PAINT = ['', '#D7263D', '#F2C230', '#1E8E4E', '#8B5A2B', '#1F6FD1', '#F49AC1', '#1A1A1A']
 // 中心按钮上的绿色略深，保证白字 "+3" 对比度 ≥ 4.5:1。
@@ -11,33 +12,33 @@ const HUB_PAINT = ['', '#D7263D', '#F2C230', '#1A7F45', '#8B5A2B', '#1F6FD1', '#
 // 黄球、粉球用深色字，其余用白字。
 const INK = ['', '#FFFFFF', '#231C0B', '#FFFFFF', '#FFFFFF', '#FFFFFF', '#231C0B', '#FFFFFF']
 const BALL_KEYS = ['', 'red', 'yellow', 'green', 'brown', 'blue', 'pink', 'black']
-const ANGLES = [-72, -43.2, -14.4, 14.4, 43.2, 72]
-const CENTER_X = 300
-const CENTER_Y = 280
-const RADIUS = 224
-const BALL_SIZE = 100
+const STAGE_SIZE = 404
+const CENTER = STAGE_SIZE / 2
+const HUB_RADIUS = 112
+const SEGMENT_ANGLE = 60
+// 彩边宽度：平时、按下、展开、滑到。
+const RING_IDLE = 12
+const RING_PRESSED = 26
+const RING_OPEN = 66
+const RING_ACTIVE = 82
 const BLACK = '#1A1A1A'
-const STAGE_WIDTH = 600
-// 滑选时手指离中心多远才算选中彩球：越过中心按钮即可，滑过头也算，太远视为取消。
-const PICK_MIN_DISTANCE = 130
+// 滑选时手指越过中心按钮边缘即选中，滑过头也算，太远视为取消。
 const PICK_MAX_DISTANCE = 340
-const PICK_MAX_ANGLE = 90
 
 /**
- * 滑选：手指位置对应的彩球分值，不在任何彩球方向上时返回 0。
+ * 滑选：手指位置对应的彩球分值，在中心按钮上或离得太远时返回 0。
  * @param {{ clientX: number, clientY: number }} touch
  * @param {{ left: number, top: number, width: number }} rect 拨盘舞台的屏幕位置
  */
 export const pickSnookerDialBall = (touch, rect) => {
   if (!touch || !rect?.width) return 0
-  const scale = STAGE_WIDTH / rect.width
-  const dx = (touch.clientX - rect.left) * scale - CENTER_X
-  const dy = CENTER_Y - (touch.clientY - rect.top) * scale
+  const scale = STAGE_SIZE / rect.width
+  const dx = (touch.clientX - rect.left) * scale - CENTER
+  const dy = CENTER - (touch.clientY - rect.top) * scale
   const distance = Math.hypot(dx, dy)
-  const angle = Math.atan2(dx, dy) * 180 / Math.PI
-  if (!(distance >= PICK_MIN_DISTANCE && distance <= PICK_MAX_DISTANCE && Math.abs(angle) <= PICK_MAX_ANGLE)) return 0
-  const nearest = ANGLES.reduce((best, item, index) => (Math.abs(item - angle) < Math.abs(ANGLES[best] - angle) ? index : best), 0)
-  return nearest + 2
+  if (!(distance > HUB_RADIUS && distance <= PICK_MAX_DISTANCE)) return 0
+  const angle = (Math.atan2(dx, dy) * 180 / Math.PI + 360) % 360
+  return Math.floor(angle / SEGMENT_ANGLE) + 2
 }
 
 const rgba = (hex, alpha) => {
@@ -45,22 +46,18 @@ const rgba = (hex, alpha) => {
   return `rgba(${value >> 16},${(value >> 8) & 255},${value & 255},${alpha})`
 }
 
-const ballPosition = (value) => {
-  const angle = ANGLES[value - 2] * Math.PI / 180
+// 彩边按最宽时的外径绘制，再缩放到当前宽度；中心部分被按钮盖住。
+const segmentLayout = (value, thickness) => {
+  const index = value - 2
+  const angle = (index + 0.5) * SEGMENT_ANGLE * Math.PI / 180
+  const radius = HUB_RADIUS + RING_OPEN / 2
   return {
-    left: Math.round(CENTER_X + RADIUS * Math.sin(angle) - BALL_SIZE / 2),
-    top: Math.round(CENTER_Y - RADIUS * Math.cos(angle) - BALL_SIZE / 2)
+    rotate: index * SEGMENT_ANGLE,
+    scale: Number(((HUB_RADIUS + thickness) / (HUB_RADIUS + RING_ACTIVE)).toFixed(4)),
+    // 分值文字的中心点。
+    x: Math.round(CENTER + radius * Math.sin(angle)),
+    y: Math.round(CENTER - radius * Math.cos(angle))
   }
-}
-
-// 中心按钮外圈：卡片色留缝 + 按钮色细环 + 淡光晕；黑球在暗色下改用浅色描边。
-const hubRing = (hex, pressing, isDarkMode) => {
-  const edge = hex === BLACK ? (isDarkMode ? '#FFF7E1' : '#231C0B') : hex
-  const gap = '0 0 0 10rpx var(--ui-surface-card)'
-  if (pressing) {
-    return `${gap}, 0 0 0 18rpx ${hex === BLACK ? rgba(edge, 0.6) : hex}, 0 0 0 32rpx ${rgba(edge, 0.12)}`
-  }
-  return `${gap}, 0 0 0 12rpx ${rgba(edge, hex === BLACK ? 0.45 : 0.7)}, 0 0 0 28rpx ${rgba(edge, 0.08)}`
 }
 
 /**
@@ -68,8 +65,8 @@ const hubRing = (hex, pressing, isDarkMode) => {
  * @param {object} options.state normalizeSnookerV2State 的结果
  * @param {string} options.strikerLabel 得分方文案（对手 / 选手1 / 选手2）
  * @param {boolean} [options.oneWay] 选手视角：只给对手记分，不要求逐杆记录
- * @param {boolean} [options.colorsOpen] 选手视角下是否正按住红球展开彩球
- * @param {number} [options.activeBall] 滑选时手指所在的彩球分值，0 表示不在彩球上
+ * @param {boolean} [options.colorsOpen] 选手视角下是否正按住红球展开彩边
+ * @param {number} [options.activeBall] 滑选时手指所在的彩球分值，0 表示不在彩边上
  * @param {boolean} [options.pressing] 中心按钮是否正被按住
  * @param {boolean} [options.isDarkMode]
  */
@@ -83,6 +80,11 @@ export const buildSnookerDialView = ({ state = {}, strikerLabel = '', oneWay = f
   const ended = options.length === 0
   const who = strikerLabel || '击球方'
 
+  const ringThickness = (active) => {
+    if (active) return RING_ACTIVE
+    if (colourChoice) return RING_OPEN
+    return pressing ? RING_PRESSED : RING_IDLE
+  }
   const balls = SNOOKER_BALLS.slice(1).map((ball) => ({
     value: ball.value,
     key: BALL_KEYS[ball.value],
@@ -93,7 +95,9 @@ export const buildSnookerDialView = ({ state = {}, strikerLabel = '', oneWay = f
     hidden: ended,
     background: SNOOKER_DIAL_PAINT[ball.value],
     color: INK[ball.value],
-    ...ballPosition(ball.value),
+    // 暗色卡片上给黑色彩边描浅边。
+    shadow: isDarkMode && SNOOKER_DIAL_PAINT[ball.value] === BLACK ? 'inset 0 0 0 2rpx rgba(255,247,225,0.45)' : 'none',
+    ...segmentLayout(ball.value, ringThickness(sliding && ball.value === activeBall)),
     ariaLabel: `${ball.label}入袋，${who}加 ${ball.value} 分`
   }))
 
@@ -108,7 +112,6 @@ export const buildSnookerDialView = ({ state = {}, strikerLabel = '', oneWay = f
       sub: `+${target}`,
       background: HUB_PAINT[target],
       color: INK[target],
-      shadow: hubRing(HUB_PAINT[target], pressing, isDarkMode),
       ariaLabel: `${ball.label}入袋，${who}加 ${target} 分`
     }
   } else if (oneWay && colourChoice) {
@@ -122,8 +125,7 @@ export const buildSnookerDialView = ({ state = {}, strikerLabel = '', oneWay = f
       sub: '',
       background: '',
       color: '',
-      shadow: 'none',
-      ariaLabel: redStaysOn ? '收起彩球' : `${who}彩球没进，换我打`
+      ariaLabel: redStaysOn ? '收起彩边' : `${who}彩球没进，换我打`
     }
   } else {
     const title = colourChoice ? '任选彩球' : (state.phase === 'ended' || state.status === 2 ? '本局结束' : '等待同步')
@@ -135,13 +137,12 @@ export const buildSnookerDialView = ({ state = {}, strikerLabel = '', oneWay = f
       sub: '',
       background: '',
       color: '',
-      shadow: 'none',
-      ariaLabel: colourChoice ? '红球后任选彩球，轻点外圈彩球记分' : title
+      ariaLabel: colourChoice ? '红球后任选彩球，轻点外圈彩边记分' : title
     }
   }
 
   let tip = ''
-  if (sliding) tip = '滑到彩球上松手记分'
+  if (sliding) tip = '滑到彩边上松手记分'
   else if (redStaysOn) tip = '轻点红球 +1，长按选彩球'
   else if (target === 1) tip = '轻点红球 +1'
   else if (colourChoice) tip = '轻点进袋的彩球'
@@ -156,6 +157,7 @@ export const buildSnookerDialView = ({ state = {}, strikerLabel = '', oneWay = f
     status: ended ? hub.title : (oneWay ? `给${who}记分` : `${who}击球`),
     dot: ended ? '' : (colourChoice && !target ? '#E0AE12' : SNOOKER_DIAL_PAINT[target]),
     tip,
+    open: colourChoice,
     canOpenColors: redStaysOn && !colourChoice,
     hub,
     balls,
