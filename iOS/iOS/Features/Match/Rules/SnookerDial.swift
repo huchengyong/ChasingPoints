@@ -1,17 +1,21 @@
 import Foundation
 
 /// 斯诺克 V2 彩球拨盘的纯展示逻辑，逐条对应小程序 `utils/snooker-dial.js`：
-/// 中心按钮跟随目标球。裁判逐杆记录，红球后外圈彩球直接展开；
-/// 选手单向给对手记分，轻点红球 +1，随时可按住红球展开彩球，
-/// 滑到彩球上松手记分，在别处松手回到红球。
-/// 坐标以 pt 计，舞台 300×202，中心 (150, 140)，外圈半径 112，彩球 50，中心按钮 104。
+/// 中心按钮跟随目标球。裁判逐杆记录，红球后外圈彩边直接展开；
+/// 选手单向给对手记分，轻点红球 +1，随时可按住红球展开彩边，
+/// 滑到彩边上松手记分，在别处松手回到红球。
+/// 六种彩球是贴在中心按钮边框上的彩边，从正上方起顺时针各占 60°：黄、绿、咖啡、蓝、粉、黑。
+/// 坐标以 pt 计，舞台 202×202，中心 (101, 101)，中心按钮 112。
 enum SnookerDial {
-    static let stageWidth: Double = 300
-    static let stageHeight: Double = 202
-    static let ballSize: Double = 50
-    static let hubSize: Double = 104
-    static let center = (x: 150.0, y: 140.0)
-    static let radius: Double = 112
+    static let stageSize: Double = 202
+    static let hubSize: Double = 112
+    static let center = (x: 101.0, y: 101.0)
+    static let segmentAngle: Double = 60
+    /// 彩边宽度：平时、按下、展开、滑到。
+    static let ringIdle: Double = 6
+    static let ringPressed: Double = 13
+    static let ringOpen: Double = 33
+    static let ringActive: Double = 41
 
     static let paint: [UInt32] = [0, 0xD7263D, 0xF2C230, 0x1E8E4E, 0x8B5A2B, 0x1F6FD1, 0xF49AC1, 0x1A1A1A]
     /// 中心按钮上的绿色略深，保证白字 "+3" 对比度 ≥ 4.5:1。
@@ -19,29 +23,25 @@ enum SnookerDial {
     /// 黄球、粉球用深色字，其余用白字。
     static let ink: [UInt32] = [0, 0xFFFFFF, 0x231C0B, 0xFFFFFF, 0xFFFFFF, 0xFFFFFF, 0x231C0B, 0xFFFFFF]
     static let black: UInt32 = 0x1A1A1A
-    private static let angles: [Double] = [-72, -43.2, -14.4, 14.4, 43.2, 72]
 
     struct Ball: Equatable, Identifiable {
         let value: Int
         let key: String
         let label: String
-        /// 彩球展开：全尺寸、带分值、可点。
+        /// 彩边展开：带分值、可点。
         let open: Bool
-        /// 滑选时手指正停在这颗彩球上。
+        /// 滑选时手指正停在这段彩边上。
         let active: Bool
         let hidden: Bool
         let paint: UInt32
         let ink: UInt32
-        /// 球心坐标。
-        let x: Double
-        let y: Double
         let accessibilityLabel: String
 
         var id: String { key }
         var disabled: Bool { !open }
     }
 
-    /// 轻点中心按钮的结果：记目标球、收起彩球、记彩球没进，或不可点。
+    /// 轻点中心按钮的结果：记目标球、收起彩边、记彩球没进，或不可点。
     enum HubAction: Equatable {
         case pot, close, miss, none
     }
@@ -65,38 +65,47 @@ enum SnookerDial {
         /// 状态行圆点颜色；nil 表示不显示。0xE0AE12 表示任选彩球。
         let dot: UInt32?
         let tip: String
-        /// 长按中心按钮可展开彩球。
+        /// 长按中心按钮可展开彩边。
         let canOpenColors: Bool
+        /// 彩边已展开。
+        let open: Bool
         let hub: Hub
         let balls: [Ball]
         /// 拨盘背后的光晕颜色；nil 表示无光晕（中心按钮为中性色时）。
         let glow: UInt32?
     }
 
+    /// 彩边展开时分值文字的中心点。
     static func ballCenter(_ value: Int) -> (x: Double, y: Double) {
-        let angle = angles[value - 2] * .pi / 180
+        let angle = (Double(value - 2) + 0.5) * segmentAngle * .pi / 180
+        let radius = hubSize / 2 + ringOpen / 2
         return (center.x + radius * sin(angle), center.y - radius * cos(angle))
     }
 
-    /// 滑选时手指离中心多远才算选中彩球：越过中心按钮即可，滑过头也算，太远视为取消。
-    private static let pickDistance: ClosedRange<Double> = 65...170
+    static func ringThickness(open: Bool, active: Bool, pressed: Bool) -> Double {
+        if active { return ringActive }
+        if open { return ringOpen }
+        return pressed ? ringPressed : ringIdle
+    }
 
-    /// 滑选：手指位置（舞台坐标）对应的彩球分值，不在任何彩球方向上时返回 0。
+    /// 滑选时手指越过中心按钮边缘即选中，滑过头也算，太远视为取消。
+    private static let pickMaxDistance: Double = 170
+
+    /// 滑选：手指位置（舞台坐标）对应的彩球分值，在中心按钮上或离得太远时返回 0。
     static func pickBall(x: Double, y: Double) -> Int {
         let dx = x - center.x
         let dy = center.y - y
-        let angle = atan2(dx, dy) * 180 / .pi
-        guard pickDistance.contains(hypot(dx, dy)), abs(angle) <= 90,
-              let nearest = angles.indices.min(by: { abs(angles[$0] - angle) < abs(angles[$1] - angle) })
-        else { return 0 }
-        return nearest + 2
+        let distance = hypot(dx, dy)
+        guard distance > hubSize / 2, distance <= pickMaxDistance else { return 0 }
+        let angle = (atan2(dx, dy) * 180 / .pi + 360).truncatingRemainder(dividingBy: 360)
+        return Int(angle / segmentAngle) + 2
     }
 
     /// - Parameters:
     ///   - strikerLabel: 得分方文案（对手 / 选手1 / 选手2）。
     ///   - oneWay: 选手视角，只给对手记分，不要求逐杆记录。
-    ///   - colorsOpen: 选手视角下是否正按住红球展开彩球。
-    ///   - activeBall: 滑选时手指所在的彩球分值，0 表示不在彩球上。
+    ///   - colorsOpen: 选手视角下是否正按住红球展开彩边。
+    ///   - activeBall: 滑选时手指所在的彩球分值，0 表示不在彩边上。
     static func view(
         state: SnookerV2State,
         strikerLabel: String,
@@ -115,8 +124,7 @@ enum SnookerDial {
         let who = strikerLabel.isEmpty ? "击球方" : strikerLabel
 
         let balls = SnookerV2.balls.dropFirst().map { ball in
-            let point = ballCenter(ball.value)
-            return Ball(
+            Ball(
                 value: ball.value,
                 key: ball.key,
                 label: ball.label,
@@ -125,8 +133,6 @@ enum SnookerDial {
                 hidden: ended,
                 paint: paint[ball.value],
                 ink: ink[ball.value],
-                x: point.x,
-                y: point.y,
                 accessibilityLabel: "\(ball.label)入袋，\(who)加 \(String(ball.value)) 分"
             )
         }
@@ -151,7 +157,7 @@ enum SnookerDial {
                 sub: "",
                 paint: 0,
                 ink: 0,
-                accessibilityLabel: redStaysOn ? "收起彩球" : "\(who)彩球没进，换我打"
+                accessibilityLabel: redStaysOn ? "收起彩边" : "\(who)彩球没进，换我打"
             )
         } else {
             let title = colourChoice ? "任选彩球" : (state.phase == "ended" || state.status == 2 ? "本局结束" : "等待同步")
@@ -162,13 +168,13 @@ enum SnookerDial {
                 sub: "",
                 paint: 0,
                 ink: 0,
-                accessibilityLabel: colourChoice ? "红球后任选彩球，轻点外圈彩球记分" : title
+                accessibilityLabel: colourChoice ? "红球后任选彩球，轻点外圈彩边记分" : title
             )
         }
 
         let tip: String
         if sliding {
-            tip = "滑到彩球上松手记分"
+            tip = "滑到彩边上松手记分"
         } else if redStaysOn {
             tip = "轻点红球 +1，长按选彩球"
         } else if target == 1 {
@@ -186,6 +192,7 @@ enum SnookerDial {
             dot: ended ? nil : (colourChoice && target == 0 ? 0xE0AE12 : paint[target]),
             tip: tip,
             canOpenColors: redStaysOn && !colourChoice,
+            open: colourChoice,
             hub: hub,
             balls: balls,
             glow: target != 0 ? hubPaint[target] : nil

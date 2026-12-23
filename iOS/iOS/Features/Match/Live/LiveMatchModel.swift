@@ -1559,7 +1559,7 @@ final class LiveMatchModel: ObservableObject {
         )
     }
 
-    /// 拨盘中心按钮轻点：记目标球；彩球展开时收起彩球，或记彩球没进。
+    /// 拨盘中心按钮轻点：记目标球；彩边展开时收起彩边，或记彩球没进。
     func tapSnookerDialHub() async {
         let hub = snookerDialView.hub
         switch hub.action {
@@ -1575,7 +1575,7 @@ final class LiveMatchModel: ObservableObject {
         }
     }
 
-    /// 选手按住红球展开彩球；当前不能展开时返回 false，长按等同轻点。
+    /// 选手按住红球展开彩边；当前不能展开时返回 false，长按等同轻点。
     @discardableResult
     func openSnookerDialColors() -> Bool {
         guard snookerDialView.canOpenColors else { return false }
@@ -1590,7 +1590,7 @@ final class LiveMatchModel: ObservableObject {
         if value != snookerDialActiveBall { snookerDialActiveBall = value }
     }
 
-    /// 松手：返回手指所在的彩球分值，0 表示取消。按住期间局面被推进时彩球已收起，不会误记。
+    /// 松手：返回手指所在的彩球分值，0 表示取消。按住期间局面被推进时彩边已收起，不会误记。
     func releaseSnookerDial() -> Int {
         let value = isSnookerDialColorsOpen ? snookerDialActiveBall : 0
         closeSnookerDialColors()
@@ -1602,7 +1602,7 @@ final class LiveMatchModel: ObservableObject {
         if snookerDialActiveBall != 0 { snookerDialActiveBall = 0 }
     }
 
-    /// 外圈彩球只在展开后可点。
+    /// 外圈彩边只在展开后可点。
     func tapSnookerDialBall(_ value: Int) async {
         guard snookerDialView.balls.contains(where: { $0.value == value && !$0.disabled }),
               let ball = SnookerV2.balls.first(where: { $0.value == value }) else { return }
