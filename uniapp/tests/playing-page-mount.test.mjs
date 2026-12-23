@@ -216,8 +216,8 @@ test('snooker v2 board shows frame scores, current break and reds left, and a ta
 		assert.ok(page.wrapper.find('[data-snooker-v2-menu]').exists(), 'secondary actions live in the ··· menu')
 		assert.ok(findButton(page, '撤销上一杆'), 'undo sits inside the dial card')
 		assert.ok(!page.wrapper.findAll('button.undo-btn').length, 'the footer undo is not repeated')
-		assert.match(content, /给对手记分/)
-		assert.match(content, /换我打[\s\S]*我方犯规/)
+		assert.doesNotMatch(content, /换我打|轮到我|我方犯规|给对手记分|没进球/, 'both players see the same page, with no turn wording')
+		assert.ok(findButton(page, '犯规'))
 		assert.doesNotMatch(content, /上手结束|记录犯规/)
 		assert.match(content, /轻点红球 \+1/)
 
@@ -283,6 +283,7 @@ test('after a red the next red needs no colour first', async () => {
 
 // 蓝色彩边在中心左下方。
 const ON_BLUE = { clientX: 164, clientY: 403 }
+const AFTER_RED = { snooker_phase: 'color_after_red', snooker_ball_on: 'color_choice' }
 const holdRed = async (page) => {
 	const hub = page.wrapper.find('[data-snooker-dial-hub]')
 	await hub.trigger('touchstart')
@@ -291,30 +292,53 @@ const holdRed = async (page) => {
 }
 
 test('holding the red opens the colours; sliding to one and letting go scores it and returns to the red', async () => {
-	for (const extra of [{}, { snooker_phase: 'color_after_red', snooker_ball_on: 'color_choice' }]) {
-		const page = await mountPlaying(buildMatch({ snooker_striker: 2, ...extra }))
+	const page = await mountPlaying(buildMatch({ snooker_striker: 2, ...AFTER_RED }))
+	try {
+		assert.match(page.wrapper.text(), /轻点红球 \+1，长按选彩球/)
+		const blue = page.wrapper.find('button[aria-label="蓝球入袋，对手加 5 分"]')
+		assert.ok(!blue.classes().includes('is-open'), 'colours stay closed until the long-press')
+		const hub = await holdRed(page)
+		assert.ok(blue.classes().includes('is-open'))
+		assert.match(hub.text(), /取消/)
+		assert.match(page.wrapper.text(), /滑到彩边上松手记分/)
+		await hub.trigger('touchmove', { touches: [ON_BLUE] })
+		assert.match(hub.text(), /蓝球\s*\+5/, 'the centre names the ball under the finger')
+		assert.ok(blue.classes().includes('is-active'))
+		assert.equal(page.context.strokes.length, 0, 'nothing is scored before letting go')
+		await hub.trigger('touchend')
+		await hub.trigger('click')
+		await page.flushPromises()
+		assert.equal(page.context.strokes.length, 1)
+		assert.equal(page.context.strokes[0].actor, 2)
+		assert.equal(page.context.strokes[0].ball_on_value, 5)
+		assert.equal(page.context.strokes[0].ball_on_potted, true)
+		assert.equal(page.context.strokes[0].potted_reds, 0)
+		assert.match(hub.text(), /红球\s*\+1/, 'the red button comes back')
+		assert.ok(!blue.classes().includes('is-open'))
+	} finally {
+		await page.cleanup()
+	}
+})
+
+test('while reds remain, a colour needs a recorded red first', async () => {
+	// 还没记红球；以及对手刚轮到上手，红球是上一方记的。
+	for (const extra of [{ snooker_striker: 2 }, { snooker_striker: 1, ...AFTER_RED }]) {
+		const page = await mountPlaying(buildMatch(extra))
 		try {
-			assert.match(page.wrapper.text(), /轻点红球 \+1，长按选彩球/)
-			const blue = page.wrapper.find('button[aria-label="蓝球入袋，对手加 5 分"]')
-			assert.ok(!blue.classes().includes('is-open'), 'colours stay closed until the long-press')
+			assert.doesNotMatch(page.wrapper.text(), /长按选彩球/)
 			const hub = await holdRed(page)
-			assert.ok(blue.classes().includes('is-open'))
-			assert.match(hub.text(), /取消/)
-			assert.match(page.wrapper.text(), /滑到彩边上松手记分/)
 			await hub.trigger('touchmove', { touches: [ON_BLUE] })
-			assert.match(hub.text(), /蓝球\s*\+5/, 'the centre names the ball under the finger')
-			assert.ok(blue.classes().includes('is-active'))
-			assert.equal(page.context.strokes.length, 0, 'nothing is scored before letting go')
 			await hub.trigger('touchend')
 			await hub.trigger('click')
 			await page.flushPromises()
-			assert.equal(page.context.strokes.length, 1)
-			assert.equal(page.context.strokes[0].actor, 2)
-			assert.equal(page.context.strokes[0].ball_on_value, 5)
-			assert.equal(page.context.strokes[0].ball_on_potted, true)
-			assert.equal(page.context.strokes[0].potted_reds, 0)
-			assert.match(hub.text(), /红球\s*\+1/, 'the red button comes back')
-			assert.ok(!blue.classes().includes('is-open'))
+			assert.equal(page.context.strokes.length, 0, 'the hold scores neither a red nor a colour')
+			assert.match(hub.text(), /红球\s*\+1/)
+			assert.ok(page.recorder.callsOf('showToast').some((item) => item.options?.title === '先记一颗红球，再选彩球'))
+			await hub.trigger('touchstart')
+			await hub.trigger('touchend')
+			await hub.trigger('click')
+			await page.flushPromises()
+			assert.deepEqual([page.context.strokes.length, page.context.strokes[0].potted_reds], [1, 1], 'a tap still records the red')
 		} finally {
 			await page.cleanup()
 		}
@@ -322,7 +346,7 @@ test('holding the red opens the colours; sliding to one and letting go scores it
 })
 
 test('letting go of a held red anywhere but on a colour scores nothing and returns to the red', async () => {
-	const page = await mountPlaying(buildMatch({ snooker_striker: 2 }))
+	const page = await mountPlaying(buildMatch({ snooker_striker: 2, ...AFTER_RED }))
 	try {
 		const releases = [
 			async () => {},
@@ -350,7 +374,7 @@ test('letting go of a held red anywhere but on a colour scores nothing and retur
 })
 
 test('a pushed frame change while holding drops the pick', async () => {
-	const page = await mountPlaying(buildMatch({ snooker_striker: 2 }))
+	const page = await mountPlaying(buildMatch({ snooker_striker: 2, ...AFTER_RED }))
 	try {
 		const hub = await holdRed(page)
 		await hub.trigger('touchmove', { touches: [ON_BLUE] })
@@ -392,7 +416,7 @@ test('closed colour dots do not score while a red is on', async () => {
 	}
 })
 
-test('in the clearance the player ends the opponent turn with a visible button', async () => {
+test('in the clearance the player only taps the ball that went in', async () => {
 	const page = await mountPlaying(buildMatch({ snooker_phase: 'colors', snooker_ball_on: 'green', snooker_reds_remaining: 0, snooker_striker: 2 }))
 	try {
 		const hub = page.wrapper.find('[data-snooker-dial-hub]')
@@ -402,12 +426,7 @@ test('in the clearance the player ends the opponent turn with a visible button',
 		assert.equal(page.context.strokes.at(-1).ball_on_value, 3)
 		assert.equal(page.context.strokes.at(-1).ball_on_potted, true)
 
-		assert.equal(findButton(page, '上手结束'), undefined)
-		await findButton(page, '换我打').trigger('click')
-		await page.flushPromises()
-		assert.equal(page.context.strokes.at(-1).outcome, 'no_score')
-		assert.equal(page.context.strokes.at(-1).actor, 2)
-		assert.equal(page.context.strokes.at(-1).ball_on_value, 3)
+		assert.doesNotMatch(page.wrapper.text(), /上手结束|换我打/)
 		assert.doesNotMatch(page.wrapper.text(), /记录自由球/, 'no free ball button until one is declared')
 	} finally {
 		await page.cleanup()
@@ -418,13 +437,11 @@ test('a turn change closes my foul sheet, and my own free ball is never offered 
 	const page = await mountPlaying(buildMatch({ snooker_free_ball_available: true }))
 	try {
 		assert.doesNotMatch(page.wrapper.text(), /上手结束|记录自由球/)
-		assert.equal(findButton(page, '换我打').attributes('disabled'), '', 'it is already my turn')
-		await findButton(page, '我方犯规').trigger('click')
+		await findButton(page, '犯规').trigger('click')
 		assert.ok(page.wrapper.find('[data-snooker-v2-foul-editor]').exists())
 		page.context.emitWs('sync', buildMatch({ match_id: 7, server_revision: 6, snooker_striker: 2 }))
 		await page.flushPromises()
 		assert.equal(page.wrapper.find('[data-snooker-v2-foul-editor]').exists(), false)
-		assert.equal(findButton(page, '换我打').attributes('disabled'), undefined)
 		assert.equal(page.context.strokes.length, 0)
 	} finally {
 		await page.cleanup()
@@ -447,18 +464,17 @@ test('referees can record misses, pots and fouls for the current striker on eith
 	}
 })
 
-test('the foul sheet names who fouled, who gets the points, and blocks penalties below the ball on', async () => {
+test('the foul sheet shows who gets the points without turn wording, and blocks penalties below the ball on', async () => {
 	const page = await mountPlaying(buildMatch({ snooker_phase: 'colors', snooker_ball_on: 'blue', snooker_reds_remaining: 0 }))
 	try {
 		assert.equal(page.wrapper.find('[data-snooker-v2-foul-editor]').exists(), false)
-		await findButton(page, '我方犯规').trigger('click')
+		await findButton(page, '犯规').trigger('click')
 		await page.flushPromises()
 
 		const sheet = page.wrapper.find('[data-snooker-v2-foul-editor]')
 		assert.ok(sheet.exists())
-		assert.match(sheet.text(), /我方犯规/)
-		assert.match(sheet.text(), /罚分加给对手/)
-		assert.match(sheet.text(), /对手从现状击球/)
+		assert.doesNotMatch(sheet.text(), /我方|罚分加给/)
+		assert.match(sheet.text(), /另一方从现状击球[\s\S]*由犯规方从现状继续[\s\S]*由犯规方重打/)
 		assert.doesNotMatch(sheet.text(), /犯规时离台红球/, 'no reds left, so no reds-removed counter')
 		const four = sheet.findAll('button').find((button) => button.text() === '4 分')
 		assert.equal(four.attributes('disabled'), '')
@@ -479,10 +495,10 @@ test('the foul sheet names who fouled, who gets the points, and blocks penalties
 test('my own foul can be recorded while the board still says it is the opponent turn', async () => {
 	const page = await mountPlaying(buildMatch({ snooker_striker: 2, snooker_phase: 'color_after_red', snooker_ball_on: 'color_choice' }))
 	try {
-		await findButton(page, '我方犯规').trigger('click')
+		await findButton(page, '犯规').trigger('click')
 		await page.flushPromises()
 		const sheet = page.wrapper.find('[data-snooker-v2-foul-editor]')
-		assert.match(sheet.text(), /我方犯规[\s\S]*罚分加给对手/)
+		assert.match(sheet.text(), /犯规[\s\S]*确认 · 对手 \+4/)
 		assert.doesNotMatch(sheet.text(), /本杆目标彩球/, 'my visit starts on a red')
 		await sheet.findAll('button').find((button) => button.text().includes('确认')).trigger('click')
 		await page.flushPromises()
@@ -535,7 +551,7 @@ test('on the older snooker panel a player records their own foul and the points 
 			viewer_role: isPlayer1 ? 'player1' : 'player2'
 		}))
 		try {
-			assert.match(page.wrapper.text(), /我方犯规，给对手加分/)
+			assert.doesNotMatch(page.wrapper.text(), /我方犯规|给对手计分/)
 			assert.doesNotMatch(page.wrapper.text(), /给我方加分/)
 			await findButton(page, '犯规 4 分').trigger('click')
 			await page.flushPromises()
