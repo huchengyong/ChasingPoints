@@ -21,6 +21,7 @@ enum LiveMatchConfirmKind: Equatable {
     case cancelUnscoredMatch
     case nextRound
     case offerSnookerConcession
+    case concedeSnookerFrame
     case awardSnookerFrame
     case back
 }

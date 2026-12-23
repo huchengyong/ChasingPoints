@@ -261,6 +261,30 @@ enum SnookerV2 {
         )
     }
 
+    /// 台面剩余分数，与后端 `SnookerRemainingPoints` 一致。
+    static func remainingPoints(_ state: SnookerV2State) -> Int {
+        switch state.phase {
+        case "reds":
+            return max(0, state.redsRemaining) * 8 + 27 + (state.freeBallAvailable ? 8 : 0)
+        case "color_after_red":
+            return max(0, state.redsRemaining) * 8 + 34
+        case "colors":
+            let value = ballOnValue(state)
+            guard value > 0 else { return 0 }
+            return (value...7).reduce(0, +) + (state.freeBallAvailable ? value : 0)
+        case "respotted_black_pending", "respotted_black":
+            return 7
+        default:
+            return 0
+        }
+    }
+
+    /// 落后分数大于台面剩余分数：对方已超分，可以认输本局。
+    static func isOverScored(_ state: SnookerV2State, score: Int, opponentScore: Int) -> Bool {
+        guard state.currentFrameStarted, state.status != 2, state.phase != "ended" else { return false }
+        return opponentScore - score > remainingPoints(state)
+    }
+
     static func minimumPenalty(_ state: SnookerV2State, ballOnValue: Int = 0) -> Int {
         max(4, SnookerV2.ballOnValue(state, selectedColor: ballOnValue))
     }

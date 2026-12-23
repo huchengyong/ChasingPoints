@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// 斯诺克 V2 选手视角记分牌：顶部局数 / 局分 / 同步状态，昵称在上，本局大比分居中，
-/// 头像贴在比分外侧下角；当前击球方用金色短条标出，底部是单杆与剩余红球。
+/// 头像贴在比分外侧下角；当前击球方用金色短条标出，底部是单杆、台面剩余分数与剩余红球。
 /// 对应小程序 `playing.vue` 的 `snooker-board` 与 Android `SnookerV2Scoreboard`。
 struct SnookerV2Scoreboard<FinishPanel: View>: View {
     @ObservedObject var model: LiveMatchModel
@@ -72,6 +72,21 @@ struct SnookerV2Scoreboard<FinishPanel: View>: View {
             HStack {
                 stat("单杆", value: model.snookerV2State.currentBreak)
                 Spacer()
+                if model.currentFrameStarted {
+                    HStack(spacing: 6) {
+                        stat("剩余分数", value: model.snookerRemainingPoints)
+                        if model.isSnookerOverScored {
+                            Text("已超分")
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(palette.danger)
+                                .padding(.horizontal, 7)
+                                .frame(height: 18)
+                                .background(palette.danger.opacity(0.14), in: Capsule())
+                        }
+                    }
+                    .accessibilityElement(children: .combine)
+                    Spacer()
+                }
                 stat("剩余红球", value: model.snookerV2State.redsRemaining)
             }
 

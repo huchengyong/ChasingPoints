@@ -72,6 +72,21 @@ final class LiveMatchSnapshotTests: XCTestCase {
         try await render(name: "live-snooker-v2-open-colors", session: session, model: model)
     }
 
+    func testSnookerV2FoulFanSnapshot() async throws {
+        let server = MockHTTPServer()
+        var detail = detailJSON(gameType: 1, extra: snookerV2Extra(ballOn: "color_choice", phase: "color_after_red", striker: 2, redsRemaining: 2))
+        detail["current_frame_opponent_score"] = 61
+        stubDetail(server, detail)
+        let session = await makeRestoredAccountSession(server)
+        let model = LiveMatchModel(session: session, matchId: 88)
+        await model.start()
+        XCTAssertTrue(model.canConcedeSnookerFrame)
+        model.openSnookerFoulFan()
+        model.slideSnookerFoul(dx: -60, dy: 20)
+
+        try await render(name: "live-snooker-v2-foul-fan", session: session, model: model)
+    }
+
     func testSnookerV2ColorsSnapshot() async throws {
         let server = MockHTTPServer()
         stubDetail(server, detailJSON(gameType: 1, extra: snookerV2Extra(
