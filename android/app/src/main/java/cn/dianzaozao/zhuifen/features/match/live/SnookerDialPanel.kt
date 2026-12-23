@@ -61,6 +61,7 @@ import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -80,8 +81,8 @@ import kotlinx.coroutines.launch
 private fun dialColor(rgb: Long, alpha: Float = 1f): Color = Color(0xFF000000L or rgb).copy(alpha = alpha)
 
 /**
- * 斯诺克 V2 彩球拨盘：中心按钮跟随目标球，轻点为当前击球方记分；
- * 红球后外圈彩球展开供直接点选。对应小程序 `playing.vue` 的 `data-snooker-dial`
+ * 斯诺克 V2 彩球拨盘：中心按钮跟随目标球，轻点记分；选手长按红球展开彩球，
+ * 裁判在红球后直接看到展开的彩球。对应小程序 `playing.vue` 的 `data-snooker-dial`
  * 与 iOS `SnookerDialPanel`。
  */
 @Composable
@@ -130,19 +131,19 @@ internal fun SnookerDialPanel(
     ) {
         DialStatus(view = view, palette = palette)
         DialAlerts(state = uiState.snookerV2State, palette = palette)
-        if (uiState.canRecordSnookerShot) {
+        if (uiState.canRecordSnookerStroke) {
             DialStage(view = view, model = model, scope = scope, palette = palette)
         }
         Text(
-            text = if (uiState.canRecordSnookerShot) view.tip else uiState.snookerV2BallOnLabel,
+            text = if (uiState.canRecordSnookerStroke) view.tip else uiState.snookerV2BallOnLabel,
             fontSize = 13.sp,
             color = palette.textSecondary,
             modifier = Modifier.heightIn(min = 18.dp),
         )
-        if (uiState.canRecordSnookerShot && uiState.snookerV2State.freeBallAvailable) {
+        if (uiState.canRecordSnookerStroke && uiState.snookerShotState.freeBallAvailable) {
             FreeBallButton(palette = palette, onClick = model::startSnookerV2FreeBall)
         }
-        if (uiState.canRecordSnookerFoul) {
+        if (uiState.canRecordSnookerStroke) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -152,8 +153,18 @@ internal fun SnookerDialPanel(
                         title = "上手结束",
                         danger = false,
                         palette = palette,
-                        onClick = model::snookerV2NoScore,
+                        onClick = { scope.launch { model.snookerV2NoScore() } },
                         modifier = Modifier.weight(1f),
+                    )
+                } else {
+                    VisitButton(
+                        title = "换我打",
+                        danger = false,
+                        palette = palette,
+                        onClick = { scope.launch { model.snookerV2NoScore() } },
+                        modifier = Modifier.weight(1f),
+                        enabled = uiState.canRecordSnookerMiss,
+                        accessibilityLabel = "对手没进球，换我打",
                     )
                 }
                 VisitButton(
@@ -341,7 +352,7 @@ private fun DialBall(
     }
 }
 
-/** 中心按钮：点按记目标球，按住时外环变粗。 */
+/** 中心按钮：点按记目标球，选手长按红球展开彩球，按住时外环变粗。 */
 @Composable
 private fun DialHub(
     view: SnookerDial.ViewState,
@@ -392,6 +403,7 @@ private fun DialHub(
                             tryAwaitRelease()
                             pressing = false
                         },
+                        onLongPress = { scope.launch { model.longPressSnookerDialHub() } },
                         onTap = { scope.launch { model.tapSnookerDialHub() } },
                     )
                 }
@@ -404,6 +416,12 @@ private fun DialHub(
                         onClick {
                             scope.launch { model.tapSnookerDialHub() }
                             true
+                        }
+                        if (view.canOpenColors) {
+                            onLongClick(label = "选彩球") {
+                                scope.launch { model.longPressSnookerDialHub() }
+                                true
+                            }
                         }
                     }
                 },
@@ -473,15 +491,19 @@ private fun VisitButton(
     palette: AppPalette,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    accessibilityLabel: String = title,
 ) {
     val shape = RoundedCornerShape(12.dp)
     Box(
         modifier = modifier
             .height(52.dp)
+            .alpha(if (enabled) 1f else 0.4f)
             .clip(shape)
             .background(if (danger) AppTheme.danger.copy(alpha = 0.10f) else palette.subtle)
             .border(1.dp, if (danger) palette.danger.copy(alpha = 0.35f) else palette.border, shape)
-            .clickable(role = Role.Button, onClick = onClick),
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = accessibilityLabel },
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -534,20 +556,20 @@ internal fun SnookerFoulSheetContent(
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
-                text = "${uiState.snookerV2StrikerLabel}犯规",
+                text = "${uiState.snookerFoulActorLabel}犯规",
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
                 color = palette.danger,
                 modifier = Modifier.semantics { heading() },
             )
             Text(
-                text = "罚分加给${uiState.snookerV2NonStrikerLabel}",
+                text = "罚分加给${uiState.snookerFoulScorerLabel}",
                 fontSize = 14.sp,
                 color = palette.textSecondary,
             )
         }
 
-        if (v2.ballOn == "color_choice") {
+        if (uiState.snookerFoulState.ballOn == "color_choice") {
             SheetField(label = "本杆目标彩球", palette = palette) {
                 uiState.snookerColorOptions.chunked(3).forEach { rowBalls ->
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -679,7 +701,7 @@ internal fun SnookerFoulSheetContent(
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = "确认 · ${uiState.snookerV2NonStrikerLabel} +${uiState.snookerFoulPenalty.toString()}",
+                    text = "确认 · ${uiState.snookerFoulScorerLabel} +${uiState.snookerFoulPenalty.toString()}",
                     style = TextStyle(
                         fontSize = 16.sp,
                         fontWeight = FontWeight.SemiBold,

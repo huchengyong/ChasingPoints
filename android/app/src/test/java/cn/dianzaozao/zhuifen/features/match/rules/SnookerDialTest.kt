@@ -91,4 +91,44 @@ class SnookerDialTest {
         }
         assertEquals(SnookerDial.STAGE_WIDTH, balls[0].x + balls[5].x, 0.001)
     }
+
+    @Test
+    fun oneWayAlwaysShowsRedAndOpensColoursOnRequest() {
+        listOf(state(), state(phase = "color_after_red", ballOn = "color_choice")).forEach { state ->
+            val closed = SnookerDial.view(state, strikerLabel = "对手", oneWay = true)
+            assertEquals("给对手记分", closed.status)
+            assertEquals(1, closed.hub.value)
+            assertTrue(closed.canOpenColors)
+            assertEquals("轻点红球 +1，长按选彩球", closed.tip)
+            assertTrue(closed.balls.all { it.disabled })
+
+            val open = SnookerDial.view(state, strikerLabel = "对手", oneWay = true, colorsOpen = true)
+            assertEquals(SnookerDial.HubAction.CLOSE, open.hub.action)
+            assertFalse(open.canOpenColors)
+            assertTrue(open.balls.all { it.open })
+        }
+    }
+
+    @Test
+    fun oneWayAfterLastRedOffersMissedColour() {
+        val view = SnookerDial.view(
+            state(phase = "color_after_red", ballOn = "color_choice", redsRemaining = 0),
+            strikerLabel = "对手",
+            oneWay = true,
+        )
+        assertEquals(SnookerDial.HubAction.MISS, view.hub.action)
+        assertTrue(view.balls.all { it.open })
+    }
+
+    @Test
+    fun settleTurnStartsAFreshVisitForTheOtherSide() {
+        val before = state(phase = "color_after_red", ballOn = "color_choice", redsRemaining = 3)
+            .copy(freeBallAvailable = true)
+        assertEquals(before, SnookerV2.settleTurn(before, actor = 1))
+        val after = SnookerV2.settleTurn(before, actor = 2)
+        assertEquals(2, after.striker)
+        assertEquals("red", after.ballOn)
+        assertFalse(after.freeBallAvailable)
+        assertEquals("yellow", SnookerV2.settleTurn(before.copy(redsRemaining = 0), actor = 2).ballOn)
+    }
 }

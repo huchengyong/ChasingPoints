@@ -94,7 +94,6 @@ data class LiveMatchMenuOption(
         FINISH_MATCH,
         INVITE_REFEREE,
         SNOOKER_FORMAT,
-        OPPONENT_MISS,
         CONCEDE_FRAME,
         AWARD_FRAME_PLAYER1,
         AWARD_FRAME_PLAYER2,
@@ -104,7 +103,7 @@ data class LiveMatchMenuOption(
     /** 认输、判局等会改变比赛走向的菜单项用危险色提示。 */
     val isDestructive: Boolean
         get() = when (kind) {
-            Kind.SETTINGS, Kind.INVITE_REFEREE, Kind.SNOOKER_FORMAT, Kind.OPPONENT_MISS -> false
+            Kind.SETTINGS, Kind.INVITE_REFEREE, Kind.SNOOKER_FORMAT -> false
             else -> true
         }
 
