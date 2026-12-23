@@ -131,4 +131,20 @@ class SnookerDialTest {
         assertFalse(after.freeBallAvailable)
         assertEquals("yellow", SnookerV2.settleTurn(before.copy(redsRemaining = 0), actor = 2).ballOn)
     }
+
+    @Test
+    fun slidePicksNearestColourPastTheHub() {
+        (2..7).forEach { value ->
+            val (x, y) = SnookerDial.ballCenter(value)
+            assertEquals(value, SnookerDial.pickBall(x, y))
+        }
+        assertEquals("中心按钮上", 0, SnookerDial.pickBall(150.0, 140.0))
+        assertEquals("中心按钮下方", 0, SnookerDial.pickBall(150.0, 260.0))
+        assertEquals("太远", 0, SnookerDial.pickBall(178.0, -40.0))
+
+        val view = SnookerDial.view(state(), strikerLabel = "对手", oneWay = true, colorsOpen = true, activeBall = 5)
+        assertEquals("+5", view.hub.sub)
+        assertEquals("滑到彩球上松手记分", view.tip)
+        assertEquals(listOf(5), view.balls.filter { it.active }.map { it.value })
+    }
 }

@@ -1,13 +1,17 @@
 package cn.dianzaozao.zhuifen.features.match.rules
 
 import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.sin
 
 /**
  * 斯诺克 V2 彩球拨盘的纯展示逻辑，逐条对应小程序 `utils/snooker-dial.js` 与 iOS `SnookerDial.swift`：
  * 中心按钮跟随目标球。裁判逐杆记录，红球后外圈彩球直接展开；
- * 选手单向给对手记分，轻点红球 +1，随时可长按红球展开彩球。
+ * 选手单向给对手记分，轻点红球 +1，随时可按住红球展开彩球，
+ * 滑到彩球上松手记分，在别处松手回到红球。
  * 坐标以 dp 计，舞台 300×202，中心 (150, 140)，外圈半径 112，彩球 50，中心按钮 104。
  * 颜色均为 `0xRRGGBB`。
  */
@@ -41,6 +45,8 @@ object SnookerDial {
         val label: String,
         /** 彩球展开：全尺寸、带分值、可点。 */
         val open: Boolean,
+        /** 滑选时手指正停在这颗彩球上。 */
+        val active: Boolean,
         val hidden: Boolean,
         val paint: Long,
         val ink: Long,
@@ -87,23 +93,39 @@ object SnookerDial {
         return Pair(CENTER_X + RADIUS * sin(angle), CENTER_Y - RADIUS * cos(angle))
     }
 
+    /** 滑选时手指离中心多远才算选中彩球：越过中心按钮即可，滑过头也算，太远视为取消。 */
+    private val PICK_DISTANCE = 65.0..170.0
+
+    /** 滑选：手指位置（舞台坐标）对应的彩球分值，不在任何彩球方向上时返回 0。 */
+    fun pickBall(x: Double, y: Double): Int {
+        val dx = x - CENTER_X
+        val dy = CENTER_Y - y
+        val angle = atan2(dx, dy) * 180.0 / PI
+        if (hypot(dx, dy) !in PICK_DISTANCE || abs(angle) > 90.0) return 0
+        return ANGLES.indices.minBy { abs(ANGLES[it] - angle) } + 2
+    }
+
     /**
      * @param strikerLabel 得分方文案（对手 / 选手1 / 选手2）。
      * @param oneWay 选手视角，只给对手记分，不要求逐杆记录。
-     * @param colorsOpen 选手视角下是否已长按展开彩球。
+     * @param colorsOpen 选手视角下是否正按住红球展开彩球。
+     * @param activeBall 滑选时手指所在的彩球分值，0 表示不在彩球上。
      */
     fun view(
         state: SnookerV2State,
         strikerLabel: String,
         oneWay: Boolean = false,
         colorsOpen: Boolean = false,
+        activeBall: Int = 0,
     ): ViewState {
         val options = SnookerV2.potOptions(state)
         // 选手视角下，台面还有红球时中心按钮始终是红球，不论上一杆记了什么。
         val redStaysOn = oneWay && options.isNotEmpty() && state.redsRemaining > 0 &&
             state.ballOn in listOf("red", "color_choice")
         val colourChoice = if (redStaysOn) colorsOpen else state.ballOn == "color_choice" && options.isNotEmpty()
+        val sliding = redStaysOn && colourChoice
         val target = when {
+            sliding -> activeBall
             colourChoice -> 0
             redStaysOn -> 1
             options.size == 1 -> options[0].value
@@ -119,6 +141,7 @@ object SnookerDial {
                 key = ball.key,
                 label = ball.label,
                 open = colourChoice,
+                active = sliding && ball.value == activeBall,
                 hidden = ended,
                 paint = paint[ball.value],
                 ink = ink[ball.value],
@@ -140,11 +163,11 @@ object SnookerDial {
                 accessibilityLabel = "${targetBall.label}入袋，${who}加 ${target.toString()} 分",
             )
         } else if (oneWay && colourChoice) {
-            // 展开后的中心按钮：还有红球时收起彩球；最后一颗红球之后表示彩球没进。
+            // 展开后的中心按钮：按住滑选时表示松手取消；最后一颗红球之后表示彩球没进。
             Hub(
                 value = 0,
                 action = if (redStaysOn) HubAction.CLOSE else HubAction.MISS,
-                title = if (redStaysOn) "收起" else "没进",
+                title = if (redStaysOn) "取消" else "没进",
                 sub = "",
                 paint = 0,
                 ink = 0,
@@ -168,7 +191,8 @@ object SnookerDial {
         }
 
         val tip = when {
-            redStaysOn && !colourChoice -> "轻点红球 +1，长按选彩球"
+            sliding -> "滑到彩球上松手记分"
+            redStaysOn -> "轻点红球 +1，长按选彩球"
             target == 1 -> "轻点红球 +1"
             colourChoice -> "轻点进袋的彩球"
             target != 0 -> "轻点记分"
@@ -179,7 +203,7 @@ object SnookerDial {
             status = if (ended) hub.title else if (oneWay) "给${who}记分" else "${who}击球",
             dot = when {
                 ended -> null
-                colourChoice -> CHOICE_DOT
+                colourChoice && target == 0 -> CHOICE_DOT
                 else -> paint[target]
             },
             tip = tip,
