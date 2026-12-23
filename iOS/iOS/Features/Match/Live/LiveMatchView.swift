@@ -895,7 +895,7 @@ struct LiveMatchView: View {
             }
         }
         .sheet(isPresented: Binding(
-            get: { model.isSnookerFoulEditorShown && model.isSnookerDialVisible },
+            get: { model.isReferee && model.isSnookerFoulEditorShown && model.isSnookerDialVisible },
             set: { if !$0 { model.closeSnookerFoulEditor() } }
         )) {
             SnookerFoulSheet(model: model)

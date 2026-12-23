@@ -1168,7 +1168,7 @@ type SnookerStrokeReq {
 }
 
 // 斯诺克局级动作
-// action: start_respotted_black/offer_concession/accept_concession/reject_concession/award_frame
+// action: start_respotted_black/offer_concession/accept_concession/reject_concession/concede_frame/award_frame
 type SnookerFrameActionReq {
 	MatchId        int64  `json:"match_id"`
 	Actor          int    `json:"actor"`

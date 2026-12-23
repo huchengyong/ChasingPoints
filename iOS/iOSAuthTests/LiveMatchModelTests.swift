@@ -1391,11 +1391,11 @@ final class LiveMatchModelTests: XCTestCase {
 
     func testSnookerFoulSheetLabelsNameOffenderAndScorer() async {
         let server = MockHTTPServer()
-        let (model, _) = await makeSnookerV2Model(server, extra: snookerV2Extra(ballOn: "blue", phase: "colors", redsRemaining: 0))
+        let (model, _) = await makeSnookerV2Model(server, viewerRole: "referee", extra: snookerV2Extra(ballOn: "blue", phase: "colors", redsRemaining: 0))
 
-        XCTAssertEqual(model.snookerFoulActorLabel, "我方")
-        XCTAssertEqual(model.snookerFoulScorerLabel, "对手")
-        XCTAssertEqual(model.snookerFoulResolutions.map(\.label), ["另一方从现状击球", "由犯规方从现状继续", "复原球位，由犯规方重打"])
+        XCTAssertEqual(model.snookerFoulActorLabel, "选手1")
+        XCTAssertEqual(model.snookerFoulScorerLabel, "选手2")
+        XCTAssertEqual(model.snookerFoulResolutions.map(\.label), ["选手2从现状击球", "由选手1从现状继续", "复原球位，由选手1重打"])
         XCTAssertEqual(model.snookerFoulMinimumPenalty, 5)
     }
 
@@ -1443,14 +1443,80 @@ final class LiveMatchModelTests: XCTestCase {
         server.stub("POST", "/api/match/snooker/stroke", .json(["success": true, "server_revision": 6]))
         let (model, _) = await makeSnookerV2Model(server, extra: snookerV2Extra(ballOn: "color_choice", phase: "color_after_red", striker: 2))
 
-        model.toggleSnookerFoulEditor()
         XCTAssertEqual(model.snookerFoulState.ballOn, "red", "我方上手从红球开始")
-        await model.submitSnookerV2Foul()
+        model.slideSnookerFoul(dx: -60, dy: 20)
+        XCTAssertEqual(model.releaseSnookerFoul(), 0, "没按住展开时滑动无效")
+
+        model.openSnookerFoulFan()
+        XCTAssertEqual(model.snookerDialTip, "滑到罚分上松手记录")
+        model.slideSnookerFoul(dx: -60, dy: 20)
+        XCTAssertEqual(model.snookerDialTip, "犯规 6 分")
+        model.slideSnookerFoul(dx: 0, dy: 0)
+        XCTAssertEqual(model.releaseSnookerFoul(), 0, "滑回按钮松手不记录")
+        XCTAssertFalse(model.isSnookerFoulFanOpen)
+
+        model.openSnookerFoulFan()
+        model.slideSnookerFoul(dx: -60, dy: 20)
+        let penalty = model.releaseSnookerFoul()
+        XCTAssertEqual(server.requestCount("/api/match/snooker/stroke"), 0)
+        await model.recordSnookerFoul(penalty: penalty)
 
         let body = try? XCTUnwrap(server.requests("/api/match/snooker/stroke").first).bodyJSON
+        XCTAssertEqual(body?["outcome"] as? String, "foul")
         XCTAssertEqual((body?["actor"] as? NSNumber)?.intValue, 1)
         XCTAssertEqual((body?["ball_on_value"] as? NSNumber)?.intValue, 1)
-        XCTAssertEqual((body?["penalty"] as? NSNumber)?.intValue, 4)
+        XCTAssertEqual((body?["penalty"] as? NSNumber)?.intValue, 6)
+        XCTAssertEqual((body?["reds_removed"] as? NSNumber)?.intValue, 0)
+        XCTAssertEqual(body?["foul_resolution"] as? String, "incoming_plays")
+        XCTAssertEqual(model.toastMessage, "已记录犯规6分")
+    }
+
+    func testSnookerPlayerFoulBelowBallOnIsNotPickable() async {
+        let server = MockHTTPServer()
+        let (model, _) = await makeSnookerV2Model(server, extra: snookerV2Extra(ballOn: "pink", phase: "colors", redsRemaining: 0))
+
+        XCTAssertEqual(model.snookerPlayerFoulMinimum, 6)
+        model.openSnookerFoulFan()
+        model.slideSnookerFoul(dx: -60, dy: -20)
+        XCTAssertEqual(model.releaseSnookerFoul(), 0)
+        await model.recordSnookerFoul(penalty: 5)
+        XCTAssertEqual(server.requestCount("/api/match/snooker/stroke"), 0)
+    }
+
+    func testSnookerConcedeFrameOnlyOnceOpponentIsOutOfReach() async {
+        // 粉、黑还剩 13 分。
+        for (mine, theirs, over, concede) in [(20, 33, false, false), (20, 34, true, true), (34, 20, true, false)] {
+            let server = MockHTTPServer()
+            server.stub("POST", "/api/match/snooker/frame-action", .json(["success": true, "server_revision": 6]))
+            stubDetail(server, detailJSON(
+                gameType: 1,
+                frameMy: mine,
+                frameOpponent: theirs,
+                extra: snookerV2Extra(ballOn: "pink", phase: "colors", redsRemaining: 0)
+            ))
+            let (model, _) = await makeModel(server: server)
+            await model.start()
+
+            XCTAssertEqual(model.snookerRemainingPoints, 13)
+            XCTAssertEqual(model.isSnookerOverScored, over)
+            XCTAssertEqual(model.canConcedeSnookerFrame, concede)
+
+            model.concedeSnookerFrame()
+            guard concede else {
+                XCTAssertNil(model.confirm)
+                XCTAssertEqual(model.toastMessage, "对方还没有超分，不能认输本局")
+                continue
+            }
+            XCTAssertEqual(model.confirm?.message, "本局立即结束，判对方赢。")
+            model.cancelConfirm()
+            XCTAssertEqual(server.requestCount("/api/match/snooker/frame-action"), 0)
+            model.concedeSnookerFrame()
+            model.acceptConfirm()
+            await waitUntil { server.requestCount("/api/match/snooker/frame-action") == 1 }
+            let body = try? XCTUnwrap(server.requests("/api/match/snooker/frame-action").first).bodyJSON
+            XCTAssertEqual(body?["action"] as? String, "concede_frame")
+            XCTAssertEqual((body?["actor"] as? NSNumber)?.intValue, 1)
+        }
     }
 
     func testSnookerV2NoScoreSendsBallOnWithoutScore() async {
@@ -1604,14 +1670,14 @@ final class LiveMatchModelTests: XCTestCase {
         server.stub("POST", "/api/match/snooker/frame-action", .json(["success": true, "server_revision": 6]))
         let (model, _) = await makeSnookerV2Model(server)
 
-        model.offerSnookerConcession(scope: "match")
+        model.offerSnookerMatchConcession()
         XCTAssertEqual(model.confirm?.title, "认输整场比赛")
         XCTAssertEqual(model.confirm?.message, "对方接受后，本场比赛将立即结束，按负场结算，不可撤销。")
 
         model.cancelConfirm()
         XCTAssertEqual(server.requestCount("/api/match/snooker/frame-action"), 0)
 
-        model.offerSnookerConcession(scope: "match")
+        model.offerSnookerMatchConcession()
         model.acceptConfirm()
         await waitUntil { server.requestCount("/api/match/snooker/frame-action") == 1 }
 
@@ -1783,14 +1849,15 @@ final class LiveMatchModelTests: XCTestCase {
         let (model, _) = await makeSnookerV2Model(server)
 
         XCTAssertTrue(model.isSnookerV2Layout)
-        XCTAssertEqual(model.menuOptions.map(\.title), ["邀请裁判", "对局赛制", "提出本局认输", "认输整场比赛"])
+        XCTAssertEqual(model.menuOptions.map(\.title), ["邀请裁判", "对局赛制", "认输本局", "认输整场比赛"])
         XCTAssertEqual(model.menuOptions.map(\.isDestructive), [false, false, true, true])
 
         model.selectMenu(model.menuOptions.first { $0.kind == .snookerFormat }!)
         XCTAssertTrue(model.isSnookerFormatEditorShown)
 
         model.selectMenu(model.menuOptions.first { $0.kind == .concedeFrame }!)
-        XCTAssertEqual(model.confirm?.title, "提出本局认输")
+        XCTAssertNil(model.confirm)
+        XCTAssertEqual(model.toastMessage, "对方还没有超分，不能认输本局")
     }
 
     func testSnookerV2MenuDropsFrameConcessionWhileRequestPending() async {

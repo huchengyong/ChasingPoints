@@ -5,17 +5,18 @@ import Foundation
 /// 选手单向给对手记分，轻点红球 +1，记过红球后可按住红球展开彩边，
 /// 滑到彩边上松手记分，在别处松手回到红球。
 /// 六种彩球是贴在中心按钮边框上的彩边，从正上方起顺时针各占 60°：黄、绿、咖啡、蓝、粉、黑。
-/// 坐标以 pt 计，舞台 202×202，中心 (101, 101)，中心按钮 112。
+/// 彩边只在能选彩球时出现，其余时候隐藏。
+/// 坐标以 pt 计，舞台 224×224，中心 (112, 112)，中心按钮 112。
 enum SnookerDial {
-    static let stageSize: Double = 202
+    static let stageSize: Double = 224
     static let hubSize: Double = 112
-    static let center = (x: 101.0, y: 101.0)
+    static let center = (x: 112.0, y: 112.0)
     static let segmentAngle: Double = 60
     /// 彩边宽度：平时、按下、展开、滑到。
     static let ringIdle: Double = 6
     static let ringPressed: Double = 13
-    static let ringOpen: Double = 33
-    static let ringActive: Double = 41
+    static let ringOpen: Double = 46
+    static let ringActive: Double = 54
 
     static let paint: [UInt32] = [0, 0xD7263D, 0xF2C230, 0x1E8E4E, 0x8B5A2B, 0x1F6FD1, 0xF49AC1, 0x1A1A1A]
     /// 中心按钮上的绿色略深，保证白字 "+3" 对比度 ≥ 4.5:1。
@@ -84,10 +85,37 @@ enum SnookerDial {
         return (center.x + radius * sin(angle), center.y - radius * cos(angle))
     }
 
-    static func ringThickness(open: Bool, active: Bool, pressed: Bool) -> Double {
+    static func ringThickness(hidden: Bool = false, open: Bool, active: Bool, pressed: Bool) -> Double {
+        if hidden { return 0 }
         if active { return ringActive }
         if open { return ringOpen }
         return pressed ? ringPressed : ringIdle
+    }
+
+    // MARK: - 犯规扇面
+
+    /// 以犯规按钮为圆心，向左展开半圈，从上到下各占 45°：4、5、6、7 分。
+    static let foulPenalties = [4, 5, 6, 7]
+    static let foulSegmentAngle: Double = 45
+    static let foulButtonSize: Double = 52
+    static let foulOpenRadius: Double = 86
+    static let foulActiveRadius: Double = 95
+
+    /// 滑选罚分：坐标以犯规按钮圆心为原点。在按钮上、按钮右侧、离得太远或低于最低罚分时返回 0。
+    static func pickFoulPenalty(dx: Double, dy: Double, minimum: Int = 4) -> Int {
+        let distance = hypot(dx, dy)
+        guard distance > foulButtonSize / 2, distance <= pickMaxDistance else { return 0 }
+        let angle = atan2(-dx, -dy) * 180 / .pi
+        guard angle >= 0 else { return 0 }
+        let value = foulPenalties[min(3, Int(angle / foulSegmentAngle))]
+        return value >= minimum ? value : 0
+    }
+
+    /// 罚分文字中心点，相对犯规按钮圆心。
+    static func foulLabelOffset(_ value: Int) -> (x: Double, y: Double) {
+        let angle = (Double(value - 4) + 0.5) * foulSegmentAngle * .pi / 180
+        let radius = (foulButtonSize / 2 + foulOpenRadius) / 2 + 3
+        return (-radius * sin(angle), -radius * cos(angle))
     }
 
     /// 滑选时手指越过中心按钮边缘即选中，滑过头也算，太远视为取消。
@@ -124,6 +152,7 @@ enum SnookerDial {
         let sliding = redStaysOn && colourChoice
         let target = colourChoice ? (sliding ? activeBall : 0) : redStaysOn ? 1 : options.count == 1 ? options[0].value : 0
         let ended = options.isEmpty
+        let canOpenColors = redStaysOn && !needsRed && !colourChoice
         let who = strikerLabel.isEmpty ? "击球方" : strikerLabel
 
         let balls = SnookerV2.balls.dropFirst().map { ball in
@@ -133,7 +162,7 @@ enum SnookerDial {
                 label: ball.label,
                 open: colourChoice,
                 active: sliding && ball.value == activeBall,
-                hidden: ended,
+                hidden: !colourChoice && !canOpenColors,
                 paint: paint[ball.value],
                 ink: ink[ball.value],
                 accessibilityLabel: "\(ball.label)入袋，\(who)加 \(String(ball.value)) 分"
@@ -195,7 +224,7 @@ enum SnookerDial {
             status: ended ? hub.title : (oneWay ? "" : "\(who)击球"),
             dot: ended || oneWay ? nil : (colourChoice && target == 0 ? 0xE0AE12 : paint[target]),
             tip: tip,
-            canOpenColors: redStaysOn && !needsRed && !colourChoice,
+            canOpenColors: canOpenColors,
             needsRed: needsRed,
             open: colourChoice,
             hub: hub,

@@ -30,7 +30,7 @@ final class SnookerDialTests: XCTestCase {
         XCTAssertFalse(view.hub.disabled)
         XCTAssertEqual(view.tip, "轻点红球 +1")
         XCTAssertEqual(view.balls.count, 6)
-        XCTAssertTrue(view.balls.allSatisfy { !$0.open && $0.disabled && !$0.hidden })
+        XCTAssertTrue(view.balls.allSatisfy { !$0.open && $0.disabled && $0.hidden })
         XCTAssertEqual(view.glow, 0xD7263D)
     }
 
@@ -86,6 +86,22 @@ final class SnookerDialTests: XCTestCase {
         XCTAssertLessThanOrEqual(SnookerDial.hubSize / 2 + active, SnookerDial.stageSize / 2, "最宽时不超出舞台")
     }
 
+    func testColourRingShowsOnlyWhileAColourCanBeChosen() {
+        let cases: [(String, SnookerV2State, Bool, Bool)] = [
+            ("还没记红球", state(), false, true),
+            ("还没记红球就长按", state(), true, true),
+            ("记过红球", state(phase: "color_after_red", ballOn: "color_choice"), false, false),
+            ("彩边展开", state(phase: "color_after_red", ballOn: "color_choice"), true, false),
+            ("最后一颗红球之后", state(phase: "color_after_red", ballOn: "color_choice", redsRemaining: 0), false, false),
+            ("清彩", state(phase: "colors", ballOn: "yellow", redsRemaining: 0), false, true),
+        ]
+        for (name, state, open, hidden) in cases {
+            let view = SnookerDial.view(state: state, strikerLabel: "对手", oneWay: true, colorsOpen: open)
+            XCTAssertTrue(view.balls.allSatisfy { $0.hidden == hidden }, name)
+        }
+        XCTAssertEqual(SnookerDial.ringThickness(hidden: true, open: false, active: false, pressed: true), 0, "隐藏时按下也不露出")
+    }
+
     func testOneWayColoursNeedARecordedRedFirst() {
         let view = SnookerDial.view(state: state(), strikerLabel: "对手", oneWay: true, colorsOpen: true, activeBall: 5)
         XCTAssertEqual(view.hub.value, 1)
@@ -133,18 +149,52 @@ final class SnookerDialTests: XCTestCase {
     }
 
     func testSlidePicksNearestColourPastTheHub() {
+        let center = SnookerDial.center
         for value in 2...7 {
             let point = SnookerDial.ballCenter(value)
             XCTAssertEqual(SnookerDial.pickBall(x: point.x, y: point.y), value)
         }
-        XCTAssertEqual(SnookerDial.pickBall(x: 100, y: 31), 7, "正上方偏左是黑球")
-        XCTAssertEqual(SnookerDial.pickBall(x: 101, y: 101), 0, "中心按钮上")
-        XCTAssertEqual(SnookerDial.pickBall(x: 101, y: 46), 0, "仍在中心按钮边缘内")
-        XCTAssertEqual(SnookerDial.pickBall(x: 101, y: -80), 0, "太远")
+        XCTAssertEqual(SnookerDial.pickBall(x: center.x - 1, y: center.y - 70), 7, "正上方偏左是黑球")
+        XCTAssertEqual(SnookerDial.pickBall(x: center.x, y: center.y), 0, "中心按钮上")
+        XCTAssertEqual(SnookerDial.pickBall(x: center.x, y: center.y - 55), 0, "仍在中心按钮边缘内")
+        XCTAssertEqual(SnookerDial.pickBall(x: center.x, y: center.y - 181), 0, "太远")
 
         let view = SnookerDial.view(state: state(phase: "color_after_red", ballOn: "color_choice"), strikerLabel: "对手", oneWay: true, colorsOpen: true, activeBall: 5)
         XCTAssertEqual(view.hub.sub, "+5")
         XCTAssertEqual(view.tip, "滑到彩边上松手记分")
         XCTAssertEqual(view.balls.filter(\.active).map(\.value), [5])
+    }
+
+    func testFoulFanPicksFourToSevenFromTopToBottom() {
+        for value in SnookerDial.foulPenalties {
+            let label = SnookerDial.foulLabelOffset(value)
+            XCTAssertLessThan(label.x, 0, "扇面在按钮左侧")
+            XCTAssertEqual(SnookerDial.pickFoulPenalty(dx: label.x, dy: label.y), value)
+        }
+        XCTAssertEqual(SnookerDial.pickFoulPenalty(dx: 0, dy: 0), 0, "按钮上")
+        XCTAssertEqual(SnookerDial.pickFoulPenalty(dx: 40, dy: 0), 0, "按钮右侧")
+        XCTAssertEqual(SnookerDial.pickFoulPenalty(dx: -171, dy: 0), 0, "太远")
+        XCTAssertEqual(SnookerDial.pickFoulPenalty(dx: -60, dy: -20, minimum: 6), 0, "低于最低罚分")
+    }
+
+    func testRemainingPointsAndOverScored() {
+        func points(_ phase: String, _ ballOn: String, reds: Int, free: Bool = false) -> Int {
+            var value = state(phase: phase, ballOn: ballOn, redsRemaining: reds)
+            value.freeBallAvailable = free
+            return SnookerV2.remainingPoints(value)
+        }
+        XCTAssertEqual(points("reds", "red", reds: 15), 147)
+        XCTAssertEqual(points("reds", "red", reds: 1, free: true), 43)
+        XCTAssertEqual(points("color_after_red", "color_choice", reds: 0), 34)
+        XCTAssertEqual(points("colors", "yellow", reds: 0), 27)
+        XCTAssertEqual(points("colors", "pink", reds: 0), 13)
+        XCTAssertEqual(points("respotted_black", "black", reds: 0), 7)
+
+        var pink = state(phase: "colors", ballOn: "pink", redsRemaining: 0)
+        pink.currentFrameStarted = true
+        XCTAssertFalse(SnookerV2.isOverScored(pink, score: 20, opponentScore: 33), "刚好够追平不算超分")
+        XCTAssertTrue(SnookerV2.isOverScored(pink, score: 20, opponentScore: 34))
+        pink.currentFrameStarted = false
+        XCTAssertFalse(SnookerV2.isOverScored(pink, score: 20, opponentScore: 34))
     }
 }

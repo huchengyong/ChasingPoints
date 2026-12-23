@@ -45,7 +45,9 @@ const (
 	SnookerFrameActionOfferConcession     = "offer_concession"
 	SnookerFrameActionAcceptConcession    = "accept_concession"
 	SnookerFrameActionRejectConcession    = "reject_concession"
-	SnookerFrameActionAwardFrame          = "award_frame"
+	// SnookerFrameActionConcedeFrame 表示被超分的一方直接认输本局，不需要对方确认。
+	SnookerFrameActionConcedeFrame = "concede_frame"
+	SnookerFrameActionAwardFrame   = "award_frame"
 
 	SnookerConcessionScopeFrame = "frame"
 	SnookerConcessionScopeMatch = "match"
@@ -163,6 +165,10 @@ func validateSnookerEventShape(event SnookerEvent) error {
 			}
 			if event.Winner != 0 || event.Reason != "" {
 				return fmt.Errorf("%w: invalid concession fields", ErrInvalidSnookerEvent)
+			}
+		case SnookerFrameActionConcedeFrame:
+			if event.Scope != "" || event.Winner != 0 || event.Reason != "" {
+				return fmt.Errorf("%w: invalid concede frame fields", ErrInvalidSnookerEvent)
 			}
 		case SnookerFrameActionAwardFrame:
 			if event.Winner != 1 && event.Winner != 2 || event.Actor != event.Winner || event.Reason == "" {
@@ -574,6 +580,14 @@ func applySnookerFrameAction(state SnookerRoundState, event SnookerEvent) (Snook
 		}
 		state.PendingConcessionActor = 0
 		state.PendingConcessionScope = ""
+	case SnookerFrameActionConcedeFrame:
+		if state.PendingConcessionActor != 0 {
+			return SnookerTransition{}, errors.New("请先处理认输提议")
+		}
+		if !CanOfferSnookerFrameConcession(state, event.Actor) {
+			return SnookerTransition{}, errors.New("对方还没有超分，不能认输本局")
+		}
+		finishSnookerFrame(&state, otherSnookerActor(event.Actor), SnookerFrameEndConcession)
 	case SnookerFrameActionAwardFrame:
 		if event.Winner != 1 && event.Winner != 2 {
 			return SnookerTransition{}, errors.New("请选择判局胜方")

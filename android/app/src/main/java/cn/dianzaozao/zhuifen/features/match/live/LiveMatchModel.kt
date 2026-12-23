@@ -148,6 +148,8 @@ data class LiveMatchUiState(
     val snookerV2State: SnookerV2State = SnookerV2State(),
     val isSnookerDialColorsOpen: Boolean = false,
     val snookerDialActiveBall: Int = 0,
+    val isSnookerFoulFanOpen: Boolean = false,
+    val snookerFoulFanPenalty: Int = 0,
     val isSnookerFoulEditorShown: Boolean = false,
     val snookerFoulPenalty: Int = 4,
     val snookerFoulBallOnValue: Int = 2,
@@ -476,8 +478,8 @@ data class LiveMatchUiState(
         }
     val snookerFoulResolutions: List<SnookerFoulResolutionOption>
         get() {
-            val offender = if (isReferee) snookerFoulActorLabel else "犯规方"
-            val incoming = if (isReferee) snookerFoulScorerLabel else "另一方"
+            val offender = snookerFoulActorLabel
+            val incoming = snookerFoulScorerLabel
             return listOf(
                 SnookerFoulResolutionOption(value = "incoming_plays", label = "${incoming}从现状击球"),
                 SnookerFoulResolutionOption(value = "offender_plays_from_left", label = "由${offender}从现状继续"),
@@ -486,6 +488,27 @@ data class LiveMatchUiState(
         }
     val snookerFoulMinimumPenalty: Int
         get() = SnookerV2.minimumPenalty(snookerFoulState, ballOnValue = snookerFoulBallOnValue)
+
+    /** 选手滑选犯规时的最低罚分；其余犯规细节只有裁判记录。 */
+    val snookerPlayerFoulMinimum: Int
+        get() = SnookerV2.minimumPenalty(snookerFoulState, ballOnValue = 2)
+
+    val snookerDialTip: String
+        get() = when {
+            !canRecordSnookerStroke -> snookerV2BallOnLabel
+            !isSnookerFoulFanOpen -> snookerDialView.tip
+            snookerFoulFanPenalty > 0 -> "犯规 ${snookerFoulFanPenalty.toString()} 分"
+            else -> "滑到罚分上松手记录"
+        }
+
+    val snookerRemainingPoints: Int get() = SnookerV2.remainingPoints(snookerV2State)
+    val isOverScoredByOpponent: Boolean
+        get() = SnookerV2.isOverScored(snookerV2State, score = currentFrameMyScore, opponentScore = currentFrameOpponentScore)
+    val isSnookerOverScored: Boolean
+        get() = isOverScoredByOpponent ||
+            SnookerV2.isOverScored(snookerV2State, score = currentFrameOpponentScore, opponentScore = currentFrameMyScore)
+    val canConcedeSnookerFrame: Boolean
+        get() = !isReferee && canRecordSnookerStroke && isOverScoredByOpponent
 
     val canRespondToSnookerConcession: Boolean
         get() {
@@ -589,7 +612,7 @@ data class LiveMatchUiState(
                 }
             } else if (!isSpectator) {
                 if (canDecideSnookerFrame && viewerUi.showActionPanel) {
-                    add(LiveMatchMenuOption(kind = LiveMatchMenuOption.Kind.CONCEDE_FRAME, title = "提出本局认输"))
+                    add(LiveMatchMenuOption(kind = LiveMatchMenuOption.Kind.CONCEDE_FRAME, title = "认输本局"))
                 }
                 add(LiveMatchMenuOption(kind = LiveMatchMenuOption.Kind.CONCEDE_MATCH, title = "认输整场比赛"))
             }
@@ -681,7 +704,6 @@ class LiveMatchModel(
     private var pendingFinishAction: SnookerFrameAction? = null
     private val resultNavigationGuard = ResultNavigationGuard()
     private var choiceHandler: ((Int) -> Unit)? = null
-    private var pendingConcessionScope: String? = null
     private var pendingAwardWinner: Int? = null
 
     private val _state = MutableStateFlow(
@@ -820,6 +842,12 @@ class LiveMatchModel(
     val snookerV2PhaseLabel: String get() = _state.value.snookerV2PhaseLabel
     val snookerV2BallOnLabel: String get() = _state.value.snookerV2BallOnLabel
     val snookerFoulState: SnookerV2State get() = _state.value.snookerFoulState
+    val isSnookerFoulFanOpen: Boolean get() = _state.value.isSnookerFoulFanOpen
+    val snookerDialTip: String get() = _state.value.snookerDialTip
+    val snookerPlayerFoulMinimum: Int get() = _state.value.snookerPlayerFoulMinimum
+    val snookerRemainingPoints: Int get() = _state.value.snookerRemainingPoints
+    val isSnookerOverScored: Boolean get() = _state.value.isSnookerOverScored
+    val canConcedeSnookerFrame: Boolean get() = _state.value.canConcedeSnookerFrame
     val snookerFoulActorLabel: String get() = _state.value.snookerFoulActorLabel
     val snookerV2PotOptions: List<SnookerBall> get() = _state.value.snookerV2PotOptions
     val snookerColorOptions: List<SnookerBall> get() = _state.value.snookerColorOptions
@@ -1386,7 +1414,14 @@ class LiveMatchModel(
             val advanced = previousV2.striker != nextV2.striker ||
                 previousV2.ballOn != nextV2.ballOn ||
                 previousV2.redsRemaining != nextV2.redsRemaining
-            if (advanced) s = s.copy(isSnookerDialColorsOpen = false, snookerDialActiveBall = 0)
+            if (advanced) {
+                s = s.copy(
+                    isSnookerDialColorsOpen = false,
+                    snookerDialActiveBall = 0,
+                    isSnookerFoulFanOpen = false,
+                    snookerFoulFanPenalty = 0,
+                )
+            }
             val hideEditor = !s.canRecordSnookerStroke || !nextV2.currentFrameStarted ||
                 nextV2.phase == "ended" ||
                 nextV2.phase == "respotted_black_pending"
@@ -2279,6 +2314,55 @@ class LiveMatchModel(
         )
     }
 
+    /** 按住犯规按钮展开罚分扇面。 */
+    fun openSnookerFoulFan(): Boolean {
+        val current = _state.value
+        if (!current.canRecordSnookerStroke || current.isReferee || current.isSyncing) return false
+        mutateState { it.copy(isSnookerFoulFanOpen = true) }
+        return true
+    }
+
+    /** 按住滑动：坐标以犯规按钮圆心为原点。 */
+    fun slideSnookerFoul(dx: Double, dy: Double) {
+        val current = _state.value
+        if (!current.isSnookerFoulFanOpen) return
+        val value = SnookerDial.pickFoulPenalty(dx, dy, minimum = current.snookerPlayerFoulMinimum)
+        if (value != current.snookerFoulFanPenalty) mutateState { it.copy(snookerFoulFanPenalty = value) }
+    }
+
+    /** 松手：返回选中的罚分，0 表示取消。按住期间局面被推进时扇面已收起，不会误记。 */
+    fun releaseSnookerFoul(): Int {
+        val current = _state.value
+        closeSnookerFoulFan()
+        return if (current.isSnookerFoulFanOpen) current.snookerFoulFanPenalty else 0
+    }
+
+    fun closeSnookerFoulFan() {
+        if (!_state.value.isSnookerFoulFanOpen) return
+        mutateState { it.copy(isSnookerFoulFanOpen = false, snookerFoulFanPenalty = 0) }
+    }
+
+    fun hintSnookerFoul() {
+        toast("长按犯规，滑选罚分")
+    }
+
+    /** 选手记录自己的犯规，罚分加给对方。 */
+    suspend fun recordSnookerFoul(penalty: Int) {
+        val current = _state.value
+        if (current.isReferee || penalty !in SnookerDial.FOUL_PENALTIES || penalty < current.snookerPlayerFoulMinimum) return
+        submitSnookerV2Stroke(
+            fields = foulFields(
+                SnookerV2.foulPayload(
+                    state = current.snookerFoulState,
+                    actor = current.snookerFoulState.striker,
+                    penalty = penalty,
+                    ballOnValue = 2,
+                ),
+            ),
+            successMessage = "已记录犯规${penalty.toString()}分",
+        )
+    }
+
     fun toggleSnookerFoulEditor() {
         mutateState { current ->
             if (!current.canRecordSnookerStroke) {
@@ -2382,26 +2466,39 @@ class LiveMatchModel(
         )
     }
 
-    fun offerSnookerConcession(scope: String) {
-        synchronized(stateLock) {
-            val actor = _state.value.viewerFixedActor
-            if (actor == 0) return
-            pendingConcessionScope = scope
-            mutateStateLocked {
-                it.copy(
-                    confirm = LiveMatchConfirm(
-                        kind = LiveMatchConfirmKind.OFFER_SNOOKER_CONCESSION,
-                        title = if (scope == "match") "认输整场比赛" else "提出本局认输",
-                        message = if (scope == "match") {
-                            "对方接受后，本场比赛将立即结束，按负场结算，不可撤销。"
-                        } else {
-                            "仅在需要对手犯规罚分才能反超时允许认输本局。"
-                        },
-                        confirmTitle = "确认提出",
-                        cancelTitle = "取消",
-                    ),
-                )
-            }
+    fun offerSnookerMatchConcession() {
+        if (_state.value.viewerFixedActor == 0) return
+        mutateState {
+            it.copy(
+                confirm = LiveMatchConfirm(
+                    kind = LiveMatchConfirmKind.OFFER_SNOOKER_CONCESSION,
+                    title = "认输整场比赛",
+                    message = "对方接受后，本场比赛将立即结束，按负场结算，不可撤销。",
+                    confirmTitle = "确认提出",
+                    cancelTitle = "取消",
+                ),
+            )
+        }
+    }
+
+    /** 对方超分后直接认输本局，不需要对方同意。 */
+    fun concedeSnookerFrame() {
+        val current = _state.value
+        if (current.viewerFixedActor == 0) return
+        if (!current.isOverScoredByOpponent) {
+            toast("对方还没有超分，不能认输本局")
+            return
+        }
+        mutateState {
+            it.copy(
+                confirm = LiveMatchConfirm(
+                    kind = LiveMatchConfirmKind.CONCEDE_SNOOKER_FRAME,
+                    title = "认输本局",
+                    message = "本局立即结束，判对方赢。",
+                    confirmTitle = "认输",
+                    cancelTitle = "取消",
+                ),
+            )
         }
     }
 
@@ -3370,8 +3467,8 @@ class LiveMatchModel(
             LiveMatchMenuOption.Kind.SETTINGS -> toggleFormatEditor()
             // 放弃对局与中式八球/美式九球的结束入口是同一动作。
             LiveMatchMenuOption.Kind.FINISH_MATCH -> finishMatch()
-            LiveMatchMenuOption.Kind.CONCEDE_MATCH -> offerSnookerConcession(scope = "match")
-            LiveMatchMenuOption.Kind.CONCEDE_FRAME -> offerSnookerConcession(scope = "frame")
+            LiveMatchMenuOption.Kind.CONCEDE_MATCH -> offerSnookerMatchConcession()
+            LiveMatchMenuOption.Kind.CONCEDE_FRAME -> concedeSnookerFrame()
             LiveMatchMenuOption.Kind.SNOOKER_FORMAT -> toggleSnookerFormatEditor()
             LiveMatchMenuOption.Kind.AWARD_FRAME_PLAYER1 -> awardSnookerFrame(winner = 1)
             LiveMatchMenuOption.Kind.AWARD_FRAME_PLAYER2 -> awardSnookerFrame(winner = 2)
@@ -3383,7 +3480,6 @@ class LiveMatchModel(
 
     fun acceptConfirm() {
         var finishAction: SnookerFrameAction? = null
-        var concessionScope: String? = null
         var awardWinner: Int? = null
         val kind = synchronized(stateLock) {
             val currentConfirm = _state.value.confirm ?: return
@@ -3391,10 +3487,6 @@ class LiveMatchModel(
             when (currentConfirm.kind) {
                 LiveMatchConfirmKind.FINISH_MATCH -> {
                     finishAction = pendingFinishAction
-                }
-                LiveMatchConfirmKind.OFFER_SNOOKER_CONCESSION -> {
-                    concessionScope = pendingConcessionScope
-                    pendingConcessionScope = null
                 }
                 LiveMatchConfirmKind.AWARD_SNOOKER_FRAME -> {
                     awardWinner = pendingAwardWinner
@@ -3423,7 +3515,6 @@ class LiveMatchModel(
                 scope.launch { executeNextRound() }
             }
             LiveMatchConfirmKind.OFFER_SNOOKER_CONCESSION -> {
-                val scopeValue = concessionScope ?: return
                 val actor = _state.value.viewerFixedActor
                 if (actor == 0) return
                 scope.launch {
@@ -3431,9 +3522,22 @@ class LiveMatchModel(
                         fields = mapOf(
                             "actor" to MatchActionValue.IntValue(actor),
                             "action" to MatchActionValue.StringValue("offer_concession"),
-                            "scope" to MatchActionValue.StringValue(scopeValue),
+                            "scope" to MatchActionValue.StringValue("match"),
                         ),
                         successMessage = "认输提议已发送",
+                    )
+                }
+            }
+            LiveMatchConfirmKind.CONCEDE_SNOOKER_FRAME -> {
+                val actor = _state.value.viewerFixedActor
+                if (actor == 0) return
+                scope.launch {
+                    submitSnookerV2FrameAction(
+                        fields = mapOf(
+                            "actor" to MatchActionValue.IntValue(actor),
+                            "action" to MatchActionValue.StringValue("concede_frame"),
+                        ),
+                        successMessage = "本局已认输",
                     )
                 }
             }
@@ -3459,7 +3563,6 @@ class LiveMatchModel(
     fun cancelConfirm() {
         synchronized(stateLock) {
             pendingFinishAction = null
-            pendingConcessionScope = null
             pendingAwardWinner = null
             mutateStateLocked { it.copy(confirm = null) }
         }
@@ -3556,7 +3659,6 @@ class LiveMatchModel(
         qrToken += 1
         pendingFinishAction = null
         choiceHandler = null
-        pendingConcessionScope = null
         pendingAwardWinner = null
         resultNavigationGuard.hasNavigatedToResult = false
         val preserved = _state.value

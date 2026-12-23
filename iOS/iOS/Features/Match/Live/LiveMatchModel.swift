@@ -90,7 +90,6 @@ final class LiveMatchModel: ObservableObject {
     private var pendingFinishAction: SnookerFrameAction?
     private var hasNavigatedToResult = false
     private var choiceHandler: ((Int) -> Void)?
-    private var pendingConcessionScope: String?
     private var pendingAwardWinner: Int?
 
     // MARK: - 页面状态
@@ -163,6 +162,8 @@ final class LiveMatchModel: ObservableObject {
     @Published private(set) var snookerV2State = SnookerV2State()
     @Published private(set) var isSnookerDialColorsOpen = false
     @Published private(set) var snookerDialActiveBall = 0
+    @Published private(set) var isSnookerFoulFanOpen = false
+    @Published private(set) var snookerFoulFanPenalty = 0
     @Published private(set) var isSnookerFoulEditorShown = false
     @Published private(set) var snookerFoulPenalty = 4
     @Published private(set) var snookerFoulBallOnValue = 2
@@ -485,8 +486,8 @@ final class LiveMatchModel: ObservableObject {
         )
     }
     var snookerFoulResolutions: [(value: String, label: String)] {
-        let offender = isReferee ? snookerFoulActorLabel : "犯规方"
-        let incoming = isReferee ? snookerFoulScorerLabel : "另一方"
+        let offender = snookerFoulActorLabel
+        let incoming = snookerFoulScorerLabel
         return [
             ("incoming_plays", "\(incoming)从现状击球"),
             ("offender_plays_from_left", "由\(offender)从现状继续"),
@@ -496,6 +497,25 @@ final class LiveMatchModel: ObservableObject {
     var snookerFoulMinimumPenalty: Int {
         SnookerV2.minimumPenalty(snookerFoulState, ballOnValue: snookerFoulBallOnValue)
     }
+
+    /// 选手滑选犯规时的最低罚分；其余犯规细节只有裁判记录。
+    var snookerPlayerFoulMinimum: Int { SnookerV2.minimumPenalty(snookerFoulState, ballOnValue: 2) }
+
+    var snookerDialTip: String {
+        guard canRecordSnookerStroke else { return snookerV2BallOnLabel }
+        guard isSnookerFoulFanOpen else { return snookerDialView.tip }
+        return snookerFoulFanPenalty > 0 ? "犯规 \(String(snookerFoulFanPenalty)) 分" : "滑到罚分上松手记录"
+    }
+
+    var snookerRemainingPoints: Int { SnookerV2.remainingPoints(snookerV2State) }
+    var isOverScoredByOpponent: Bool {
+        SnookerV2.isOverScored(snookerV2State, score: currentFrameMyScore, opponentScore: currentFrameOpponentScore)
+    }
+    var isSnookerOverScored: Bool {
+        isOverScoredByOpponent
+            || SnookerV2.isOverScored(snookerV2State, score: currentFrameOpponentScore, opponentScore: currentFrameMyScore)
+    }
+    var canConcedeSnookerFrame: Bool { !isReferee && canRecordSnookerStroke && isOverScoredByOpponent }
 
     var canRespondToSnookerConcession: Bool {
         let pendingActor = snookerV2State.pendingConcessionActor
@@ -602,7 +622,7 @@ final class LiveMatchModel: ObservableObject {
             }
         } else if !isSpectator {
             if canDecideSnookerFrame && viewerUi.showActionPanel {
-                options.append(LiveMatchMenuOption(kind: .concedeFrame, title: "提出本局认输"))
+                options.append(LiveMatchMenuOption(kind: .concedeFrame, title: "认输本局"))
             }
             options.append(LiveMatchMenuOption(kind: .concedeMatch, title: "认输整场比赛"))
         }
@@ -972,7 +992,10 @@ final class LiveMatchModel: ObservableObject {
             let advanced = previousV2.striker != snookerV2State.striker
                 || previousV2.ballOn != snookerV2State.ballOn
                 || previousV2.redsRemaining != snookerV2State.redsRemaining
-            if advanced { closeSnookerDialColors() }
+            if advanced {
+                closeSnookerDialColors()
+                closeSnookerFoulFan()
+            }
             let hideEditor = !canRecordSnookerStroke || !snookerV2State.currentFrameStarted
                 || ["ended", "respotted_black_pending"].contains(snookerV2State.phase)
             if hideEditor || (advanced && !isReferee) {
@@ -1695,6 +1718,49 @@ final class LiveMatchModel: ObservableObject {
         )
     }
 
+    /// 按住犯规按钮展开罚分扇面。
+    func openSnookerFoulFan() {
+        guard canRecordSnookerStroke, !isReferee, !isSyncing else { return }
+        isSnookerFoulFanOpen = true
+    }
+
+    /// 按住滑动：坐标以犯规按钮圆心为原点。
+    func slideSnookerFoul(dx: Double, dy: Double) {
+        guard isSnookerFoulFanOpen else { return }
+        let value = SnookerDial.pickFoulPenalty(dx: dx, dy: dy, minimum: snookerPlayerFoulMinimum)
+        if value != snookerFoulFanPenalty { snookerFoulFanPenalty = value }
+    }
+
+    /// 松手：返回选中的罚分，0 表示取消。按住期间局面被推进时扇面已收起，不会误记。
+    func releaseSnookerFoul() -> Int {
+        let value = isSnookerFoulFanOpen ? snookerFoulFanPenalty : 0
+        closeSnookerFoulFan()
+        return value
+    }
+
+    func closeSnookerFoulFan() {
+        if isSnookerFoulFanOpen { isSnookerFoulFanOpen = false }
+        if snookerFoulFanPenalty != 0 { snookerFoulFanPenalty = 0 }
+    }
+
+    func hintSnookerFoul() {
+        toast("长按犯规，滑选罚分")
+    }
+
+    /// 选手记录自己的犯规，罚分加给对方。
+    func recordSnookerFoul(penalty: Int) async {
+        guard !isReferee, SnookerDial.foulPenalties.contains(penalty), penalty >= snookerPlayerFoulMinimum else { return }
+        await submitSnookerV2Stroke(
+            foulFields(SnookerV2.foulPayload(
+                state: snookerFoulState,
+                actor: snookerFoulState.striker,
+                penalty: penalty,
+                ballOnValue: 2
+            )),
+            successMessage: "已记录犯规\(String(penalty))分"
+        )
+    }
+
     func toggleSnookerFoulEditor() {
         guard canRecordSnookerStroke else { return }
         isSnookerFoulEditorShown.toggle()
@@ -1766,17 +1832,29 @@ final class LiveMatchModel: ObservableObject {
         )
     }
 
-    func offerSnookerConcession(scope: String) {
-        let actor = viewerFixedActor
-        guard actor != 0 else { return }
-        pendingConcessionScope = scope
+    func offerSnookerMatchConcession() {
+        guard viewerFixedActor != 0 else { return }
         confirm = LiveMatchConfirm(
             kind: .offerSnookerConcession,
-            title: scope == "match" ? "认输整场比赛" : "提出本局认输",
-            message: scope == "match"
-                ? "对方接受后，本场比赛将立即结束，按负场结算，不可撤销。"
-                : "仅在需要对手犯规罚分才能反超时允许认输本局。",
+            title: "认输整场比赛",
+            message: "对方接受后，本场比赛将立即结束，按负场结算，不可撤销。",
             confirmTitle: "确认提出",
+            cancelTitle: "取消"
+        )
+    }
+
+    /// 对方超分后直接认输本局，不需要对方同意。
+    func concedeSnookerFrame() {
+        guard viewerFixedActor != 0 else { return }
+        guard isOverScoredByOpponent else {
+            toast("对方还没有超分，不能认输本局")
+            return
+        }
+        confirm = LiveMatchConfirm(
+            kind: .concedeSnookerFrame,
+            title: "认输本局",
+            message: "本局立即结束，判对方赢。",
+            confirmTitle: "认输",
             cancelTitle: "取消"
         )
     }
@@ -2443,9 +2521,9 @@ final class LiveMatchModel: ObservableObject {
             // 放弃对局与中式八球/美式九球的结束入口是同一动作。
             finishMatch()
         case .concedeMatch:
-            offerSnookerConcession(scope: "match")
+            offerSnookerMatchConcession()
         case .concedeFrame:
-            offerSnookerConcession(scope: "frame")
+            concedeSnookerFrame()
         case .snookerFormat:
             toggleSnookerFormatEditor()
         case .awardFramePlayer1:
@@ -2473,8 +2551,6 @@ final class LiveMatchModel: ObservableObject {
         case .nextRound:
             Task { await executeNextRound() }
         case .offerSnookerConcession:
-            guard let scope = pendingConcessionScope else { return }
-            pendingConcessionScope = nil
             let actor = viewerFixedActor
             guard actor != 0 else { return }
             Task {
@@ -2482,9 +2558,18 @@ final class LiveMatchModel: ObservableObject {
                     [
                         "actor": .int(actor),
                         "action": .string("offer_concession"),
-                        "scope": .string(scope),
+                        "scope": .string("match"),
                     ],
                     successMessage: "认输提议已发送"
+                )
+            }
+        case .concedeSnookerFrame:
+            let actor = viewerFixedActor
+            guard actor != 0 else { return }
+            Task {
+                await submitSnookerV2FrameAction(
+                    ["actor": .int(actor), "action": .string("concede_frame")],
+                    successMessage: "本局已认输"
                 )
             }
         case .awardSnookerFrame:
@@ -2509,7 +2594,6 @@ final class LiveMatchModel: ObservableObject {
     func cancelConfirm() {
         confirm = nil
         pendingFinishAction = nil
-        pendingConcessionScope = nil
         pendingAwardWinner = nil
     }
 
@@ -2617,6 +2701,7 @@ final class LiveMatchModel: ObservableObject {
         snookerFoulingActor = 1
         snookerV2State = SnookerV2State()
         closeSnookerDialColors()
+        closeSnookerFoulFan()
         isSnookerFoulEditorShown = false
         snookerFoulPenalty = 4
         snookerFoulBallOnValue = 2
@@ -2628,7 +2713,6 @@ final class LiveMatchModel: ObservableObject {
         snookerFoulCueBallInHand = false
         choice = nil
         choiceHandler = nil
-        pendingConcessionScope = nil
         pendingAwardWinner = nil
         closeRefereeQRCode()
     }

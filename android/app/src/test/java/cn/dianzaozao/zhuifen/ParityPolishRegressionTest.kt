@@ -571,7 +571,28 @@ class ParityPolishRegressionTest {
                 // 两位选手的界面相同，不出现轮到谁的文字。
                 listOf("换我打", "我方犯规", "给对手记分").forEach { composeRule.onAllNodesWithText(it).assertCountEquals(0) }
                 val foulBounds = composeRule.onNodeWithText("犯规", useUnmergedTree = true).getBoundsInRoot()
-                assertTrue("操作应在拨盘与撤销之间", hubBounds.bottom <= foulBounds.top && foulBounds.bottom <= undoBounds.top)
+                assertTrue("犯规应在红球右侧、撤销上方", hubBounds.right <= foulBounds.left && foulBounds.bottom <= undoBounds.top)
+                composeRule.onAllNodesWithText("认输").assertCountEquals(0)
+
+                // 按住犯规向左滑：在按钮上松手不记录，滑到 6 分上松手直接记录，不弹窗。
+                val foul = composeRule.onNodeWithText("犯规")
+                listOf(Offset.Zero, Offset(-60f, 20f)).forEach { slide ->
+                    foul.performTouchInput {
+                        down(center)
+                        advanceEventTime(viewConfiguration.longPressTimeoutMillis + 100)
+                        moveBy(Offset(slide.x.dp.toPx(), slide.y.dp.toPx()))
+                    }
+                    composeRule.waitForIdle()
+                    composeRule.onNodeWithText(if (slide == Offset.Zero) "滑到罚分上松手记录" else "犯规 6 分").assertExists()
+                    assertTrue("松手前不应提交", server.requests("/api/match/snooker/stroke").isEmpty())
+                    composeRule.onRoot().performTouchInput { up() }
+                    composeRule.waitForIdle()
+                }
+                composeRule.waitUntil(5_000) { server.requests("/api/match/snooker/stroke").isNotEmpty() }
+                val foulStroke = server.requests("/api/match/snooker/stroke").single().bodyJson
+                assertTrue("应记我方犯规 6 分", foulStroke.getString("outcome") == "foul" && foulStroke.getInt("actor") == 1 && foulStroke.getInt("penalty") == 6)
+                composeRule.waitUntil(5_000) { !model.isSyncing }
+                val afterFoul = server.requests("/api/match/snooker/stroke").size
 
                 // 按住红球展开彩边，原地松手回到红球且不记分；滑到蓝色彩边上松手记蓝球。
                 composeRule.onNodeWithText("轻点红球 +1，长按选彩球").assertExists()
@@ -586,7 +607,7 @@ class ParityPolishRegressionTest {
                 composeRule.onRoot().performTouchInput { up() }
                 composeRule.waitForIdle()
                 composeRule.onNodeWithText("轻点红球 +1，长按选彩球").assertExists()
-                assertTrue("原地松手不应提交记分", server.requests("/api/match/snooker/stroke").isEmpty())
+                assertTrue("原地松手不应提交记分", server.requests("/api/match/snooker/stroke").size == afterFoul)
 
                 redHub.performTouchInput {
                     down(center)
@@ -596,8 +617,8 @@ class ParityPolishRegressionTest {
                 composeRule.waitForIdle()
                 composeRule.onNodeWithText("蓝球", useUnmergedTree = true).assertExists()
                 composeRule.onRoot().performTouchInput { up() }
-                composeRule.waitUntil(5_000) { server.requests("/api/match/snooker/stroke").isNotEmpty() }
-                val stroke = server.requests("/api/match/snooker/stroke").single().bodyJson
+                composeRule.waitUntil(5_000) { server.requests("/api/match/snooker/stroke").size > afterFoul }
+                val stroke = server.requests("/api/match/snooker/stroke").last().bodyJson
                 assertTrue("滑到蓝球上松手应记蓝球", stroke.getInt("ball_on_value") == 5 && stroke.getBoolean("ball_on_potted"))
                 composeRule.onNodeWithText("轻点红球 +1，长按选彩球").assertExists()
             }

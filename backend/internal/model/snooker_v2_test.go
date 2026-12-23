@@ -521,6 +521,35 @@ func TestSnookerV2RemainingPointsAndConcession(t *testing.T) {
 	}
 }
 
+func TestSnookerV2ConcedeFrameEndsItForTheOpponent(t *testing.T) {
+	concede := SnookerEvent{Version: SnookerEventVersion, Kind: SnookerEventKindFrameAction, Actor: 1, FrameAction: SnookerFrameActionConcedeFrame}
+	state := finalBlackState(20, 28, 1)
+	if _, err := ApplySnookerEvent(finalBlackState(21, 28, 1), concede); err == nil {
+		t.Fatal("落后分数等于剩余分数时还没有超分")
+	}
+	leader := concede
+	leader.Actor = 2
+	if _, err := ApplySnookerEvent(state, leader); err == nil {
+		t.Fatal("领先方不能认输本局")
+	}
+	transition, err := ApplySnookerEvent(state, concede)
+	if err != nil {
+		t.Fatalf("concede frame: %v", err)
+	}
+	if !transition.State.FrameEnded || transition.State.FrameWinner != 2 || transition.State.FrameEndReason != SnookerFrameEndConcession || transition.ScoreChange != 0 {
+		t.Fatalf("unexpected concede result: %+v", transition)
+	}
+	state.PendingConcessionActor = 1
+	state.PendingConcessionScope = SnookerConcessionScopeMatch
+	if _, err := ApplySnookerEvent(state, concede); err == nil {
+		t.Fatal("有待处理的整场认输时不能再认输本局")
+	}
+	concede.Winner = 2
+	if _, err := EncodeSnookerEvent(concede); err == nil {
+		t.Fatal("认输本局不接受指定胜方")
+	}
+}
+
 func TestSnookerV2RejectsEarlyConcession(t *testing.T) {
 	state, _ := NewSnookerRoundStateV2(1, 1)
 	state.Player1Score = 0

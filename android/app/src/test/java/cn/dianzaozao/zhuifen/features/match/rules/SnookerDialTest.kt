@@ -34,7 +34,7 @@ class SnookerDialTest {
         assertFalse(view.hub.disabled)
         assertEquals("轻点红球 +1", view.tip)
         assertEquals(6, view.balls.size)
-        assertTrue(view.balls.all { !it.open && it.disabled && !it.hidden })
+        assertTrue(view.balls.all { !it.open && it.disabled && it.hidden })
         assertEquals(0xD7263DL, view.glow)
     }
 
@@ -96,6 +96,29 @@ class SnookerDialTest {
     }
 
     @Test
+    fun colourRingShowsOnlyWhileAColourCanBeChosen() {
+        val afterRed = state(phase = "color_after_red", ballOn = "color_choice")
+        val lastRed = state(phase = "color_after_red", ballOn = "color_choice", redsRemaining = 0)
+        val clearance = state(phase = "colors", ballOn = "yellow", redsRemaining = 0)
+        fun check(name: String, state: SnookerV2State, open: Boolean, hidden: Boolean) {
+            val view = SnookerDial.view(state, strikerLabel = "对手", oneWay = true, colorsOpen = open)
+            assertTrue(name, view.balls.all { it.hidden == hidden })
+        }
+        check("还没记红球", state(), open = false, hidden = true)
+        check("还没记红球就长按", state(), open = true, hidden = true)
+        check("记过红球", afterRed, open = false, hidden = false)
+        check("彩边展开", afterRed, open = true, hidden = false)
+        check("最后一颗红球之后", lastRed, open = false, hidden = false)
+        check("清彩", clearance, open = false, hidden = true)
+        assertEquals(
+            "隐藏时按下也不露出",
+            0.0,
+            SnookerDial.ringThickness(open = false, active = false, pressed = true, hidden = true),
+            0.0,
+        )
+    }
+
+    @Test
     fun oneWayColoursNeedARecordedRedFirst() {
         val view = SnookerDial.view(state(), strikerLabel = "对手", oneWay = true, colorsOpen = true, activeBall = 5)
         assertEquals(1, view.hub.value)
@@ -150,14 +173,44 @@ class SnookerDialTest {
             val (x, y) = SnookerDial.ballCenter(value)
             assertEquals(value, SnookerDial.pickBall(x, y))
         }
-        assertEquals("正上方偏左是黑球", 7, SnookerDial.pickBall(100.0, 31.0))
-        assertEquals("中心按钮上", 0, SnookerDial.pickBall(101.0, 101.0))
-        assertEquals("仍在中心按钮边缘内", 0, SnookerDial.pickBall(101.0, 46.0))
-        assertEquals("太远", 0, SnookerDial.pickBall(101.0, -80.0))
+        assertEquals("正上方偏左是黑球", 7, SnookerDial.pickBall(SnookerDial.CENTER_X - 1, SnookerDial.CENTER_Y - 70))
+        assertEquals("中心按钮上", 0, SnookerDial.pickBall(SnookerDial.CENTER_X, SnookerDial.CENTER_Y))
+        assertEquals("仍在中心按钮边缘内", 0, SnookerDial.pickBall(SnookerDial.CENTER_X, SnookerDial.CENTER_Y - 55))
+        assertEquals("太远", 0, SnookerDial.pickBall(SnookerDial.CENTER_X, SnookerDial.CENTER_Y - 181))
 
         val view = SnookerDial.view(state(phase = "color_after_red", ballOn = "color_choice"), strikerLabel = "对手", oneWay = true, colorsOpen = true, activeBall = 5)
         assertEquals("+5", view.hub.sub)
         assertEquals("滑到彩边上松手记分", view.tip)
         assertEquals(listOf(5), view.balls.filter { it.active }.map { it.value })
+    }
+
+    @Test
+    fun foulFanPicksFourToSevenFromTopToBottom() {
+        SnookerDial.FOUL_PENALTIES.forEach { value ->
+            val (x, y) = SnookerDial.foulLabelOffset(value)
+            assertTrue("扇面在按钮左侧", x < 0)
+            assertEquals(value, SnookerDial.pickFoulPenalty(x, y))
+        }
+        assertEquals("按钮上", 0, SnookerDial.pickFoulPenalty(0.0, 0.0))
+        assertEquals("按钮右侧", 0, SnookerDial.pickFoulPenalty(40.0, 0.0))
+        assertEquals("太远", 0, SnookerDial.pickFoulPenalty(-171.0, 0.0))
+        assertEquals("低于最低罚分", 0, SnookerDial.pickFoulPenalty(-60.0, -20.0, minimum = 6))
+    }
+
+    @Test
+    fun remainingPointsAndOverScored() {
+        fun points(phase: String, ballOn: String, reds: Int, free: Boolean = false) =
+            SnookerV2.remainingPoints(state(phase = phase, ballOn = ballOn, redsRemaining = reds).copy(freeBallAvailable = free))
+        assertEquals(147, points("reds", "red", reds = 15))
+        assertEquals(43, points("reds", "red", reds = 1, free = true))
+        assertEquals(34, points("color_after_red", "color_choice", reds = 0))
+        assertEquals(27, points("colors", "yellow", reds = 0))
+        assertEquals(13, points("colors", "pink", reds = 0))
+        assertEquals(7, points("respotted_black", "black", reds = 0))
+
+        val pink = state(phase = "colors", ballOn = "pink", redsRemaining = 0).copy(currentFrameStarted = true)
+        assertFalse("刚好够追平不算超分", SnookerV2.isOverScored(pink, score = 20, opponentScore = 33))
+        assertTrue(SnookerV2.isOverScored(pink, score = 20, opponentScore = 34))
+        assertFalse(SnookerV2.isOverScored(pink.copy(currentFrameStarted = false), score = 20, opponentScore = 34))
     }
 }

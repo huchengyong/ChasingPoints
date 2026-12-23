@@ -4,7 +4,8 @@ import { SNOOKER_BALLS, getSnookerV2PotOptions } from './snooker-v2.js'
 // 裁判逐杆记录，红球后外圈彩边直接展开；选手单向给对手记分，轻点红球 +1，
 // 记过红球后可按住红球展开彩边，滑到彩边上松手记分，在别处松手回到红球；台面还有红球时，每次选彩球前都要先记红球。
 // 六种彩球是贴在中心按钮边框上的彩边，从正上方起顺时针各占 60°：黄、绿、咖啡、蓝、粉、黑。
-// 坐标以 rpx 计，舞台 404×404，中心 (202, 202)，中心按钮 224。
+// 彩边只在能选彩球时出现，其余时候隐藏。
+// 坐标以 rpx 计，舞台 448×448，中心 (224, 224)，中心按钮 224。
 
 export const SNOOKER_DIAL_PAINT = ['', '#D7263D', '#F2C230', '#1E8E4E', '#8B5A2B', '#1F6FD1', '#F49AC1', '#1A1A1A']
 // 中心按钮上的绿色略深，保证白字 "+3" 对比度 ≥ 4.5:1。
@@ -12,15 +13,15 @@ const HUB_PAINT = ['', '#D7263D', '#F2C230', '#1A7F45', '#8B5A2B', '#1F6FD1', '#
 // 黄球、粉球用深色字，其余用白字。
 const INK = ['', '#FFFFFF', '#231C0B', '#FFFFFF', '#FFFFFF', '#FFFFFF', '#231C0B', '#FFFFFF']
 const BALL_KEYS = ['', 'red', 'yellow', 'green', 'brown', 'blue', 'pink', 'black']
-const STAGE_SIZE = 404
+const STAGE_SIZE = 448
 const CENTER = STAGE_SIZE / 2
 const HUB_RADIUS = 112
 const SEGMENT_ANGLE = 60
 // 彩边宽度：平时、按下、展开、滑到。
 const RING_IDLE = 12
 const RING_PRESSED = 26
-const RING_OPEN = 66
-const RING_ACTIVE = 82
+const RING_OPEN = 92
+const RING_ACTIVE = 108
 const BLACK = '#1A1A1A'
 // 滑选时手指越过中心按钮边缘即选中，滑过头也算，太远视为取消。
 const PICK_MAX_DISTANCE = 340
@@ -40,6 +41,47 @@ export const pickSnookerDialBall = (touch, rect) => {
   const angle = (Math.atan2(dx, dy) * 180 / Math.PI + 360) % 360
   return Math.floor(angle / SEGMENT_ANGLE) + 2
 }
+
+// 犯规扇面：以犯规按钮为圆心，向左展开半圈，从上到下各占 45°：4、5、6、7 分。长度以 rpx 计。
+const FOUL_PENALTIES = [4, 5, 6, 7]
+const FOUL_SEGMENT_ANGLE = 45
+const FOUL_BUTTON_SIZE = 104
+const FOUL_OPEN_RADIUS = 172
+const FOUL_ACTIVE_RADIUS = 190
+
+/**
+ * 犯规滑选：手指位置对应的罚分；在按钮上、按钮右侧、离得太远或低于最低罚分时返回 0。
+ * @param {{ clientX: number, clientY: number }} touch
+ * @param {{ left: number, top: number, width: number }} rect 犯规按钮的屏幕位置
+ * @param {number} minimum 当前目标球的最低罚分
+ */
+export const pickSnookerFoulPenalty = (touch, rect, minimum = 4) => {
+  if (!touch || !rect?.width) return 0
+  const scale = FOUL_BUTTON_SIZE / rect.width
+  const dx = (touch.clientX - rect.left) * scale - FOUL_BUTTON_SIZE / 2
+  const dy = FOUL_BUTTON_SIZE / 2 - (touch.clientY - rect.top) * scale
+  const distance = Math.hypot(dx, dy)
+  if (!(distance > FOUL_BUTTON_SIZE / 2 && distance <= PICK_MAX_DISTANCE)) return 0
+  const angle = Math.atan2(-dx, dy) * 180 / Math.PI
+  if (angle < 0) return 0
+  const value = FOUL_PENALTIES[Math.min(3, Math.floor(angle / FOUL_SEGMENT_ANGLE))]
+  return value >= minimum ? value : 0
+}
+
+/** 犯规扇面的四段：分值文字中心点相对犯规按钮圆心。 */
+export const buildSnookerFoulFan = ({ open = false, active = 0, minimum = 4 } = {}) => FOUL_PENALTIES.map((value, index) => {
+  const angle = (index + 0.5) * FOUL_SEGMENT_ANGLE * Math.PI / 180
+  const radius = (FOUL_BUTTON_SIZE / 2 + FOUL_OPEN_RADIUS) / 2 + 6
+  const picked = open && value === active
+  return {
+    value,
+    active: picked,
+    disabled: value < minimum,
+    scale: Number(((open ? (picked ? FOUL_ACTIVE_RADIUS : FOUL_OPEN_RADIUS) : FOUL_BUTTON_SIZE / 2) / FOUL_ACTIVE_RADIUS).toFixed(4)),
+    x: Math.round(-radius * Math.sin(angle)),
+    y: Math.round(-radius * Math.cos(angle))
+  }
+})
 
 const rgba = (hex, alpha) => {
   const value = parseInt(hex.slice(1), 16)
@@ -79,9 +121,12 @@ export const buildSnookerDialView = ({ state = {}, strikerLabel = '', oneWay = f
   const sliding = redStaysOn && colourChoice
   const target = colourChoice ? (sliding ? activeBall : 0) : (redStaysOn ? 1 : (options.length === 1 ? options[0].value : 0))
   const ended = options.length === 0
+  const canOpenColors = redStaysOn && !needsRed && !colourChoice
+  const ringHidden = !colourChoice && !canOpenColors
   const who = strikerLabel || '击球方'
 
   const ringThickness = (active) => {
+    if (ringHidden) return 0
     if (active) return RING_ACTIVE
     if (colourChoice) return RING_OPEN
     return pressing ? RING_PRESSED : RING_IDLE
@@ -93,7 +138,7 @@ export const buildSnookerDialView = ({ state = {}, strikerLabel = '', oneWay = f
     open: colourChoice,
     active: sliding && ball.value === activeBall,
     disabled: !colourChoice,
-    hidden: ended,
+    hidden: ringHidden,
     background: SNOOKER_DIAL_PAINT[ball.value],
     color: INK[ball.value],
     // 暗色卡片上给黑色彩边描浅边。
@@ -160,7 +205,7 @@ export const buildSnookerDialView = ({ state = {}, strikerLabel = '', oneWay = f
     dot: ended || oneWay ? '' : (colourChoice && !target ? '#E0AE12' : SNOOKER_DIAL_PAINT[target]),
     tip,
     open: colourChoice,
-    canOpenColors: redStaysOn && !needsRed && !colourChoice,
+    canOpenColors,
     needsRed,
     hub,
     balls,

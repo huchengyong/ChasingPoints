@@ -12,21 +12,22 @@ import kotlin.math.sin
  * 选手单向给对手记分，轻点红球 +1，记过红球后可按住红球展开彩边，
  * 滑到彩边上松手记分，在别处松手回到红球。
  * 六种彩球是贴在中心按钮边框上的彩边，从正上方起顺时针各占 60°：黄、绿、咖啡、蓝、粉、黑。
- * 坐标以 dp 计，舞台 202×202，中心 (101, 101)，中心按钮 112。
+ * 彩边只在能选彩球时出现，其余时候隐藏。
+ * 坐标以 dp 计，舞台 224×224，中心 (112, 112)，中心按钮 112。
  * 颜色均为 `0xRRGGBB`。
  */
 object SnookerDial {
-    const val STAGE_SIZE: Double = 202.0
+    const val STAGE_SIZE: Double = 224.0
     const val HUB_SIZE: Double = 112.0
-    const val CENTER_X: Double = 101.0
-    const val CENTER_Y: Double = 101.0
+    const val CENTER_X: Double = 112.0
+    const val CENTER_Y: Double = 112.0
     const val SEGMENT_ANGLE: Double = 60.0
 
     /** 彩边宽度：平时、按下、展开、滑到。 */
     const val RING_IDLE: Double = 6.0
     const val RING_PRESSED: Double = 13.0
-    const val RING_OPEN: Double = 33.0
-    const val RING_ACTIVE: Double = 41.0
+    const val RING_OPEN: Double = 46.0
+    const val RING_ACTIVE: Double = 54.0
 
     val paint: List<Long> = listOf(0, 0xD7263D, 0xF2C230, 0x1E8E4E, 0x8B5A2B, 0x1F6FD1, 0xF49AC1, 0x1A1A1A)
 
@@ -98,7 +99,8 @@ object SnookerDial {
         return Pair(CENTER_X + radius * sin(angle), CENTER_Y - radius * cos(angle))
     }
 
-    fun ringThickness(open: Boolean, active: Boolean, pressed: Boolean): Double = when {
+    fun ringThickness(open: Boolean, active: Boolean, pressed: Boolean, hidden: Boolean = false): Double = when {
+        hidden -> 0.0
         active -> RING_ACTIVE
         open -> RING_OPEN
         pressed -> RING_PRESSED
@@ -107,6 +109,30 @@ object SnookerDial {
 
     /** 手指离中心按钮圆心的距离（舞台坐标）。 */
     fun distanceFromCenter(x: Double, y: Double): Double = hypot(x - CENTER_X, y - CENTER_Y)
+
+    /** 犯规扇面：以犯规按钮为圆心向左展开半圈，从上到下各占 45°，依次是 4、5、6、7 分。 */
+    val FOUL_PENALTIES = listOf(4, 5, 6, 7)
+    const val FOUL_SEGMENT_ANGLE = 45.0
+    const val FOUL_BUTTON_SIZE = 52.0
+    const val FOUL_OPEN_RADIUS = 86.0
+    const val FOUL_ACTIVE_RADIUS = 95.0
+
+    /** 滑选罚分：坐标以犯规按钮圆心为原点。在按钮上、按钮右侧、离得太远或低于最低罚分时返回 0。 */
+    fun pickFoulPenalty(dx: Double, dy: Double, minimum: Int = 4): Int {
+        val distance = hypot(dx, dy)
+        if (distance <= FOUL_BUTTON_SIZE / 2 || distance > PICK_MAX_DISTANCE) return 0
+        val angle = Math.toDegrees(atan2(-dx, -dy))
+        if (angle < 0) return 0
+        val value = FOUL_PENALTIES[minOf(3, (angle / FOUL_SEGMENT_ANGLE).toInt())]
+        return if (value >= minimum) value else 0
+    }
+
+    /** 罚分文字中心点，相对犯规按钮圆心。 */
+    fun foulLabelOffset(value: Int): Pair<Double, Double> {
+        val angle = Math.toRadians((value - 4 + 0.5) * FOUL_SEGMENT_ANGLE)
+        val radius = (FOUL_BUTTON_SIZE / 2 + FOUL_OPEN_RADIUS) / 2 + 3
+        return -radius * sin(angle) to -radius * cos(angle)
+    }
 
     /** 滑选时手指越过中心按钮边缘即选中，滑过头也算，太远视为取消。 */
     private const val PICK_MAX_DISTANCE = 170.0
@@ -147,6 +173,7 @@ object SnookerDial {
             else -> 0
         }
         val ended = options.isEmpty()
+        val canOpenColors = redStaysOn && !needsRed && !colourChoice
         val who = strikerLabel.ifEmpty { "击球方" }
 
         val balls = SnookerV2.balls.drop(1).map { ball ->
@@ -156,7 +183,7 @@ object SnookerDial {
                 label = ball.label,
                 open = colourChoice,
                 active = sliding && ball.value == activeBall,
-                hidden = ended,
+                hidden = !colourChoice && !canOpenColors,
                 paint = paint[ball.value],
                 ink = ink[ball.value],
                 accessibilityLabel = "${ball.label}入袋，${who}加 ${ball.value.toString()} 分",
@@ -220,7 +247,7 @@ object SnookerDial {
                 else -> paint[target]
             },
             tip = tip,
-            canOpenColors = redStaysOn && !needsRed && !colourChoice,
+            canOpenColors = canOpenColors,
             needsRed = needsRed,
             open = colourChoice,
             hub = hub,

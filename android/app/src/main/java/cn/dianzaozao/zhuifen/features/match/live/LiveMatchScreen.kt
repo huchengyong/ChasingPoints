@@ -1601,7 +1601,7 @@ private fun SnookerV2Panel(
         SnookerDialPanel(uiState = uiState, model = model, scope = scope)
     }
 
-    if (uiState.isSnookerFoulEditorShown && uiState.isSnookerDialVisible) {
+    if (uiState.isReferee && uiState.isSnookerFoulEditorShown && uiState.isSnookerDialVisible) {
         SnookerFoulSheet(uiState = uiState, model = model, scope = scope)
     }
 

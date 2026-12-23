@@ -8,6 +8,7 @@ struct SnookerDialPanel: View {
     let colorScheme: ColorScheme
 
     private static let stageSpace = "snookerDialStage"
+    private static let foulSpace = "snookerFoulButton"
 
     private enum HubTouch: Equatable {
         case idle, pressing, held
@@ -15,6 +16,9 @@ struct SnookerDialPanel: View {
 
     /// 手势被系统打断时会自动回到 idle，据此收起彩边且不记分。
     @GestureState private var hubTouch = HubTouch.idle
+    @GestureState private var foulTouch = HubTouch.idle
+    /// 每次在拨盘上记分加一，用来触发轻震。
+    @State private var scoreTaps = 0
 
     private var view: SnookerDial.ViewState { model.snookerDialView }
 
@@ -26,8 +30,17 @@ struct SnookerDialPanel: View {
             alerts
             if model.canRecordSnookerStroke {
                 stage
+                    .opacity(model.isSnookerFoulFanOpen ? 0.3 : 1)
+                    .frame(maxWidth: .infinity)
+                    .overlay(alignment: .leading) {
+                        if model.canConcedeSnookerFrame { concedeButton }
+                    }
+                    .overlay(alignment: .trailing) {
+                        if !model.isReferee { foulControl }
+                    }
+                    .animation(.easeOut(duration: 0.15), value: model.isSnookerFoulFanOpen)
             }
-            Text(model.canRecordSnookerStroke ? view.tip : model.snookerV2BallOnLabel)
+            Text(model.snookerDialTip)
                 .font(.system(size: 13))
                 .foregroundStyle(palette.textSecondary)
                 .frame(minHeight: 18)
@@ -48,12 +61,10 @@ struct SnookerDialPanel: View {
                 }
                 .buttonStyle(.plain)
             }
-            if model.canRecordSnookerStroke {
+            if model.canRecordSnookerStroke && model.isReferee {
                 HStack(spacing: 10) {
-                    if model.isReferee {
-                        visitButton("上手结束", danger: false) { Task { await model.snookerV2NoScore() } }
-                    }
-                    visitButton(model.isReferee ? "记录犯规" : "犯规", danger: true) { model.toggleSnookerFoulEditor() }
+                    visitButton("上手结束", danger: false) { Task { await model.snookerV2NoScore() } }
+                    visitButton("记录犯规", danger: true) { model.toggleSnookerFoulEditor() }
                 }
             }
             if model.viewerUi.showUndoButton {
@@ -146,6 +157,24 @@ struct SnookerDialPanel: View {
         .onChange(of: hubTouch) { _, touch in
             if touch == .idle { model.closeSnookerDialColors() }
         }
+        // 记分轻震，长按展开稍重，滑到每段彩边再轻震一下。
+        .sensoryFeedback(.impact(weight: .light), trigger: scoreTaps)
+        .sensoryFeedback(trigger: model.isSnookerDialColorsOpen) { _, open in
+            open ? .impact(weight: .medium) : nil
+        }
+        .sensoryFeedback(trigger: model.snookerDialActiveBall) { _, ball in
+            ball == 0 ? nil : .selection
+        }
+    }
+
+    /// 提交中的点按不会记分，也不震动。
+    private func countScoreTap() {
+        if !model.isSyncing { scoreTaps += 1 }
+    }
+
+    private func tapHub() {
+        if [.pot, .miss].contains(view.hub.action) { countScoreTap() }
+        Task { await model.tapSnookerDialHub() }
     }
 
     /// 按住红球展开彩边，手指滑到彩边上松手记分，在别处松手取消。
@@ -171,6 +200,7 @@ struct SnookerDialPanel: View {
             .onEnded { _ in
                 let value = model.releaseSnookerDial()
                 guard value != 0, let ball = SnookerV2.balls.first(where: { $0.value == value }) else { return }
+                countScoreTap()
                 Task { await model.potSnookerV2Ball(ball) }
             }
     }
@@ -180,10 +210,11 @@ struct SnookerDialPanel: View {
     private func segmentButton(_ ball: SnookerDial.Ball) -> some View {
         let shape = SnookerRingSegment(
             index: ball.value - 2,
-            thickness: SnookerDial.ringThickness(open: ball.open, active: ball.active, pressed: hubPressed)
+            thickness: SnookerDial.ringThickness(hidden: ball.hidden, open: ball.open, active: ball.active, pressed: hubPressed)
         )
         let label = SnookerDial.ballCenter(ball.value)
         return Button {
+            countScoreTap()
             Task { await model.tapSnookerDialBall(ball.value) }
         } label: {
             shape
@@ -226,22 +257,129 @@ struct SnookerDialPanel: View {
         }
         .modifier(SnookerHubFace(hub: hub, palette: palette))
         // 彩边收起时按在彩边上等同按中心按钮。
-        .contentShape(Circle().inset(by: view.open ? 0 : -SnookerDial.ringIdle))
+        .contentShape(Circle().inset(by: view.canOpenColors ? -SnookerDial.ringIdle : 0))
         .onTapGesture {
-            Task { await model.tapSnookerDialHub() }
+            tapHub()
         }
         .gesture(holdAndSlide)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(hub.accessibilityLabel)
         .accessibilityAddTraits(hub.disabled ? [] : .isButton)
         .accessibilityAction {
-            Task { await model.tapSnookerDialHub() }
+            tapHub()
         }
         .accessibilityActions {
             if view.canOpenColors {
                 Button("选彩球") { model.openSnookerDialColors() }
             }
         }
+    }
+
+    // MARK: - 认输与犯规
+
+    /// 对方超分后才出现在红球左侧。
+    private var concedeButton: some View {
+        Button {
+            model.concedeSnookerFrame()
+        } label: {
+            sideFace("认输", color: palette.textPrimary, fill: palette.subtle, border: palette.border)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("认输本局")
+    }
+
+    /// 红球右侧的犯规按钮：按住向左展开 4～7 分，滑到罚分上松手记录，在别处松手取消。
+    private var foulControl: some View {
+        ZStack {
+            ForEach(SnookerDial.foulPenalties, id: \.self) { value in
+                foulSegment(value)
+            }
+            sideFace("犯规", color: palette.danger, fill: AppTheme.danger.opacity(0.10), border: palette.danger.opacity(0.35))
+                .background(palette.card, in: Circle())
+                .contentShape(Circle())
+                .onTapGesture { model.hintSnookerFoul() }
+                .gesture(holdAndSlideFoul)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("犯规")
+                .accessibilityAddTraits(.isButton)
+                .accessibilityActions {
+                    ForEach(SnookerDial.foulPenalties.filter { $0 >= model.snookerPlayerFoulMinimum }, id: \.self) { value in
+                        Button("犯规 \(String(value)) 分") { recordFoul(value) }
+                    }
+                }
+        }
+        .frame(width: SnookerDial.foulButtonSize, height: SnookerDial.foulButtonSize)
+        .coordinateSpace(name: Self.foulSpace)
+        .onChange(of: foulTouch) { _, touch in
+            if touch == .idle { model.closeSnookerFoulFan() }
+        }
+        .sensoryFeedback(trigger: model.isSnookerFoulFanOpen) { _, open in
+            open ? .impact(weight: .medium) : nil
+        }
+        .sensoryFeedback(trigger: model.snookerFoulFanPenalty) { _, value in
+            value == 0 ? nil : .selection
+        }
+        .animation(.easeOut(duration: 0.15), value: model.snookerFoulFanPenalty)
+    }
+
+    private var holdAndSlideFoul: some Gesture {
+        LongPressGesture(minimumDuration: 0.35)
+            .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .named(Self.foulSpace)))
+            .updating($foulTouch) { value, touch, _ in
+                switch value {
+                case .first: touch = .pressing
+                case .second: touch = .held
+                }
+            }
+            .onChanged { value in
+                guard case let .second(_, drag) = value else { return }
+                guard let drag else {
+                    model.openSnookerFoulFan()
+                    return
+                }
+                let center = SnookerDial.foulButtonSize / 2
+                model.slideSnookerFoul(dx: drag.location.x - center, dy: drag.location.y - center)
+            }
+            .onEnded { _ in
+                let penalty = model.releaseSnookerFoul()
+                if penalty > 0 { recordFoul(penalty) }
+            }
+    }
+
+    private func recordFoul(_ penalty: Int) {
+        countScoreTap()
+        Task { await model.recordSnookerFoul(penalty: penalty) }
+    }
+
+    private func foulSegment(_ value: Int) -> some View {
+        let open = model.isSnookerFoulFanOpen
+        let active = open && model.snookerFoulFanPenalty == value
+        let shape = SnookerFoulSegment(
+            index: value - 4,
+            radius: open ? (active ? SnookerDial.foulActiveRadius : SnookerDial.foulOpenRadius) : SnookerDial.foulButtonSize / 2
+        )
+        let label = SnookerDial.foulLabelOffset(value)
+        return shape
+            .fill(palette.card)
+            .overlay { shape.fill(active ? palette.danger : AppTheme.danger.opacity(0.2)) }
+            .overlay {
+                Text(String(value))
+                    .font(.system(size: 17, weight: .bold))
+                    .foregroundStyle(active ? (colorScheme == .dark ? AppTheme.onPrimary : .white) : palette.danger)
+                    .offset(x: label.x, y: label.y)
+            }
+            .opacity(open ? (value < model.snookerPlayerFoulMinimum ? 0.4 : 1) : 0)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+
+    private func sideFace(_ title: String, color: Color, fill: Color, border: Color) -> some View {
+        Text(title)
+            .font(.system(size: 14, weight: .semibold))
+            .foregroundStyle(color)
+            .frame(width: SnookerDial.foulButtonSize, height: SnookerDial.foulButtonSize)
+            .background(fill, in: Circle())
+            .overlay { Circle().stroke(border, lineWidth: 1) }
     }
 
     private var glowColor: Color? {
@@ -311,7 +449,30 @@ private struct SnookerRingSegment: Shape {
     }
 }
 
-/// 犯规记录底部弹层：标明犯规方与得分方；低于目标球分值的罚分不可选。
+/// 犯规扇面的一段：占 45°，两侧各留 1° 间隔，圆心是犯规按钮，画出按钮外框之外。
+private struct SnookerFoulSegment: Shape {
+    let index: Int
+    var radius: Double
+
+    var animatableData: Double {
+        get { radius }
+        set { radius = newValue }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        let center = CGPoint(x: rect.midX, y: rect.midY)
+        // 从正上方起逆时针展开。
+        let start = Angle.degrees(-91 - Double(index) * SnookerDial.foulSegmentAngle)
+        let end = Angle.degrees(-89 - Double(index + 1) * SnookerDial.foulSegmentAngle)
+        var path = Path()
+        path.move(to: center)
+        path.addArc(center: center, radius: radius, startAngle: start, endAngle: end, clockwise: true)
+        path.closeSubpath()
+        return path
+    }
+}
+
+/// 裁判的犯规记录底部弹层：标明犯规方与得分方；低于目标球分值的罚分不可选。
 struct SnookerFoulSheet: View {
     @ObservedObject var model: LiveMatchModel
     @Environment(\.colorScheme) private var colorScheme
@@ -322,14 +483,12 @@ struct SnookerFoulSheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(model.isReferee ? "\(model.snookerFoulActorLabel)犯规" : "犯规")
+                    Text("\(model.snookerFoulActorLabel)犯规")
                         .font(.system(size: 20, weight: .bold))
                         .foregroundStyle(palette.danger)
-                    if model.isReferee {
-                        Text("罚分加给\(model.snookerFoulScorerLabel)")
-                            .font(.system(size: 14))
-                            .foregroundStyle(palette.textSecondary)
-                    }
+                    Text("罚分加给\(model.snookerFoulScorerLabel)")
+                        .font(.system(size: 14))
+                        .foregroundStyle(palette.textSecondary)
                 }
 
                 if model.snookerFoulState.ballOn == "color_choice" {
