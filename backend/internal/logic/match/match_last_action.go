@@ -80,6 +80,8 @@ func buildMatchLastActionFromAction(userId int64, match *model.Match, action *mo
 				result.Description = fmt.Sprintf("%s接受认输", actorName)
 			case model.SnookerFrameActionRejectConcession:
 				result.Description = fmt.Sprintf("%s拒绝认输", actorName)
+			case model.SnookerFrameActionConcedeFrame:
+				result.Description = fmt.Sprintf("%s认输本局", actorName)
 			case model.SnookerFrameActionAwardFrame:
 				result.Description = "裁判完成判局"
 			}

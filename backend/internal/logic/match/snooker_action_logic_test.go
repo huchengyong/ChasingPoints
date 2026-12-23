@@ -465,6 +465,56 @@ func TestSnookerFrameAwardEndsRoundAndAlternatesStarter(t *testing.T) {
 	}
 }
 
+func TestSnookerPlayerConcedesFrameDirectlyOnceOverScored(t *testing.T) {
+	svcCtx := newSnookerActionTestSvc(t)
+	seedSnookerActionMatch(t, svcCtx, 31, 3, 0)
+	revision := int64(0)
+	concede := func(userID int64, actor int, id string) *types.SnookerActionResp {
+		resp, err := NewSnookerFrameActionLogic(matchLogicCtx(userID), svcCtx).SnookerFrameAction(&types.SnookerFrameActionReq{
+			MatchId: 31, Actor: actor, Action: model.SnookerFrameActionConcedeFrame, ClientActionId: id, BaseRevision: revision,
+		})
+		if err != nil || resp == nil {
+			t.Fatalf("%s: resp=%+v err=%v", id, resp, err)
+		}
+		return resp
+	}
+	if early := concede(101, 1, "too-early"); early.Success {
+		t.Fatal("还没有超分时不能认输本局")
+	}
+	// 选手1 记录对手打进 15 红 15 黑，共 120 分，台面只剩 27 分。
+	for i := 0; i < 30; i++ {
+		req := &types.SnookerStrokeReq{MatchId: 31, Actor: 2, Outcome: model.SnookerOutcomePot, BallOnValue: 1, PottedReds: 1}
+		if i%2 == 1 {
+			req.BallOnValue, req.PottedReds, req.BallOnPotted = 7, 0, true
+		}
+		req.ClientActionId, req.BaseRevision = fmt.Sprintf("pot-%d", i), revision
+		resp, err := NewSnookerStrokeLogic(matchLogicCtx(101), svcCtx).SnookerStroke(req)
+		if err != nil || !resp.Success {
+			t.Fatalf("pot %d: resp=%+v err=%v", i, resp, err)
+		}
+		revision = resp.ServerRevision
+	}
+	if forged := concede(202, 1, "forged"); forged.Success {
+		t.Fatal("不能替对方认输")
+	}
+	if leading := concede(202, 2, "leading"); leading.Success {
+		t.Fatal("领先方不能认输本局")
+	}
+	resp := concede(101, 1, "concede")
+	if !resp.Success || resp.Snapshot.CurrentFrameStarted || resp.Snapshot.MyScore != 0 || resp.Snapshot.OpponentScore != 1 || resp.Snapshot.Status != 1 {
+		t.Fatalf("concede frame failed: %+v", resp)
+	}
+	rounds, _ := svcCtx.MatchModel.ListCompletedRounds(31)
+	if len(rounds) != 1 || rounds[0].Winner == nil || *rounds[0].Winner != 2 || rounds[0].WinType != model.SnookerFrameEndConcession || rounds[0].OpponentScore != 120 {
+		t.Fatalf("unexpected rounds: %+v", rounds)
+	}
+
+	undo, err := NewMatchUndoLogic(matchLogicCtx(101), svcCtx).MatchUndo(&types.MatchUndoReq{MatchId: 31, ClientActionId: "undo-concede", BaseRevision: resp.ServerRevision})
+	if err != nil || !undo.Success || !undo.CurrentFrameStarted || undo.OpponentScore != 0 || undo.CurrentFrameOpponentScore != 120 {
+		t.Fatalf("误点认输后应能撤销: resp=%+v err=%v", undo, err)
+	}
+}
+
 func TestSnookerBestOfOneAutoCompletesMatch(t *testing.T) {
 	svcCtx := newSnookerActionTestSvc(t)
 	seedSnookerActionMatch(t, svcCtx, 4, 1, 303)

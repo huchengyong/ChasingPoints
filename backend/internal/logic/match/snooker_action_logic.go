@@ -125,7 +125,7 @@ func executeSnookerAction(ctx context.Context, svcCtx *svc.ServiceContext, userI
 			return errors.New("只有裁判可以判给本局")
 		}
 		if input.Event.Kind == model.SnookerEventKindFrameAction &&
-			(input.Event.FrameAction == model.SnookerFrameActionOfferConcession || input.Event.FrameAction == model.SnookerFrameActionAcceptConcession || input.Event.FrameAction == model.SnookerFrameActionRejectConcession) &&
+			(input.Event.FrameAction == model.SnookerFrameActionOfferConcession || input.Event.FrameAction == model.SnookerFrameActionAcceptConcession || input.Event.FrameAction == model.SnookerFrameActionRejectConcession || input.Event.FrameAction == model.SnookerFrameActionConcedeFrame) &&
 			capabilities.ViewerRole != matchViewerRoleReferee && input.Event.Actor != resolveFinishActionActor(locked, userID) {
 			return errors.New("只能提交本人认输决定")
 		}
