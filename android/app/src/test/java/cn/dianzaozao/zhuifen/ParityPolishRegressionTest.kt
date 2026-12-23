@@ -428,7 +428,12 @@ class ParityPolishRegressionTest {
         assertSnookerDialLayout(isReferee = true)
     }
 
-    private fun assertSnookerDialLayout(isReferee: Boolean) {
+    @Test
+    fun liveMatchSnookerOpenRingTapRecordsThatColour() {
+        assertSnookerDialLayout(isReferee = false, afterLastRed = true)
+    }
+
+    private fun assertSnookerDialLayout(isReferee: Boolean, afterLastRed: Boolean = false) {
         val server = StubHttpServer()
         val toastScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         try {
@@ -479,12 +484,12 @@ class ParityPolishRegressionTest {
                 snookerFormat = SnookerMatchFormat.FREE,
                 snookerTargetWins = 0,
                 canChangeSnookerFormat = true,
-                snookerPhase = "reds",
-                snookerBallOn = "red",
+                snookerPhase = if (afterLastRed) "color_after_red" else "reds",
+                snookerBallOn = if (afterLastRed) "color_choice" else "red",
                 snookerStriker = 2,
                 snookerVisitNo = 1,
                 snookerCurrentBreak = 0,
-                snookerRedsRemaining = 15,
+                snookerRedsRemaining = if (afterLastRed) 0 else 15,
             )
             val model = LiveMatchModel.preloaded(
                 session = session,
@@ -509,6 +514,25 @@ class ParityPolishRegressionTest {
             }
             composeRule.waitForIdle()
 
+            if (afterLastRed) {
+                // 红球打完后彩边保持展开，直接轻点蓝色彩边记蓝球；彩边外的空白不记分。
+                val hub = composeRule.onNodeWithContentDescription("彩球没进", substring = true)
+                hub.performTouchInput {
+                    down(center + Offset(95.dp.toPx(), 95.dp.toPx()))
+                    up()
+                }
+                composeRule.waitForIdle()
+                assertTrue("彩边外不应记分", server.requests("/api/match/snooker/stroke").isEmpty())
+                hub.performTouchInput {
+                    down(center + Offset(-45.dp.toPx(), 70.dp.toPx()))
+                    up()
+                }
+                composeRule.waitUntil(5_000) { server.requests("/api/match/snooker/stroke").isNotEmpty() }
+                val stroke = server.requests("/api/match/snooker/stroke").single().bodyJson
+                assertTrue("应记蓝球", stroke.getInt("ball_on_value") == 5 && stroke.getBoolean("ball_on_potted"))
+                return
+            }
+
             val rootBounds = composeRule.onRoot().getBoundsInRoot()
             val hubBounds = composeRule.onNodeWithContentDescription("红球入袋", substring = true).getBoundsInRoot()
             val undoBounds = composeRule.onNodeWithText("撤销上一杆", useUnmergedTree = true).getBoundsInRoot()
@@ -526,7 +550,7 @@ class ParityPolishRegressionTest {
                 assertTrue("换我打应在左侧、我方犯规在右侧", switchBounds.right <= foulBounds.left)
                 assertTrue("操作应在拨盘与撤销之间", hubBounds.bottom <= switchBounds.top && foulBounds.bottom <= undoBounds.top)
 
-                // 按住红球展开彩球，原地松手回到红球且不记分；滑到蓝球上松手记蓝球。
+                // 按住红球展开彩边，原地松手回到红球且不记分；滑到蓝色彩边上松手记蓝球。
                 composeRule.onNodeWithText("轻点红球 +1，长按选彩球").assertExists()
                 val redHub = composeRule.onNodeWithContentDescription("红球入袋", substring = true)
                 redHub.performTouchInput {
@@ -535,7 +559,7 @@ class ParityPolishRegressionTest {
                     move()
                 }
                 composeRule.waitForIdle()
-                composeRule.onNodeWithText("滑到彩球上松手记分").assertExists()
+                composeRule.onNodeWithText("滑到彩边上松手记分").assertExists()
                 composeRule.onRoot().performTouchInput { up() }
                 composeRule.waitForIdle()
                 composeRule.onNodeWithText("轻点红球 +1，长按选彩球").assertExists()
@@ -544,7 +568,7 @@ class ParityPolishRegressionTest {
                 redHub.performTouchInput {
                     down(center)
                     advanceEventTime(viewConfiguration.longPressTimeoutMillis + 100)
-                    moveBy(Offset(28.dp.toPx(), -108.dp.toPx()))
+                    moveBy(Offset(-36.dp.toPx(), 63.dp.toPx()))
                 }
                 composeRule.waitForIdle()
                 composeRule.onNodeWithText("蓝球", useUnmergedTree = true).assertExists()

@@ -81,15 +81,18 @@ class SnookerDialTest {
     }
 
     @Test
-    fun ballsSitOnOneSymmetricArcInsideTheStage() {
-        val balls = SnookerDial.view(state(), strikerLabel = "").balls
-        val half = SnookerDial.BALL_SIZE / 2
-        balls.forEach { ball ->
-            assertTrue(ball.label, ball.x - half >= 0)
-            assertTrue(ball.label, ball.x + half <= SnookerDial.STAGE_WIDTH)
-            assertTrue(ball.label, ball.y - half >= 0)
-        }
-        assertEquals(SnookerDial.STAGE_WIDTH, balls[0].x + balls[5].x, 0.001)
+    fun coloursSplitTheHubBorderEvenlyClockwiseFromTheTop() {
+        val points = (2..7).map(SnookerDial::ballCenter)
+        assertEquals(SnookerDial.STAGE_SIZE, points[0].first + points[5].first, 0.001)
+        assertEquals(SnookerDial.STAGE_SIZE, points[0].second + points[2].second, 0.001)
+        assertTrue("黄色在右上", points[0].first > SnookerDial.CENTER_X)
+
+        val idle = SnookerDial.ringThickness(open = false, active = false, pressed = false)
+        val pressed = SnookerDial.ringThickness(open = false, active = false, pressed = true)
+        val open = SnookerDial.ringThickness(open = true, active = false, pressed = false)
+        val active = SnookerDial.ringThickness(open = true, active = true, pressed = false)
+        assertTrue(idle < pressed && pressed < open && open < active)
+        assertTrue("最宽时不超出舞台", SnookerDial.HUB_SIZE / 2 + active <= SnookerDial.STAGE_SIZE / 2)
     }
 
     @Test
@@ -138,13 +141,14 @@ class SnookerDialTest {
             val (x, y) = SnookerDial.ballCenter(value)
             assertEquals(value, SnookerDial.pickBall(x, y))
         }
-        assertEquals("中心按钮上", 0, SnookerDial.pickBall(150.0, 140.0))
-        assertEquals("中心按钮下方", 0, SnookerDial.pickBall(150.0, 260.0))
-        assertEquals("太远", 0, SnookerDial.pickBall(178.0, -40.0))
+        assertEquals("正上方偏左是黑球", 7, SnookerDial.pickBall(100.0, 31.0))
+        assertEquals("中心按钮上", 0, SnookerDial.pickBall(101.0, 101.0))
+        assertEquals("仍在中心按钮边缘内", 0, SnookerDial.pickBall(101.0, 46.0))
+        assertEquals("太远", 0, SnookerDial.pickBall(101.0, -80.0))
 
         val view = SnookerDial.view(state(), strikerLabel = "对手", oneWay = true, colorsOpen = true, activeBall = 5)
         assertEquals("+5", view.hub.sub)
-        assertEquals("滑到彩球上松手记分", view.tip)
+        assertEquals("滑到彩边上松手记分", view.tip)
         assertEquals(listOf(5), view.balls.filter { it.active }.map { it.value })
     }
 }

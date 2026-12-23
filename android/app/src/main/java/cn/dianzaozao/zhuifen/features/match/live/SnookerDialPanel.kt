@@ -54,7 +54,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventTimeoutCancellationException
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -73,7 +72,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.zIndex
 import cn.dianzaozao.zhuifen.features.match.rules.SnookerDial
 import cn.dianzaozao.zhuifen.features.match.rules.SnookerV2
 import cn.dianzaozao.zhuifen.features.match.rules.SnookerV2State
@@ -88,7 +86,7 @@ private fun dialColor(rgb: Long, alpha: Float = 1f): Color = Color(0xFF000000L o
 
 /**
  * 斯诺克 V2 彩球拨盘：中心按钮跟随目标球，轻点记分；选手按住红球滑选彩球，
- * 裁判在红球后直接看到展开的彩球。对应小程序 `playing.vue` 的 `data-snooker-dial`
+ * 裁判在红球后直接看到展开的彩边。对应小程序 `playing.vue` 的 `data-snooker-dial`
  * 与 iOS `SnookerDialPanel`。
  */
 @Composable
@@ -257,6 +255,7 @@ private fun DialStatus(view: SnookerDial.ViewState, palette: AppPalette) {
     }
 }
 
+/** 拨盘：中心按钮与贴在边框上的六段彩边。手势统一在舞台上处理，手指坐标即舞台坐标。 */
 @Composable
 private fun DialStage(
     view: SnookerDial.ViewState,
@@ -264,101 +263,147 @@ private fun DialStage(
     scope: CoroutineScope,
     palette: AppPalette,
 ) {
-    val guide = palette.textPrimary
+    var pressing by remember { mutableStateOf(false) }
     Box(
         modifier = Modifier
-            .size(SnookerDial.STAGE_WIDTH.dp, SnookerDial.STAGE_HEIGHT.dp)
+            .size(SnookerDial.STAGE_SIZE.dp)
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    val x = down.position.x.toDp().value.toDouble()
+                    val y = down.position.y.toDp().value.toDouble()
+                    val open = model.snookerDialView.open
+                    val hubRadius = SnookerDial.HUB_SIZE / 2
+                    val distance = SnookerDial.distanceFromCenter(x, y)
+                    // 彩边展开后轻点某一段记该彩球。
+                    if (open && distance > hubRadius && distance <= hubRadius + SnookerDial.RING_OPEN) {
+                        val up = waitForUpOrCancellation() ?: return@awaitEachGesture
+                        up.consume()
+                        scope.launch { model.tapSnookerDialBall(SnookerDial.pickBall(x, y)) }
+                        return@awaitEachGesture
+                    }
+                    // 彩边收起时按在彩边上等同按中心按钮。
+                    if (distance > hubRadius + (if (open) 0.0 else SnookerDial.RING_IDLE)) return@awaitEachGesture
+
+                    down.consume()
+                    pressing = true
+                    try {
+                        val up = withTimeout(viewConfiguration.longPressTimeoutMillis) {
+                            waitForUpOrCancellation()
+                        }
+                        if (up != null) {
+                            up.consume()
+                            scope.launch { model.tapSnookerDialHub() }
+                        }
+                        return@awaitEachGesture
+                    } catch (_: PointerEventTimeoutCancellationException) {
+                        // 按住够久，转入滑选。
+                    } finally {
+                        pressing = false
+                    }
+                    if (!model.openSnookerDialColors()) {
+                        scope.launch { model.tapSnookerDialHub() }
+                        return@awaitEachGesture
+                    }
+                    try {
+                        // 消费移动事件，按住滑选时页面不跟着滚动。
+                        val released = drag(down.id) { change ->
+                            change.consume()
+                            model.slideSnookerDial(
+                                x = change.position.x.toDp().value.toDouble(),
+                                y = change.position.y.toDp().value.toDouble(),
+                            )
+                        }
+                        val value = model.releaseSnookerDial()
+                        val ball = SnookerV2.balls.firstOrNull { it.value == value }
+                        if (released && ball != null) scope.launch { model.potSnookerV2Ball(ball) }
+                    } finally {
+                        // 触摸被系统打断时收起彩边且不记分。
+                        model.closeSnookerDialColors()
+                    }
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        view.balls.forEach { ball ->
+            DialSegment(
+                ball = ball,
+                pressed = pressing && !view.hub.disabled,
+                palette = palette,
+                onClick = { scope.launch { model.tapSnookerDialBall(ball.value) } },
+            )
+        }
+        DialHub(view = view, model = model, scope = scope, palette = palette)
+    }
+}
+
+/** 一段彩边：占 60°，两侧各留 1° 间隔；展开时显示分值。点击由舞台手势处理，这里只提供无障碍操作。 */
+@Composable
+private fun DialSegment(
+    ball: SnookerDial.Ball,
+    pressed: Boolean,
+    palette: AppPalette,
+    onClick: () -> Unit,
+) {
+    if (ball.hidden) return
+    val thickness by animateFloatAsState(
+        targetValue = SnookerDial.ringThickness(ball.open, ball.active, pressed).toFloat(),
+        animationSpec = tween(durationMillis = 150),
+        label = "snooker_dial_ring_thickness",
+    )
+    val startAngle = ((ball.value - 2) * SnookerDial.SEGMENT_ANGLE - 89).toFloat()
+    val sweepAngle = (SnookerDial.SEGMENT_ANGLE - 2).toFloat()
+    val (labelX, labelY) = SnookerDial.ballCenter(ball.value)
+    Box(
+        modifier = Modifier
+            .size(SnookerDial.STAGE_SIZE.dp)
             .drawBehind {
-                // 两条导轨：外圈细线经过彩球中心，内圈点线贴近中心按钮，弧度 ±80°。
-                val center = Offset(SnookerDial.CENTER_X.dp.toPx(), SnookerDial.CENTER_Y.dp.toPx())
-                listOf(
-                    Triple(SnookerDial.RADIUS, 1.dp.toPx(), null),
-                    Triple(SnookerDial.RADIUS - 12, 6.dp.toPx(), PathEffect.dashPathEffect(floatArrayOf(1.dp.toPx(), 5.dp.toPx()))),
-                ).forEach { (radius, width, effect) ->
-                    val r = radius.dp.toPx()
-                    drawArc(
-                        color = guide.copy(alpha = if (effect == null) 0.14f else 0.22f),
-                        startAngle = -170f,
-                        sweepAngle = 160f,
-                        useCenter = false,
-                        topLeft = Offset(center.x - r, center.y - r),
-                        size = androidx.compose.ui.geometry.Size(r * 2, r * 2),
-                        style = Stroke(width = width, pathEffect = effect),
-                    )
+                fun ring(radius: Float, width: Float, color: Color) = drawArc(
+                    color = color,
+                    startAngle = startAngle,
+                    sweepAngle = sweepAngle,
+                    useCenter = false,
+                    topLeft = Offset(center.x - radius, center.y - radius),
+                    size = androidx.compose.ui.geometry.Size(radius * 2, radius * 2),
+                    style = Stroke(width = width),
+                )
+                val inner = SnookerDial.HUB_SIZE.dp.toPx() / 2
+                val width = thickness.dp.toPx()
+                ring(inner + width / 2, width, dialColor(ball.paint))
+                // 暗色卡片上给黑色彩边描浅边。
+                if (palette.isDark && ball.paint == SnookerDial.BLACK) {
+                    ring(inner + width, 1.dp.toPx(), palette.textPrimary.copy(alpha = 0.45f))
                 }
             },
     ) {
-        view.balls.forEach { ball ->
-            DialBall(
-                ball = ball,
-                palette = palette,
-                onClick = { scope.launch { model.tapSnookerDialBall(ball.value) } },
-                modifier = Modifier.zIndex(if (ball.active) 1f else 0f).offset(
-                    x = (ball.x - SnookerDial.BALL_SIZE / 2).dp,
-                    y = (ball.y - SnookerDial.BALL_SIZE / 2).dp,
-                ),
-            )
-        }
-        DialHub(
-            view = view,
-            model = model,
-            scope = scope,
-            palette = palette,
-        )
-    }
-}
-
-@Composable
-private fun DialBall(
-    ball: SnookerDial.Ball,
-    palette: AppPalette,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val scale by animateFloatAsState(
-        targetValue = if (ball.active) 1.3f else if (ball.open) 1f else 0.44f,
-        animationSpec = tween(durationMillis = 150),
-        label = "snooker_dial_ball_scale",
-    )
-    // 亮色下每颗小球描细边，避免黄、粉球在白底上发虚；暗色下只给黑球描浅边。
-    val edge = when {
-        !palette.isDark -> palette.textPrimary.copy(alpha = 0.15f)
-        ball.paint == SnookerDial.BLACK -> palette.textPrimary.copy(alpha = 0.45f)
-        else -> Color.Transparent
-    }
-    val a11y = if (ball.hidden || ball.disabled) {
-        Modifier.clearAndSetSemantics {}
-    } else {
-        Modifier.semantics { contentDescription = ball.accessibilityLabel }
-    }
-    Box(
-        modifier = modifier
-            .size(SnookerDial.BALL_SIZE.dp)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-                alpha = if (ball.hidden) 0f else 1f
-            }
-            .clip(CircleShape)
-            .background(dialColor(ball.paint))
-            .border(1.dp, edge, CircleShape)
-            // 收起时只拦截点击，不调暗颜色；模型也会忽略不可点的彩球。
-            .clickable(enabled = !ball.disabled, role = Role.Button, onClick = onClick)
-            .then(a11y),
-        contentAlignment = Alignment.Center,
-    ) {
         if (ball.open) {
-            Text(
-                text = ball.value.toString(),
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                color = dialColor(ball.ink),
-            )
+            val labelSize = 44.0
+            Box(
+                modifier = Modifier
+                    .offset(x = (labelX - labelSize / 2).dp, y = (labelY - labelSize / 2).dp)
+                    .size(labelSize.dp)
+                    .clearAndSetSemantics {
+                        contentDescription = ball.accessibilityLabel
+                        role = Role.Button
+                        onClick {
+                            onClick()
+                            true
+                        }
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = ball.value.toString(),
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = dialColor(ball.ink),
+                )
+            }
         }
     }
 }
 
-/** 中心按钮：点按记目标球，选手按住红球滑选彩球，按住时外环变粗。 */
+/** 中心按钮的外观与无障碍操作；点按与滑选手势在 [DialStage]。 */
 @Composable
 private fun DialHub(
     view: SnookerDial.ViewState,
@@ -367,123 +412,49 @@ private fun DialHub(
     palette: AppPalette,
 ) {
     val hub = view.hub
-    var pressing by remember { mutableStateOf(false) }
-    val pressed = pressing && !hub.disabled
-    val haloSize = SnookerDial.HUB_SIZE + 32
-    val edge = if (hub.paint == SnookerDial.BLACK) palette.textPrimary else dialColor(hub.paint)
-
-    Box(
+    Column(
         modifier = Modifier
-            .offset(
-                x = (SnookerDial.CENTER_X - haloSize / 2).dp,
-                y = (SnookerDial.CENTER_Y - haloSize / 2).dp,
-            )
-            .size(haloSize.dp)
-            .drawBehind {
-                if (!hub.neutral) {
-                    val hubRadius = SnookerDial.HUB_SIZE.dp.toPx() / 2f
-                    drawCircle(
-                        color = edge.copy(alpha = if (pressed) 0.12f else 0.08f),
-                        radius = hubRadius + (if (pressed) 16.dp else 14.dp).toPx(),
-                    )
-                    val ringWidth = (if (pressed) 4.dp else 1.dp).toPx()
-                    drawCircle(
-                        color = edge.copy(alpha = if (pressed) 0.9f else 0.7f),
-                        radius = hubRadius + (if (pressed) 7.dp else 5.dp).toPx(),
-                        style = Stroke(width = ringWidth),
-                    )
+            .size(SnookerDial.HUB_SIZE.dp)
+            .clip(CircleShape)
+            .background(if (hub.neutral) palette.subtle else dialColor(hub.paint))
+            .border(1.dp, if (hub.neutral) palette.border else Color.Transparent, CircleShape)
+            .clearAndSetSemantics {
+                contentDescription = hub.accessibilityLabel
+                if (hub.disabled) {
+                    disabled()
+                } else {
+                    role = Role.Button
+                    onClick {
+                        scope.launch { model.tapSnookerDialHub() }
+                        true
+                    }
+                    if (view.canOpenColors) {
+                        onLongClick(label = "选彩球") {
+                            model.openSnookerDialColors()
+                        }
+                    }
                 }
             },
-        contentAlignment = Alignment.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
     ) {
-        Column(
-            modifier = Modifier
-                .size(SnookerDial.HUB_SIZE.dp)
-                .clip(CircleShape)
-                .background(if (hub.neutral) palette.subtle else dialColor(hub.paint))
-                .border(1.dp, if (hub.neutral) palette.border else Color.Transparent, CircleShape)
-                .pointerInput(Unit) {
-                    // 手指坐标以中心按钮左上角为原点，换算成舞台坐标。
-                    val hubLeft = SnookerDial.CENTER_X - SnookerDial.HUB_SIZE / 2
-                    val hubTop = SnookerDial.CENTER_Y - SnookerDial.HUB_SIZE / 2
-                    awaitEachGesture {
-                        val down = awaitFirstDown()
-                        down.consume()
-                        pressing = true
-                        try {
-                            val up = withTimeout(viewConfiguration.longPressTimeoutMillis) {
-                                waitForUpOrCancellation()
-                            }
-                            if (up != null) {
-                                up.consume()
-                                scope.launch { model.tapSnookerDialHub() }
-                            }
-                            return@awaitEachGesture
-                        } catch (_: PointerEventTimeoutCancellationException) {
-                            // 按住够久，转入滑选。
-                        } finally {
-                            pressing = false
-                        }
-                        if (!model.openSnookerDialColors()) {
-                            scope.launch { model.tapSnookerDialHub() }
-                            return@awaitEachGesture
-                        }
-                        try {
-                            // 消费移动事件，按住滑选时页面不跟着滚动。
-                            val released = drag(down.id) { change ->
-                                change.consume()
-                                model.slideSnookerDial(
-                                    x = hubLeft + change.position.x.toDp().value,
-                                    y = hubTop + change.position.y.toDp().value,
-                                )
-                            }
-                            val value = model.releaseSnookerDial()
-                            val ball = SnookerV2.balls.firstOrNull { it.value == value }
-                            if (released && ball != null) scope.launch { model.potSnookerV2Ball(ball) }
-                        } finally {
-                            // 触摸被系统打断时收起彩球且不记分。
-                            model.closeSnookerDialColors()
-                        }
-                    }
-                }
-                .clearAndSetSemantics {
-                    contentDescription = hub.accessibilityLabel
-                    if (hub.disabled) {
-                        disabled()
-                    } else {
-                        role = Role.Button
-                        onClick {
-                            scope.launch { model.tapSnookerDialHub() }
-                            true
-                        }
-                        if (view.canOpenColors) {
-                            onLongClick(label = "选彩球") {
-                                model.openSnookerDialColors()
-                            }
-                        }
-                    }
-                },
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
-        ) {
-            val ink = if (hub.neutral) palette.textPrimary else dialColor(hub.ink)
+        val ink = if (hub.neutral) palette.textPrimary else dialColor(hub.ink)
+        Text(
+            text = hub.title,
+            fontSize = if (hub.neutral) 16.sp else 22.sp,
+            fontWeight = FontWeight.Bold,
+            color = ink,
+        )
+        if (hub.sub.isNotEmpty()) {
             Text(
-                text = hub.title,
-                fontSize = if (hub.neutral) 16.sp else 22.sp,
-                fontWeight = FontWeight.Bold,
+                text = hub.sub,
+                style = TextStyle(
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    fontFeatureSettings = "tnum",
+                ),
                 color = ink,
             )
-            if (hub.sub.isNotEmpty()) {
-                Text(
-                    text = hub.sub,
-                    style = TextStyle(
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        fontFeatureSettings = "tnum",
-                    ),
-                    color = ink,
-                )
-            }
         }
     }
 }
