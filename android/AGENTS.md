@@ -41,7 +41,7 @@
 - **Release 按需签名与 App Links 部署**：
   - 参照 [signing.properties.example](signing.properties.example) 复制为本地 `android/signing.properties`（已在根 `.gitignore` 忽略），或通过 CI 环境变量 `ANDROID_SIGNING_STORE_FILE`、`ANDROID_SIGNING_STORE_PASSWORD`、`ANDROID_SIGNING_KEY_ALIAS`、`ANDROID_SIGNING_KEY_PASSWORD` 注入（环境变量优先）。全部 4 项非空且 keystore 文件存在时，`assembleRelease` 自动挂载 `signingConfigs.release`；缺省时保持 unsigned release 构建正常通过并产出 `app-release-unsigned.apk`。
   - 使用 `keytool -list -v -keystore <path-to-release.jks> -alias <key-alias>` 提取 Release 证书 `SHA-256` 指纹，写入官网 `website/public/.well-known/assetlinks.json`（包名 `cn.dianzaozao.zhuifen`）随站点上线；宝塔 nginx 需为 `/.well-known/assetlinks.json` 显式返回 `Content-Type: application/json` 且不触发 SPA 重定向，以通过系统 `autoVerify` 校验。
-- 单元测试使用 JUnit 4 + `kotlinx-coroutines-test` + OkHttp `MockWebServer` 与内存替身（如 `InMemoryCredentialStore`、`InMemoryGameTypePreferenceStore`），纯 JVM 执行且不访问真实后端、短信或真实凭据；Compose 亮/暗快照通过 Robolectric（`GraphicsMode.Mode.NATIVE`）+ `captureLightAndDarkSnapshots` 渲染落盘，只断言能成功渲染且非全透明，不替代模拟器/真机人工验收。
+- 单元测试使用 JUnit 4 + `kotlinx-coroutines-test` + OkHttp `MockWebServer` 与内存替身（如 `InMemoryCredentialStore`、`InMemoryGameTypePreferenceStore`），纯 JVM 执行且不访问真实后端、短信或真实凭据；MockWebServer 统一由 [startLoopbackMockWebServer](app/src/test/java/cn/dianzaozao/zhuifen/core/LoopbackMockWebServer.kt) 创建、用 `loopbackUrl` 取地址，避免反向 DNS 卡顿造成随机超时；Compose 亮/暗快照通过 Robolectric（`GraphicsMode.Mode.NATIVE`）+ `captureLightAndDarkSnapshots` 渲染落盘，只断言能成功渲染且非全透明，不替代模拟器/真机人工验收。
 - 只读真实后端验收（`LiveBackendAcceptanceTest`）默认在日常 `testDebugUnitTest` 中因缺环境变量而自动跳过且零网络请求；开启时仅允许连接测试环境 `https://api-zhuifen.kekemate.cn`（硬锁拒绝生产地址）、只发 GET 读取且不建 WebSocket。真实后端或真机/模拟器人工验收须另行授权，并与模拟响应/单测结果分开记录。
 
 ## 验证命令

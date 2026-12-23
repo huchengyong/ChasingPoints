@@ -27,7 +27,7 @@ internal data class CapturedRequest(
 }
 
 internal class StubHttpServer {
-    val server = MockWebServer()
+    val server: MockWebServer = startLoopbackMockWebServer()
     private val stubs = ConcurrentHashMap<String, (CapturedRequest) -> MockResponse>()
     private val recorded = CopyOnWriteArrayList<CapturedRequest>()
 
@@ -58,11 +58,10 @@ internal class StubHttpServer {
                 return handler(captured)
             }
         }
-        server.start()
     }
 
     val baseUrl: String
-        get() = server.url("/").toString().removeSuffix("/")
+        get() = server.loopbackUrl("/").toString().removeSuffix("/")
 
     val requests: List<CapturedRequest>
         get() = recorded.toList()

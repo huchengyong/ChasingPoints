@@ -1,5 +1,7 @@
 package cn.dianzaozao.zhuifen.core.network
 
+import cn.dianzaozao.zhuifen.core.loopbackUrl
+import cn.dianzaozao.zhuifen.core.startLoopbackMockWebServer
 import kotlinx.coroutines.test.runTest
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
@@ -18,8 +20,7 @@ class QiniuUploaderTest {
 
     @Before
     fun setUp() {
-        server = MockWebServer()
-        server.start()
+        server = startLoopbackMockWebServer()
     }
 
     @After
@@ -38,7 +39,7 @@ class QiniuUploaderTest {
 
         val returnedKey = uploader.upload(
             data = "jpeg-bytes".encodeToByteArray(),
-            uploadUrl = server.url("/upload").toString(),
+            uploadUrl = server.loopbackUrl("/upload").toString(),
             token = "upload-token-123",
             key = "avatars/1/a.jpg",
         )
@@ -72,7 +73,7 @@ class QiniuUploaderTest {
 
         val returnedKey = uploader.upload(
             data = byteArrayOf(1, 2, 3),
-            uploadUrl = server.url("/").toString(),
+            uploadUrl = server.loopbackUrl("/").toString(),
             token = "tok",
             key = "",
         )
@@ -95,7 +96,7 @@ class QiniuUploaderTest {
         try {
             uploader.upload(
                 data = "jpeg".encodeToByteArray(),
-                uploadUrl = server.url("/upload").toString(),
+                uploadUrl = server.loopbackUrl("/upload").toString(),
                 token = "tok",
                 key = "avatars/1/a.jpg",
             )
@@ -119,7 +120,7 @@ class QiniuUploaderTest {
         try {
             uploader.upload(
                 data = "jpeg".encodeToByteArray(),
-                uploadUrl = server.url("/upload").toString(),
+                uploadUrl = server.loopbackUrl("/upload").toString(),
                 token = "tok",
                 key = "avatars/1/a.jpg",
             )

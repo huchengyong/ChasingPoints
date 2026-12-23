@@ -1,11 +1,12 @@
 package cn.dianzaozao.zhuifen.ui
 
 import cn.dianzaozao.zhuifen.core.config.AppConfiguration
+import cn.dianzaozao.zhuifen.core.loopbackUrl
+import cn.dianzaozao.zhuifen.core.startLoopbackMockWebServer
 import cn.dianzaozao.zhuifen.ui.components.createImageOkHttpClient
 import cn.dianzaozao.zhuifen.ui.components.normalizeRemoteImageUrl
 import okhttp3.Request
 import okhttp3.mockwebserver.MockResponse
-import okhttp3.mockwebserver.MockWebServer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -46,13 +47,12 @@ class RemoteImageTest {
 
     @Test
     fun imageOkHttpClientInjectsDedicatedUserAgentHeader() {
-        val server = MockWebServer()
+        val server = startLoopbackMockWebServer()
         server.enqueue(MockResponse().setResponseCode(200).setBody("ok"))
-        server.start()
         try {
             val client = createImageOkHttpClient(userAgent = AppConfiguration.imageUserAgent)
             val request = Request.Builder()
-                .url(server.url("/avatars/4/avatar.png"))
+                .url(server.loopbackUrl("/avatars/4/avatar.png"))
                 .build()
             client.newCall(request).execute().use { response ->
                 assertEquals(200, response.code)
