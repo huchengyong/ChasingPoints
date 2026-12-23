@@ -17,7 +17,7 @@
 			<!-- #ifdef MP-WEIXIN -->
 			<template v-if="!useSmsBinding">
 				<view class="wechat-phone-copy">
-					<text>授权微信手机号后即可完成绑定，可随时稍后处理。</text>
+					<text>授权手机号后即可完成绑定，可随时稍后处理。</text>
 				</view>
 				<view class="binding-benefits">
 					<text>账号找回</text>
@@ -33,7 +33,7 @@
 						open-type="getPhoneNumber"
 						@getphonenumber="handleWechatPhoneNumber"
 					>
-						{{ loading ? '绑定中...' : '授权微信手机号' }}
+						{{ loading ? '绑定中...' : '授权手机号' }}
 					</button>
 					<button v-if="closable" class="close-text-btn" :disabled="!canClose" @click="handleClose">
 						稍后绑定

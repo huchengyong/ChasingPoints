@@ -78,6 +78,7 @@ export const createSessionInvalidHandler = ({
   getCurrentToken = () => '',
   getCurrentGeneration = () => undefined,
   isLoggedIn = () => false,
+  invalidRoute = '/pages/login/login',
   delay = 800
 } = {}) => {
   const inFlightBySession = new Map()
@@ -136,7 +137,7 @@ export const createSessionInvalidHandler = ({
             superseded = true
             return
           }
-          reLaunch('/pages/login/login')
+          reLaunch(invalidRoute)
         } catch (_) {
           // 清理或导航 API 的异常不应覆盖调用方可识别的 session error。
         } finally {

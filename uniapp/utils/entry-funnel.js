@@ -89,8 +89,8 @@ export function resolveWechatPostLoginState({
 }
 
 export const AUTH_NETWORK_ERROR_MESSAGE = '网络不太稳定，登录超时，请检查网络后重试'
-const WECHAT_PHONE_DENIED_MESSAGE = '需要授权手机号才能一键登录，也可使用手机号验证码登录'
-const WECHAT_PHONE_FAILED_MESSAGE = '微信手机号授权失败，请改用手机号验证码登录'
+const WECHAT_PHONE_DENIED_MESSAGE = '需要授权手机号才能一键登录，也可使用验证码登录'
+const WECHAT_PHONE_FAILED_MESSAGE = '手机号授权失败，请改用验证码登录'
 
 // 网络超时、断网在请求层带 network 分类，uni.login 自身失败只有 errMsg；统一成可读提示，避免露出 request:fail timeout。
 export function resolveAuthErrorMessage(error, fallback = '登录失败，请重试') {
@@ -183,34 +183,12 @@ export function shouldClearEntryFunnelAgreementSession({ currentRoute, visibleRo
   return !visibleRoutes.some((route) => route !== currentRoute && ENTRY_FUNNEL_ROUTES.has(route))
 }
 
-export function resolveWelcomeActions({
-  isHarmony,
-  isWechatMini = false,
-  isAgreed,
-  isLogging = false,
-  isSlowLogging = false
-}) {
-  if (isWechatMini) {
-    return {
-      primaryText: isLogging
-        ? (isSlowLogging ? '网络稍慢，正在继续…' : '正在安全登录…')
-        : '微信一键进入',
-      secondaryText: '手机号登录',
-      tertiaryText: '先逛逛',
-      showHuaweiLogin: false,
-      showPhoneLogin: true,
-      primaryDisabled: Boolean(isLogging),
-      secondaryDisabled: false
-    }
-  }
-
+export function resolveWelcomeActions({ isHarmony } = {}) {
   return {
     primaryText: '手机号登录 / 注册',
     secondaryText: '华为账号登录',
     tertiaryText: '先逛逛',
-    showHuaweiLogin: Boolean(isHarmony),
-    primaryDisabled: false,
-    secondaryDisabled: false
+    showHuaweiLogin: Boolean(isHarmony)
   }
 }
 

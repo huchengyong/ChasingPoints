@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 
 import {
   canAttemptWechatMiniLogin,
-  resolveWelcomeActions
+  resolveWechatPhoneAuthMessage
 } from '../utils/entry-funnel.js'
 import {
   getWechatPhoneNumberCode,
@@ -15,6 +15,7 @@ const authApiSource = readFileSync(new URL('../api/auth.js', import.meta.url), '
 const welcomeSource = readFileSync(new URL('../pages/welcome/index.vue', import.meta.url), 'utf8')
 const welcomeStyleSource = readFileSync(new URL('../pages/welcome/index.scss', import.meta.url), 'utf8')
 const loginSource = readFileSync(new URL('../pages/login/login.vue', import.meta.url), 'utf8')
+const bindPhoneSource = readFileSync(new URL('../components/bindPhone.vue', import.meta.url), 'utf8')
 const agreementSheetSource = readFileSync(new URL('../components/agreementConsentSheet.vue', import.meta.url), 'utf8')
 
 function extractSourceBetween(source, startMarker, endMarker) {
@@ -41,18 +42,37 @@ test('WeChat mini login only starts after agreement while idle', () => {
   assert.equal(canAttemptWechatMiniLogin({ isAgreed: true, isLogging: false }), true)
 })
 
-test('welcome actions make WeChat the primary entry for mini programs', () => {
-  const actions = resolveWelcomeActions({
-    isHarmony: false,
-    isWechatMini: true,
-    isAgreed: true,
-    isLogging: false
-  })
+// 微信端用整行条件注释裁掉 #ifndef MP-WEIXIN 的页面，剩下的第一项就是小程序启动页。
+const miniProgramPages = () => {
+  const source = readFileSync(new URL('../pages.json', import.meta.url), 'utf8')
+    .replace(/^\s*\/\/ #ifndef MP-WEIXIN\n[\s\S]*?^\s*\/\/ #endif\n/gm, '')
+  const pages = source.slice(source.indexOf('"pages": ['), source.indexOf('"tabBar"'))
+  return [...pages.matchAll(/"path": "([^"]+)"/g)].map((match) => match[1])
+}
 
-  assert.equal(actions.primaryText, '微信一键进入')
-  assert.equal(actions.showPhoneLogin, true)
-  assert.equal(actions.showHuaweiLogin, false)
-  assert.equal(actions.tertiaryText, '先逛逛')
+test('mini program launches on the browsable home page without the welcome login screen', () => {
+  const pages = miniProgramPages()
+  assert.equal(pages[0], 'pages/index/index')
+  assert.equal(pages.includes('pages/welcome/index'), false)
+  assert.equal(pages.includes('pages/login/login'), true)
+})
+
+test('mini program phone authorization UI carries no WeChat branding', () => {
+  const template = (source) => source.slice(0, source.indexOf('<script'))
+  for (const source of [loginSource, agreementSheetSource, bindPhoneSource]) {
+    assert.doesNotMatch(template(source), /微信/)
+    assert.doesNotMatch(source, /#07c160|rgba\(7, 193, 96/i)
+    assert.doesNotMatch(source, /(?:Error\(|title: |error, )'[^'\n]*微信/)
+  }
+  assert.match(template(loginSource), /手机号快捷登录/)
+  for (const errMsg of ['getPhoneNumber:fail user deny', 'getPhoneNumber:fail no permission']) {
+    assert.doesNotMatch(resolveWechatPhoneAuthMessage({ detail: { errMsg } }), /微信/)
+  }
+})
+
+test('login page lets guests leave without logging in', () => {
+  assert.match(loginSource, /class="skip-login-btn"[^>]*@click="handleSkipLogin">暂不登录</)
+  assert.match(loginSource, /const handleSkipLogin = \(\) => \{\n\tif \(!authGate\.value\.canLeave\) return\n\tnavigateAfterLogin\(\)/)
 })
 
 test('phone-number authorization extracts a non-empty WeChat code only', () => {
@@ -98,37 +118,11 @@ test('auth api exposes dedicated WeChat mini-program endpoints', () => {
   assert.doesNotMatch(authApiSource, /provider\s*:\s*['"]weixin_mini_program/)
 })
 
-test('welcome page gives mini programs a WeChat primary action while keeping browse and phone fallback', () => {
+test('welcome page only routes to login or browsing and never authorizes by itself', () => {
 	assert.match(welcomeSource, /<image class="brand-logo" src="\/static\/logo\.png"/)
-	assert.match(welcomeSource, /isWechatMiniProgram/)
-	assert.match(welcomeSource, /welcomeActions\.showPhoneLogin/)
-	assert.match(welcomeSource, /handleWechatPhoneNumber/)
-	assert.match(welcomeSource, /uni\.login/)
 	assert.match(welcomeSource, /handleBrowse/)
 	assert.match(welcomeSource, /url: '\/pages\/login\/login\?method=phone'/)
-})
-
-test('welcome page logs in with the WeChat phone authorization and never opens a bind sheet', () => {
-	assert.match(welcomeSource, /const authGate = computed/)
-	assert.match(welcomeSource, /class="phone-login-btn"[\s\S]*?:disabled="authGate\.isAuthenticating"/)
-	assert.match(welcomeSource, /class="btn-tertiary"[\s\S]*?:disabled="authGate\.isAuthenticating"/)
-	assert.match(welcomeSource, /if \(!authGate\.value\.canLeave\) return/)
-	assert.match(welcomeSource, /if \(!authGate\.value\.shouldHandleResult\) return/)
-	assert.match(welcomeSource, /:open-type="wechatPhoneOpenType"/)
-	assert.match(welcomeSource, /@getphonenumber="handleWechatPhoneNumber"/)
-	assert.match(welcomeSource, /isWechatMiniProgram && isAgreed\.value \? 'getPhoneNumber' : ''/)
-	assert.match(welcomeSource, /wechatMiniLogin\(loginResult\.code, phoneCode\)/)
-	assert.match(welcomeSource, /getWechatPhoneNumberCode\(event\)[\s\S]*?resolveWechatPhoneAuthMessage\(event\)/)
-	assert.match(welcomeSource, /resolveAuthErrorMessage\(error, '微信登录失败，请重试'\)/)
-	assert.match(welcomeSource, /userStore\.login\(response\)[\s\S]*?navigateToHome\(\)/)
-	assert.doesNotMatch(welcomeSource, /bindPhone|showBindPhoneModal|resolveWechatPostLoginState|need_bind_phone/)
-})
-
-test('welcome page keeps the agreement sheet open until the phone authorization returns', () => {
-	assert.match(welcomeSource, /:phone-authorize="isWechatPhoneAuthorizing"/)
-	assert.match(welcomeSource, /@phone-number="handleWechatPhoneNumber"/)
-	assert.match(welcomeSource, /if \(isWechatPhoneAuthorizing\.value\) return\n\tcloseAgreementSheet\(\)/)
-	assert.match(welcomeSource, /handleWechatPhoneNumber[\s\S]*?closeAgreementSheet\(\)/)
+	assert.doesNotMatch(welcomeSource, /getPhoneNumber|wechatMiniLogin|bindPhone|微信/)
 })
 
 test('welcome page matches the ivory light and warm dark login visual', () => {

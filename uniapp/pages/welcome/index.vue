@@ -41,58 +41,32 @@
 			</view>
 
 			<view class="button-section">
-				<button
-					class="btn-primary"
-					:class="{ 'wechat-primary': isWechatMiniProgram, authenticating: authGate.isAuthenticating }"
-					:disabled="welcomeActions.primaryDisabled"
-					:open-type="wechatPhoneOpenType"
-					@getphonenumber="handleWechatPhoneNumber"
-					@click="handlePrimaryEntry"
-				>
+				<button class="btn-primary" @click="handlePrimaryEntry">
 					{{ welcomeActions.primaryText }}
-				</button>
-				<view
-					v-if="authFeedback.visible"
-					class="auth-feedback-card"
-					:class="`is-${authFeedback.phase}`"
-				>
-					<view class="auth-feedback-progress"></view>
-					<view class="auth-feedback-dot"></view>
-					<text class="auth-feedback-message">{{ authFeedback.message }}</text>
-				</view>
-
-				<button
-					v-if="welcomeActions.showPhoneLogin"
-					class="phone-login-btn"
-					:disabled="authGate.isAuthenticating"
-					@click="navigateToLogin"
-				>
-					{{ welcomeActions.secondaryText }}
 				</button>
 
 				<button
 					v-if="welcomeActions.showHuaweiLogin"
 					class="btn-secondary"
-					:disabled="welcomeActions.secondaryDisabled"
 					@click="handleHuaweiLogin"
 				>
 					<image class="button-icon" src="/static/images/huawei.svg" mode="aspectFit"></image>
 					<text>{{ welcomeActions.secondaryText }}</text>
 				</button>
 
-				<button class="btn-tertiary" :disabled="authGate.isAuthenticating" @click="handleBrowse">
+				<button class="btn-tertiary" @click="handleBrowse">
 					{{ welcomeActions.tertiaryText }}
 				</button>
 			</view>
 
 			<view class="agreement">
-				<view class="agreement-row" :class="{ disabled: authGate.isAuthenticating }" @click="toggleAgreement">
+				<view class="agreement-row" @click="toggleAgreement">
 					<view class="checkbox" :class="{ checked: isAgreed }">
 						<uni-icons v-if="isAgreed" type="checkmarkempty" size="14" color="#231c0b"></uni-icons>
 					</view>
 					<text class="agreement-text">我已阅读并同意</text>
 				</view>
-				<view class="agreement-links" :class="{ disabled: authGate.isAuthenticating }">
+				<view class="agreement-links">
 					<text class="link" @click.stop="openUserAgreement">《用户协议》</text>
 					<text class="separator">和</text>
 					<text class="link" @click.stop="openPrivacyPolicy">《隐私政策》</text>
@@ -103,10 +77,8 @@
 		<agreementConsentSheet
 			:show="showAgreementSheet"
 			:is-dark-mode="isDarkMode"
-			:phone-authorize="isWechatPhoneAuthorizing"
 			@close="closeAgreementSheet"
 			@agree="handleAgreementAccepted"
-			@phone-number="handleWechatPhoneNumber"
 			@open-user="openUserAgreement"
 			@open-privacy="openPrivacyPolicy"
 		/>
@@ -114,20 +86,12 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { ref } from 'vue'
 import { onShow, onUnload } from '@dcloudio/uni-app'
 import agreementConsentSheet from '@/components/agreementConsentSheet.vue'
-import { wechatMiniLogin } from '@/api/auth.js'
-import { useUserStore } from '@/store/user.js'
 import { usePageTheme } from '@/utils/page-theme.js'
-import { getWechatPhoneNumberCode } from '@/utils/bind-phone-flow.js'
 import {
-	AUTH_SLOW_FEEDBACK_DELAY,
-	resolveAuthErrorMessage,
-	resolveAuthenticationFeedback,
-	resolveAuthenticationGate,
 	resolveEntryFunnelAgreementState,
-	resolveWechatPhoneAuthMessage,
 	resolveWelcomeActions,
 	resolveWelcomeHeaderLayout,
 	shouldClearEntryFunnelAgreementSession
@@ -149,69 +113,18 @@ let isHarmonyPlatform = false
 isHarmonyPlatform = true
 // #endif
 
-let isWechatMiniProgram = false
-let menuButtonRect = null
-// #ifdef MP-WEIXIN
-isWechatMiniProgram = true
-menuButtonRect = uni.getMenuButtonBoundingClientRect()
-// #endif
-
 const headerLayout = resolveWelcomeHeaderLayout({
-	statusBarHeight: uni.getSystemInfoSync().statusBarHeight,
-	menuButton: menuButtonRect
+	statusBarHeight: uni.getSystemInfoSync().statusBarHeight
 })
 
 const { isDarkMode } = usePageTheme()
-const userStore = useUserStore()
 const shouldShow = ref(false)
-const isPageActive = ref(true)
 const isAgreed = ref(false)
-const isWechatLogging = ref(false)
-const isSlowLogging = ref(false)
 const showAgreementSheet = ref(false)
 const pendingAgreementAction = ref('')
-const authGate = computed(() => resolveAuthenticationGate({
-	isWechatLogging: isWechatLogging.value,
-	isPageActive: isPageActive.value
-}))
-const authFeedback = computed(() => resolveAuthenticationFeedback({
-	isAuthenticating: authGate.value.isAuthenticating,
-	isSlow: isSlowLogging.value
-}))
-let authSlowFeedbackTimer = null
-
-const startAuthFeedback = () => {
-	isSlowLogging.value = false
-	if (authSlowFeedbackTimer) clearTimeout(authSlowFeedbackTimer)
-	authSlowFeedbackTimer = setTimeout(() => {
-		if (authGate.value.isAuthenticating) isSlowLogging.value = true
-	}, AUTH_SLOW_FEEDBACK_DELAY)
-}
-
-const clearAuthFeedback = () => {
-	if (authSlowFeedbackTimer) {
-		clearTimeout(authSlowFeedbackTimer)
-		authSlowFeedbackTimer = null
-	}
-	isSlowLogging.value = false
-}
-// 协议已勾选时主按钮本身就是微信手机号授权按钮；未勾选时点击先弹协议。
-const wechatPhoneOpenType = computed(() => (
-	isWechatMiniProgram && isAgreed.value ? 'getPhoneNumber' : ''
-))
-const isWechatPhoneAuthorizing = computed(() => (
-	isWechatMiniProgram && pendingAgreementAction.value === 'wechat-mini'
-))
-const welcomeActions = computed(() => resolveWelcomeActions({
-	isHarmony: isHarmonyPlatform,
-	isWechatMini: isWechatMiniProgram,
-	isAgreed: isAgreed.value,
-	isLogging: isWechatLogging.value,
-	isSlowLogging: isSlowLogging.value
-}))
+const welcomeActions = resolveWelcomeActions({ isHarmony: isHarmonyPlatform })
 
 onShow(() => {
-	isPageActive.value = true
 	const sessionActive = Boolean(uni.getStorageSync(ENTRY_FUNNEL_SESSION_KEY))
 	isAgreed.value = resolveEntryFunnelAgreementState({
 		storedAgreement: uni.getStorageSync(ENTRY_FUNNEL_AGREEMENT_KEY),
@@ -233,8 +146,6 @@ onShow(() => {
 })
 
 onUnload(() => {
-	isPageActive.value = false
-	clearAuthFeedback()
 	const visibleRoutes = getCurrentPages().map((page) => page.route)
 	if (shouldClearEntryFunnelAgreementSession({
 		currentRoute: 'pages/welcome/index',
@@ -250,7 +161,6 @@ const persistAgreementState = (value) => {
 }
 
 const toggleAgreement = () => {
-	if (authGate.value.isAuthenticating) return
 	isAgreed.value = !isAgreed.value
 	persistAgreementState(isAgreed.value)
 }
@@ -277,12 +187,10 @@ const markAsViewedAndNavigate = () => {
 }
 
 const handleBrowse = () => {
-	if (!authGate.value.canLeave) return
 	markAsViewedAndNavigate()
 }
 
 const navigateToLogin = () => {
-	if (!authGate.value.canLeave) return
 	uni.setStorageSync(WELCOME_PAGE_VIEWED_KEY, true)
 	uni.navigateTo({
 		url: '/pages/login/login?method=phone'
@@ -290,60 +198,11 @@ const navigateToLogin = () => {
 }
 
 const handlePrimaryEntry = () => {
-	if (isWechatMiniProgram) {
-		// 已同意协议时按钮是 getPhoneNumber 原生按钮，登录由 @getphonenumber 接管。
-		if (!isAgreed.value) requestAgreementFor('wechat-mini')
-		return
-	}
-
 	if (!isAgreed.value) {
 		requestAgreementFor('primary')
 		return
 	}
 	navigateToLogin()
-}
-
-const handleWechatPhoneNumber = async (event) => {
-	if (!authGate.value.canStart) return
-	closeAgreementSheet()
-	const phoneCode = getWechatPhoneNumberCode(event)
-	if (!phoneCode) {
-		uni.showToast({
-			title: resolveWechatPhoneAuthMessage(event),
-			icon: 'none'
-		})
-		return
-	}
-
-	isWechatLogging.value = true
-	startAuthFeedback()
-	try {
-		const loginResult = await new Promise((resolve, reject) => {
-			uni.login({
-				success: resolve,
-				fail: reject
-			})
-		})
-		if (!authGate.value.shouldHandleResult) return
-		if (!loginResult?.code) {
-			throw new Error('微信登录失败，请重试')
-		}
-
-		const response = await wechatMiniLogin(loginResult.code, phoneCode)
-		if (!authGate.value.shouldHandleResult) return
-		userStore.login(response)
-		uni.setStorageSync(WELCOME_PAGE_VIEWED_KEY, true)
-		navigateToHome()
-	} catch (error) {
-		if (!authGate.value.shouldHandleResult) return
-		uni.showToast({
-			title: resolveAuthErrorMessage(error, '微信登录失败，请重试'),
-			icon: 'none'
-		})
-	} finally {
-		isWechatLogging.value = false
-		clearAuthFeedback()
-	}
 }
 
 const handleHuaweiLogin = () => {
@@ -358,8 +217,6 @@ const handleAgreementAccepted = () => {
 	isAgreed.value = true
 	persistAgreementState(true)
 	const action = pendingAgreementAction.value
-	// 微信入口的确认按钮同时拉起手机号授权，弹层保留到 @phone-number 回调再关闭。
-	if (isWechatPhoneAuthorizing.value) return
 	closeAgreementSheet()
 
 	if (action === 'huawei') {
@@ -371,14 +228,12 @@ const handleAgreementAccepted = () => {
 }
 
 const openUserAgreement = () => {
-	if (authGate.value.isAuthenticating) return
 	uni.navigateTo({
 		url: '/subPages/agreement/userAgreement'
 	})
 }
 
 const openPrivacyPolicy = () => {
-	if (authGate.value.isAuthenticating) return
 	uni.navigateTo({
 		url: '/subPages/agreement/privacyPolicy'
 	})

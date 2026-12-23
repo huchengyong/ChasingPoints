@@ -34,7 +34,7 @@
 						@getphonenumber="handleWechatPhoneNumber"
 						@click="handleWechatMiniLogin"
 					>
-						{{ isWechatLogging ? (isSlowLogging ? '网络稍慢，正在继续…' : '正在安全登录…') : '微信一键进入' }}
+						{{ isWechatLogging ? (isSlowLogging ? '网络稍慢，正在继续…' : '正在安全登录…') : '手机号快捷登录' }}
 					</button>
 					<view
 						v-if="authFeedback.visible"
@@ -45,7 +45,8 @@
 						<view class="auth-feedback-dot"></view>
 						<text class="auth-feedback-message">{{ authFeedback.message }}</text>
 					</view>
-					<button class="phone-login-btn" :disabled="authGate.isAuthenticating" @click="switchLoginMode">手机号登录</button>
+					<button class="phone-login-btn" :disabled="authGate.isAuthenticating" @click="switchLoginMode">验证码登录</button>
+					<button class="skip-login-btn" :disabled="authGate.isAuthenticating" @click="handleSkipLogin">暂不登录</button>
 				</view>
 
 				<view class="agreement-block">
@@ -69,7 +70,7 @@
 					class="mode-back"
 					:class="{ disabled: authGate.isAuthenticating }"
 					@click="switchLoginMode"
-				>‹ 微信登录</text>
+				>‹ 手机号快捷登录</text>
 
 				<view class="phone-heading">
 					<text class="phone-title">手机号登录</text>
@@ -145,7 +146,7 @@
 					class="mode-switch"
 					:class="{ disabled: authGate.isAuthenticating }"
 					@click="switchLoginMode"
-				>切换到微信一键进入</text>
+				>切换到手机号快捷登录</text>
 
 				<view v-if="showHuaweiLogin" class="third-party-login">
 					<view class="divider">
@@ -380,6 +381,11 @@ const navigateAfterLogin = () => {
 	uni.switchTab({ url: '/pages/index/index' })
 }
 
+const handleSkipLogin = () => {
+	if (!authGate.value.canLeave) return
+	navigateAfterLogin()
+}
+
 const handleSendCode = async () => {
 	if (!isPhoneValid(formData.phone)) {
 		uni.showToast({
@@ -491,7 +497,7 @@ const handleWechatPhoneNumber = async (event) => {
 		})
 		if (!authGate.value.shouldHandleResult) return
 		if (!loginResult?.code) {
-			throw new Error('微信登录失败，请重试')
+			throw new Error('登录失败，请重试')
 		}
 
 		const response = await wechatMiniLogin(loginResult.code, phoneCode)
@@ -502,7 +508,7 @@ const handleWechatPhoneNumber = async (event) => {
 	} catch (error) {
 		if (!authGate.value.shouldHandleResult) return
 		uni.showToast({
-			title: resolveAuthErrorMessage(error, '微信登录失败，请重试'),
+			title: resolveAuthErrorMessage(error, '登录失败，请重试'),
 			icon: 'none'
 		})
 	} finally {
@@ -823,6 +829,7 @@ onUnmounted(() => {
 
 .wechat-login-btn,
 .phone-login-btn,
+.skip-login-btn,
 .login-btn,
 .third-party-btn {
 	width: 100%;
@@ -847,9 +854,9 @@ onUnmounted(() => {
 }
 
 .wechat-login-btn {
-	background: #07c160;
-	color: #ffffff;
-	box-shadow: 0 16rpx 30rpx rgba(7, 193, 96, 0.17);
+	background: linear-gradient(135deg, var(--ui-brand-gradient-start, #D9A617) 0%, var(--ui-brand-gradient-end, #BB8400) 100%);
+	color: var(--ui-brand-on-primary);
+	box-shadow: 0 14rpx 28rpx rgba(201, 151, 0, 0.18);
 	transition: opacity 0.2s ease, transform 0.2s ease;
 
 	&.authenticating {
@@ -858,7 +865,7 @@ onUnmounted(() => {
 
 	&[disabled] {
 		opacity: 0.58;
-		color: #ffffff !important;
+		color: var(--ui-brand-on-primary) !important;
 		box-shadow: none;
 	}
 }
@@ -869,7 +876,17 @@ onUnmounted(() => {
 	color: #7d5d11;
 }
 
-.phone-login-btn[disabled] {
+.skip-login-btn {
+	height: 68rpx;
+	line-height: 68rpx;
+	background: transparent;
+	color: var(--ui-text-secondary);
+	font-size: 24rpx;
+	font-weight: 600;
+}
+
+.phone-login-btn[disabled],
+.skip-login-btn[disabled] {
 	opacity: 0.58;
 }
 

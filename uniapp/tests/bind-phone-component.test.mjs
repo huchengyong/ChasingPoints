@@ -152,10 +152,6 @@ const loginSource = readFileSync(
   new URL('../pages/login/login.vue', import.meta.url),
   'utf8'
 )
-const welcomeSource = readFileSync(
-  new URL('../pages/welcome/index.vue', import.meta.url),
-  'utf8'
-)
 const editProfileSource = readFileSync(
   new URL('../subPages/user/editProfile.vue', import.meta.url),
   'utf8'
@@ -206,12 +202,10 @@ test('login funnel gives immediate visible feedback and avoids a global loading 
 	assert.doesNotMatch(loginSource, /uni\.showLoading/)
 })
 
-test('login pages keep a visible inline status card for the whole authentication request', () => {
-	for (const pageSource of [loginSource, welcomeSource]) {
-		assert.match(pageSource, /v-if="authFeedback\.visible"[^>]*class="auth-feedback-card"/)
-		assert.match(pageSource, /auth-feedback-progress/)
-		assert.match(pageSource, /authFeedback\.message/)
-		assert.doesNotMatch(pageSource, /authFeedback\.title/)
-		assert.doesNotMatch(pageSource, /authFeedback\.detail/)
-	}
+test('login page keeps a visible inline status card for the whole authentication request', () => {
+	assert.match(loginSource, /v-if="authFeedback\.visible"[^>]*class="auth-feedback-card"/)
+	assert.match(loginSource, /auth-feedback-progress/)
+	assert.match(loginSource, /authFeedback\.message/)
+	assert.doesNotMatch(loginSource, /authFeedback\.title/)
+	assert.doesNotMatch(loginSource, /authFeedback\.detail/)
 })

@@ -21,6 +21,12 @@ import { recordRequest } from './request-metrics.js'
 const BASE_URL = NETWORK_CONFIG.httpBaseUrl
 const authRefreshPromises = new Map()
 
+let sessionInvalidRoute = '/pages/login/login'
+// 小程序审核不允许一打开就要求授权登录：启动时发现会话失效先回首页，由用户自行选择登录。
+// #ifdef MP-WEIXIN
+sessionInvalidRoute = '/pages/index/index'
+// #endif
+
 // 会话失效处理按请求 token 与 auth generation 隔离：旧请求不得清除新登录会话。
 const handleSessionInvalid = createSessionInvalidHandler({
   logout: () => useUserStore(pinia).logout(),
@@ -33,6 +39,7 @@ const handleSessionInvalid = createSessionInvalidHandler({
   reLaunch: (url) => {
     uni.reLaunch({ url })
   },
+  invalidRoute: sessionInvalidRoute,
   delay: 800
 })
 

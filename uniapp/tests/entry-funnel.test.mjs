@@ -130,37 +130,21 @@ test('resolveWechatPostLoginState keeps the unbound flag when binding is skipped
 })
 
 test('resolveWelcomeActions hides Huawei login outside HarmonyOS', () => {
-  const result = resolveWelcomeActions({ isHarmony: false, isAgreed: false })
+  const result = resolveWelcomeActions({ isHarmony: false })
 
   assert.deepEqual(result, {
     primaryText: '手机号登录 / 注册',
     secondaryText: '华为账号登录',
     tertiaryText: '先逛逛',
-    showHuaweiLogin: false,
-    primaryDisabled: false,
-    secondaryDisabled: false
+    showHuaweiLogin: false
   })
 })
 
 test('resolveWelcomeActions shows Huawei login on HarmonyOS', () => {
-  const result = resolveWelcomeActions({ isHarmony: true, isAgreed: true })
+  const result = resolveWelcomeActions({ isHarmony: true })
 
   assert.equal(result.showHuaweiLogin, true)
   assert.equal(result.secondaryText, '华为账号登录')
-  assert.equal(result.primaryDisabled, false)
-  assert.equal(result.secondaryDisabled, false)
-})
-
-test('resolveWelcomeActions makes a slow WeChat request visible without changing idle actions', () => {
-  const result = resolveWelcomeActions({
-    isHarmony: false,
-    isWechatMini: true,
-    isLogging: true,
-    isSlowLogging: true
-  })
-
-  assert.equal(result.primaryText, '网络稍慢，正在继续…')
-  assert.equal(result.primaryDisabled, true)
 })
 
 test('resolveWelcomeHeaderLayout places the brand row below the mini program capsule', () => {
@@ -316,7 +300,7 @@ test('resolveAuthErrorMessage turns network timeouts into a readable login messa
     AUTH_NETWORK_ERROR_MESSAGE
   )
   assert.equal(
-    resolveAuthErrorMessage({ errMsg: 'login:fail timeout' }, '微信登录失败，请重试'),
+    resolveAuthErrorMessage({ errMsg: 'login:fail timeout' }, '登录失败，请重试'),
     AUTH_NETWORK_ERROR_MESSAGE
   )
   assert.doesNotMatch(AUTH_NETWORK_ERROR_MESSAGE, /request:fail|timeout/)
@@ -327,7 +311,7 @@ test('resolveAuthErrorMessage keeps server messages and falls back for unknown e
     resolveAuthErrorMessage({ category: 'business', message: '微信授权已失效，请重试' }, '登录失败'),
     '微信授权已失效，请重试'
   )
-  assert.equal(resolveAuthErrorMessage({ errMsg: 'login:fail cancel' }, '微信登录失败，请重试'), '微信登录失败，请重试')
+  assert.equal(resolveAuthErrorMessage({ errMsg: 'login:fail cancel' }, '登录失败，请重试'), '登录失败，请重试')
   assert.equal(resolveAuthErrorMessage(undefined, '登录失败，请重试'), '登录失败，请重试')
 })
 
