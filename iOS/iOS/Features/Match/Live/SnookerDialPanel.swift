@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// 斯诺克 V2 彩球拨盘：中心按钮跟随目标球，轻点为当前击球方记分；
-/// 红球后外圈彩球展开供直接点选。对应小程序 `playing.vue` 的 `data-snooker-dial`。
+/// 斯诺克 V2 彩球拨盘：中心按钮跟随目标球，轻点记分；选手长按红球展开彩球，
+/// 裁判在红球后直接看到展开的彩球。对应小程序 `playing.vue` 的 `data-snooker-dial`。
 struct SnookerDialPanel: View {
     @ObservedObject var model: LiveMatchModel
     let palette: AppPalette
@@ -15,14 +15,14 @@ struct SnookerDialPanel: View {
         VStack(spacing: 8) {
             status
             alerts
-            if model.canRecordSnookerShot {
+            if model.canRecordSnookerStroke {
                 stage
             }
-            Text(model.canRecordSnookerShot ? view.tip : model.snookerV2BallOnLabel)
+            Text(model.canRecordSnookerStroke ? view.tip : model.snookerV2BallOnLabel)
                 .font(.system(size: 13))
                 .foregroundStyle(palette.textSecondary)
                 .frame(minHeight: 18)
-            if model.canRecordSnookerShot && model.snookerV2State.freeBallAvailable {
+            if model.canRecordSnookerStroke && model.snookerShotState.freeBallAvailable {
                 Button {
                     model.startSnookerV2FreeBall()
                 } label: {
@@ -39,10 +39,15 @@ struct SnookerDialPanel: View {
                 }
                 .buttonStyle(.plain)
             }
-            if model.canRecordSnookerFoul {
+            if model.canRecordSnookerStroke {
                 HStack(spacing: 10) {
                     if model.isReferee {
-                        visitButton("上手结束", danger: false) { model.snookerV2NoScore() }
+                        visitButton("上手结束", danger: false) { Task { await model.snookerV2NoScore() } }
+                    } else {
+                        visitButton("换我打", danger: false) { Task { await model.snookerV2NoScore() } }
+                            .disabled(!model.canRecordSnookerMiss)
+                            .opacity(model.canRecordSnookerMiss ? 1 : 0.4)
+                            .accessibilityLabel("对手没进球，换我打")
                     }
                     visitButton(model.isReferee ? "记录犯规" : "我方犯规", danger: true) { model.toggleSnookerFoulEditor() }
                 }
@@ -185,7 +190,7 @@ struct SnookerDialPanel: View {
         return palette.textPrimary.opacity(0.15)
     }
 
-    /// 中心按钮：点按记目标球；按久了也只记一次，长按手势同时驱动按下时的外环变粗。
+    /// 中心按钮：点按记目标球，选手长按红球展开彩球；长按手势同时驱动按下时的外环变粗。
     private var hubButton: some View {
         let hub = view.hub
         return VStack(spacing: 4) {
@@ -201,8 +206,8 @@ struct SnookerDialPanel: View {
         .onTapGesture {
             Task { await model.tapSnookerDialHub() }
         }
-        .onLongPressGesture(minimumDuration: 0.45) {
-            Task { await model.tapSnookerDialHub() }
+        .onLongPressGesture(minimumDuration: 0.35) {
+            Task { await model.longPressSnookerDialHub() }
         } onPressingChanged: { pressing in
             hubPressing = pressing
         }
@@ -211,6 +216,11 @@ struct SnookerDialPanel: View {
         .accessibilityAddTraits(hub.disabled ? [] : .isButton)
         .accessibilityAction {
             Task { await model.tapSnookerDialHub() }
+        }
+        .accessibilityActions {
+            if view.canOpenColors {
+                Button("选彩球") { Task { await model.longPressSnookerDialHub() } }
+            }
         }
     }
 
@@ -285,15 +295,15 @@ struct SnookerFoulSheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("\(model.snookerV2StrikerLabel)犯规")
+                    Text("\(model.snookerFoulActorLabel)犯规")
                         .font(.system(size: 20, weight: .bold))
                         .foregroundStyle(palette.danger)
-                    Text("罚分加给\(model.snookerV2NonStrikerLabel)")
+                    Text("罚分加给\(model.snookerFoulScorerLabel)")
                         .font(.system(size: 14))
                         .foregroundStyle(palette.textSecondary)
                 }
 
-                if model.snookerV2State.ballOn == "color_choice" {
+                if model.snookerFoulState.ballOn == "color_choice" {
                     field("本杆目标彩球") {
                         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
                             ForEach(model.snookerColorOptions) { ball in
@@ -375,7 +385,7 @@ struct SnookerFoulSheet: View {
                     Button {
                         Task { await model.submitSnookerV2Foul() }
                     } label: {
-                        Text("确认 · \(model.snookerV2NonStrikerLabel) +\(String(model.snookerFoulPenalty))")
+                        Text("确认 · \(model.snookerFoulScorerLabel) +\(String(model.snookerFoulPenalty))")
                             .font(.system(size: 16, weight: .semibold).monospacedDigit())
                             .foregroundStyle(colorScheme == .dark ? AppTheme.onPrimary : .white)
                             .frame(maxWidth: .infinity)

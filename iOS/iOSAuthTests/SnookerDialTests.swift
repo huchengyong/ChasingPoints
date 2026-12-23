@@ -82,4 +82,42 @@ final class SnookerDialTests: XCTestCase {
         }
         XCTAssertEqual(balls[0].x + balls[5].x, SnookerDial.stageWidth, accuracy: 0.001)
     }
+
+    func testOneWayAlwaysShowsRedAndOpensColoursOnRequest() {
+        for state in [state(), state(phase: "color_after_red", ballOn: "color_choice")] {
+            let closed = SnookerDial.view(state: state, strikerLabel: "对手", oneWay: true)
+            XCTAssertEqual(closed.status, "给对手记分")
+            XCTAssertEqual(closed.hub.value, 1)
+            XCTAssertTrue(closed.canOpenColors)
+            XCTAssertEqual(closed.tip, "轻点红球 +1，长按选彩球")
+            XCTAssertTrue(closed.balls.allSatisfy(\.disabled))
+
+            let open = SnookerDial.view(state: state, strikerLabel: "对手", oneWay: true, colorsOpen: true)
+            XCTAssertEqual(open.hub.action, .close)
+            XCTAssertFalse(open.canOpenColors)
+            XCTAssertTrue(open.balls.allSatisfy(\.open))
+        }
+    }
+
+    func testOneWayAfterLastRedOffersMissedColour() {
+        let view = SnookerDial.view(
+            state: state(phase: "color_after_red", ballOn: "color_choice", redsRemaining: 0),
+            strikerLabel: "对手",
+            oneWay: true
+        )
+        XCTAssertEqual(view.hub.action, .miss)
+        XCTAssertTrue(view.balls.allSatisfy(\.open))
+    }
+
+    func testSettleTurnStartsAFreshVisitForTheOtherSide() {
+        var before = state(phase: "color_after_red", ballOn: "color_choice", redsRemaining: 3)
+        before.freeBallAvailable = true
+        XCTAssertEqual(SnookerV2.settleTurn(before, actor: 1), before)
+        let after = SnookerV2.settleTurn(before, actor: 2)
+        XCTAssertEqual(after.striker, 2)
+        XCTAssertEqual(after.ballOn, "red")
+        XCTAssertFalse(after.freeBallAvailable)
+        before.redsRemaining = 0
+        XCTAssertEqual(SnookerV2.settleTurn(before, actor: 2).ballOn, "yellow")
+    }
 }
