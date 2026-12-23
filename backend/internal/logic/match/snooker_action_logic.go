@@ -154,6 +154,9 @@ func executeSnookerAction(ctx context.Context, svcCtx *svc.ServiceContext, userI
 				}
 				return errors.New("与当前目标球不一致")
 			}
+			if model.SnookerColorNeedsRed(state, event) {
+				return model.ErrSnookerRedRequired
+			}
 			event.VisitNo = model.SnookerStrokeVisitNo(state, event)
 		}
 		if event.Kind == model.SnookerEventKindFrameAction &&

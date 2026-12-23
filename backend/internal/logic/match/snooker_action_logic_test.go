@@ -251,15 +251,43 @@ func TestSnookerRefereeStillRecordsCurrentStrikerOnly(t *testing.T) {
 	}
 }
 
-func TestSnookerPlayerMayRecordColorWithoutARed(t *testing.T) {
+func TestSnookerColorNeedsARecordedRedWhileRedsRemain(t *testing.T) {
 	svcCtx := newSnookerActionTestSvc(t)
 	seedSnookerActionMatch(t, svcCtx, 1, 3, 0)
-	resp, err := NewSnookerStrokeLogic(matchLogicCtx(101), svcCtx).SnookerStroke(&types.SnookerStrokeReq{
-		MatchId: 1, Actor: 2, Outcome: model.SnookerOutcomePot, BallOnValue: 5, BallOnPotted: true, ClientActionId: "blue",
-	})
-	if err != nil || !resp.Success || resp.Snapshot.CurrentFrameOpponentScore != 5 || resp.Snapshot.SnookerRedsRemaining != 15 {
-		t.Fatalf("color without a red: %+v err=%v", resp, err)
+	stroke := func(recorder int64, actor, ball int, id string, revision int64) *types.SnookerActionResp {
+		t.Helper()
+		req := &types.SnookerStrokeReq{
+			MatchId: 1, Actor: actor, Outcome: model.SnookerOutcomePot, BallOnValue: ball, ClientActionId: id, BaseRevision: revision,
+		}
+		if ball == 1 {
+			req.PottedReds = 1
+		} else {
+			req.BallOnPotted = true
+		}
+		resp, err := NewSnookerStrokeLogic(matchLogicCtx(recorder), svcCtx).SnookerStroke(req)
+		if err != nil {
+			t.Fatalf("%s: %v", id, err)
+		}
+		return resp
 	}
+	rejected := func(resp *types.SnookerActionResp, revision int64) {
+		t.Helper()
+		if resp.Success || resp.Message != model.ErrSnookerRedRequired.Error() || resp.ServerRevision != revision {
+			t.Fatalf("color without a red must be rejected: %+v", resp)
+		}
+	}
+
+	rejected(stroke(101, 2, 5, "blue-first", 0), 0)
+	if resp := stroke(101, 2, 1, "red", 0); !resp.Success {
+		t.Fatalf("red: %+v", resp)
+	}
+	// 红球是选手2的，选手1不能借它直接记彩球。
+	rejected(stroke(202, 1, 5, "blue-other", 1), 1)
+	if resp := stroke(101, 2, 5, "blue", 1); !resp.Success || resp.Snapshot.CurrentFrameOpponentScore != 6 || resp.Snapshot.SnookerRedsRemaining != 14 {
+		t.Fatalf("color after a red: %+v", resp)
+	}
+	// 一颗红球只换一颗彩球。
+	rejected(stroke(101, 2, 7, "black-again", 2), 2)
 }
 
 func TestSnookerStrokeOnlyAwardsOpponentPoints(t *testing.T) {

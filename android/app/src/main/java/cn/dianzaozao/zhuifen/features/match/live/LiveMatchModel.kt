@@ -424,7 +424,7 @@ data class LiveMatchUiState(
         get() = if (isReferee) {
             "给${MatchScoringTarget.resolveScoringParticipantLabel(viewerRole = "referee", uiActor = snookerScoringActor)}计分"
         } else {
-            "给对手计分"
+            "进球"
         }
 
     val snookerFoulTitle: String
@@ -440,7 +440,7 @@ data class LiveMatchUiState(
                 )
                 return "${foulingLabel}犯规，给${scoringLabel}加分"
             }
-            return "我方犯规，给对手加分"
+            return "犯规"
         }
 
     val snookerV2PhaseLabel: String get() = SnookerV2.phaseLabel(snookerV2State)
@@ -475,11 +475,15 @@ data class LiveMatchUiState(
             )
         }
     val snookerFoulResolutions: List<SnookerFoulResolutionOption>
-        get() = listOf(
-            SnookerFoulResolutionOption(value = "incoming_plays", label = "${snookerFoulScorerLabel}从现状击球"),
-            SnookerFoulResolutionOption(value = "offender_plays_from_left", label = "由${snookerFoulActorLabel}从现状继续"),
-            SnookerFoulResolutionOption(value = "offender_replays_original", label = "复原球位，由${snookerFoulActorLabel}重打"),
-        )
+        get() {
+            val offender = if (isReferee) snookerFoulActorLabel else "犯规方"
+            val incoming = if (isReferee) snookerFoulScorerLabel else "另一方"
+            return listOf(
+                SnookerFoulResolutionOption(value = "incoming_plays", label = "${incoming}从现状击球"),
+                SnookerFoulResolutionOption(value = "offender_plays_from_left", label = "由${offender}从现状继续"),
+                SnookerFoulResolutionOption(value = "offender_replays_original", label = "复原球位，由${offender}重打"),
+            )
+        }
     val snookerFoulMinimumPenalty: Int
         get() = SnookerV2.minimumPenalty(snookerFoulState, ballOnValue = snookerFoulBallOnValue)
 
@@ -2110,15 +2114,12 @@ class LiveMatchModel(
         val shot = _state.value.snookerShotState
         val actor = shot.striker
         if (actor == 0) return
-        // 选手可以连续记红球，也可以不先记红球就直接记彩球；目标球以这次点的球为准，漏记部分由服务端推断。
-        val v2 = if (shot.ballOn == "red" || shot.ballOn == "color_choice") {
-            shot.copy(ballOn = if (ball.value == 1) "red" else "color_choice")
-        } else {
-            shot
-        }
+        // 目标球是红球时，要先记红球才能记彩球。
+        if (ball.value != 1 && shot.ballOn == "red") return
         if (ball.value == 1) {
             submitSnookerV2Stroke(
-                fields = potFields(SnookerV2.potPayload(state = v2, actor = actor, pottedReds = 1)),
+                // 红球后又进红球：上一颗彩球没进，目标球已回到红球。
+                fields = potFields(SnookerV2.potPayload(state = shot.copy(ballOn = "red"), actor = actor, pottedReds = 1)),
                 successMessage = "已记录1颗红球",
             )
             return
@@ -2126,7 +2127,7 @@ class LiveMatchModel(
         submitSnookerV2Stroke(
             fields = potFields(
                 SnookerV2.potPayload(
-                    state = v2,
+                    state = shot,
                     actor = actor,
                     ballOnValue = ball.value,
                     ballOnPotted = true,
@@ -2150,7 +2151,16 @@ class LiveMatchModel(
         }
     }
 
-    /** 选手按住红球展开彩边；当前不能展开时返回 false，长按等同轻点。 */
+    /** 长按但不能展开彩边：还没记红球时只提示，不记分；其余情况等同轻点。 */
+    suspend fun holdSnookerDialHub() {
+        if (_state.value.snookerDialView.needsRed) {
+            toast("先记一颗红球，再选彩球")
+        } else {
+            tapSnookerDialHub()
+        }
+    }
+
+    /** 选手记过红球后按住展开彩边；当前不能展开时返回 false。 */
     fun openSnookerDialColors(): Boolean {
         if (!_state.value.snookerDialView.canOpenColors) return false
         mutateState { it.copy(isSnookerDialColorsOpen = true) }
@@ -2265,7 +2275,7 @@ class LiveMatchModel(
         if (!current.canRecordSnookerMiss) return
         submitSnookerV2Stroke(
             fields = noScoreFields(SnookerV2.noScorePayload(state = v2, actor = v2.striker)),
-            successMessage = if (current.isReferee) "上手已结束" else "轮到我打",
+            successMessage = if (current.isReferee) "上手已结束" else "已记录没进",
         )
     }
 

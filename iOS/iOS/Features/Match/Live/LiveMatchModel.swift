@@ -440,7 +440,7 @@ final class LiveMatchModel: ObservableObject {
     var snookerScoreTitle: String {
         isReferee
             ? "给\(MatchScoringTarget.resolveScoringParticipantLabel(viewerRole: "referee", uiActor: snookerScoringActor))计分"
-            : "给对手计分"
+            : "进球"
     }
 
     var snookerFoulTitle: String {
@@ -455,7 +455,7 @@ final class LiveMatchModel: ObservableObject {
             )
             return "\(foulingLabel)犯规，给\(scoringLabel)加分"
         }
-        return "我方犯规，给对手加分"
+        return "犯规"
     }
 
     var snookerV2PhaseLabel: String { SnookerV2.phaseLabel(snookerV2State) }
@@ -485,10 +485,12 @@ final class LiveMatchModel: ObservableObject {
         )
     }
     var snookerFoulResolutions: [(value: String, label: String)] {
-        [
-            ("incoming_plays", "\(snookerFoulScorerLabel)从现状击球"),
-            ("offender_plays_from_left", "由\(snookerFoulActorLabel)从现状继续"),
-            ("offender_replays_original", "复原球位，由\(snookerFoulActorLabel)重打"),
+        let offender = isReferee ? snookerFoulActorLabel : "犯规方"
+        let incoming = isReferee ? snookerFoulScorerLabel : "另一方"
+        return [
+            ("incoming_plays", "\(incoming)从现状击球"),
+            ("offender_plays_from_left", "由\(offender)从现状继续"),
+            ("offender_replays_original", "复原球位，由\(offender)重打"),
         ]
     }
     var snookerFoulMinimumPenalty: Int {
@@ -1537,11 +1539,11 @@ final class LiveMatchModel: ObservableObject {
         var state = snookerShotState
         let actor = state.striker
         guard actor != 0 else { return }
-        // 选手可以连续记红球，也可以不先记红球就直接记彩球；目标球以这次点的球为准，漏记部分由服务端推断。
-        if ["red", "color_choice"].contains(state.ballOn) {
-            state.ballOn = ball.value == 1 ? "red" : "color_choice"
-        }
+        // 目标球是红球时，要先记红球才能记彩球。
+        guard ball.value == 1 || state.ballOn != "red" else { return }
         if ball.value == 1 {
+            // 红球后又进红球：上一颗彩球没进，目标球已回到红球。
+            state.ballOn = "red"
             await submitSnookerV2Stroke(
                 potFields(SnookerV2.potPayload(state: state, actor: actor, pottedReds: 1)),
                 successMessage: "已记录1颗红球"
@@ -1575,7 +1577,16 @@ final class LiveMatchModel: ObservableObject {
         }
     }
 
-    /// 选手按住红球展开彩边；当前不能展开时返回 false，长按等同轻点。
+    /// 长按但不能展开彩边：还没记红球时只提示，不记分；其余情况等同轻点。
+    func holdSnookerDialHub() async {
+        if snookerDialView.needsRed {
+            toast("先记一颗红球，再选彩球")
+        } else {
+            await tapSnookerDialHub()
+        }
+    }
+
+    /// 选手记过红球后按住展开彩边；当前不能展开时返回 false。
     @discardableResult
     func openSnookerDialColors() -> Bool {
         guard snookerDialView.canOpenColors else { return false }
@@ -1680,7 +1691,7 @@ final class LiveMatchModel: ObservableObject {
         guard canRecordSnookerMiss else { return }
         await submitSnookerV2Stroke(
             noScoreFields(SnookerV2.noScorePayload(state: snookerV2State, actor: snookerV2State.striker)),
-            successMessage: isReferee ? "上手已结束" : "轮到我打"
+            successMessage: isReferee ? "上手已结束" : "已记录没进"
         )
     }
 

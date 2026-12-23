@@ -96,20 +96,29 @@ class SnookerDialTest {
     }
 
     @Test
-    fun oneWayAlwaysShowsRedAndOpensColoursOnRequest() {
-        listOf(state(), state(phase = "color_after_red", ballOn = "color_choice")).forEach { state ->
-            val closed = SnookerDial.view(state, strikerLabel = "对手", oneWay = true)
-            assertEquals("给对手记分", closed.status)
-            assertEquals(1, closed.hub.value)
-            assertTrue(closed.canOpenColors)
-            assertEquals("轻点红球 +1，长按选彩球", closed.tip)
-            assertTrue(closed.balls.all { it.disabled })
+    fun oneWayColoursNeedARecordedRedFirst() {
+        val view = SnookerDial.view(state(), strikerLabel = "对手", oneWay = true, colorsOpen = true, activeBall = 5)
+        assertEquals(1, view.hub.value)
+        assertTrue(view.needsRed)
+        assertFalse(view.canOpenColors)
+        assertEquals("轻点红球 +1", view.tip)
+        assertTrue(view.balls.all { !it.open && !it.active && it.disabled })
+    }
 
-            val open = SnookerDial.view(state, strikerLabel = "对手", oneWay = true, colorsOpen = true)
-            assertEquals(SnookerDial.HubAction.CLOSE, open.hub.action)
-            assertFalse(open.canOpenColors)
-            assertTrue(open.balls.all { it.open })
-        }
+    @Test
+    fun oneWayAlwaysShowsRedAndOpensColoursOnRequest() {
+        val state = state(phase = "color_after_red", ballOn = "color_choice")
+        val closed = SnookerDial.view(state, strikerLabel = "对手", oneWay = true)
+        assertEquals("", closed.status)
+        assertEquals(1, closed.hub.value)
+        assertTrue(closed.canOpenColors)
+        assertEquals("轻点红球 +1，长按选彩球", closed.tip)
+        assertTrue(closed.balls.all { it.disabled })
+
+        val open = SnookerDial.view(state, strikerLabel = "对手", oneWay = true, colorsOpen = true)
+        assertEquals(SnookerDial.HubAction.CLOSE, open.hub.action)
+        assertFalse(open.canOpenColors)
+        assertTrue(open.balls.all { it.open })
     }
 
     @Test
@@ -146,7 +155,7 @@ class SnookerDialTest {
         assertEquals("仍在中心按钮边缘内", 0, SnookerDial.pickBall(101.0, 46.0))
         assertEquals("太远", 0, SnookerDial.pickBall(101.0, -80.0))
 
-        val view = SnookerDial.view(state(), strikerLabel = "对手", oneWay = true, colorsOpen = true, activeBall = 5)
+        val view = SnookerDial.view(state(phase = "color_after_red", ballOn = "color_choice"), strikerLabel = "对手", oneWay = true, colorsOpen = true, activeBall = 5)
         assertEquals("+5", view.hub.sub)
         assertEquals("滑到彩边上松手记分", view.tip)
         assertEquals(listOf(5), view.balls.filter { it.active }.map { it.value })

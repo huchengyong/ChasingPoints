@@ -74,7 +74,7 @@ test('a finished frame hides the colours and disables the hub', () => {
 })
 
 test('the six colours split the hub border evenly, clockwise from the top', () => {
-  const scales = (options) => buildSnookerDialView({ state: stateOf(), strikerLabel: '对手', oneWay: true, ...options }).balls.map((ball) => ball.scale)
+  const scales = (options) => buildSnookerDialView({ state: stateOf({ snooker_phase: 'color_after_red', snooker_ball_on: 'color_choice' }), strikerLabel: '对手', oneWay: true, ...options }).balls.map((ball) => ball.scale)
   const { balls } = buildSnookerDialView({ state: stateOf() })
   assert.deepEqual(balls.map((ball) => ball.rotate), [0, 60, 120, 180, 240, 300])
   assert.equal(balls[0].x + balls[5].x, 404, 'left and right mirror each other')
@@ -87,12 +87,13 @@ test('the six colours split the hub border evenly, clockwise from the top', () =
   assert.equal(new Set(scales()).size, 1)
 })
 
-test('one-way scoring always shows the red, and opens the colours only on request', () => {
-  const fresh = buildSnookerDialView({ state: stateOf(), strikerLabel: '对手', oneWay: true })
-  assert.deepEqual([fresh.hub.value, fresh.canOpenColors, fresh.tip], [1, true, '轻点红球 +1，长按选彩球'])
+test('one-way scoring always shows the red, and opens the colours only after a recorded red', () => {
+  const fresh = buildSnookerDialView({ state: stateOf(), strikerLabel: '对手', oneWay: true, colorsOpen: true, activeBall: 5 })
+  assert.deepEqual([fresh.hub.value, fresh.canOpenColors, fresh.needsRed, fresh.tip], [1, false, true, '轻点红球 +1'])
+  assert.ok(fresh.balls.every((ball) => !ball.open && !ball.active && ball.disabled), 'no red recorded yet')
   const state = stateOf({ snooker_phase: 'color_after_red', snooker_ball_on: 'color_choice' })
   const closed = buildSnookerDialView({ state, strikerLabel: '对手', oneWay: true })
-  assert.deepEqual([closed.status, closed.hub.value, closed.hub.disabled, closed.canOpenColors], ['给对手记分', 1, false, true])
+  assert.deepEqual([closed.status, closed.hub.value, closed.hub.disabled, closed.canOpenColors], ['', 1, false, true])
   assert.equal(closed.tip, '轻点红球 +1，长按选彩球')
   assert.ok(closed.balls.every((ball) => !ball.open && ball.disabled))
 
@@ -121,7 +122,7 @@ test('sliding picks the nearest colour past the hub and nothing elsewhere', () =
 })
 
 test('the hub previews the colour under the finger', () => {
-  const view = buildSnookerDialView({ state: stateOf(), strikerLabel: '对手', oneWay: true, colorsOpen: true, activeBall: 5 })
+  const view = buildSnookerDialView({ state: stateOf({ snooker_phase: 'color_after_red', snooker_ball_on: 'color_choice' }), strikerLabel: '对手', oneWay: true, colorsOpen: true, activeBall: 5 })
   assert.deepEqual([view.hub.title, view.hub.sub, view.tip], ['蓝球', '+5', '滑到彩边上松手记分'])
   assert.deepEqual(view.balls.filter((ball) => ball.active).map((ball) => ball.value), [5])
 })

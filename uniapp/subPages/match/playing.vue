@@ -292,7 +292,7 @@
 					</view>
 
 					<view v-else-if="currentFrameStarted && !snookerV2State.pendingConcessionActor" class="snooker-v2-section snooker-dial" :style="{ background: snookerDialView.background }" data-snooker-dial>
-						<view class="snooker-dial__status" aria-live="polite">
+						<view v-if="snookerDialView.status" class="snooker-dial__status" aria-live="polite">
 							<view v-if="snookerDialView.dot" class="snooker-dial__dot" :style="{ background: snookerDialView.dot }"></view>
 							<text>{{ snookerDialView.status }}</text>
 						</view>
@@ -335,10 +335,9 @@
 						</view>
 						<text class="snooker-dial__tip">{{ canRecordSnookerStroke ? snookerDialView.tip : getSnookerV2BallOnLabel(snookerV2State) }}</text>
 						<button v-if="canRecordSnookerStroke && snookerShotState.freeBallAvailable" class="snooker-v2-action is-highlight snooker-dial__free" @click="handleSnookerV2FreeBall">记录自由球</button>
-						<view v-if="canRecordSnookerStroke" class="snooker-v2-actions is-two">
+						<view v-if="canRecordSnookerStroke" :class="['snooker-v2-actions', { 'is-two': isReferee }]">
 							<button v-if="isReferee" class="snooker-v2-action snooker-dial__action" @click="handleSnookerV2NoScore">上手结束</button>
-							<button v-else class="snooker-v2-action snooker-dial__action" :disabled="!isOpponentAtTable" aria-label="对手没进球，换我打" @click="handleSnookerV2NoScore">换我打</button>
-							<button class="snooker-v2-action snooker-dial__action is-danger" @click="showSnookerFoulEditor = true">{{ isReferee ? '记录犯规' : '我方犯规' }}</button>
+							<button class="snooker-v2-action snooker-dial__action is-danger" @click="showSnookerFoulEditor = true">{{ isReferee ? '记录犯规' : '犯规' }}</button>
 						</view>
 						<button v-if="viewerUi.showUndoButton" class="snooker-dial__undo" @click="handleUndo">
 							<uni-icons type="undo" size="16" :color="isDarkMode ? '#D7C89B' : '#6E6242'"></uni-icons>
@@ -351,11 +350,11 @@
 						class="snooker-sheet-mask"
 						@click="showSnookerFoulEditor = false"
 					>
-						<view class="snooker-sheet snooker-v2-foul-editor" role="dialog" aria-modal="true" :aria-label="`${snookerFoulActorLabel}犯规`" data-snooker-v2-foul-editor @click.stop>
+						<view class="snooker-sheet snooker-v2-foul-editor" role="dialog" aria-modal="true" :aria-label="snookerFoulSheetTitle" data-snooker-v2-foul-editor @click.stop>
 							<view class="snooker-sheet__handle"></view>
 							<view class="snooker-sheet__head">
-								<text class="snooker-sheet__title is-danger">{{ snookerFoulActorLabel }}犯规</text>
-								<text class="snooker-sheet__sub">罚分加给{{ snookerFoulScorerLabel }}</text>
+								<text class="snooker-sheet__title is-danger">{{ snookerFoulSheetTitle }}</text>
+								<text v-if="isReferee" class="snooker-sheet__sub">罚分加给{{ snookerFoulScorerLabel }}</text>
 							</view>
 							<view v-if="snookerFoulState.ballOn === 'color_choice'" class="snooker-v2-field">
 								<text class="snooker-v2-field__label">本杆目标彩球</text>
@@ -1141,6 +1140,7 @@ const snookerFoulState = computed(() => isReferee.value
 	? snookerV2State.value
 	: settleSnookerTurn(snookerV2State.value, viewerFixedActor.value))
 const snookerFoulActorLabel = computed(() => snookerActorLabel(snookerFoulState.value.striker))
+const snookerFoulSheetTitle = computed(() => isReferee.value ? `${snookerFoulActorLabel.value}犯规` : '犯规')
 const snookerFoulScorerLabel = computed(() => {
 	const actor = snookerFoulState.value.striker
 	return actor === 1 || actor === 2 ? snookerActorLabel(actor === 1 ? 2 : 1) : '待确定'
@@ -1158,11 +1158,15 @@ const snookerDialView = computed(() => buildSnookerDialView({
 	isDarkMode: isDarkMode.value
 }))
 const snookerColorOptions = SNOOKER_BALLS.slice(1)
-const snookerFoulResolutionOptions = computed(() => [
-	{ value: 'incoming_plays', label: `${snookerFoulScorerLabel.value}从现状击球` },
-	{ value: 'offender_plays_from_left', label: `由${snookerFoulActorLabel.value}从现状继续` },
-	{ value: 'offender_replays_original', label: `复原球位，由${snookerFoulActorLabel.value}重打` }
-])
+const snookerFoulResolutionOptions = computed(() => {
+	const offender = isReferee.value ? snookerFoulActorLabel.value : '犯规方'
+	const incoming = isReferee.value ? snookerFoulScorerLabel.value : '另一方'
+	return [
+		{ value: 'incoming_plays', label: `${incoming}从现状击球` },
+		{ value: 'offender_plays_from_left', label: `由${offender}从现状继续` },
+		{ value: 'offender_replays_original', label: `复原球位，由${offender}重打` }
+	]
+})
 const snookerFoulMinimumPenalty = computed(() => getSnookerV2MinimumPenalty(snookerFoulState.value, snookerFoulBallOnValue.value))
 const canRespondToSnookerConcession = computed(() => {
 	const pendingActor = snookerV2State.value.pendingConcessionActor
@@ -1252,10 +1256,10 @@ const refereeJiuqiuGroups = computed(() => refereeActors.map(actor => ({
 })))
 const snookerScoreTitle = computed(() => isReferee.value
 	? `给${resolveScoringParticipantLabel({ viewerRole: 'referee', uiActor: snookerScoringActor.value })}计分`
-	: '给对手计分')
+	: '进球')
 const snookerFoulTitle = computed(() => isReferee.value
 	? `${resolveScoringParticipantLabel({ viewerRole: 'referee', uiActor: snookerFoulingActor.value })}犯规，给${resolveScoringParticipantLabel({ viewerRole: 'referee', uiActor: snookerFoulingActor.value === 1 ? 2 : 1 })}加分`
-	: '我方犯规，给对手加分')
+	: '犯规')
 
 // ========== 生命周期 ==========
 onLoad((options) => {
@@ -2564,9 +2568,10 @@ const handleSnookerV2Pot = async (item) => {
 		}), '已记录1颗红球')
 		return
 	}
+	// 目标球是红球时，要先记红球才能记彩球。
+	if (state.ballOn === 'red') return
 	await submitSnookerV2Stroke(buildSnookerV2PotPayload({
-		// 选手可以不先记红球就直接记彩球，由服务端归入新的上手。
-		state: state.ballOn === 'red' ? { ...state, ballOn: 'color_choice' } : state,
+		state,
 		actor,
 		ballOnValue: item.value,
 		ballOnPotted: true
@@ -2639,11 +2644,12 @@ const handleSnookerDialHub = () => {
 	activateSnookerDialHub()
 }
 
-// 选手按住红球展开彩边，其余情况长按等同轻点。
+// 选手记过红球后按住展开彩边；还没记红球时只提示，不记分；其余情况长按等同轻点。
 const handleSnookerDialLongPress = () => {
 	snookerDialPressing.value = false
 	snookerDialLongPressed = true
 	if (snookerDialView.value.canOpenColors) snookerDialColorsOpen.value = true
+	else if (snookerDialView.value.needsRed) uni.showToast({ title: '先记一颗红球，再选彩球', icon: 'none' })
 	else activateSnookerDialHub()
 }
 
@@ -2691,7 +2697,7 @@ const handleSnookerV2NoScore = async () => {
 	await submitSnookerV2Stroke(buildSnookerV2NoScorePayload({
 		state,
 		actor: state.striker
-	}), isReferee.value ? '上手已结束' : '轮到我打')
+	}), isReferee.value ? '上手已结束' : '已记录没进')
 }
 
 const selectSnookerFoulBallOn = (value) => {

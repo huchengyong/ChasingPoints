@@ -1,5 +1,5 @@
 // 斯诺克 V2 选手视角布局：大比分记分牌 + 彩球拨盘，邀请裁判、赛制、认输与判局收进「···」菜单。
-// 与原生 iOS / Android 的 `snookerV2MenuOptions`、`snookerV2StrikerSide` 对应；「换我打」是拨盘下的按钮，不进菜单。
+// 与原生 iOS / Android 的 `snookerV2MenuOptions`、`snookerV2StrikerSide` 对应。
 
 /**
  * 当前击球方在记分牌上的位置：0 左、1 右、-1 未确定。左侧固定是当前视角下的己方（裁判 / 观赛为选手1）。

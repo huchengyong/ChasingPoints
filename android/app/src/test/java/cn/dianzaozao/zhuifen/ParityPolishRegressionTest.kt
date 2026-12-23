@@ -396,7 +396,7 @@ class ParityPolishRegressionTest {
             assertTrue("比分应按 左 : 右 顺序排列", leftScore.right <= rightScore.left)
             assertTrue("昵称应在比分上方", leftName.bottom <= leftScore.top)
             composeRule.onNodeWithText("局分 2 : 1").assertExists()
-            composeRule.onNodeWithText("我方犯规").assertExists()
+            composeRule.onNodeWithText("犯规").assertExists()
             composeRule.onAllNodesWithText("上手结束").assertCountEquals(0)
             // 轮到自己时也能直接给对手记分，换手由下一杆推断。
             composeRule.onNodeWithContentDescription("红球入袋，对手加 1 分").assertExists()
@@ -433,7 +433,12 @@ class ParityPolishRegressionTest {
         assertSnookerDialLayout(isReferee = false, afterLastRed = true)
     }
 
-    private fun assertSnookerDialLayout(isReferee: Boolean, afterLastRed: Boolean = false) {
+    @Test
+    fun liveMatchSnookerHoldBeforeARecordedRedScoresNothing() {
+        assertSnookerDialLayout(isReferee = false, beforeRed = true)
+    }
+
+    private fun assertSnookerDialLayout(isReferee: Boolean, afterLastRed: Boolean = false, beforeRed: Boolean = false) {
         val server = StubHttpServer()
         val toastScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         try {
@@ -451,6 +456,8 @@ class ParityPolishRegressionTest {
             val activity = ActivityStore(session = session)
             val navigator = AppNavigator()
             val toast = ToastCenter(scope = toastScope)
+            // 选手记过红球后才能选彩球。
+            val colourOn = !isReferee && !beforeRed
             val snapshot = LiveMatchSnapshot(
                 id = 7002L,
                 gameType = 1,
@@ -484,8 +491,8 @@ class ParityPolishRegressionTest {
                 snookerFormat = SnookerMatchFormat.FREE,
                 snookerTargetWins = 0,
                 canChangeSnookerFormat = true,
-                snookerPhase = if (afterLastRed) "color_after_red" else "reds",
-                snookerBallOn = if (afterLastRed) "color_choice" else "red",
+                snookerPhase = if (colourOn) "color_after_red" else "reds",
+                snookerBallOn = if (colourOn) "color_choice" else "red",
                 snookerStriker = 2,
                 snookerVisitNo = 1,
                 snookerCurrentBreak = 0,
@@ -513,6 +520,22 @@ class ParityPolishRegressionTest {
                 }
             }
             composeRule.waitForIdle()
+
+            if (beforeRed) {
+                // 还没记红球：按住滑到蓝色彩边上松手，既不记彩球也不误记红球，只提示。
+                composeRule.onNodeWithText("轻点红球 +1").assertExists()
+                composeRule.onNodeWithContentDescription("红球入袋", substring = true).performTouchInput {
+                    down(center)
+                    advanceEventTime(viewConfiguration.longPressTimeoutMillis + 100)
+                    moveBy(Offset(-36.dp.toPx(), 63.dp.toPx()))
+                }
+                composeRule.waitForIdle()
+                composeRule.onRoot().performTouchInput { up() }
+                composeRule.waitForIdle()
+                assertTrue("没记红球时长按不应记分", server.requests("/api/match/snooker/stroke").isEmpty())
+                assertTrue("应提示先记红球", toast.message.value == "先记一颗红球，再选彩球" || model.toastMessage == "先记一颗红球，再选彩球")
+                return
+            }
 
             if (afterLastRed) {
                 // 红球打完后彩边保持展开，直接轻点蓝色彩边记蓝球；彩边外的空白不记分。
@@ -545,10 +568,10 @@ class ParityPolishRegressionTest {
             } else {
                 composeRule.onAllNodesWithText("上手结束").assertCountEquals(0)
                 composeRule.onAllNodesWithText("记录犯规").assertCountEquals(0)
-                val switchBounds = composeRule.onNodeWithText("换我打", useUnmergedTree = true).getBoundsInRoot()
-                val foulBounds = composeRule.onNodeWithText("我方犯规", useUnmergedTree = true).getBoundsInRoot()
-                assertTrue("换我打应在左侧、我方犯规在右侧", switchBounds.right <= foulBounds.left)
-                assertTrue("操作应在拨盘与撤销之间", hubBounds.bottom <= switchBounds.top && foulBounds.bottom <= undoBounds.top)
+                // 两位选手的界面相同，不出现轮到谁的文字。
+                listOf("换我打", "我方犯规", "给对手记分").forEach { composeRule.onAllNodesWithText(it).assertCountEquals(0) }
+                val foulBounds = composeRule.onNodeWithText("犯规", useUnmergedTree = true).getBoundsInRoot()
+                assertTrue("操作应在拨盘与撤销之间", hubBounds.bottom <= foulBounds.top && foulBounds.bottom <= undoBounds.top)
 
                 // 按住红球展开彩边，原地松手回到红球且不记分；滑到蓝色彩边上松手记蓝球。
                 composeRule.onNodeWithText("轻点红球 +1，长按选彩球").assertExists()

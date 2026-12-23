@@ -1558,7 +1558,7 @@ class LiveMatchModelTest {
         try {
             model.start()
 
-            assertEquals("我方犯规，给对手加分", model.snookerFoulTitle)
+            assertEquals("犯规", model.snookerFoulTitle)
             model.foulByScore(4)
 
             val body = server.requests("/api/match/foul").first().bodyJson
@@ -1623,7 +1623,7 @@ class LiveMatchModelTest {
         stubJson(server, "POST", "/api/match/snooker/stroke", jsonObj("success" to true, "server_revision" to 6))
         val (model, _) = makeSnookerV2Model(server, extra = snookerV2Extra(striker = 2))
         try {
-            assertEquals("给对手记分", model.snookerDialView.status)
+            assertEquals("", model.snookerDialView.status)
             model.tapSnookerDialHub()
 
             val body = server.requests("/api/match/snooker/stroke").first().bodyJson
@@ -1669,9 +1669,9 @@ class LiveMatchModelTest {
     }
 
     @Test
-    fun testSnookerDialLongPressOpensColoursWithoutRecordedRed() = withServer { server ->
+    fun testSnookerDialOpenColourRecordsThatColour() = withServer { server ->
         stubJson(server, "POST", "/api/match/snooker/stroke", jsonObj("success" to true, "server_revision" to 6))
-        val (model, _) = makeSnookerV2Model(server, viewerRole = "player2", isPlayer1 = false)
+        val (model, _) = makeSnookerV2Model(server, viewerRole = "player2", isPlayer1 = false, extra = snookerV2Extra(ballOn = "color_choice", phase = "color_after_red"))
         try {
             assertEquals("轻点红球 +1，长按选彩球", model.snookerDialView.tip)
             assertTrue(model.openSnookerDialColors())
@@ -1692,8 +1692,29 @@ class LiveMatchModelTest {
     }
 
     @Test
+    fun testSnookerDialColourNeedsRecordedRedWhileRedsRemain() = withServer { server ->
+        // 还没记红球；以及红球是上一方记的、对手刚要上手。
+        listOf(
+            snookerV2Extra(striker = 2),
+            snookerV2Extra(ballOn = "color_choice", phase = "color_after_red", striker = 1),
+        ).forEach { extra ->
+            val (model, _) = makeSnookerV2Model(server, extra = extra)
+            try {
+                assertFalse(model.openSnookerDialColors())
+                model.holdSnookerDialHub()
+                model.potSnookerV2Ball(SnookerV2.balls[4])
+
+                assertEquals("先记一颗红球，再选彩球", model.toastMessage)
+                assertEquals("长按既不记彩球也不误记红球", 0, server.requestCount("/api/match/snooker/stroke"))
+            } finally {
+                model.stop()
+            }
+        }
+    }
+
+    @Test
     fun testSnookerDialSlidePicksBallUnderFingerOnRelease() = withServer { server ->
-        val (model, _) = makeSnookerV2Model(server, extra = snookerV2Extra(striker = 2))
+        val (model, _) = makeSnookerV2Model(server, extra = snookerV2Extra(ballOn = "color_choice", phase = "color_after_red", striker = 2))
         try {
             val (x, y) = SnookerDial.ballCenter(5)
             model.slideSnookerDial(x, y)
@@ -1718,7 +1739,7 @@ class LiveMatchModelTest {
     @Test
     fun testSnookerDialHubClosesOpenColours() = withServer { server ->
         stubJson(server, "POST", "/api/match/snooker/stroke", jsonObj("success" to true, "server_revision" to 6))
-        val (model, _) = makeSnookerV2Model(server, extra = snookerV2Extra(striker = 2))
+        val (model, _) = makeSnookerV2Model(server, extra = snookerV2Extra(ballOn = "color_choice", phase = "color_after_red", striker = 2))
         try {
             model.openSnookerDialColors()
             assertEquals("取消", model.snookerDialView.hub.title)
@@ -1757,7 +1778,7 @@ class LiveMatchModelTest {
             val body = server.requests("/api/match/snooker/stroke").first().bodyJson
             assertEquals("no_score", body.getString("outcome"))
             assertNull(model.choice)
-            assertEquals("轮到我打", model.toastMessage)
+            assertEquals("已记录没进", model.toastMessage)
         } finally {
             model.stop()
         }
@@ -1809,7 +1830,7 @@ class LiveMatchModelTest {
             assertEquals("我方", model.snookerFoulActorLabel)
             assertEquals("对手", model.snookerFoulScorerLabel)
             assertEquals(
-                listOf("对手从现状击球", "由我方从现状继续", "复原球位，由我方重打"),
+                listOf("另一方从现状击球", "由犯规方从现状继续", "复原球位，由犯规方重打"),
                 model.snookerFoulResolutions.map { it.label },
             )
             assertEquals(5, model.snookerFoulMinimumPenalty)
@@ -1879,7 +1900,7 @@ class LiveMatchModelTest {
             assertEquals("no_score", body.getString("outcome"))
             assertEquals(1, body.getInt("actor"))
             assertEquals(1, body.getInt("ball_on_value"))
-            assertEquals("轮到我打", model.toastMessage)
+            assertEquals("已记录没进", model.toastMessage)
         } finally {
             model.stop()
         }

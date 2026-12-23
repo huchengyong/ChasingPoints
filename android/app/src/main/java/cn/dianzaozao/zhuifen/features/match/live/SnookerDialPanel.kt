@@ -133,7 +133,7 @@ internal fun SnookerDialPanel(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        DialStatus(view = view, palette = palette)
+        if (view.status.isNotEmpty()) DialStatus(view = view, palette = palette)
         DialAlerts(state = uiState.snookerV2State, palette = palette)
         if (uiState.canRecordSnookerStroke) {
             DialStage(view = view, model = model, scope = scope, palette = palette)
@@ -160,19 +160,9 @@ internal fun SnookerDialPanel(
                         onClick = { scope.launch { model.snookerV2NoScore() } },
                         modifier = Modifier.weight(1f),
                     )
-                } else {
-                    VisitButton(
-                        title = "换我打",
-                        danger = false,
-                        palette = palette,
-                        onClick = { scope.launch { model.snookerV2NoScore() } },
-                        modifier = Modifier.weight(1f),
-                        enabled = uiState.canRecordSnookerMiss,
-                        accessibilityLabel = "对手没进球，换我打",
-                    )
                 }
                 VisitButton(
-                    title = if (uiState.isReferee) "记录犯规" else "我方犯规",
+                    title = if (uiState.isReferee) "记录犯规" else "犯规",
                     danger = true,
                     palette = palette,
                     onClick = model::toggleSnookerFoulEditor,
@@ -302,7 +292,7 @@ private fun DialStage(
                         pressing = false
                     }
                     if (!model.openSnookerDialColors()) {
-                        scope.launch { model.tapSnookerDialHub() }
+                        scope.launch { model.holdSnookerDialHub() }
                         return@awaitEachGesture
                     }
                     try {
@@ -500,19 +490,16 @@ private fun VisitButton(
     palette: AppPalette,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    accessibilityLabel: String = title,
 ) {
     val shape = RoundedCornerShape(12.dp)
     Box(
         modifier = modifier
             .height(52.dp)
-            .alpha(if (enabled) 1f else 0.4f)
             .clip(shape)
             .background(if (danger) AppTheme.danger.copy(alpha = 0.10f) else palette.subtle)
             .border(1.dp, if (danger) palette.danger.copy(alpha = 0.35f) else palette.border, shape)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = accessibilityLabel },
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = title },
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -565,17 +552,19 @@ internal fun SnookerFoulSheetContent(
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
-                text = "${uiState.snookerFoulActorLabel}犯规",
+                text = if (uiState.isReferee) "${uiState.snookerFoulActorLabel}犯规" else "犯规",
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
                 color = palette.danger,
                 modifier = Modifier.semantics { heading() },
             )
-            Text(
-                text = "罚分加给${uiState.snookerFoulScorerLabel}",
-                fontSize = 14.sp,
-                color = palette.textSecondary,
-            )
+            if (uiState.isReferee) {
+                Text(
+                    text = "罚分加给${uiState.snookerFoulScorerLabel}",
+                    fontSize = 14.sp,
+                    color = palette.textSecondary,
+                )
+            }
         }
 
         if (uiState.snookerFoulState.ballOn == "color_choice") {
