@@ -24,6 +24,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -51,7 +52,7 @@ private val SCORE_STYLE = TextStyle(
 
 /**
  * 斯诺克 V2 选手视角记分牌：顶部局数 / 局分 / 同步状态，昵称在上，本局大比分居中，
- * 头像贴在比分外侧下角；当前击球方用金色短条标出，底部是单杆与剩余红球。
+ * 头像贴在比分外侧下角；当前击球方用金色短条标出，底部是单杆、台面剩余分数与剩余红球。
  * 对应小程序 `playing.vue` 的 `snooker-board` 与 iOS `SnookerV2Scoreboard`。
  */
 @Composable
@@ -146,6 +147,29 @@ internal fun SnookerV2Scoreboard(
             ) {
                 BoardStat(label = "单杆", value = v2.currentBreak, palette = palette)
                 Spacer(modifier = Modifier.weight(1f))
+                if (uiState.currentFrameStarted) {
+                    Row(
+                        modifier = Modifier.semantics(mergeDescendants = true) {},
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        BoardStat(label = "剩余分数", value = uiState.snookerRemainingPoints, palette = palette)
+                        if (uiState.isSnookerOverScored) {
+                            Text(
+                                text = "已超分",
+                                fontSize = 11.sp,
+                                lineHeight = 18.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = palette.danger,
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(palette.danger.copy(alpha = 0.14f))
+                                    .padding(horizontal = 7.dp),
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.weight(1f))
+                }
                 BoardStat(label = "剩余红球", value = v2.redsRemaining, palette = palette)
             }
 

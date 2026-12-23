@@ -45,6 +45,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -166,7 +167,13 @@ class Phase5BSnapshotTest {
     }
 
     @Test
-    fun liveMatchSnookerSnapshots() {
+    fun liveMatchSnookerSnapshots() = captureSnooker("LiveMatch_Snooker", foulFan = false)
+
+    /** 对方已超分：左侧出现认输；按住犯规展开罚分扇面。 */
+    @Test
+    fun liveMatchSnookerFoulFanSnapshots() = captureSnooker("LiveMatch_SnookerFoulFan", foulFan = true)
+
+    private fun captureSnooker(name: String, foulFan: Boolean) {
         val server = StubHttpServer()
         val toastScope = newToastScope()
         try {
@@ -193,7 +200,7 @@ class Phase5BSnapshotTest {
                 myScore = 2,
                 opponentScore = 1,
                 currentFrameMyScore = 48,
-                currentFrameOpponentScore = 24,
+                currentFrameOpponentScore = if (foulFan) 148 else 24,
                 currentFrameStarted = true,
                 player1Id = 8801L,
                 player2Id = 8804L,
@@ -232,7 +239,13 @@ class Phase5BSnapshotTest {
                 now = { fixedNow },
             )
 
-            captureLightAndDarkSnapshots(composeRule, "LiveMatch_Snooker") {
+            if (foulFan) {
+                assertTrue(model.canConcedeSnookerFrame)
+                model.openSnookerFoulFan()
+                model.slideSnookerFoul(-60.0, 20.0)
+            }
+
+            captureLightAndDarkSnapshots(composeRule, name) {
                 LiveMatchScreen(
                     session = session,
                     activity = activity,

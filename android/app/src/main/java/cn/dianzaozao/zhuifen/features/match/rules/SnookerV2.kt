@@ -241,6 +241,24 @@ object SnookerV2 {
         cueBallInHand = resolution != "offender_replays_original" && cueBallInHand,
     )
 
+    /** 台面剩余分数，与后端 `SnookerRemainingPoints` 一致。 */
+    fun remainingPoints(state: SnookerV2State): Int = when (state.phase) {
+        "reds" -> max(0, state.redsRemaining) * 8 + 27 + if (state.freeBallAvailable) 8 else 0
+        "color_after_red" -> max(0, state.redsRemaining) * 8 + 34
+        "colors" -> {
+            val value = ballOnValue(state)
+            if (value <= 0) 0 else (value..7).sum() + if (state.freeBallAvailable) value else 0
+        }
+        "respotted_black_pending", "respotted_black" -> 7
+        else -> 0
+    }
+
+    /** 落后分数大于台面剩余分数：对方已超分，可以认输本局。 */
+    fun isOverScored(state: SnookerV2State, score: Int, opponentScore: Int): Boolean {
+        if (!state.currentFrameStarted || state.status == 2 || state.phase == "ended") return false
+        return opponentScore - score > remainingPoints(state)
+    }
+
     fun minimumPenalty(state: SnookerV2State, ballOnValue: Int = 0): Int =
         max(4, ballOnValue(state, selectedColor = ballOnValue))
 }

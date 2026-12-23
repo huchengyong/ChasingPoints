@@ -1,5 +1,6 @@
 package cn.dianzaozao.zhuifen.features.match.live
 
+import android.view.HapticFeedbackConstants
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -41,6 +42,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,10 +58,13 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.input.pointer.PointerEventTimeoutCancellationException
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -136,10 +141,38 @@ internal fun SnookerDialPanel(
         if (view.status.isNotEmpty()) DialStatus(view = view, palette = palette)
         DialAlerts(state = uiState.snookerV2State, palette = palette)
         if (uiState.canRecordSnookerStroke) {
-            DialStage(view = view, model = model, scope = scope, palette = palette)
+            val foulOpen = uiState.isSnookerFoulFanOpen
+            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Box(modifier = Modifier.alpha(if (foulOpen) 0.3f else 1f)) {
+                    DialStage(view = view, model = model, scope = scope, palette = palette)
+                }
+                if (uiState.canConcedeSnookerFrame) {
+                    // 对方超分后才出现在红球左侧。
+                    SideButtonFace(
+                        title = "认输",
+                        color = palette.textPrimary,
+                        fill = palette.subtle,
+                        border = palette.border,
+                        modifier = Modifier
+                            .align(Alignment.CenterStart)
+                            .clip(CircleShape)
+                            .clickable(role = Role.Button, onClick = model::concedeSnookerFrame)
+                            .semantics { contentDescription = "认输本局" },
+                    )
+                }
+                if (!uiState.isReferee) {
+                    FoulControl(
+                        uiState = uiState,
+                        model = model,
+                        scope = scope,
+                        palette = palette,
+                        modifier = Modifier.align(Alignment.CenterEnd),
+                    )
+                }
+            }
         }
         Text(
-            text = if (uiState.canRecordSnookerStroke) view.tip else uiState.snookerV2BallOnLabel,
+            text = uiState.snookerDialTip,
             fontSize = 13.sp,
             color = palette.textSecondary,
             modifier = Modifier.heightIn(min = 18.dp),
@@ -147,22 +180,20 @@ internal fun SnookerDialPanel(
         if (uiState.canRecordSnookerStroke && uiState.snookerShotState.freeBallAvailable) {
             FreeBallButton(palette = palette, onClick = model::startSnookerV2FreeBall)
         }
-        if (uiState.canRecordSnookerStroke) {
+        if (uiState.canRecordSnookerStroke && uiState.isReferee) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                if (uiState.isReferee) {
-                    VisitButton(
-                        title = "上手结束",
-                        danger = false,
-                        palette = palette,
-                        onClick = { scope.launch { model.snookerV2NoScore() } },
-                        modifier = Modifier.weight(1f),
-                    )
-                }
                 VisitButton(
-                    title = if (uiState.isReferee) "记录犯规" else "犯规",
+                    title = "上手结束",
+                    danger = false,
+                    palette = palette,
+                    onClick = { scope.launch { model.snookerV2NoScore() } },
+                    modifier = Modifier.weight(1f),
+                )
+                VisitButton(
+                    title = "记录犯规",
                     danger = true,
                     palette = palette,
                     onClick = model::toggleSnookerFoulEditor,
@@ -254,6 +285,20 @@ private fun DialStage(
     palette: AppPalette,
 ) {
     var pressing by remember { mutableStateOf(false) }
+    val hapticView = LocalView.current
+    // 记分轻震；提交中的点按不会记分，也不震动。
+    fun vibrateForScore() {
+        if (!model.isSyncing) hapticView.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+    }
+    fun tapHub() {
+        val action = model.snookerDialView.hub.action
+        if (action == SnookerDial.HubAction.POT || action == SnookerDial.HubAction.MISS) vibrateForScore()
+        scope.launch { model.tapSnookerDialHub() }
+    }
+    fun tapBall(value: Int) {
+        vibrateForScore()
+        scope.launch { model.tapSnookerDialBall(value) }
+    }
     Box(
         modifier = Modifier
             .size(SnookerDial.STAGE_SIZE.dp)
@@ -269,11 +314,11 @@ private fun DialStage(
                     if (open && distance > hubRadius && distance <= hubRadius + SnookerDial.RING_OPEN) {
                         val up = waitForUpOrCancellation() ?: return@awaitEachGesture
                         up.consume()
-                        scope.launch { model.tapSnookerDialBall(SnookerDial.pickBall(x, y)) }
+                        tapBall(SnookerDial.pickBall(x, y))
                         return@awaitEachGesture
                     }
                     // 彩边收起时按在彩边上等同按中心按钮。
-                    if (distance > hubRadius + (if (open) 0.0 else SnookerDial.RING_IDLE)) return@awaitEachGesture
+                    if (distance > hubRadius + (if (model.snookerDialView.canOpenColors) SnookerDial.RING_IDLE else 0.0)) return@awaitEachGesture
 
                     down.consume()
                     pressing = true
@@ -283,7 +328,7 @@ private fun DialStage(
                         }
                         if (up != null) {
                             up.consume()
-                            scope.launch { model.tapSnookerDialHub() }
+                            tapHub()
                         }
                         return@awaitEachGesture
                     } catch (_: PointerEventTimeoutCancellationException) {
@@ -295,18 +340,28 @@ private fun DialStage(
                         scope.launch { model.holdSnookerDialHub() }
                         return@awaitEachGesture
                     }
+                    hapticView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                    var slidBall = 0
                     try {
                         // 消费移动事件，按住滑选时页面不跟着滚动。
                         val released = drag(down.id) { change ->
                             change.consume()
-                            model.slideSnookerDial(
-                                x = change.position.x.toDp().value.toDouble(),
-                                y = change.position.y.toDp().value.toDouble(),
-                            )
+                            val slideX = change.position.x.toDp().value.toDouble()
+                            val slideY = change.position.y.toDp().value.toDouble()
+                            model.slideSnookerDial(slideX, slideY)
+                            // 每滑到一段彩边轻震一下。
+                            val ball = SnookerDial.pickBall(slideX, slideY)
+                            if (ball != 0 && ball != slidBall) {
+                                hapticView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                            }
+                            slidBall = ball
                         }
                         val value = model.releaseSnookerDial()
                         val ball = SnookerV2.balls.firstOrNull { it.value == value }
-                        if (released && ball != null) scope.launch { model.potSnookerV2Ball(ball) }
+                        if (released && ball != null) {
+                            vibrateForScore()
+                            scope.launch { model.potSnookerV2Ball(ball) }
+                        }
                     } finally {
                         // 触摸被系统打断时收起彩边且不记分。
                         model.closeSnookerDialColors()
@@ -320,10 +375,10 @@ private fun DialStage(
                 ball = ball,
                 pressed = pressing && !view.hub.disabled,
                 palette = palette,
-                onClick = { scope.launch { model.tapSnookerDialBall(ball.value) } },
+                onClick = { tapBall(ball.value) },
             )
         }
-        DialHub(view = view, model = model, scope = scope, palette = palette)
+        DialHub(view = view, model = model, onTap = ::tapHub, palette = palette)
     }
 }
 
@@ -335,9 +390,8 @@ private fun DialSegment(
     palette: AppPalette,
     onClick: () -> Unit,
 ) {
-    if (ball.hidden) return
     val thickness by animateFloatAsState(
-        targetValue = SnookerDial.ringThickness(ball.open, ball.active, pressed).toFloat(),
+        targetValue = SnookerDial.ringThickness(ball.open, ball.active, pressed, ball.hidden).toFloat(),
         animationSpec = tween(durationMillis = 150),
         label = "snooker_dial_ring_thickness",
     )
@@ -348,6 +402,7 @@ private fun DialSegment(
         modifier = Modifier
             .size(SnookerDial.STAGE_SIZE.dp)
             .drawBehind {
+                if (thickness <= 0f) return@drawBehind
                 fun ring(radius: Float, width: Float, color: Color) = drawArc(
                     color = color,
                     startAngle = startAngle,
@@ -398,7 +453,7 @@ private fun DialSegment(
 private fun DialHub(
     view: SnookerDial.ViewState,
     model: LiveMatchModel,
-    scope: CoroutineScope,
+    onTap: () -> Unit,
     palette: AppPalette,
 ) {
     val hub = view.hub
@@ -415,7 +470,7 @@ private fun DialHub(
                 } else {
                     role = Role.Button
                     onClick {
-                        scope.launch { model.tapSnookerDialHub() }
+                        onTap()
                         true
                     }
                     if (view.canOpenColors) {
@@ -446,6 +501,158 @@ private fun DialHub(
                 color = ink,
             )
         }
+    }
+}
+
+/** 红球右侧的犯规按钮：按住向左展开 4～7 分，滑到罚分上松手记录，在别处松手取消。 */
+@Composable
+private fun FoulControl(
+    uiState: LiveMatchUiState,
+    model: LiveMatchModel,
+    scope: CoroutineScope,
+    palette: AppPalette,
+    modifier: Modifier = Modifier,
+) {
+    val hapticView = LocalView.current
+    val open = uiState.isSnookerFoulFanOpen
+    val minimum = uiState.snookerPlayerFoulMinimum
+    val currentMinimum by rememberUpdatedState(minimum)
+    fun record(penalty: Int) {
+        if (!model.isSyncing) hapticView.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+        scope.launch { model.recordSnookerFoul(penalty) }
+    }
+    Box(
+        modifier = modifier
+            .size(SnookerDial.FOUL_BUTTON_SIZE.dp)
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    down.consume()
+                    try {
+                        val up = withTimeout(viewConfiguration.longPressTimeoutMillis) { waitForUpOrCancellation() }
+                        if (up != null) {
+                            up.consume()
+                            model.hintSnookerFoul()
+                        }
+                        return@awaitEachGesture
+                    } catch (_: PointerEventTimeoutCancellationException) {
+                        // 按住够久，转入滑选。
+                    }
+                    if (!model.openSnookerFoulFan()) return@awaitEachGesture
+                    hapticView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                    var slidPenalty = 0
+                    try {
+                        val released = drag(down.id) { change ->
+                            change.consume()
+                            val dx = (change.position.x - size.width / 2f).toDp().value.toDouble()
+                            val dy = (change.position.y - size.height / 2f).toDp().value.toDouble()
+                            model.slideSnookerFoul(dx, dy)
+                            // 每滑到一档罚分轻震一下。
+                            val penalty = SnookerDial.pickFoulPenalty(dx, dy, currentMinimum)
+                            if (penalty != 0 && penalty != slidPenalty) {
+                                hapticView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                            }
+                            slidPenalty = penalty
+                        }
+                        val penalty = model.releaseSnookerFoul()
+                        if (released && penalty > 0) record(penalty)
+                    } finally {
+                        // 触摸被系统打断时收起扇面且不记录。
+                        model.closeSnookerFoulFan()
+                    }
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        SnookerDial.FOUL_PENALTIES.forEach { value ->
+            FoulSegment(
+                value = value,
+                open = open,
+                active = open && uiState.snookerFoulFanPenalty == value,
+                disabled = value < minimum,
+                palette = palette,
+            )
+        }
+        SideButtonFace(
+            title = "犯规",
+            color = palette.danger,
+            fill = AppTheme.danger.copy(alpha = 0.10f),
+            border = palette.danger.copy(alpha = 0.35f),
+            modifier = Modifier
+                .background(palette.card, CircleShape)
+                .semantics {
+                    role = Role.Button
+                    customActions = SnookerDial.FOUL_PENALTIES.filter { it >= minimum }.map { value ->
+                        CustomAccessibilityAction("犯规 ${value.toString()} 分") {
+                            record(value)
+                            true
+                        }
+                    }
+                },
+        )
+    }
+}
+
+/** 犯规扇面的一段：占 45°，两侧各留 1° 间隔；画出按钮外框之外。 */
+@Composable
+private fun FoulSegment(value: Int, open: Boolean, active: Boolean, disabled: Boolean, palette: AppPalette) {
+    val radius by animateFloatAsState(
+        targetValue = when {
+            !open -> SnookerDial.FOUL_BUTTON_SIZE / 2
+            active -> SnookerDial.FOUL_ACTIVE_RADIUS
+            else -> SnookerDial.FOUL_OPEN_RADIUS
+        }.toFloat(),
+        animationSpec = tween(durationMillis = 150),
+        label = "snooker_foul_segment_radius",
+    )
+    if (!open) return
+    val (labelX, labelY) = SnookerDial.foulLabelOffset(value)
+    Box(
+        modifier = Modifier
+            .size(SnookerDial.FOUL_BUTTON_SIZE.dp)
+            .alpha(if (disabled) 0.4f else 1f)
+            .drawBehind {
+                val r = radius.dp.toPx()
+                // 从正上方起逆时针展开；先铺卡片底色，避免透出下面的拨盘。
+                listOf(palette.card, if (active) palette.danger else AppTheme.danger.copy(alpha = 0.2f)).forEach { color ->
+                    drawArc(
+                        color = color,
+                        startAngle = (-91 - (value - 4) * SnookerDial.FOUL_SEGMENT_ANGLE).toFloat(),
+                        sweepAngle = -(SnookerDial.FOUL_SEGMENT_ANGLE - 2).toFloat(),
+                        useCenter = true,
+                        topLeft = Offset(center.x - r, center.y - r),
+                        size = androidx.compose.ui.geometry.Size(r * 2, r * 2),
+                    )
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = value.toString(),
+            fontSize = 17.sp,
+            fontWeight = FontWeight.Bold,
+            color = when {
+                !active -> palette.danger
+                palette.isDark -> AppTheme.onPrimary
+                else -> Color.White
+            },
+            modifier = Modifier
+                .offset(x = labelX.dp, y = labelY.dp)
+                .clearAndSetSemantics {},
+        )
+    }
+}
+
+@Composable
+private fun SideButtonFace(title: String, color: Color, fill: Color, border: Color, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .size(SnookerDial.FOUL_BUTTON_SIZE.dp)
+            .background(fill, CircleShape)
+            .border(1.dp, border, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text = title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = color)
     }
 }
 
@@ -513,7 +720,7 @@ private fun VisitButton(
 
 // MARK: - 犯规底部弹层
 
-/** 犯规记录底部弹层：标明犯规方与得分方；低于目标球分值的罚分不可选。 */
+/** 裁判的犯规记录底部弹层：标明犯规方与得分方；低于目标球分值的罚分不可选。 */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SnookerFoulSheet(
@@ -552,19 +759,17 @@ internal fun SnookerFoulSheetContent(
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
-                text = if (uiState.isReferee) "${uiState.snookerFoulActorLabel}犯规" else "犯规",
+                text = "${uiState.snookerFoulActorLabel}犯规",
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
                 color = palette.danger,
                 modifier = Modifier.semantics { heading() },
             )
-            if (uiState.isReferee) {
-                Text(
-                    text = "罚分加给${uiState.snookerFoulScorerLabel}",
-                    fontSize = 14.sp,
-                    color = palette.textSecondary,
-                )
-            }
+            Text(
+                text = "罚分加给${uiState.snookerFoulScorerLabel}",
+                fontSize = 14.sp,
+                color = palette.textSecondary,
+            )
         }
 
         if (uiState.snookerFoulState.ballOn == "color_choice") {

@@ -1789,14 +1789,97 @@ class LiveMatchModelTest {
         stubJson(server, "POST", "/api/match/snooker/stroke", jsonObj("success" to true, "server_revision" to 6))
         val (model, _) = makeSnookerV2Model(server, extra = snookerV2Extra(ballOn = "color_choice", phase = "color_after_red", striker = 2))
         try {
-            model.toggleSnookerFoulEditor()
             assertEquals("我方上手从红球开始", "red", model.snookerFoulState.ballOn)
-            model.submitSnookerV2Foul()
+            model.slideSnookerFoul(-60.0, 20.0)
+            assertEquals("没按住展开时滑动无效", 0, model.releaseSnookerFoul())
+
+            assertTrue(model.openSnookerFoulFan())
+            assertEquals("滑到罚分上松手记录", model.snookerDialTip)
+            model.slideSnookerFoul(-60.0, 20.0)
+            assertEquals("犯规 6 分", model.snookerDialTip)
+            model.slideSnookerFoul(0.0, 0.0)
+            assertEquals("滑回按钮松手不记录", 0, model.releaseSnookerFoul())
+            assertFalse(model.isSnookerFoulFanOpen)
+
+            model.openSnookerFoulFan()
+            model.slideSnookerFoul(-60.0, 20.0)
+            val penalty = model.releaseSnookerFoul()
+            assertEquals(0, server.requestCount("/api/match/snooker/stroke"))
+            model.recordSnookerFoul(penalty)
 
             val body = server.requests("/api/match/snooker/stroke").first().bodyJson
+            assertEquals("foul", body.getString("outcome"))
             assertEquals(1, body.getInt("actor"))
             assertEquals(1, body.getInt("ball_on_value"))
-            assertEquals(4, body.getInt("penalty"))
+            assertEquals(6, body.getInt("penalty"))
+            assertEquals(0, body.getInt("reds_removed"))
+            assertEquals("incoming_plays", body.getString("foul_resolution"))
+            assertEquals("已记录犯规6分", model.toastMessage)
+        } finally {
+            model.stop()
+        }
+    }
+
+    @Test
+    fun testSnookerPlayerFoulBelowBallOnIsNotPickable() = withServer { server ->
+        val (model, _) = makeSnookerV2Model(server, extra = snookerV2Extra(ballOn = "pink", phase = "colors", redsRemaining = 0))
+        try {
+            assertEquals(6, model.snookerPlayerFoulMinimum)
+            model.openSnookerFoulFan()
+            model.slideSnookerFoul(-60.0, -20.0)
+            assertEquals(0, model.releaseSnookerFoul())
+            model.recordSnookerFoul(5)
+            assertEquals(0, server.requestCount("/api/match/snooker/stroke"))
+        } finally {
+            model.stop()
+        }
+    }
+
+    @Test
+    fun testSnookerConcedeFrameNeedsOpponentOutOfReach() = withServer { server ->
+        // 粉、黑还剩 13 分，刚好够追平不算超分。
+        val (model, _) = makeSnookerV2Model(server, extra = snookerV2Extra(ballOn = "pink", phase = "colors", redsRemaining = 0) + mapOf("current_frame_my_score" to 20, "current_frame_opponent_score" to 33))
+        try {
+            assertEquals(13, model.snookerRemainingPoints)
+            assertFalse(model.isSnookerOverScored)
+            assertFalse(model.canConcedeSnookerFrame)
+            model.concedeSnookerFrame()
+            assertNull(model.confirm)
+            assertEquals("对方还没有超分，不能认输本局", model.toastMessage)
+        } finally {
+            model.stop()
+        }
+    }
+
+    @Test
+    fun testSnookerLeaderSeesOverScoredButCannotConcede() = withServer { server ->
+        val (model, _) = makeSnookerV2Model(server, extra = snookerV2Extra(ballOn = "pink", phase = "colors", redsRemaining = 0) + mapOf("current_frame_my_score" to 34, "current_frame_opponent_score" to 20))
+        try {
+            assertTrue(model.isSnookerOverScored)
+            assertFalse(model.canConcedeSnookerFrame)
+        } finally {
+            model.stop()
+        }
+    }
+
+    @Test
+    fun testSnookerConcedeFrameEndsItWithoutAskingTheOpponent() = withServer { server ->
+        stubJson(server, "POST", "/api/match/snooker/frame-action", jsonObj("success" to true, "server_revision" to 6))
+        val (model, _) = makeSnookerV2Model(server, extra = snookerV2Extra(ballOn = "pink", phase = "colors", redsRemaining = 0) + mapOf("current_frame_my_score" to 20, "current_frame_opponent_score" to 34))
+        try {
+            assertTrue(model.isSnookerOverScored)
+            assertTrue(model.canConcedeSnookerFrame)
+            model.concedeSnookerFrame()
+            assertEquals("本局立即结束，判对方赢。", model.confirm?.message)
+            model.cancelConfirm()
+            assertEquals(0, server.requestCount("/api/match/snooker/frame-action"))
+
+            model.concedeSnookerFrame()
+            model.acceptConfirm()
+            waitUntil { server.requestCount("/api/match/snooker/frame-action") == 1 }
+            val body = server.requests("/api/match/snooker/frame-action").first().bodyJson
+            assertEquals("concede_frame", body.getString("action"))
+            assertEquals(1, body.getInt("actor"))
         } finally {
             model.stop()
         }
@@ -1824,13 +1907,14 @@ class LiveMatchModelTest {
     fun testSnookerFoulSheetLabelsNameOffenderAndScorer() = withServer { server ->
         val (model, _) = makeSnookerV2Model(
             server,
+            viewerRole = "referee",
             extra = snookerV2Extra(ballOn = "blue", phase = "colors", redsRemaining = 0),
         )
         try {
-            assertEquals("我方", model.snookerFoulActorLabel)
-            assertEquals("对手", model.snookerFoulScorerLabel)
+            assertEquals("选手1", model.snookerFoulActorLabel)
+            assertEquals("选手2", model.snookerFoulScorerLabel)
             assertEquals(
-                listOf("另一方从现状击球", "由犯规方从现状继续", "复原球位，由犯规方重打"),
+                listOf("选手2从现状击球", "由选手1从现状继续", "复原球位，由选手1重打"),
                 model.snookerFoulResolutions.map { it.label },
             )
             assertEquals(5, model.snookerFoulMinimumPenalty)
@@ -2054,14 +2138,14 @@ class LiveMatchModelTest {
         stubJson(server, "POST", "/api/match/snooker/frame-action", jsonObj("success" to true, "server_revision" to 6))
         val (model, _) = makeSnookerV2Model(server)
         try {
-            model.offerSnookerConcession(scope = "match")
+            model.offerSnookerMatchConcession()
             assertEquals("认输整场比赛", model.confirm?.title)
             assertEquals("对方接受后，本场比赛将立即结束，按负场结算，不可撤销。", model.confirm?.message)
 
             model.cancelConfirm()
             assertEquals(0, server.requestCount("/api/match/snooker/frame-action"))
 
-            model.offerSnookerConcession(scope = "match")
+            model.offerSnookerMatchConcession()
             model.acceptConfirm()
             waitUntil { server.requestCount("/api/match/snooker/frame-action") == 1 && model.toastMessage == "认输提议已发送" }
 
@@ -2286,7 +2370,7 @@ class LiveMatchModelTest {
         try {
             assertTrue(model.isSnookerV2Layout)
             assertEquals(
-                listOf("邀请裁判", "对局赛制", "提出本局认输", "认输整场比赛"),
+                listOf("邀请裁判", "对局赛制", "认输本局", "认输整场比赛"),
                 model.menuOptions.map { it.title },
             )
             assertEquals(
@@ -2298,7 +2382,8 @@ class LiveMatchModelTest {
             assertTrue(model.isSnookerFormatEditorShown)
 
             model.selectMenu(model.menuOptions.first { it.kind == LiveMatchMenuOption.Kind.CONCEDE_FRAME })
-            assertEquals("提出本局认输", model.confirm?.title)
+            assertNull(model.confirm)
+            assertEquals("对方还没有超分，不能认输本局", model.toastMessage)
         } finally {
             model.stop()
         }
