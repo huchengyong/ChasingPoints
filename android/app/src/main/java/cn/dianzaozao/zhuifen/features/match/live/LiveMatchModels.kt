@@ -236,14 +236,12 @@ object LiveMatchText {
         if (isReferee) {
             return when (gameType) {
                 1 -> "上方为整场 frame，下方记录当前局得分"
-                2 -> "分别记录选手1与选手2得分"
                 3, 4 -> "明确判定双方的本局胜法"
                 else -> ""
             }
         }
         return when (gameType) {
             1 -> "上方为整场 frame，下方记录当前局得分"
-            2 -> "区分我方得分与对手得分"
             3, 4 -> "明确判定对手的本局胜法"
             else -> ""
         }
@@ -276,14 +274,12 @@ object LiveMatchText {
         if (isReferee) {
             return when (gameType) {
                 1 -> "分别选择得分方和犯规方，再记录对应球值"
-                2 -> "为选手1或选手2记录得分与犯规"
                 3, 4 -> "以下按钮会判给对应选手本局胜"
                 else -> "请按选手1 / 选手2 的实际结果记分"
             }
         }
         return when (gameType) {
             1 -> "对手每进一个球，都在下方点击对应的球进行记分"
-            2 -> "对手普胜/大小金记到对手，对手犯规记到我方"
             3, 4 -> "以下按钮都会判给对手本局胜"
             else -> "请确认分数归属后再点击"
         }

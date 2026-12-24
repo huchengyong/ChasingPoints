@@ -14,6 +14,7 @@ import cn.dianzaozao.zhuifen.features.match.rules.FinishConfirmInput
 import cn.dianzaozao.zhuifen.features.match.rules.FinishConfirmView
 import cn.dianzaozao.zhuifen.features.match.rules.FinishCountdown
 import cn.dianzaozao.zhuifen.features.match.rules.FinishCountdownAnchor
+import cn.dianzaozao.zhuifen.features.match.rules.JiuqiuLastScore
 import cn.dianzaozao.zhuifen.features.match.rules.LiveMatchSnapshot
 import cn.dianzaozao.zhuifen.features.match.rules.MatchAction
 import cn.dianzaozao.zhuifen.features.match.rules.MatchActionValue
@@ -322,11 +323,19 @@ data class LiveMatchUiState(
     val jiuqiuWinOptions: List<ScoringActionOption>
         get() = MatchScoringTarget.buildJiuqiuWinOptions(viewerRole = viewerRole, uiActor = 2)
 
-    val jiuqiuNormalOption: ScoringActionOption
-        get() = jiuqiuWinOptions[0]
+    val isJiuqiuPanelVisible: Boolean
+        get() = gameType == 2 && viewerUi.showActionPanel
 
-    val jiuqiuGoldOptions: List<ScoringActionOption>
-        get() = jiuqiuWinOptions.drop(1)
+    /** 每次记分都会加分，0:0 时没有可撤销的操作。 */
+    val hasJiuqiuScore: Boolean
+        get() = myScore + opponentScore > 0
+
+    val jiuqiuLastScore: JiuqiuLastScore?
+        get() = MatchScoringTarget.resolveJiuqiuLastScore(
+            lastAction = lastAction,
+            isPlayer1 = isPlayer1,
+            labels = listOf(viewerUi.leftIdentity, viewerUi.rightIdentity),
+        )
 
     val refereeJiuqiuGroups: List<LiveMatchJiuqiuGroup>
         get() = listOf(1, 2).map { actor ->
@@ -584,6 +593,9 @@ data class LiveMatchUiState(
     /** 斯诺克 V2 使用选手视角布局：大比分记分牌 + 彩球拨盘，次要操作收进右上角菜单。 */
     val isSnookerV2Layout: Boolean get() = gameType == 1 && isSnookerV2
 
+    /** 九球追分沿用同一套记分牌；它没有局的概念，比分就是整场总分，也不标击球方。 */
+    val isBoardLayout: Boolean get() = isSnookerV2Layout || gameType == 2
+
     /** 当前击球方在记分牌上的位置：0 左、1 右、-1 未确定。左侧固定是选手1视角下的己方。 */
     val snookerV2StrikerSide: Int
         get() {
@@ -634,6 +646,11 @@ data class LiveMatchUiState(
         get() {
             // 斯诺克 V2 的邀请裁判、赛制与认输都只在菜单里，约球结束滑块下也要保留。
             if (isSnookerV2Layout) return snookerV2MenuOptions
+            // 九球追分没有赛制可改，结束入口在底部栏，菜单里只有邀请裁判。
+            if (gameType == 2) {
+                if (!showInviteRefereeAction) return emptyList()
+                return listOf(LiveMatchMenuOption(kind = LiveMatchMenuOption.Kind.INVITE_REFEREE, title = "邀请裁判"))
+            }
             if (isChallengeMatchFinishSlider) {
                 return listOf(LiveMatchMenuOption(kind = LiveMatchMenuOption.Kind.SETTINGS, title = "对局设置"))
             }
@@ -836,8 +853,9 @@ class LiveMatchModel(
     val roundWinActionOptions: List<ScoringActionOption> get() = _state.value.roundWinActionOptions
     val refereeRoundWinGroups: List<LiveMatchRoundWinGroup> get() = _state.value.refereeRoundWinGroups
     val jiuqiuWinOptions: List<ScoringActionOption> get() = _state.value.jiuqiuWinOptions
-    val jiuqiuNormalOption: ScoringActionOption get() = _state.value.jiuqiuNormalOption
-    val jiuqiuGoldOptions: List<ScoringActionOption> get() = _state.value.jiuqiuGoldOptions
+    val isJiuqiuPanelVisible: Boolean get() = _state.value.isJiuqiuPanelVisible
+    val hasJiuqiuScore: Boolean get() = _state.value.hasJiuqiuScore
+    val jiuqiuLastScore: JiuqiuLastScore? get() = _state.value.jiuqiuLastScore
     val refereeJiuqiuGroups: List<LiveMatchJiuqiuGroup> get() = _state.value.refereeJiuqiuGroups
     val viewerFixedActor: Int get() = _state.value.viewerFixedActor
     val snookerFormatLabel: String get() = _state.value.snookerFormatLabel
@@ -874,6 +892,7 @@ class LiveMatchModel(
     fun canStartRespottedBlack(actor: Int): Boolean = _state.value.canStartRespottedBlack(actor)
     val isSnookerV2ScorePanelVisible: Boolean get() = _state.value.isSnookerV2ScorePanelVisible
     val isSnookerV2Layout: Boolean get() = _state.value.isSnookerV2Layout
+    val isBoardLayout: Boolean get() = _state.value.isBoardLayout
     val snookerV2StrikerSide: Int get() = _state.value.snookerV2StrikerSide
     val isSnookerDialVisible: Boolean get() = _state.value.isSnookerDialVisible
     val isChallengeMatchFinishSlider: Boolean get() = _state.value.isChallengeMatchFinishSlider
