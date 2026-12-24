@@ -895,7 +895,7 @@ const handleLiveMatchTap = (match) => {
 }
 
 // #ifdef MP-WEIXIN
-onShareAppMessage(() => buildHomeShareCard())
+onShareAppMessage(() => buildHomeShareCard(userStore.isLoggedIn))
 // #endif
 
 onReady(() => {

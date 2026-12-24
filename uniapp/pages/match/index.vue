@@ -436,7 +436,7 @@ const handleWatchMatch = (match) => {
 }
 
 // 观赛大厅只能从首页进入，卡片指向首页。
-onShareAppMessage(() => buildHomeShareCard())
+onShareAppMessage(() => buildHomeShareCard(userStore.isLoggedIn))
 </script>
 
 <style lang="scss" scoped>

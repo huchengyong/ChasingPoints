@@ -25,6 +25,7 @@ export const getMatchRewardSummary = () => {
 	return Promise.resolve({ success: true, status: 'ready', list: [] })
 }
 `,
+	'@/store/user.js': 'export const useUserStore = () => ({ isLoggedIn: true })\n',
 	'@/components/memberAvatar.vue': `
 import { h } from 'vue'
 export default {
@@ -151,6 +152,7 @@ async function mountResultPage(match) {
 			text: wrapper.text(),
 			hasHeaderSubtitle: wrapper.element.querySelector('.header-subtitle') !== null,
 			headerIconLabels: [...wrapper.element.querySelectorAll('.header-icon-btn')].map((btn) => btn.getAttribute('aria-label')),
+			shareCard: globalThis.__RESULT_PAGE__.hooks.onShareAppMessage[0](),
 			rewardRequests: globalThis.__RESULT_PAGE__.rewardRequests
 		}
 	} finally {
@@ -162,6 +164,26 @@ async function mountResultPage(match) {
 		dom.window.close()
 	}
 }
+
+test('sharing a private match report shows neither names nor score', async () => {
+	const { shareCard } = await mountResultPage({
+		id: 42,
+		status: 2,
+		visibility: 'private',
+		game_type: 3,
+		is_player1: true,
+		my_name: '阿伟',
+		opponent_name: '小林',
+		my_score: 7,
+		opponent_score: 4
+	})
+
+	assert.deepEqual(shareCard, {
+		title: '听说你最近又偷偷练球了？',
+		path: '/pages/index/index',
+		imageUrl: '/static/images/share-cover.jpg'
+	})
+})
 
 test('match result page shows the nine ball score breakdown before the stats card', async () => {
 	const { text } = await mountResultPage({
