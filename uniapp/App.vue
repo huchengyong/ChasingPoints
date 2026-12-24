@@ -524,11 +524,6 @@
 
 <style lang="scss">
 	/*每个页面公共css */
-	@font-face {
-		font-family: CustomFont;
-		src: url('./static/iconfont/iconfont.ttf');
-	}
-
 	/* 全局盒模型设置 - 避免 width: 100% + padding 导致元素超出容器 */
 	/* #ifndef MP-WEIXIN */
 	*,
