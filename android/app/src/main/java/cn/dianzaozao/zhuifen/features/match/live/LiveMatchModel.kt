@@ -2347,7 +2347,7 @@ class LiveMatchModel(
     }
 
     fun hintSnookerFoul() {
-        toast("长按犯规，滑选罚分")
+        toast("按住犯规，滑选罚分")
     }
 
     /** 选手记录自己的犯规，罚分加给对方。 */

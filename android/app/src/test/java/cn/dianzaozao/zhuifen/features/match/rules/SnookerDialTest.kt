@@ -135,7 +135,7 @@ class SnookerDialTest {
         assertEquals("", closed.status)
         assertEquals(1, closed.hub.value)
         assertTrue(closed.canOpenColors)
-        assertEquals("轻点红球 +1，长按选彩球", closed.tip)
+        assertEquals("轻点红球 +1，按住滑选彩球", closed.tip)
         assertTrue(closed.balls.all { it.disabled })
 
         val open = SnookerDial.view(state, strikerLabel = "对手", oneWay = true, colorsOpen = true)

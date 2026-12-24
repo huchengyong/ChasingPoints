@@ -256,7 +256,7 @@ object SnookerDial {
         val tip = when {
             waiting -> "等对手记完彩球"
             sliding -> "滑到彩边上松手记分"
-            redStaysOn && !needsRed -> "轻点红球 +1，长按选彩球"
+            redStaysOn && !needsRed -> "轻点红球 +1，按住滑选彩球"
             target == 1 -> "轻点红球 +1"
             colourChoice -> "轻点进袋的彩球"
             target != 0 -> "轻点记分"

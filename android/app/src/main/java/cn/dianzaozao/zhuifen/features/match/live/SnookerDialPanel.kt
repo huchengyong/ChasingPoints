@@ -8,6 +8,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
@@ -57,6 +58,9 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.input.pointer.PointerEventTimeoutCancellationException
+import androidx.compose.ui.input.pointer.PointerInputChange
+import androidx.compose.ui.input.pointer.changedToUp
+import androidx.compose.ui.input.pointer.isOutOfBounds
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -313,15 +317,22 @@ private fun DialStage(
 
                     down.consume()
                     pressing = true
+                    var dragStart: PointerInputChange? = null
                     try {
-                        val up = withTimeout(viewConfiguration.longPressTimeoutMillis) {
-                            waitForUpOrCancellation()
+                        // 能选彩球时一拖就展开，不用等长按；其余时候不消费，页面照常滚动。
+                        dragStart = withTimeout(viewConfiguration.longPressTimeoutMillis) {
+                            awaitTouchSlopOrCancellation(down.id) { change, _ ->
+                                if (model.snookerDialView.canOpenColors) change.consume()
+                            }
                         }
-                        if (up != null) {
-                            up.consume()
-                            tapHub()
+                        if (dragStart == null) {
+                            val up = currentEvent.changes.firstOrNull { it.id == down.id }
+                            if (up != null && up.changedToUp() && !up.isOutOfBounds(size, extendedTouchPadding)) {
+                                up.consume()
+                                tapHub()
+                            }
+                            return@awaitEachGesture
                         }
-                        return@awaitEachGesture
                     } catch (_: PointerEventTimeoutCancellationException) {
                         // 按住够久，转入滑选。
                     } finally {
@@ -334,9 +345,7 @@ private fun DialStage(
                     hapticView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                     var slidBall = 0
                     try {
-                        // 消费移动事件，按住滑选时页面不跟着滚动。
-                        val released = drag(down.id) { change ->
-                            change.consume()
+                        fun slide(change: PointerInputChange) {
                             val slideX = change.position.x.toDp().value.toDouble()
                             val slideY = change.position.y.toDp().value.toDouble()
                             model.slideSnookerDial(slideX, slideY)
@@ -346,6 +355,12 @@ private fun DialStage(
                                 hapticView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                             }
                             slidBall = ball
+                        }
+                        dragStart?.let(::slide)
+                        // 消费移动事件，按住滑选时页面不跟着滚动。
+                        val released = drag(down.id) { change ->
+                            change.consume()
+                            slide(change)
                         }
                         val value = model.releaseSnookerDial()
                         val ball = SnookerV2.balls.firstOrNull { it.value == value }
@@ -519,13 +534,22 @@ private fun FoulControl(
                 awaitEachGesture {
                     val down = awaitFirstDown()
                     down.consume()
+                    var dragStart: PointerInputChange? = null
                     try {
-                        val up = withTimeout(viewConfiguration.longPressTimeoutMillis) { waitForUpOrCancellation() }
-                        if (up != null) {
-                            up.consume()
-                            model.hintSnookerFoul()
+                        // 同红球：一拖就展开罚分，不用等长按；上一笔还在提交时先不接管。
+                        dragStart = withTimeout(viewConfiguration.longPressTimeoutMillis) {
+                            awaitTouchSlopOrCancellation(down.id) { change, _ ->
+                                if (!model.isSyncing) change.consume()
+                            }
                         }
-                        return@awaitEachGesture
+                        if (dragStart == null) {
+                            val up = currentEvent.changes.firstOrNull { it.id == down.id }
+                            if (up != null && up.changedToUp() && !up.isOutOfBounds(size, extendedTouchPadding)) {
+                                up.consume()
+                                model.hintSnookerFoul()
+                            }
+                            return@awaitEachGesture
+                        }
                     } catch (_: PointerEventTimeoutCancellationException) {
                         // 按住够久，转入滑选。
                     }
@@ -533,8 +557,7 @@ private fun FoulControl(
                     hapticView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                     var slidPenalty = 0
                     try {
-                        val released = drag(down.id) { change ->
-                            change.consume()
+                        fun slide(change: PointerInputChange) {
                             val dx = (change.position.x - size.width / 2f).toDp().value.toDouble()
                             val dy = (change.position.y - size.height / 2f).toDp().value.toDouble()
                             model.slideSnookerFoul(dx, dy)
@@ -544,6 +567,11 @@ private fun FoulControl(
                                 hapticView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                             }
                             slidPenalty = penalty
+                        }
+                        dragStart?.let(::slide)
+                        val released = drag(down.id) { change ->
+                            change.consume()
+                            slide(change)
                         }
                         val penalty = model.releaseSnookerFoul()
                         if (released && penalty > 0) record(penalty)

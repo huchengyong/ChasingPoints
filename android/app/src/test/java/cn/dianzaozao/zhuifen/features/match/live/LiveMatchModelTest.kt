@@ -1675,7 +1675,7 @@ class LiveMatchModelTest {
         stubJson(server, "POST", "/api/match/snooker/stroke", jsonObj("success" to true, "server_revision" to 6))
         val (model, _) = makeSnookerV2Model(server, viewerRole = "player2", isPlayer1 = false, extra = snookerV2Extra(ballOn = "color_choice", phase = "color_after_red"))
         try {
-            assertEquals("轻点红球 +1，长按选彩球", model.snookerDialView.tip)
+            assertEquals("轻点红球 +1，按住滑选彩球", model.snookerDialView.tip)
             assertTrue(model.openSnookerDialColors())
             assertTrue(model.isSnookerDialColorsOpen)
             assertEquals("长按本身不记分", 0, server.requestCount("/api/match/snooker/stroke"))
