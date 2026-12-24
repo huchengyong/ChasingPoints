@@ -373,6 +373,12 @@ func (l *GetMatchDetailLogic) GetMatchDetail(req *types.GetMatchDetailReq) (resp
 		achievements,
 	)
 
+	// 中八/美九的整场认输沿用斯诺克的结束原因字段，各端结算页按同一取值说明胜负。
+	frameEndReason := snookerState.FrameEndReason
+	if poolMatchConceded(match, completedRounds) {
+		frameEndReason = model.SnookerFrameEndMatchConcession
+	}
+
 	l.Logger.Infof("用户 %d 获取对局 %d 详情, isPlayer1=%v", userId, match.Id, isPlayer1)
 	snookerFormat, snookerTargetWins := normalizedSnookerFormat(match)
 	matchFormat, targetWins := normalizedPoolMatchFormat(match)
@@ -465,7 +471,7 @@ func (l *GetMatchDetailLogic) GetMatchDetail(req *types.GetMatchDetailReq) (resp
 			SnookerRespottedBlackPending:  snookerState.Phase == model.SnookerPhaseRespottedBlackPending,
 			SnookerPendingConcessionActor: snookerState.PendingConcessionActor,
 			SnookerPendingConcessionScope: snookerState.PendingConcessionScope,
-			SnookerFrameEndReason:         snookerState.FrameEndReason,
+			SnookerFrameEndReason:         frameEndReason,
 			SummaryHighlights:             summaryHighlights,
 			SummaryStats:                  summaryStats,
 			ScoreBreakdown:                scoreBreakdown,
