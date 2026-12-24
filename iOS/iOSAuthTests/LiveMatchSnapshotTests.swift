@@ -59,6 +59,13 @@ final class LiveMatchSnapshotTests: XCTestCase {
         XCTAssertTrue(model.canRecordSnookerMiss)
     }
 
+    func testSnookerV2WaitingLastColorSnapshot() async throws {
+        let server = MockHTTPServer()
+        stubDetail(server, detailJSON(gameType: 1, extra: snookerV2Extra(ballOn: "color_choice", phase: "color_after_red", striker: 1, redsRemaining: 0)))
+        let model = try await render("live-snooker-v2-waiting-last-color", server: server)
+        XCTAssertTrue(model.snookerDialView.hub.disabled)
+    }
+
     func testSnookerV2OpenColorsSnapshot() async throws {
         let server = MockHTTPServer()
         stubDetail(server, detailJSON(gameType: 1, extra: snookerV2Extra(ballOn: "color_choice", phase: "color_after_red", striker: 2)))

@@ -107,19 +107,20 @@ const segmentLayout = (value, thickness) => {
  * @param {object} options.state normalizeSnookerV2State 的结果
  * @param {string} options.strikerLabel 得分方文案（对手 / 选手1 / 选手2），选手视角只用于无障碍文案
  * @param {boolean} [options.oneWay] 选手视角：只给对手记分，不要求逐杆记录
+ * @param {boolean} [options.waiting] 选手视角：等对手记完最后一颗红球后的彩球，中心按钮不可点
  * @param {boolean} [options.colorsOpen] 选手视角下是否正按住红球展开彩边
  * @param {number} [options.activeBall] 滑选时手指所在的彩球分值，0 表示不在彩边上
  * @param {boolean} [options.pressing] 中心按钮是否正被按住
  * @param {boolean} [options.isDarkMode]
  */
-export const buildSnookerDialView = ({ state = {}, strikerLabel = '', oneWay = false, colorsOpen = false, activeBall = 0, pressing = false, isDarkMode = false } = {}) => {
+export const buildSnookerDialView = ({ state = {}, strikerLabel = '', oneWay = false, waiting = false, colorsOpen = false, activeBall = 0, pressing = false, isDarkMode = false } = {}) => {
   const options = getSnookerV2PotOptions(state)
   // 选手视角下，台面还有红球时中心按钮始终是红球，不论上一杆记了什么。
   const redStaysOn = oneWay && options.length > 0 && state.redsRemaining > 0 && ['red', 'color_choice'].includes(state.ballOn)
   const needsRed = redStaysOn && state.ballOn === 'red'
   const colourChoice = redStaysOn ? (colorsOpen && !needsRed) : (state.ballOn === 'color_choice' && options.length > 0)
   const sliding = redStaysOn && colourChoice
-  const target = colourChoice ? (sliding ? activeBall : 0) : (redStaysOn ? 1 : (options.length === 1 ? options[0].value : 0))
+  const target = waiting ? 0 : (colourChoice ? (sliding ? activeBall : 0) : (redStaysOn ? 1 : (options.length === 1 ? options[0].value : 0)))
   const ended = options.length === 0
   const canOpenColors = redStaysOn && !needsRed && !colourChoice
   const ringHidden = !colourChoice && !canOpenColors
@@ -174,7 +175,7 @@ export const buildSnookerDialView = ({ state = {}, strikerLabel = '', oneWay = f
       ariaLabel: redStaysOn ? '收起彩边' : '彩球没进'
     }
   } else {
-    const title = colourChoice ? '任选彩球' : (state.phase === 'ended' || state.status === 2 ? '本局结束' : '等待同步')
+    const title = waiting ? '等待中' : (colourChoice ? '任选彩球' : (state.phase === 'ended' || state.status === 2 ? '本局结束' : '等待同步'))
     hub = {
       value: 0,
       neutral: true,
@@ -188,8 +189,9 @@ export const buildSnookerDialView = ({ state = {}, strikerLabel = '', oneWay = f
   }
 
   let tip = ''
-  if (sliding) tip = '滑到彩边上松手记分'
-  else if (redStaysOn && !needsRed) tip = '轻点红球 +1，长按选彩球'
+  if (waiting) tip = '等对手记完彩球'
+  else if (sliding) tip = '滑到彩边上松手记分'
+  else if (redStaysOn && !needsRed) tip = '轻点红球 +1，按住滑选彩球'
   else if (target === 1) tip = '轻点红球 +1'
   else if (colourChoice) tip = '轻点进袋的彩球'
   else if (target) tip = '轻点记分'

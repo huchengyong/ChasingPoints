@@ -22,7 +22,7 @@ enum SlideToConfirm {
 
 /// 滑动确认控件；VoiceOver 下整块作为按钮，双击即完成确认。
 struct SlideToConfirmView: View {
-    /// 认输不是主操作，用中性色与金色的结束滑块区分：轨道是凹槽，滑块像一颗有高光的球嵌在里面；滑到底时震动提示松手即生效。
+    /// 认输不是主操作，用中性色与金色的结束滑块区分：轨道是凹槽，滑块像一颗有高光的球嵌在里面；按住滑块时轻震一下，滑到底时再震一下提示松手即生效。
     enum Style {
         case finish, concede
     }
@@ -35,6 +35,7 @@ struct SlideToConfirmView: View {
 
     @Environment(\.colorScheme) private var colorScheme
     @State private var dragOffset: CGFloat = 0
+    @GestureState private var isPressed = false
 
     private var trackHeight: CGFloat { style == .concede ? 56 : 52 }
     private var thumbInset: CGFloat { style == .concede ? 4 : 0 }
@@ -64,7 +65,9 @@ struct SlideToConfirmView: View {
                     }
                     .offset(x: thumbInset + min(max(dragOffset, 0), maxTrack))
                     .gesture(
-                        DragGesture(minimumDistance: 1)
+                        // 距离取 0：手指按下还没移动就算按住。
+                        DragGesture(minimumDistance: 0)
+                            .updating($isPressed) { _, pressed, _ in pressed = isEnabled }
                             .onChanged { value in
                                 guard isEnabled else { return }
                                 dragOffset = min(max(value.translation.width, 0), maxTrack)
@@ -80,6 +83,9 @@ struct SlideToConfirmView: View {
             }
             .sensoryFeedback(trigger: progress >= SlideToConfirm.completeRatio) { _, atEnd in
                 style == .concede && atEnd ? .impact(weight: .medium) : nil
+            }
+            .sensoryFeedback(trigger: isPressed) { _, pressed in
+                style == .concede && pressed ? .impact(weight: .light) : nil
             }
         }
         .frame(height: trackHeight)

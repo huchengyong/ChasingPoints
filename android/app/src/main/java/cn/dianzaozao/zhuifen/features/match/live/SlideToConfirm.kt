@@ -5,6 +5,8 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -80,7 +82,7 @@ object SlideToConfirmRules {
         isComplete(deltaX = deltaX, maxTrack = maxTrack)
 }
 
-/** 认输不是主操作，用中性色与金色的结束滑块区分：轨道是凹槽，滑块像一颗有高光的球嵌在里面；滑到底时震动提示松手即生效。 */
+/** 认输不是主操作，用中性色与金色的结束滑块区分：轨道是凹槽，滑块像一颗有高光的球嵌在里面；按住滑块时轻震一下，滑到底时再震一下提示松手即生效。 */
 enum class SlideToConfirmStyle { FINISH, CONCEDE }
 
 /**
@@ -173,6 +175,14 @@ fun SlideToConfirm(
                 .offset { IntOffset(x = (thumbInsetPx + currentOffset).roundToInt(), y = thumbInsetPx.roundToInt()) }
                 .size(thumbSize)
                 .then(if (isConcede) Modifier.concedeThumb(isDark = palette.isDark) else Modifier.clip(CircleShape).background(AppTheme.primary))
+                .pointerInput(enabled, isConcede) {
+                    if (!enabled || !isConcede) return@pointerInput
+                    // 手指一按下就震，不等拖动开始；不消费事件，拖动照常识别。
+                    awaitEachGesture {
+                        awaitFirstDown(requireUnconsumed = false)
+                        hapticView.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                    }
+                }
                 .pointerInput(enabled, maxTrackPx) {
                     if (!enabled || maxTrackPx <= 0f) return@pointerInput
                     detectHorizontalDragGestures(

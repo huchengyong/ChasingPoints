@@ -326,9 +326,9 @@ const holdRed = async (page) => {
 test('holding the red opens the colours; sliding to one and letting go scores it and returns to the red', async () => {
 	const page = await mountPlaying(buildMatch({ snooker_striker: 2, ...AFTER_RED }))
 	try {
-		assert.match(page.wrapper.text(), /轻点红球 \+1，长按选彩球/)
+		assert.match(page.wrapper.text(), /轻点红球 \+1，按住滑选彩球/)
 		const blue = page.wrapper.find('button[aria-label="蓝球入袋，对手加 5 分"]')
-		assert.ok(!blue.classes().includes('is-open'), 'colours stay closed until the long-press')
+		assert.ok(!blue.classes().includes('is-open'), 'colours stay closed until the red is held')
 		const hub = await holdRed(page)
 		assert.ok(blue.classes().includes('is-open'))
 		assert.match(hub.text(), /取消/)
@@ -347,6 +347,68 @@ test('holding the red opens the colours; sliding to one and letting go scores it
 		assert.equal(page.context.strokes[0].potted_reds, 0)
 		assert.match(hub.text(), /红球\s*\+1/, 'the red button comes back')
 		assert.ok(!blue.classes().includes('is-open'))
+	} finally {
+		await page.cleanup()
+	}
+})
+
+// 红球圆心在 (200, 340)。
+const ON_RED = { clientX: 200, clientY: 340 }
+
+test('dragging the red opens the colours at once, without waiting for the long-press', async () => {
+	const page = await mountPlaying(buildMatch({ snooker_striker: 2, ...AFTER_RED }))
+	const taken = () => page.recorder.callsOf('vibrateShort').map((item) => item.options?.type)
+	try {
+		const hub = page.wrapper.find('[data-snooker-dial-hub]')
+		const blue = page.wrapper.find('button[aria-label="蓝球入袋，对手加 5 分"]')
+		await hub.trigger('touchstart', { touches: [ON_RED] })
+		await hub.trigger('touchmove', { touches: [{ clientX: 192, clientY: 346 }] })
+		assert.ok(!blue.classes().includes('is-open'), 'a shaky tap is not a drag')
+		await hub.trigger('touchmove', { touches: [{ clientX: 190, clientY: 352 }] })
+		assert.ok(blue.classes().includes('is-open'))
+		await hub.trigger('touchmove', { touches: [ON_BLUE] })
+		assert.deepEqual(taken(), ['medium', 'light'])
+		// 部分平台在拖动后仍补发 longpress 和 click。
+		await hub.trigger('longpress')
+		assert.equal(page.context.strokes.length, 0, 'a late long-press neither scores nor closes the colours')
+		await hub.trigger('touchend', { changedTouches: [ON_BLUE] })
+		await hub.trigger('click')
+		await page.flushPromises()
+		assert.deepEqual(page.context.strokes.map((item) => item.ball_on_value), [5])
+
+		// 快速一划：没有中间的移动事件，按松手位置记分。
+		await hub.trigger('touchstart', { touches: [ON_RED] })
+		await hub.trigger('touchend', { changedTouches: [ON_BLUE] })
+		await page.flushPromises()
+		assert.deepEqual(page.context.strokes.map((item) => item.ball_on_value), [5, 5])
+	} finally {
+		await page.cleanup()
+	}
+})
+
+test('dragging the red picks no colour before a red is recorded, nor after the frame moved on', async () => {
+	const page = await mountPlaying(buildMatch({ snooker_striker: 2 }))
+	try {
+		const hub = page.wrapper.find('[data-snooker-dial-hub]')
+		const blue = () => page.wrapper.find('button[aria-label="蓝球入袋，对手加 5 分"]')
+		await hub.trigger('touchstart', { touches: [ON_RED] })
+		await hub.trigger('touchmove', { touches: [ON_BLUE] })
+		assert.ok(!blue().classes().includes('is-open'))
+
+		// 点完红球马上按住：记分结果在按住期间才回来，继续拖动即可展开。
+		page.context.emitWs('sync', buildMatch({ match_id: 7, server_revision: 6, snooker_striker: 2, ...AFTER_RED }))
+		await page.flushPromises()
+		await hub.trigger('touchmove', { touches: [ON_BLUE] })
+		assert.ok(blue().classes().includes('is-active'))
+
+		// 局面再次推进后彩边收起，同一次按住不再展开。
+		page.context.emitWs('sync', buildMatch({ match_id: 7, server_revision: 7, snooker_striker: 2, ...AFTER_RED, snooker_reds_remaining: 4 }))
+		await page.flushPromises()
+		await hub.trigger('touchmove', { touches: [ON_BLUE] })
+		assert.ok(!blue().classes().includes('is-open'))
+		await hub.trigger('touchend', { changedTouches: [ON_BLUE] })
+		await page.flushPromises()
+		assert.equal(page.context.strokes.length, 0)
 	} finally {
 		await page.cleanup()
 	}
@@ -383,7 +445,7 @@ test('while reds remain, a colour needs a recorded red first', async () => {
 	for (const extra of [{ snooker_striker: 2 }, { snooker_striker: 1, ...AFTER_RED }]) {
 		const page = await mountPlaying(buildMatch(extra))
 		try {
-			assert.doesNotMatch(page.wrapper.text(), /长按选彩球/)
+			assert.doesNotMatch(page.wrapper.text(), /滑选彩球/)
 			const hub = await holdRed(page)
 			await hub.trigger('touchmove', { touches: [ON_BLUE] })
 			await hub.trigger('touchend')
@@ -458,6 +520,36 @@ test('after the last red the hub records a missed colour in one tap, without ask
 		assert.equal(page.recorder.callsOf('showActionSheet').length, 0)
 	} finally {
 		await page.cleanup()
+	}
+})
+
+test('my phone waits for the colour after my last red and shows yellow only once it is settled', async () => {
+	const lastColour = { snooker_striker: 1, snooker_phase: 'color_after_red', snooker_ball_on: 'color_choice', snooker_reds_remaining: 0 }
+	// 对手记了彩球（仍轮我方）或记了没进（换对手），都会进入清彩。
+	for (const striker of [1, 2]) {
+		const page = await mountPlaying(buildMatch(lastColour))
+		try {
+			const hub = page.wrapper.find('[data-snooker-dial-hub]')
+			assert.equal(hub.text(), '等待中')
+			assert.equal(hub.attributes('disabled'), '')
+			assert.equal(page.wrapper.find('.snooker-dial__tip').text(), '等对手记完彩球')
+			await hub.trigger('touchstart')
+			await hub.trigger('longpress')
+			await hub.trigger('touchend')
+			await hub.trigger('click')
+			await page.flushPromises()
+			assert.equal(page.context.strokes.length, 0)
+
+			page.context.emitWs('sync', buildMatch({ match_id: 7, server_revision: 6, snooker_striker: striker, snooker_phase: 'colors', snooker_ball_on: 'yellow', snooker_reds_remaining: 0 }))
+			await page.flushPromises()
+			assert.match(hub.text(), /黄球\s*\+2/)
+			await hub.trigger('touchstart')
+			await hub.trigger('click')
+			await page.flushPromises()
+			assert.deepEqual(page.context.strokes.map((item) => [item.actor, item.ball_on_value]), [[2, 2]])
+		} finally {
+			await page.cleanup()
+		}
 	}
 })
 
@@ -562,6 +654,79 @@ test('a player holds the foul button and slides to 4-7 to give the opponent the 
 	}
 })
 
+// 犯规按钮圆心在 (350, 340)。
+const ON_FOUL = { clientX: 350, clientY: 340 }
+
+test('dragging the foul button opens the penalties at once, without waiting for the long-press', async () => {
+	const page = await mountPlaying(buildMatch())
+	const taken = () => page.recorder.callsOf('vibrateShort').map((item) => item.options?.type)
+	const isOpen = () => page.wrapper.find('.snooker-dial__foul-segment').classes().includes('is-open')
+	const penalties = () => page.context.strokes.map((item) => [item.outcome, item.penalty])
+	try {
+		const foul = page.wrapper.find('[data-snooker-foul]')
+		await foul.trigger('touchstart', { touches: [ON_FOUL] })
+		await foul.trigger('touchmove', { touches: [{ clientX: 342, clientY: 346 }] })
+		assert.ok(!isOpen(), 'a shaky tap is not a drag')
+		await foul.trigger('touchmove', { touches: [{ clientX: 338, clientY: 344 }] })
+		assert.ok(isOpen())
+		await foul.trigger('touchmove', { touches: [FOUL_POINTS[6]] })
+		assert.deepEqual(taken(), ['medium', 'light'])
+		await foul.trigger('longpress')
+		assert.deepEqual(taken(), ['medium', 'light'], 'a late long-press changes nothing')
+		await foul.trigger('touchend', { changedTouches: [FOUL_POINTS[6]] })
+		await foul.trigger('click')
+		await page.flushPromises()
+		assert.deepEqual(penalties(), [['foul', 6]])
+		assert.equal(page.recorder.callsOf('showToast').some((item) => /滑选罚分/.test(item.options?.title)), false)
+
+		// 快速一划：没有中间的移动事件，按松手位置记录。
+		await foul.trigger('touchstart', { touches: [ON_FOUL] })
+		await foul.trigger('touchend', { changedTouches: [FOUL_POINTS[4]] })
+		await page.flushPromises()
+		assert.deepEqual(penalties(), [['foul', 6], ['foul', 4]])
+
+		// 拖出去又回到按钮上松手：不记录。
+		await foul.trigger('touchstart', { touches: [ON_FOUL] })
+		await foul.trigger('touchmove', { touches: [FOUL_POINTS[5]] })
+		await foul.trigger('touchend', { changedTouches: [ON_FOUL] })
+		await page.flushPromises()
+		assert.equal(page.context.strokes.length, 2)
+	} finally {
+		await page.cleanup()
+	}
+})
+
+test('once the frame moves on, the same press does not reopen the penalties', async () => {
+	const page = await mountPlaying(buildMatch())
+	try {
+		const foul = page.wrapper.find('[data-snooker-foul]')
+		await foul.trigger('touchstart', { touches: [ON_FOUL] })
+		await foul.trigger('touchmove', { touches: [FOUL_POINTS[6]] })
+		page.context.emitWs('sync', buildMatch({ match_id: 7, server_revision: 6, ...AFTER_RED, snooker_reds_remaining: 4 }))
+		await page.flushPromises()
+		await foul.trigger('touchmove', { touches: [FOUL_POINTS[6]] })
+		assert.ok(!page.wrapper.find('.snooker-dial__foul-segment').classes().includes('is-open'))
+		await foul.trigger('touchend', { changedTouches: [FOUL_POINTS[6]] })
+		await page.flushPromises()
+		assert.equal(page.context.strokes.length, 0)
+	} finally {
+		await page.cleanup()
+	}
+})
+
+test('my own foul on the colour after the last red can still be recorded while my phone waits', async () => {
+	const page = await mountPlaying(buildMatch({ snooker_striker: 1, ...AFTER_RED, snooker_reds_remaining: 0 }))
+	try {
+		const foul = await holdFoul(page)
+		await foul.trigger('touchmove', { touches: [FOUL_POINTS[4]] })
+		await foul.trigger('touchend')
+		await page.flushPromises()
+		assert.deepEqual(page.context.strokes.map((item) => [item.outcome, item.actor, item.penalty]), [['foul', 1, 4]])
+	} finally {
+		await page.cleanup()
+	}
+})
+
 test('letting go of the foul button off the penalties, or only tapping it, records nothing', async () => {
 	const page = await mountPlaying(buildMatch())
 	try {
@@ -582,7 +747,7 @@ test('letting go of the foul button off the penalties, or only tapping it, recor
 		await foul.trigger('click')
 		await page.flushPromises()
 		assert.equal(page.context.strokes.length, 0)
-		assert.ok(page.recorder.callsOf('showToast').some((item) => item.options?.title === '长按犯规，滑选罚分'))
+		assert.ok(page.recorder.callsOf('showToast').some((item) => item.options?.title === '按住犯规，滑选罚分'))
 	} finally {
 		await page.cleanup()
 	}
@@ -668,7 +833,7 @@ const slideFinishThumb = async (page, distance) => {
 	await page.flushPromises()
 }
 
-test('sliding to the end concedes the frame, buzzes once and goes straight to the next one with an undo', async () => {
+test('sliding to the end concedes the frame, buzzes on grab and at the end, and goes straight to the next one with an undo', async () => {
 	const undone = []
 	const page = await mountPlaying(buildMatch(OVER_SCORED), {}, {
 		frameActionResponse: () => ({ success: true, accepted: true, server_revision: 7, snapshot: NEXT_FRAME }),
@@ -677,7 +842,7 @@ test('sliding to the end concedes the frame, buzzes once and goes straight to th
 			return { success: true, accepted: true, server_revision: 8, snapshot: BEFORE_CONCESSION }
 		}
 	})
-	const buzzes = () => page.recorder.callsOf('vibrateShort').length
+	const buzzes = () => page.recorder.callsOf('vibrateShort').map((item) => item.options?.type)
 	try {
 		const slider = page.wrapper.find('.finish-slider.is-concede')
 		assert.match(slider.text(), /右滑认输本局/)
@@ -686,10 +851,10 @@ test('sliding to the end concedes the frame, buzzes once and goes straight to th
 
 		await slideFinishThumb(page, 200)
 		assert.equal(page.context.frameActions.length, 0, 'letting go halfway does nothing')
-		assert.equal(buzzes(), 0)
+		assert.deepEqual(buzzes(), ['light'], 'grabbing the thumb buzzes; letting go halfway adds nothing')
 
 		await slideFinishThumb(page, 300)
-		assert.equal(buzzes(), 1)
+		assert.deepEqual(buzzes(), ['light', 'light', 'medium'])
 		assert.equal(page.recorder.callsOf('showModal').length, 0)
 		const [action] = page.context.frameActions
 		assert.deepEqual([action.actor, action.action, action.start_next_frame], [1, 'concede_frame', true])

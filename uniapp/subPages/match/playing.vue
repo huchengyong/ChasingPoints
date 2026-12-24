@@ -383,7 +383,7 @@
 								>{{ item.value }}</text>
 								<button
 									class="snooker-dial__side is-foul"
-									aria-label="犯规，长按滑选罚分"
+									aria-label="犯规，按住滑选罚分"
 									data-snooker-foul
 									@touchstart="handleSnookerFoulPressStart"
 									@touchmove.stop.prevent="handleSnookerFoulSlide"
@@ -690,6 +690,7 @@ import {
 	getSnookerV2FreeBallOptions,
 	getSnookerV2MinimumPenalty,
 	getSnookerV2PhaseLabel,
+	isSnookerLastColorPending,
 	isSnookerRulesV2,
 	normalizeSnookerV2State,
 	settleSnookerTurn,
@@ -1066,6 +1067,7 @@ const snookerDialView = computed(() => buildSnookerDialView({
 	state: snookerShotState.value,
 	strikerLabel: snookerActorLabel(snookerShotState.value.striker),
 	oneWay: !isReferee.value,
+	waiting: isSnookerLastColorPending(snookerV2State.value, viewerFixedActor.value),
 	colorsOpen: snookerDialColorsOpen.value,
 	activeBall: snookerDialActiveBall.value,
 	pressing: snookerDialPressing.value,
@@ -1082,7 +1084,7 @@ const snookerFoulResolutionOptions = computed(() => {
 	]
 })
 const snookerFoulMinimumPenalty = computed(() => getSnookerV2MinimumPenalty(snookerFoulState.value, snookerFoulBallOnValue.value))
-// 选手长按犯规按钮展开罚分扇面，只选 4～7 分；其余犯规细节只有裁判记录。
+// 选手按住犯规按钮展开罚分扇面，只选 4～7 分；其余犯规细节只有裁判记录。
 const snookerFoulOpen = ref(false)
 const snookerFoulActivePenalty = ref(0)
 const snookerPlayerFoulMinimum = computed(() => getSnookerV2MinimumPenalty(snookerFoulState.value, 2))
@@ -1919,6 +1921,8 @@ const slideDragStartX = ref(0)
 const handleSlideTouchStart = (event) => {
 	const touch = event?.touches?.[0] || event?.changedTouches?.[0]
 	if (!touch) return
+	// 按住认输滑块时轻震一下，让手指知道已经抓住了。
+	if (canConcedeSnookerFrame.value) vibrateSnookerDial('light')
 	slideDragStartX.value = touch.clientX
 	slideDragging.value = true
 	measureSlideTrack()
@@ -2528,25 +2532,48 @@ const measureSnookerDialStage = () => {
 	}).exec()
 }
 
-// 部分平台长按后仍会补发 click，用这个标记避免一次长按算两次操作。
+// 本次按住已触发长按或拖动。部分平台随后仍会补发 longpress / click，用这个标记避免算两次操作。
 let snookerDialLongPressed = false
+// 手指移动超过这个距离（px）才算拖动，轻点时的抖动不算。
+const SNOOKER_DIAL_DRAG_DISTANCE = 10
+const isSnookerDialDrag = (from, to) => Boolean(from && to)
+	&& Math.hypot(to.clientX - from.clientX, to.clientY - from.clientY) > SNOOKER_DIAL_DRAG_DISTANCE
+let snookerDialPressPoint = null
 
-const handleSnookerDialPressStart = () => {
+const handleSnookerDialPressStart = (event) => {
 	snookerDialLongPressed = false
+	snookerDialPressPoint = event?.touches?.[0] || null
 	snookerDialPressing.value = !snookerDialView.value.hub.disabled
-	if (snookerDialView.value.canOpenColors) measureSnookerDialStage()
+	// 刚点完红球就按住时，彩边可能在按住期间才可用，所以每次按下都测量。
+	measureSnookerDialStage()
+}
+
+const openSnookerDialColors = () => {
+	snookerDialPressing.value = false
+	snookerDialLongPressed = true
+	vibrateSnookerDial('medium')
+	snookerDialColorsOpen.value = true
+}
+
+// 按住一拖就展开彩边，不用等长按；每次按住只展开一次，被局面推进收起后不再展开。
+const openSnookerDialOnDrag = (touch) => {
+	if (snookerDialLongPressed || !snookerDialView.value.canOpenColors || !isSnookerDialDrag(snookerDialPressPoint, touch)) return
+	openSnookerDialColors()
 }
 
 const handleSnookerDialSlide = (event) => {
-	if (!snookerDialColorsOpen.value) return
 	const touch = event?.touches?.[0] || event?.changedTouches?.[0]
+	if (!snookerDialColorsOpen.value) openSnookerDialOnDrag(touch)
+	if (!snookerDialColorsOpen.value) return
 	const value = pickSnookerDialBall(touch, snookerDialStageRect)
 	if (value && value !== snookerDialActiveBall.value) vibrateSnookerDial('light')
 	snookerDialActiveBall.value = value
 }
 
 // 按住红球滑到彩边上松手即记分；在别处松手只回到红球。按住期间局面被推进时彩边已收起，不会误记。
-const handleSnookerDialRelease = () => {
+const handleSnookerDialRelease = (event) => {
+	// 快速一划时，最后一次移动可能早于舞台测量完成，松手时按最终位置再算一次。
+	if (event?.changedTouches?.length) handleSnookerDialSlide(event)
 	const value = snookerDialColorsOpen.value ? snookerDialActiveBall.value : 0
 	closeSnookerDialColors()
 	if (value) potSnookerDialValue(value)
@@ -2573,12 +2600,11 @@ const handleSnookerDialHub = () => {
 
 // 选手记过红球后按住展开彩边；还没记红球时只提示，不记分；其余情况长按等同轻点。
 const handleSnookerDialLongPress = () => {
+	if (snookerDialLongPressed) return
 	snookerDialPressing.value = false
 	snookerDialLongPressed = true
-	if (snookerDialView.value.canOpenColors) {
-		vibrateSnookerDial('medium')
-		snookerDialColorsOpen.value = true
-	} else if (snookerDialView.value.needsRed) uni.showToast({ title: '先记一颗红球，再选彩球', icon: 'none' })
+	if (snookerDialView.value.canOpenColors) openSnookerDialColors()
+	else if (snookerDialView.value.needsRed) uni.showToast({ title: '先记一颗红球，再选彩球', icon: 'none' })
 	else activateSnookerDialHub()
 }
 
@@ -2589,33 +2615,50 @@ const closeSnookerFoulFan = () => {
 
 // 犯规按钮的屏幕位置，按下时测量，供滑选换算罚分。
 let snookerFoulButtonRect = null
+// 本次按住已触发长按或拖动，作用同 snookerDialLongPressed。
 let snookerFoulLongPressed = false
+let snookerFoulPressPoint = null
 
-const handleSnookerFoulPressStart = () => {
+const handleSnookerFoulPressStart = (event) => {
 	snookerFoulLongPressed = false
+	snookerFoulPressPoint = event?.touches?.[0] || null
 	snookerFoulButtonRect = null
 	uni.createSelectorQuery().select('.snooker-dial__side.is-foul').boundingClientRect((rect) => {
 		snookerFoulButtonRect = rect
 	}).exec()
 }
 
-const handleSnookerFoulLongPress = () => {
+const openSnookerFoulFan = () => {
 	snookerFoulLongPressed = true
-	if (isSyncing.value) return
 	vibrateSnookerDial('medium')
 	snookerFoulOpen.value = true
 }
 
+const handleSnookerFoulLongPress = () => {
+	if (snookerFoulLongPressed) return
+	snookerFoulLongPressed = true
+	if (!isSyncing.value) openSnookerFoulFan()
+}
+
+// 按住一拖就展开罚分，不用等长按；每次按住只展开一次。
+const openSnookerFoulOnDrag = (touch) => {
+	if (snookerFoulLongPressed || isSyncing.value || !isSnookerDialDrag(snookerFoulPressPoint, touch)) return
+	openSnookerFoulFan()
+}
+
 const handleSnookerFoulSlide = (event) => {
-	if (!snookerFoulOpen.value) return
 	const touch = event?.touches?.[0] || event?.changedTouches?.[0]
+	if (!snookerFoulOpen.value) openSnookerFoulOnDrag(touch)
+	if (!snookerFoulOpen.value) return
 	const value = pickSnookerFoulPenalty(touch, snookerFoulButtonRect, snookerPlayerFoulMinimum.value)
 	if (value && value !== snookerFoulActivePenalty.value) vibrateSnookerDial('light')
 	snookerFoulActivePenalty.value = value
 }
 
 // 滑到罚分上松手即记录；在别处松手只收起扇面。按住期间局面被推进时扇面已收起，不会误记。
-const handleSnookerFoulRelease = () => {
+const handleSnookerFoulRelease = (event) => {
+	// 同红球：松手时按最终位置再算一次。
+	if (event?.changedTouches?.length) handleSnookerFoulSlide(event)
 	const penalty = snookerFoulOpen.value ? snookerFoulActivePenalty.value : 0
 	closeSnookerFoulFan()
 	if (!penalty) return
@@ -2633,7 +2676,7 @@ const handleSnookerFoulTap = () => {
 		snookerFoulLongPressed = false
 		return
 	}
-	uni.showToast({ title: '长按犯规，滑选罚分', icon: 'none' })
+	uni.showToast({ title: '按住犯规，滑选罚分', icon: 'none' })
 }
 
 const handleSnookerV2FreeBall = async () => {

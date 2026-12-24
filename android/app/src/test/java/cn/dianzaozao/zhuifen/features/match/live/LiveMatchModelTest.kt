@@ -1675,7 +1675,7 @@ class LiveMatchModelTest {
         stubJson(server, "POST", "/api/match/snooker/stroke", jsonObj("success" to true, "server_revision" to 6))
         val (model, _) = makeSnookerV2Model(server, viewerRole = "player2", isPlayer1 = false, extra = snookerV2Extra(ballOn = "color_choice", phase = "color_after_red"))
         try {
-            assertEquals("轻点红球 +1，长按选彩球", model.snookerDialView.tip)
+            assertEquals("轻点红球 +1，按住滑选彩球", model.snookerDialView.tip)
             assertTrue(model.openSnookerDialColors())
             assertTrue(model.isSnookerDialColorsOpen)
             assertEquals("长按本身不记分", 0, server.requestCount("/api/match/snooker/stroke"))
@@ -1783,6 +1783,32 @@ class LiveMatchModelTest {
             assertEquals("已记录没进", model.toastMessage)
         } finally {
             model.stop()
+        }
+    }
+
+    @Test
+    fun testSnookerDialWaitsForTheColourAfterMyLastRed() = withServer { server ->
+        stubJson(server, "POST", "/api/match/snooker/stroke", jsonObj("success" to true, "server_revision" to 6))
+        val (waiting, _) = makeSnookerV2Model(server, extra = snookerV2Extra(ballOn = "color_choice", phase = "color_after_red", striker = 1, redsRemaining = 0))
+        try {
+            assertEquals("等待中", waiting.snookerDialView.hub.title)
+            assertEquals("等对手记完彩球", waiting.snookerDialTip)
+            waiting.tapSnookerDialHub()
+            waiting.holdSnookerDialHub()
+            assertTrue(server.requests("/api/match/snooker/stroke").isEmpty())
+        } finally {
+            waiting.stop()
+        }
+
+        // 对手记了彩球（仍轮我方）或记了没进（换对手），都会进入清彩。
+        listOf(1, 2).forEach { striker ->
+            val (settled, _) = makeSnookerV2Model(server, extra = snookerV2Extra(ballOn = "yellow", phase = "colors", striker = striker, redsRemaining = 0))
+            try {
+                assertEquals("黄球", settled.snookerDialView.hub.title)
+                assertFalse(settled.snookerDialView.hub.disabled)
+            } finally {
+                settled.stop()
+            }
         }
     }
 

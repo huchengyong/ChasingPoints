@@ -135,7 +135,7 @@ class SnookerDialTest {
         assertEquals("", closed.status)
         assertEquals(1, closed.hub.value)
         assertTrue(closed.canOpenColors)
-        assertEquals("轻点红球 +1，长按选彩球", closed.tip)
+        assertEquals("轻点红球 +1，按住滑选彩球", closed.tip)
         assertTrue(closed.balls.all { it.disabled })
 
         val open = SnookerDial.view(state, strikerLabel = "对手", oneWay = true, colorsOpen = true)
@@ -153,6 +153,33 @@ class SnookerDialTest {
         )
         assertEquals(SnookerDial.HubAction.MISS, view.hub.action)
         assertTrue(view.balls.all { it.open })
+    }
+
+    @Test
+    fun waitingForLastColourShowsDisabledHubWithoutYellow() {
+        val view = SnookerDial.view(
+            state(phase = "colors", ballOn = "yellow", redsRemaining = 0),
+            strikerLabel = "对手",
+            oneWay = true,
+            waiting = true,
+        )
+        assertEquals("等待中", view.hub.title)
+        assertTrue(view.hub.disabled)
+        assertTrue(view.hub.neutral)
+        assertEquals("等对手记完彩球", view.tip)
+        assertEquals("", view.status)
+        assertEquals(null, view.glow)
+        assertTrue(view.balls.all { it.hidden && it.disabled })
+    }
+
+    @Test
+    fun onlyTheStrikerWaitsForTheColourAfterTheLastRed() {
+        val pending = state(phase = "color_after_red", ballOn = "color_choice", redsRemaining = 0)
+        assertTrue(SnookerV2.isLastColorPending(pending, actor = 1))
+        assertFalse("对手的手机负责记这颗彩球", SnookerV2.isLastColorPending(pending, actor = 2))
+        assertFalse("裁判不等待", SnookerV2.isLastColorPending(pending, actor = 0))
+        assertFalse(SnookerV2.isLastColorPending(pending.copy(redsRemaining = 1), actor = 1))
+        assertFalse(SnookerV2.isLastColorPending(pending.copy(phase = "colors", ballOn = "yellow"), actor = 1))
     }
 
     @Test

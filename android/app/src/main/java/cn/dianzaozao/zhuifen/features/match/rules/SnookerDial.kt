@@ -168,6 +168,7 @@ object SnookerDial {
     /**
      * @param strikerLabel 得分方文案（对手 / 选手1 / 选手2）。
      * @param oneWay 选手视角，只给对手记分，不要求逐杆记录。
+     * @param waiting 选手视角，等对手记完最后一颗红球后的彩球，中心按钮不可点。
      * @param colorsOpen 选手视角下是否正按住红球展开彩边。
      * @param activeBall 滑选时手指所在的彩球分值，0 表示不在彩边上。
      */
@@ -175,6 +176,7 @@ object SnookerDial {
         state: SnookerV2State,
         strikerLabel: String,
         oneWay: Boolean = false,
+        waiting: Boolean = false,
         colorsOpen: Boolean = false,
         activeBall: Int = 0,
     ): ViewState {
@@ -186,6 +188,7 @@ object SnookerDial {
         val colourChoice = if (redStaysOn) colorsOpen && !needsRed else state.ballOn == "color_choice" && options.isNotEmpty()
         val sliding = redStaysOn && colourChoice
         val target = when {
+            waiting -> 0
             sliding -> activeBall
             colourChoice -> 0
             redStaysOn -> 1
@@ -234,6 +237,7 @@ object SnookerDial {
             )
         } else {
             val title = when {
+                waiting -> "等待中"
                 colourChoice -> "任选彩球"
                 state.phase == "ended" || state.status == 2 -> "本局结束"
                 else -> "等待同步"
@@ -250,8 +254,9 @@ object SnookerDial {
         }
 
         val tip = when {
+            waiting -> "等对手记完彩球"
             sliding -> "滑到彩边上松手记分"
-            redStaysOn && !needsRed -> "轻点红球 +1，长按选彩球"
+            redStaysOn && !needsRed -> "轻点红球 +1，按住滑选彩球"
             target == 1 -> "轻点红球 +1"
             colourChoice -> "轻点进袋的彩球"
             target != 0 -> "轻点记分"

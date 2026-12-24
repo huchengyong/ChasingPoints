@@ -161,12 +161,14 @@ enum SnookerDial {
     /// - Parameters:
     ///   - strikerLabel: 得分方文案（对手 / 选手1 / 选手2）。
     ///   - oneWay: 选手视角，只给对手记分，不要求逐杆记录。
+    ///   - waiting: 选手视角，等对手记完最后一颗红球后的彩球，中心按钮不可点。
     ///   - colorsOpen: 选手视角下是否正按住红球展开彩边。
     ///   - activeBall: 滑选时手指所在的彩球分值，0 表示不在彩边上。
     static func view(
         state: SnookerV2State,
         strikerLabel: String,
         oneWay: Bool = false,
+        waiting: Bool = false,
         colorsOpen: Bool = false,
         activeBall: Int = 0
     ) -> ViewState {
@@ -177,7 +179,7 @@ enum SnookerDial {
         let needsRed = redStaysOn && state.ballOn == "red"
         let colourChoice = redStaysOn ? colorsOpen && !needsRed : state.ballOn == "color_choice" && !options.isEmpty
         let sliding = redStaysOn && colourChoice
-        let target = colourChoice ? (sliding ? activeBall : 0) : redStaysOn ? 1 : options.count == 1 ? options[0].value : 0
+        let target = waiting ? 0 : colourChoice ? (sliding ? activeBall : 0) : redStaysOn ? 1 : options.count == 1 ? options[0].value : 0
         let ended = options.isEmpty
         let canOpenColors = redStaysOn && !needsRed && !colourChoice
         let who = strikerLabel.isEmpty ? "击球方" : strikerLabel
@@ -219,7 +221,7 @@ enum SnookerDial {
                 accessibilityLabel: redStaysOn ? "收起彩边" : "彩球没进"
             )
         } else {
-            let title = colourChoice ? "任选彩球" : (state.phase == "ended" || state.status == 2 ? "本局结束" : "等待同步")
+            let title = waiting ? "等待中" : colourChoice ? "任选彩球" : (state.phase == "ended" || state.status == 2 ? "本局结束" : "等待同步")
             hub = Hub(
                 value: 0,
                 action: .none,
@@ -232,10 +234,12 @@ enum SnookerDial {
         }
 
         let tip: String
-        if sliding {
+        if waiting {
+            tip = "等对手记完彩球"
+        } else if sliding {
             tip = "滑到彩边上松手记分"
         } else if redStaysOn && !needsRed {
-            tip = "轻点红球 +1，长按选彩球"
+            tip = "轻点红球 +1，按住滑选彩球"
         } else if target == 1 {
             tip = "轻点红球 +1"
         } else if colourChoice {

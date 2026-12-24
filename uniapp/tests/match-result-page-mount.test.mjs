@@ -503,6 +503,16 @@ test('match result page omits redundant captions and positive/negative rank note
 	assert.doesNotMatch(zero.text, /对手本场排位分保持不变/)
 })
 
+test('match result page keeps the header right side clear of the WeChat capsule', async () => {
+	const source = await readFile(pagePath, 'utf8')
+	const headerRight = source.match(/<view class="header-side header-side-right">([\s\S]*?)<\/view>/)?.[1]
+	assert.ok(headerRight)
+
+	const mpWeixinHeaderRight = headerRight.replace(/<!-- #ifndef MP-WEIXIN -->[\s\S]*?<!-- #endif -->/g, '')
+	assert.match(headerRight, /aria-label="关闭"/)
+	assert.doesNotMatch(mpWeixinHeaderRight, /<button/)
+})
+
 test('match result page renders highlight descriptions to clarify career cap vs match stats', async () => {
 	const result = await mountResultPage({
 		game_type: 1,

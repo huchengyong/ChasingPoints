@@ -139,6 +139,13 @@ object SnookerV2 {
         )
     }
 
+    /**
+     * 最后一颗红球后的自选彩球还没有结果，且轮 [actor] 击球。这颗彩球由对手的手机记录，
+     * 记完或记「没进」之前，[actor] 自己的手机不能提前跳到黄球，否则误点会让这颗彩球无法补记。
+     */
+    fun isLastColorPending(state: SnookerV2State, actor: Int): Boolean =
+        actor in 1..2 && state.striker == actor && state.phase == "color_after_red" && state.redsRemaining == 0
+
     fun ballOnValue(state: SnookerV2State, selectedColor: Int = 0): Int {
         if (state.ballOn == "red") return 1
         if (state.ballOn == "color_choice") {
