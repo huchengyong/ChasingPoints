@@ -360,8 +360,18 @@ final class LiveMatchModel: ObservableObject {
         MatchScoringTarget.buildJiuqiuWinOptions(viewerRole: viewerRole, uiActor: 2)
     }
 
-    var jiuqiuNormalOption: ScoringActionOption { jiuqiuWinOptions[0] }
-    var jiuqiuGoldOptions: ArraySlice<ScoringActionOption> { jiuqiuWinOptions.dropFirst() }
+    var isJiuqiuPanelVisible: Bool { gameType == 2 && viewerUi.showActionPanel }
+
+    /// 每次记分都会加分，0:0 时没有可撤销的操作。
+    var hasJiuqiuScore: Bool { myScore + opponentScore > 0 }
+
+    var jiuqiuLastScore: JiuqiuLastScore? {
+        MatchScoringTarget.resolveJiuqiuLastScore(
+            lastAction: lastAction,
+            isPlayer1: isPlayer1,
+            labels: [viewerUi.leftIdentity, viewerUi.rightIdentity]
+        )
+    }
 
     var refereeJiuqiuGroups: [LiveMatchJiuqiuGroup] {
         [1, 2].map { actor in
@@ -599,6 +609,9 @@ final class LiveMatchModel: ObservableObject {
     /// 斯诺克 V2 使用选手视角布局：大比分记分牌 + 彩球拨盘，次要操作收进右上角菜单。
     var isSnookerV2Layout: Bool { gameType == 1 && isSnookerV2 }
 
+    /// 九球追分沿用同一套记分牌；它没有局的概念，比分就是整场总分，也不标击球方。
+    var isBoardLayout: Bool { isSnookerV2Layout || gameType == 2 }
+
     /// 当前击球方在记分牌上的位置：0 左、1 右、-1 未确定。
     var snookerV2StrikerSide: Int {
         let striker = snookerV2State.striker
@@ -651,6 +664,10 @@ final class LiveMatchModel: ObservableObject {
     var menuOptions: [LiveMatchMenuOption] {
         // 斯诺克 V2 的邀请裁判、赛制与认输都只在菜单里，约球结束滑块下也要保留。
         if isSnookerV2Layout { return snookerV2MenuOptions }
+        // 九球追分没有赛制可改，结束入口在底部栏，菜单里只有邀请裁判。
+        if gameType == 2 {
+            return showInviteRefereeAction ? [LiveMatchMenuOption(kind: .inviteReferee, title: "邀请裁判")] : []
+        }
         if isChallengeMatchFinishSlider {
             return [LiveMatchMenuOption(kind: .settings, title: "对局设置")]
         }
