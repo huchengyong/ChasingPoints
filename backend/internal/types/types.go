@@ -1253,74 +1253,75 @@ type CreateVenueResp struct {
 }
 
 type CurrentMatchInfo struct {
-	Id                            int64            `json:"id"`
-	ChallengeId                   int64            `json:"challenge_id,optional"`
-	GameType                      int              `json:"game_type"`
-	GameTypeName                  string           `json:"game_type_name"`
-	GameMode                      string           `json:"game_mode"`
-	MatchMode                     string           `json:"match_mode,optional"`
-	Visibility                    string           `json:"visibility,optional"`
-	FinishState                   string           `json:"finish_state,optional"`
-	FinishRequestedBy             int64            `json:"finish_requested_by,optional"`
-	FinishRequestExpiresAt        string           `json:"finish_request_expires_at,optional"`        // 结束确认截止时刻（RFC3339），无待确认请求时为空
-	FinishRequestRemainingSeconds int              `json:"finish_request_remaining_seconds,optional"` // 按服务端时间计算的确认剩余秒数，最小为 0
-	ViewerRole                    string           `json:"viewer_role,optional"`
-	RefereeBound                  bool             `json:"referee_bound,optional"`
-	RefereeUserId                 int64            `json:"referee_user_id,optional"`
-	RefereeName                   string           `json:"referee_name,optional"`
-	RefereeAvatar                 string           `json:"referee_avatar,optional"`
-	RefereeJoinedAt               string           `json:"referee_joined_at,optional"`
-	CompletedByUserId             int64            `json:"completed_by_user_id,optional"`
-	CompletionSource              string           `json:"completion_source,optional"`
-	CanScore                      bool             `json:"can_score,optional"`
-	CanUndo                       bool             `json:"can_undo,optional"`
-	CanFinish                     bool             `json:"can_finish,optional"`
-	CanRequestFinish              bool             `json:"can_request_finish,optional"`
-	CanConfirmFinish              bool             `json:"can_confirm_finish,optional"`
-	CanDisputeFinish              bool             `json:"can_dispute_finish,optional"`
-	CanWithdrawFinish             bool             `json:"can_withdraw_finish,optional"`
-	LastAction                    *MatchLastAction `json:"last_action,optional"`
-	Player1Id                     int64            `json:"player1_id"`
-	Player1Name                   string           `json:"player1_name"`
-	Player1Avatar                 string           `json:"player1_avatar"`
-	Player2Id                     int64            `json:"player2_id"`
-	Player2Name                   string           `json:"player2_name"`
-	Player2Avatar                 string           `json:"player2_avatar"`
-	OpponentId                    int64            `json:"opponent_id,optional"`
-	OpponentName                  string           `json:"opponent_name"`
-	OpponentAvatar                string           `json:"opponent_avatar,optional"`
-	MyScore                       int              `json:"my_score"`
-	OpponentScore                 int              `json:"opponent_score"`
-	CurrentFrameStarted           bool             `json:"current_frame_started,optional"`
-	CurrentFrameMyScore           int              `json:"current_frame_my_score,optional"`
-	CurrentFrameOpponentScore     int              `json:"current_frame_opponent_score,optional"`
-	CurrentRound                  int              `json:"current_round"`
-	SnookerRulesVersion           int              `json:"snooker_rules_version,optional"`
-	BestOfFrames                  int              `json:"best_of_frames,optional"`
-	SnookerFormat                 string           `json:"snooker_format,optional"`
-	SnookerTargetWins             int              `json:"snooker_target_wins,optional"`
-	CanChangeSnookerFormat        bool             `json:"can_change_snooker_format,optional"`
-	MatchFormat                   string           `json:"match_format,optional"`
-	TargetWins                    int              `json:"target_wins,optional"`
-	CanChangeMatchFormat          bool             `json:"can_change_match_format,optional"`
-	StartingActor                 int              `json:"starting_actor,optional"`
-	SnookerPhase                  string           `json:"snooker_phase,optional"`
-	SnookerBallOn                 string           `json:"snooker_ball_on,optional"`
-	SnookerStriker                int              `json:"snooker_striker,optional"`
-	SnookerVisitNo                int              `json:"snooker_visit_no,optional"`
-	SnookerCurrentBreak           int              `json:"snooker_current_break,optional"`
-	SnookerRedsRemaining          int              `json:"snooker_reds_remaining,optional"`
-	SnookerFreeBallAvailable      bool             `json:"snooker_free_ball_available,optional"`
-	SnookerCueBallInHand          bool             `json:"snooker_cue_ball_in_hand,optional"`
-	SnookerMissWarningActive      bool             `json:"snooker_miss_warning_active,optional"`
-	SnookerRespottedBlackPending  bool             `json:"snooker_respotted_black_pending,optional"`
-	SnookerPendingConcessionActor int              `json:"snooker_pending_concession_actor,optional"`
-	SnookerPendingConcessionScope string           `json:"snooker_pending_concession_scope,optional"`
-	SnookerFrameEndReason         string           `json:"snooker_frame_end_reason,optional"`
-	ServerRevision                int64            `json:"server_revision"`
-	MatchTime                     string           `json:"match_time"`
-	DurationSeconds               int64            `json:"duration_seconds"`                  // 对局已持续秒数
-	RefereeDurationSeconds        int64            `json:"referee_duration_seconds,optional"` // 裁判执裁时长
+	Id                            int64              `json:"id"`
+	ChallengeId                   int64              `json:"challenge_id,optional"`
+	GameType                      int                `json:"game_type"`
+	GameTypeName                  string             `json:"game_type_name"`
+	GameMode                      string             `json:"game_mode"`
+	MatchMode                     string             `json:"match_mode,optional"`
+	Visibility                    string             `json:"visibility,optional"`
+	FinishState                   string             `json:"finish_state,optional"`
+	FinishRequestedBy             int64              `json:"finish_requested_by,optional"`
+	FinishRequestExpiresAt        string             `json:"finish_request_expires_at,optional"`        // 结束确认截止时刻（RFC3339），无待确认请求时为空
+	FinishRequestRemainingSeconds int                `json:"finish_request_remaining_seconds,optional"` // 按服务端时间计算的确认剩余秒数，最小为 0
+	ViewerRole                    string             `json:"viewer_role,optional"`
+	RefereeBound                  bool               `json:"referee_bound,optional"`
+	RefereeUserId                 int64              `json:"referee_user_id,optional"`
+	RefereeName                   string             `json:"referee_name,optional"`
+	RefereeAvatar                 string             `json:"referee_avatar,optional"`
+	RefereeJoinedAt               string             `json:"referee_joined_at,optional"`
+	CompletedByUserId             int64              `json:"completed_by_user_id,optional"`
+	CompletionSource              string             `json:"completion_source,optional"`
+	CanScore                      bool               `json:"can_score,optional"`
+	CanUndo                       bool               `json:"can_undo,optional"`
+	CanFinish                     bool               `json:"can_finish,optional"`
+	CanRequestFinish              bool               `json:"can_request_finish,optional"`
+	CanConfirmFinish              bool               `json:"can_confirm_finish,optional"`
+	CanDisputeFinish              bool               `json:"can_dispute_finish,optional"`
+	CanWithdrawFinish             bool               `json:"can_withdraw_finish,optional"`
+	LastAction                    *MatchLastAction   `json:"last_action,optional"`
+	Player1Id                     int64              `json:"player1_id"`
+	Player1Name                   string             `json:"player1_name"`
+	Player1Avatar                 string             `json:"player1_avatar"`
+	Player2Id                     int64              `json:"player2_id"`
+	Player2Name                   string             `json:"player2_name"`
+	Player2Avatar                 string             `json:"player2_avatar"`
+	OpponentId                    int64              `json:"opponent_id,optional"`
+	OpponentName                  string             `json:"opponent_name"`
+	OpponentAvatar                string             `json:"opponent_avatar,optional"`
+	MyScore                       int                `json:"my_score"`
+	OpponentScore                 int                `json:"opponent_score"`
+	CurrentFrameStarted           bool               `json:"current_frame_started,optional"`
+	CurrentFrameMyScore           int                `json:"current_frame_my_score,optional"`
+	CurrentFrameOpponentScore     int                `json:"current_frame_opponent_score,optional"`
+	CurrentRound                  int                `json:"current_round"`
+	SnookerRulesVersion           int                `json:"snooker_rules_version,optional"`
+	BestOfFrames                  int                `json:"best_of_frames,optional"`
+	SnookerFormat                 string             `json:"snooker_format,optional"`
+	SnookerTargetWins             int                `json:"snooker_target_wins,optional"`
+	CanChangeSnookerFormat        bool               `json:"can_change_snooker_format,optional"`
+	MatchFormat                   string             `json:"match_format,optional"`
+	TargetWins                    int                `json:"target_wins,optional"`
+	CanChangeMatchFormat          bool               `json:"can_change_match_format,optional"`
+	StartingActor                 int                `json:"starting_actor,optional"`
+	SnookerPhase                  string             `json:"snooker_phase,optional"`
+	SnookerBallOn                 string             `json:"snooker_ball_on,optional"`
+	SnookerStriker                int                `json:"snooker_striker,optional"`
+	SnookerVisitNo                int                `json:"snooker_visit_no,optional"`
+	SnookerCurrentBreak           int                `json:"snooker_current_break,optional"`
+	SnookerBreakBalls             []SnookerBreakBall `json:"snooker_break_balls,optional"` // 本杆各球入袋数，清彩单列
+	SnookerRedsRemaining          int                `json:"snooker_reds_remaining,optional"`
+	SnookerFreeBallAvailable      bool               `json:"snooker_free_ball_available,optional"`
+	SnookerCueBallInHand          bool               `json:"snooker_cue_ball_in_hand,optional"`
+	SnookerMissWarningActive      bool               `json:"snooker_miss_warning_active,optional"`
+	SnookerRespottedBlackPending  bool               `json:"snooker_respotted_black_pending,optional"`
+	SnookerPendingConcessionActor int                `json:"snooker_pending_concession_actor,optional"`
+	SnookerPendingConcessionScope string             `json:"snooker_pending_concession_scope,optional"`
+	SnookerFrameEndReason         string             `json:"snooker_frame_end_reason,optional"`
+	ServerRevision                int64              `json:"server_revision"`
+	MatchTime                     string             `json:"match_time"`
+	DurationSeconds               int64              `json:"duration_seconds"`                  // 对局已持续秒数
+	RefereeDurationSeconds        int64              `json:"referee_duration_seconds,optional"` // 裁判执裁时长
 }
 
 type DailyCheckinResp struct {
@@ -1956,6 +1957,7 @@ type GetMatchQRCodeResp struct {
 	Success          bool   `json:"success"`
 	QrcodeData       string `json:"qrcode_data"` // 二维码正文，包含服务端可验证 invite_token
 	InviteToken      string `json:"invite_token,optional"`
+	InviteId         string `json:"invite_id,optional"` // 本张匹配码的标识，对应 match_invite_state 推送的 invite_id
 	ExpiresInSeconds int64  `json:"expires_in_seconds,optional"`
 }
 
@@ -2839,6 +2841,7 @@ type MatchDetailData struct {
 	SnookerStriker                int                    `json:"snooker_striker,optional"`
 	SnookerVisitNo                int                    `json:"snooker_visit_no,optional"`
 	SnookerCurrentBreak           int                    `json:"snooker_current_break,optional"`
+	SnookerBreakBalls             []SnookerBreakBall     `json:"snooker_break_balls,optional"` // 本杆各球入袋数，清彩单列
 	SnookerRedsRemaining          int                    `json:"snooker_reds_remaining,optional"`
 	SnookerFreeBallAvailable      bool                   `json:"snooker_free_ball_available,optional"`
 	SnookerCueBallInHand          bool                   `json:"snooker_cue_ball_in_hand,optional"`
@@ -2882,9 +2885,14 @@ type MatchInvitePreviewReq struct {
 }
 
 type MatchInvitePreviewResp struct {
-	Success bool                    `json:"success"`
-	Message string                  `json:"message,optional"`
-	Preview *MatchInvitePreviewInfo `json:"preview,optional"`
+	Success     bool                    `json:"success"`
+	Message     string                  `json:"message,optional"`
+	BlockReason string                  `json:"block_reason,optional"` // 同 MatchInviteResolveResp
+	Preview     *MatchInvitePreviewInfo `json:"preview,optional"`
+}
+
+type MatchInviteReleaseReq struct {
+	InviteToken string `json:"invite_token"`
 }
 
 type MatchInviteResolveReq struct {
@@ -2894,6 +2902,7 @@ type MatchInviteResolveReq struct {
 type MatchInviteResolveResp struct {
 	Success     bool                    `json:"success"`
 	Message     string                  `json:"message,optional"`
+	BlockReason string                  `json:"block_reason,optional"` // invite_busy：正被他人占用，可重试；invite_expired：须重新扫码
 	InviteToken string                  `json:"invite_token,optional"`
 	Preview     *MatchInvitePreviewInfo `json:"preview,optional"`
 }
@@ -3005,67 +3014,68 @@ type MatchSummaryItem struct {
 }
 
 type MatchSyncSnapshot struct {
-	MatchId                       int64            `json:"match_id"`
-	ChallengeId                   int64            `json:"challenge_id,optional"`
-	Status                        int              `json:"status"`
-	ServerRevision                int64            `json:"server_revision"`
-	MatchMode                     string           `json:"match_mode,optional"`
-	Visibility                    string           `json:"visibility,optional"`
-	FinishState                   string           `json:"finish_state,optional"`
-	FinishRequestedBy             int64            `json:"finish_requested_by,optional"`
-	FinishRequestExpiresAt        string           `json:"finish_request_expires_at,optional"`        // 结束确认截止时刻（RFC3339），无待确认请求时为空
-	FinishRequestRemainingSeconds int              `json:"finish_request_remaining_seconds,optional"` // 按服务端时间计算的确认剩余秒数，最小为 0
-	ViewerRole                    string           `json:"viewer_role,optional"`
-	RefereeBound                  bool             `json:"referee_bound,optional"`
-	RefereeUserId                 int64            `json:"referee_user_id,optional"`
-	RefereeName                   string           `json:"referee_name,optional"`
-	RefereeAvatar                 string           `json:"referee_avatar,optional"`
-	RefereeJoinedAt               string           `json:"referee_joined_at,optional"`
-	CompletedByUserId             int64            `json:"completed_by_user_id,optional"`
-	CompletionSource              string           `json:"completion_source,optional"`
-	RefereeDurationSeconds        int64            `json:"referee_duration_seconds,optional"`
-	CanScore                      bool             `json:"can_score,optional"`
-	CanUndo                       bool             `json:"can_undo,optional"`
-	CanFinish                     bool             `json:"can_finish,optional"`
-	CanRequestFinish              bool             `json:"can_request_finish,optional"`
-	CanConfirmFinish              bool             `json:"can_confirm_finish,optional"`
-	CanDisputeFinish              bool             `json:"can_dispute_finish,optional"`
-	CanWithdrawFinish             bool             `json:"can_withdraw_finish,optional"`
-	LastAction                    *MatchLastAction `json:"last_action,optional"`
-	MyScore                       int              `json:"my_score"`
-	OpponentScore                 int              `json:"opponent_score"`
-	CurrentFrameStarted           bool             `json:"current_frame_started,optional"`
-	CurrentFrameMyScore           int              `json:"current_frame_my_score,optional"`
-	CurrentFrameOpponentScore     int              `json:"current_frame_opponent_score,optional"`
-	CurrentRound                  int              `json:"current_round"`
-	TotalRounds                   int              `json:"total_rounds"`
-	RedBallCount                  int              `json:"red_ball_count,optional"`
-	SnookerClearanceStarted       bool             `json:"snooker_clearance_started,optional"`
-	SnookerClearedColors          []int            `json:"snooker_cleared_colors,optional"`
-	SnookerExpectedClearanceScore int              `json:"snooker_expected_clearance_score,optional"`
-	SnookerClearanceCompleted     bool             `json:"snooker_clearance_completed,optional"`
-	SnookerRulesVersion           int              `json:"snooker_rules_version,optional"`
-	BestOfFrames                  int              `json:"best_of_frames,optional"`
-	SnookerFormat                 string           `json:"snooker_format,optional"`
-	SnookerTargetWins             int              `json:"snooker_target_wins,optional"`
-	CanChangeSnookerFormat        bool             `json:"can_change_snooker_format,optional"`
-	MatchFormat                   string           `json:"match_format,optional"`
-	TargetWins                    int              `json:"target_wins,optional"`
-	CanChangeMatchFormat          bool             `json:"can_change_match_format,optional"`
-	StartingActor                 int              `json:"starting_actor,optional"`
-	SnookerPhase                  string           `json:"snooker_phase,optional"`
-	SnookerBallOn                 string           `json:"snooker_ball_on,optional"`
-	SnookerStriker                int              `json:"snooker_striker,optional"`
-	SnookerVisitNo                int              `json:"snooker_visit_no,optional"`
-	SnookerCurrentBreak           int              `json:"snooker_current_break,optional"`
-	SnookerRedsRemaining          int              `json:"snooker_reds_remaining,optional"`
-	SnookerFreeBallAvailable      bool             `json:"snooker_free_ball_available,optional"`
-	SnookerCueBallInHand          bool             `json:"snooker_cue_ball_in_hand,optional"`
-	SnookerMissWarningActive      bool             `json:"snooker_miss_warning_active,optional"`
-	SnookerRespottedBlackPending  bool             `json:"snooker_respotted_black_pending,optional"`
-	SnookerPendingConcessionActor int              `json:"snooker_pending_concession_actor,optional"`
-	SnookerPendingConcessionScope string           `json:"snooker_pending_concession_scope,optional"`
-	SnookerFrameEndReason         string           `json:"snooker_frame_end_reason,optional"`
+	MatchId                       int64              `json:"match_id"`
+	ChallengeId                   int64              `json:"challenge_id,optional"`
+	Status                        int                `json:"status"`
+	ServerRevision                int64              `json:"server_revision"`
+	MatchMode                     string             `json:"match_mode,optional"`
+	Visibility                    string             `json:"visibility,optional"`
+	FinishState                   string             `json:"finish_state,optional"`
+	FinishRequestedBy             int64              `json:"finish_requested_by,optional"`
+	FinishRequestExpiresAt        string             `json:"finish_request_expires_at,optional"`        // 结束确认截止时刻（RFC3339），无待确认请求时为空
+	FinishRequestRemainingSeconds int                `json:"finish_request_remaining_seconds,optional"` // 按服务端时间计算的确认剩余秒数，最小为 0
+	ViewerRole                    string             `json:"viewer_role,optional"`
+	RefereeBound                  bool               `json:"referee_bound,optional"`
+	RefereeUserId                 int64              `json:"referee_user_id,optional"`
+	RefereeName                   string             `json:"referee_name,optional"`
+	RefereeAvatar                 string             `json:"referee_avatar,optional"`
+	RefereeJoinedAt               string             `json:"referee_joined_at,optional"`
+	CompletedByUserId             int64              `json:"completed_by_user_id,optional"`
+	CompletionSource              string             `json:"completion_source,optional"`
+	RefereeDurationSeconds        int64              `json:"referee_duration_seconds,optional"`
+	CanScore                      bool               `json:"can_score,optional"`
+	CanUndo                       bool               `json:"can_undo,optional"`
+	CanFinish                     bool               `json:"can_finish,optional"`
+	CanRequestFinish              bool               `json:"can_request_finish,optional"`
+	CanConfirmFinish              bool               `json:"can_confirm_finish,optional"`
+	CanDisputeFinish              bool               `json:"can_dispute_finish,optional"`
+	CanWithdrawFinish             bool               `json:"can_withdraw_finish,optional"`
+	LastAction                    *MatchLastAction   `json:"last_action,optional"`
+	MyScore                       int                `json:"my_score"`
+	OpponentScore                 int                `json:"opponent_score"`
+	CurrentFrameStarted           bool               `json:"current_frame_started,optional"`
+	CurrentFrameMyScore           int                `json:"current_frame_my_score,optional"`
+	CurrentFrameOpponentScore     int                `json:"current_frame_opponent_score,optional"`
+	CurrentRound                  int                `json:"current_round"`
+	TotalRounds                   int                `json:"total_rounds"`
+	RedBallCount                  int                `json:"red_ball_count,optional"`
+	SnookerClearanceStarted       bool               `json:"snooker_clearance_started,optional"`
+	SnookerClearedColors          []int              `json:"snooker_cleared_colors,optional"`
+	SnookerExpectedClearanceScore int                `json:"snooker_expected_clearance_score,optional"`
+	SnookerClearanceCompleted     bool               `json:"snooker_clearance_completed,optional"`
+	SnookerRulesVersion           int                `json:"snooker_rules_version,optional"`
+	BestOfFrames                  int                `json:"best_of_frames,optional"`
+	SnookerFormat                 string             `json:"snooker_format,optional"`
+	SnookerTargetWins             int                `json:"snooker_target_wins,optional"`
+	CanChangeSnookerFormat        bool               `json:"can_change_snooker_format,optional"`
+	MatchFormat                   string             `json:"match_format,optional"`
+	TargetWins                    int                `json:"target_wins,optional"`
+	CanChangeMatchFormat          bool               `json:"can_change_match_format,optional"`
+	StartingActor                 int                `json:"starting_actor,optional"`
+	SnookerPhase                  string             `json:"snooker_phase,optional"`
+	SnookerBallOn                 string             `json:"snooker_ball_on,optional"`
+	SnookerStriker                int                `json:"snooker_striker,optional"`
+	SnookerVisitNo                int                `json:"snooker_visit_no,optional"`
+	SnookerCurrentBreak           int                `json:"snooker_current_break,optional"`
+	SnookerBreakBalls             []SnookerBreakBall `json:"snooker_break_balls,optional"` // 本杆各球入袋数，清彩单列
+	SnookerRedsRemaining          int                `json:"snooker_reds_remaining,optional"`
+	SnookerFreeBallAvailable      bool               `json:"snooker_free_ball_available,optional"`
+	SnookerCueBallInHand          bool               `json:"snooker_cue_ball_in_hand,optional"`
+	SnookerMissWarningActive      bool               `json:"snooker_miss_warning_active,optional"`
+	SnookerRespottedBlackPending  bool               `json:"snooker_respotted_black_pending,optional"`
+	SnookerPendingConcessionActor int                `json:"snooker_pending_concession_actor,optional"`
+	SnookerPendingConcessionScope string             `json:"snooker_pending_concession_scope,optional"`
+	SnookerFrameEndReason         string             `json:"snooker_frame_end_reason,optional"`
 }
 
 type MatchUndoReq struct {
@@ -3290,6 +3300,7 @@ type PublicMatchDetailData struct {
 	SnookerStriker                int                    `json:"snooker_striker,optional"`
 	SnookerVisitNo                int                    `json:"snooker_visit_no,optional"`
 	SnookerCurrentBreak           int                    `json:"snooker_current_break,optional"`
+	SnookerBreakBalls             []SnookerBreakBall     `json:"snooker_break_balls,optional"` // 本杆各球入袋数，清彩单列
 	SnookerRedsRemaining          int                    `json:"snooker_reds_remaining,optional"`
 	SnookerFreeBallAvailable      bool                   `json:"snooker_free_ball_available,optional"`
 	SnookerCueBallInHand          bool                   `json:"snooker_cue_ball_in_hand,optional"`
@@ -3758,6 +3769,12 @@ type SnookerActionResp struct {
 	Snapshot       MatchSyncSnapshot `json:"snapshot"`
 }
 
+type SnookerBreakBall struct {
+	Value     int  `json:"value"` // 计分值 1～7，对应红、黄、绿、咖啡、蓝、粉、黑
+	Count     int  `json:"count"`
+	Clearance bool `json:"clearance,optional"` // 清彩阶段入袋
+}
+
 type SnookerFrameActionReq struct {
 	MatchId        int64  `json:"match_id"`
 	Actor          int    `json:"actor"`
@@ -3817,7 +3834,7 @@ type StartMatchReq struct {
 	OpponentName        string `json:"opponent_name,optional"`         // 旧客户端展示字段；不得作为授权依据
 	OpponentAvatar      string `json:"opponent_avatar,optional"`       // 对手头像
 	InviteToken         string `json:"invite_token,optional"`          // 服务端签发的匹配邀请凭据
-	SnookerRulesVersion int    `json:"snooker_rules_version,optional"` // 斯诺克规则版本：旧客户端缺省为1，新客户端显式提交2
+	SnookerRulesVersion int    `json:"snooker_rules_version,optional"` // 斯诺克规则版本：开局必须显式提交2，缺省或1会被拒绝并提示更新
 	BestOfFrames        int    `json:"best_of_frames,optional"`        // 版本2斯诺克总局数，必须为正奇数
 	SnookerFormat       string `json:"snooker_format,optional"`        // legacy/free/race_to
 	SnookerTargetWins   int    `json:"snooker_target_wins,optional"`   // 抢 N 局目标胜局，自由局数为0

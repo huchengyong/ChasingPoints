@@ -54,6 +54,15 @@ func (l *PreviewPublicMatchInviteLogic) PreviewPublicMatchInvite(req *types.Publ
 	if message != "" {
 		return &types.PublicMatchInvitePreviewResp{Success: false, Message: message}, nil
 	}
+	// 匿名预览只读：不占用匹配码，但已开局的码按失效处理。
+	used, usedErr := l.svcCtx.MatchInviteCodeStore.Used(l.ctx, resolved.Claims)
+	if usedErr != nil {
+		l.Logger.Errorf("读取匹配码使用状态失败: %v", usedErr)
+		return &types.PublicMatchInvitePreviewResp{Success: false, Message: logic.MatchInviteUnavailableMessage}, nil
+	}
+	if used {
+		return &types.PublicMatchInvitePreviewResp{Success: false, Message: logic.MatchInviteExpiredMessage}, nil
+	}
 
 	return &types.PublicMatchInvitePreviewResp{
 		Success: true,

@@ -176,3 +176,33 @@ func TestPublicPreviewOverLimitDoesNotLookUpCode(t *testing.T) {
 		t.Fatalf("over-limit request must not reach the code store")
 	}
 }
+
+func TestPublicPreviewNeverLocksButHidesUsedCode(t *testing.T) {
+	svcCtx, code := newPublicPreviewTestSvc(t)
+	ctx := context.Background()
+	preview := func() *types.PublicMatchInvitePreviewResp {
+		resp, err := NewPreviewPublicMatchInviteLogic(ctx, svcCtx).PreviewPublicMatchInvite(&types.PublicMatchInvitePreviewReq{InviteCode: code})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return resp
+	}
+
+	if resp := preview(); !resp.Success {
+		t.Fatalf("preview: %+v", resp)
+	}
+	resolved, message := logic.ResolveMatchInviteCode(ctx, svcCtx, code)
+	if message != "" {
+		t.Fatal(message)
+	}
+	state, _, err := svcCtx.MatchInviteCodeStore.Claim(ctx, resolved.Claims, 7)
+	if err != nil || state != matchinvite.LockHeld {
+		t.Fatalf("anonymous preview must not take the lock: state=%v err=%v", state, err)
+	}
+	if err := svcCtx.MatchInviteCodeStore.MarkUsed(ctx, resolved.Claims, 7); err != nil {
+		t.Fatal(err)
+	}
+	if resp := preview(); resp.Success || resp.Message != logic.MatchInviteExpiredMessage {
+		t.Fatalf("used code must look expired: %+v", resp)
+	}
+}

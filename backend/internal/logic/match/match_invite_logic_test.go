@@ -105,6 +105,7 @@ func TestMatchInvitePreviewRejectsExpiredAndTamperedTokens(t *testing.T) {
 
 func TestStartMatchRequiresAndCanonicalizesInviteInProduction(t *testing.T) {
 	svcCtx := newStartMatchChallengeTestSvc(t)
+	svcCtx.MatchInviteCodeStore = matchinvite.NewCodeStore(redis.NewClient(&redis.Options{Addr: miniredis.RunT(t).Addr()}))
 	svcCtx.Config.AppEnv = "production"
 	svcCtx.Config.Security.MatchInvite.SigningSecret = "invite-test-secret"
 	svcCtx.Config.Security.MatchInvite.TTLSeconds = 300

@@ -15,6 +15,9 @@ type SnookerRoundState struct {
 	StartingActor          int    `json:"starting_actor"`
 	VisitNo                int    `json:"visit_no"`
 	CurrentBreak           int    `json:"current_break"`
+	// 本杆按计分值统计的入袋数，下标 0～6 对应 1～7 分；清彩单独统计，便于与红球阶段分开展示。
+	BreakBalls             [7]int `json:"break_balls"`
+	BreakClearance         [7]int `json:"break_clearance"`
 	RedsRemaining          int    `json:"reds_remaining"`
 	FreeBallAvailable      bool   `json:"free_ball_available"`
 	CueBallInHand          bool   `json:"cue_ball_in_hand"`

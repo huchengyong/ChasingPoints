@@ -31,6 +31,8 @@ func TestSnookerV2SyncCarriesAuthoritativeStateForBothPlayers(t *testing.T) {
 		Striker:                2,
 		VisitNo:                6,
 		CurrentBreak:           24,
+		BreakBalls:             [7]int{2, 0, 0, 0, 0, 0, 2},
+		BreakClearance:         [7]int{0, 1, 1, 1},
 		RedsRemaining:          0,
 		FreeBallAvailable:      true,
 		CueBallInHand:          true,
@@ -49,6 +51,9 @@ func TestSnookerV2SyncCarriesAuthoritativeStateForBothPlayers(t *testing.T) {
 			snapshot.SnookerStriker != 2 || snapshot.SnookerVisitNo != 6 || snapshot.SnookerCurrentBreak != 24 ||
 			snapshot.SnookerRedsRemaining != 0 || !snapshot.SnookerFreeBallAvailable || !snapshot.SnookerCueBallInHand || !snapshot.SnookerMissWarningActive {
 			t.Fatalf("missing v2 state: %+v", snapshot)
+		}
+		if len(snapshot.SnookerBreakBalls) != 5 || !snapshot.SnookerBreakBalls[4].Clearance {
+			t.Fatalf("missing break balls: %+v", snapshot.SnookerBreakBalls)
 		}
 		if snapshot.CanFinish || snapshot.CanRequestFinish {
 			t.Fatalf("v2 sync must disable generic finish: %+v", snapshot)

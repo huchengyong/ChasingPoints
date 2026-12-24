@@ -5,8 +5,10 @@ import (
 	"strings"
 	"time"
 
+	logicx "chasing_points/internal/logic"
 	"chasing_points/internal/svc"
 	"chasing_points/internal/types"
+	"chasing_points/internal/utils"
 
 	"github.com/zeromicro/go-zero/core/logx"
 )
@@ -27,20 +29,29 @@ func NewPreviewMatchInviteLogic(ctx context.Context, svcCtx *svc.ServiceContext)
 }
 
 func (l *PreviewMatchInviteLogic) PreviewMatchInvite(req *types.MatchInvitePreviewReq) (resp *types.MatchInvitePreviewResp, err error) {
+	userId, err := utils.GetUserIDFromCtx(l.ctx)
+	if err != nil {
+		l.Logger.Errorf("获取用户ID失败: %v", err)
+		return &types.MatchInvitePreviewResp{Success: false, Message: "获取用户信息失败"}, nil
+	}
 	if req == nil || strings.TrimSpace(req.InviteToken) == "" {
-		return &types.MatchInvitePreviewResp{Success: false, Message: "无效的匹配二维码"}, nil
+		return blockedInvitePreview("无效的匹配二维码"), nil
 	}
 	claims, message := verifyMatchInvite(l.svcCtx, req.InviteToken)
 	if message != "" {
-		return &types.MatchInvitePreviewResp{Success: false, Message: message}, nil
+		return blockedInvitePreview(message), nil
 	}
 	inviter, err := l.svcCtx.UserModel.FindByIdWithContext(l.ctx, claims.InviterUserID)
 	if err != nil {
 		l.Logger.Errorf("读取匹配邀请发起人失败: userId=%d err=%v", claims.InviterUserID, err)
-		return &types.MatchInvitePreviewResp{Success: false, Message: "匹配二维码服务暂不可用"}, nil
+		return blockedInvitePreview(logicx.MatchInviteUnavailableMessage), nil
 	}
 	if inviter == nil || inviter.Status != 1 {
-		return &types.MatchInvitePreviewResp{Success: false, Message: "匹配二维码已失效，请让对方刷新二维码"}, nil
+		return blockedInvitePreview(logicx.MatchInviteExpiredMessage), nil
+	}
+	// 首次预览占用匹配码，确认页打开期间重复调用即为续期。
+	if message := logicx.HoldMatchInvite(l.ctx, l.svcCtx, claims, userId); message != "" {
+		return blockedInvitePreview(message), nil
 	}
 
 	return &types.MatchInvitePreviewResp{
@@ -53,4 +64,12 @@ func (l *PreviewMatchInviteLogic) PreviewMatchInvite(req *types.MatchInvitePrevi
 			VitalityGateEnabled: loadInviteVitalityGateEnabled(l.svcCtx, l.Logger),
 		},
 	}, nil
+}
+
+func blockedInvitePreview(message string) *types.MatchInvitePreviewResp {
+	return &types.MatchInvitePreviewResp{
+		Success:     false,
+		Message:     message,
+		BlockReason: logicx.MatchInviteBlockReason(message),
+	}
 }
