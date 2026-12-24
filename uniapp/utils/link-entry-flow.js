@@ -56,6 +56,10 @@ export const createLinkEntryFlow = ({
       const response = await resolveMatchInviteCode(inviteCode)
       // 迟到响应：登录期间换了账号或登出，直接丢弃，不交接凭证。
       if (!isCurrent(identity)) return { type: 'ignore' }
+      // 码还有效，只是正被别人占用：不结束流程，页面可以重试。
+      if (!response?.success && response?.block_reason === 'invite_busy') {
+        return { type: 'error', message: response.message }
+      }
       if (!response?.success || !response.invite_token || !response.preview?.opponent_id) {
         settled = true
         return { type: 'expired', message: response?.message || expiredMessage }

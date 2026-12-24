@@ -28,6 +28,7 @@ test('normalizeSnookerV2State exposes authoritative visit and referee state', ()
     snooker_striker: 2,
     snooker_visit_no: 6,
     snooker_current_break: 38,
+    snooker_break_balls: [{ value: 1, count: 3 }],
     snooker_reds_remaining: 0,
     snooker_free_ball_available: true,
     snooker_cue_ball_in_hand: true,
@@ -40,6 +41,7 @@ test('normalizeSnookerV2State exposes authoritative visit and referee state', ()
   assert.equal(state.striker, 2)
   assert.equal(state.visitNo, 6)
   assert.equal(state.currentBreak, 38)
+  assert.deepEqual(state.breakBalls, [{ value: 1, count: 3 }])
   assert.equal(state.freeBallAvailable, true)
   assert.equal(state.missWarningActive, true)
 })
@@ -132,10 +134,10 @@ test('frame concession eligibility matches remaining table points', () => {
   assert.equal(canOfferSnookerFrameConcession(snookeredReds, 0, 0, 100), false)
 })
 
-test('playing page contains version split and all referee-assisted v2 actions', () => {
+test('playing page drops the legacy panel and keeps all referee-assisted v2 actions', () => {
   const page = readFileSync(new URL('../subPages/match/playing.vue', import.meta.url), 'utf8')
   assert.match(page, /data-snooker-v2-panel/)
-  assert.match(page, /data-snooker-v1-panel/)
+  assert.doesNotMatch(page, /data-snooker-v1-panel|snooker-ball-btn/)
   assert.match(page, />上手结束<\/button>/)
   assert.match(page, /data-snooker-dial/)
   assert.match(page, /data-snooker-v2-foul-editor/)
@@ -161,10 +163,11 @@ test('scan confirm starts new snooker matches with free format without pre-scan 
 })
 
 test('settling the turn gives the other side a fresh visit on the right ball', () => {
-  const state = { striker: 1, phase: 'color_after_red', ballOn: 'color_choice', redsRemaining: 3, currentBreak: 8, freeBallAvailable: true }
+  const state = { striker: 1, phase: 'color_after_red', ballOn: 'color_choice', redsRemaining: 3, currentBreak: 8, breakBalls: [{ value: 1, count: 1 }, { value: 7, count: 1 }], freeBallAvailable: true }
   assert.equal(settleSnookerTurn(state, 1), state)
   const next = settleSnookerTurn(state, 2)
   assert.deepEqual([next.striker, next.phase, next.ballOn, next.currentBreak, next.freeBallAvailable], [2, 'reds', 'red', 0, false])
+  assert.deepEqual(next.breakBalls, [])
   assert.equal(settleSnookerTurn({ ...state, redsRemaining: 0 }, 2).ballOn, 'yellow')
   assert.equal(settleSnookerTurn({ ...state, striker: 0 }, 2).striker, 0)
 })

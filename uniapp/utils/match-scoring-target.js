@@ -36,17 +36,3 @@ export const buildJiuqiuWinOptions = ({ viewerRole = 'player1', uiActor = 2 } = 
     { type: 'big_gold', score: 10, title: `${label}大金`, desc: `${label} +10 分` }
   ]
 }
-
-export const resolveScoreFeedback = ({ viewerRole = 'player1', uiActor = 2, score = 0 } = {}) =>
-  `已给${resolveScoringParticipantLabel({ viewerRole, uiActor })} +${score} 分`
-
-export const resolveWinFeedback = ({ viewerRole = 'player1', uiActor = 2 } = {}) =>
-  `已判给${resolveScoringParticipantLabel({ viewerRole, uiActor })}`
-
-export const resolveFoulFeedback = ({ viewerRole = 'player1', foulingActor = 2, score = 1 } = {}) => {
-  const foulActor = normalizeActor(foulingActor)
-  const scoringActor = foulActor === 1 ? 2 : 1
-  const foulLabel = resolveScoringParticipantLabel({ viewerRole, uiActor: foulActor })
-  const scoringLabel = resolveScoringParticipantLabel({ viewerRole, uiActor: scoringActor })
-  return `${foulLabel}犯规，${scoringLabel} +${score} 分`
-}

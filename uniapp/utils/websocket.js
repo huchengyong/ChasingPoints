@@ -22,6 +22,7 @@ export const WS_MESSAGE_TYPES = {
   ROUND_START: 'round_start',
   MATCH_END: 'match_end',
   MATCH_START: 'match_start',
+  MATCH_INVITE_STATE: 'match_invite_state',
   MATCH_ROLE_CHANGED: 'match_role_changed',
   MATCH_FINISH_REQUEST: 'match_finish_request',
   MATCH_FINISH_CONFIRM: 'match_finish_confirm',

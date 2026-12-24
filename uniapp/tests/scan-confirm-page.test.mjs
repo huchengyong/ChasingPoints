@@ -9,10 +9,13 @@ const stubSources = {
   '@dcloudio/uni-app': `
 export const onLoad = (callback) => callback({})
 export const onShow = (callback) => { globalThis.${GLOBAL_KEY}.showCallbacks.push(callback) }
+export const onHide = (callback) => { globalThis.${GLOBAL_KEY}.hideCallbacks.push(callback) }
+export const onUnload = (callback) => { globalThis.${GLOBAL_KEY}.unloadCallbacks.push(callback) }
 `,
   '@/api/match.js': `
 const call = (name) => (...args) => globalThis.${GLOBAL_KEY}.api[name](...args)
 export const startMatch = call('startMatch')
+export const previewMatchInvite = call('previewMatchInvite')
 export const previewMatchReferee = call('previewMatchReferee')
 export const joinMatchReferee = call('joinMatchReferee')
 `,
@@ -28,6 +31,7 @@ export const resolveAvatarUrl = (avatar, id) => avatar || \`default-\${id}\`
 `,
   '@/utils/quick-scan-entry.js': `
 export const takeScanHandoff = (identity) => globalThis.${GLOBAL_KEY}.takeHandoff(identity)
+export const releaseScannedInvite = (token) => { if (token) globalThis.${GLOBAL_KEY}.releases.push(token) }
 export const startQuickScan = (options) => { globalThis.${GLOBAL_KEY}.rescans.push(options) }
 export const openManualMatchCode = (options) => { globalThis.${GLOBAL_KEY}.manualOpens.push(options) }
 `
@@ -95,6 +99,9 @@ const mountConfirm = async ({ handoff = startHandoff(), api = {}, storage = {}, 
     api,
     handoff,
     showCallbacks: [],
+    hideCallbacks: [],
+    unloadCallbacks: [],
+    releases: [],
     rescans: [],
     manualOpens: [],
     takeHandoff: (identity) => {
@@ -104,6 +111,11 @@ const mountConfirm = async ({ handoff = startHandoff(), api = {}, storage = {}, 
   }
   const mounted = await harness.mountPage({ context, uni: recorder.uni })
   await mounted.flushPromises()
+  const cleanup = mounted.cleanup
+  mounted.cleanup = async () => {
+    context.unloadCallbacks.forEach((callback) => callback())
+    await cleanup()
+  }
   return { ...mounted, user, context, recorder }
 }
 
@@ -402,6 +414,9 @@ test('a logged out visitor never receives a handoff', async () => {
     user: reactive({ isLoggedIn: false, userId: 0, authGeneration: 1 }),
     api: {},
     showCallbacks: [],
+    hideCallbacks: [],
+    unloadCallbacks: [],
+    releases: [],
     rescans: [],
     takeHandoff: () => { throw new Error('must not be asked for a handoff') }
   }
@@ -511,6 +526,53 @@ test('ranked mode shows vitality deduction hint only when vitalityGateEnabled is
     assert.match(wrapper.text(), /排位负场扣 1 点活力（定级赛前 10 场不扣），练习赛不限/)
     await tap(wrapper.findAll('.mode-option')[0], flushPromises)
     assert.doesNotMatch(wrapper.text(), /排位负场扣 1 点活力/)
+  } finally {
+    await cleanup()
+  }
+})
+
+test('the confirm page renews the code while visible, pauses when hidden and releases it on leave', async (t) => {
+  t.mock.timers.enable({ apis: ['setInterval'] })
+  const renewals = []
+  const { context, flushPromises, cleanup } = await mountConfirm({
+    api: { previewMatchInvite: async (...args) => { renewals.push(args); return { success: true } } }
+  })
+  t.mock.timers.tick(20000)
+  assert.deepEqual(renewals, [['secret.token', { silent: true }]])
+
+  context.hideCallbacks.forEach((callback) => callback())
+  t.mock.timers.tick(60000)
+  assert.equal(renewals.length, 1)
+
+  context.showCallbacks.forEach((callback) => callback())
+  assert.equal(renewals.length, 2, 'coming back confirms the hold at once')
+  await flushPromises()
+  await cleanup()
+  t.mock.timers.tick(60000)
+  assert.deepEqual(context.releases, ['secret.token'])
+  assert.equal(renewals.length, 2)
+})
+
+test('losing the code ends the page, a service or network failure does not', async (t) => {
+  t.mock.timers.enable({ apis: ['setInterval'] })
+  const replies = [
+    async () => { throw new Error('offline') },
+    async () => ({ success: false, message: '匹配二维码服务暂不可用' }),
+    async () => ({ success: false, block_reason: 'invite_busy', message: '对方正在与其他球友确认对局，请稍后再试' })
+  ]
+  const { wrapper, flushPromises, cleanup } = await mountConfirm({
+    api: { previewMatchInvite: () => replies.shift()() }
+  })
+  try {
+    for (let index = 0; index < 2; index += 1) {
+      t.mock.timers.tick(20000)
+      await flushPromises()
+      assert.equal(wrapper.find('.opponent-card').exists(), true)
+    }
+    t.mock.timers.tick(20000)
+    await flushPromises()
+    assert.equal(wrapper.find('.opponent-card').exists(), false)
+    assert.match(wrapper.text(), /对方正在与其他球友确认对局/)
   } finally {
     await cleanup()
   }

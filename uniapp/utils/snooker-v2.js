@@ -21,6 +21,7 @@ export const normalizeSnookerV2State = (payload = {}) => ({
   striker: Number(payload.snooker_striker || 0),
   visitNo: Number(payload.snooker_visit_no || 0),
   currentBreak: Number(payload.snooker_current_break || 0),
+  breakBalls: Array.isArray(payload.snooker_break_balls) ? payload.snooker_break_balls : [],
   redsRemaining: Math.max(0, Number(payload.snooker_reds_remaining || 0)),
   freeBallAvailable: !!payload.snooker_free_ball_available,
   cueBallInHand: !!payload.snooker_cue_ball_in_hand,
@@ -42,7 +43,7 @@ export const settleSnookerTurn = (state = {}, actor = 0) => {
   const afterColor = state.phase === 'color_after_red'
     ? (state.redsRemaining > 0 ? { phase: 'reds', ballOn: 'red' } : { phase: 'colors', ballOn: 'yellow' })
     : {}
-  return { ...state, ...afterColor, striker: actor, currentBreak: 0, freeBallAvailable: false, cueBallInHand: false, missWarningActive: false }
+  return { ...state, ...afterColor, striker: actor, currentBreak: 0, breakBalls: [], freeBallAvailable: false, cueBallInHand: false, missWarningActive: false }
 }
 
 export const snookerBallOnValue = (state = {}, selectedColor = 0) => {

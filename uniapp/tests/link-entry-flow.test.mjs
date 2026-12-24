@@ -185,3 +185,18 @@ test('an expired code cannot be retried', async () => {
   assert.equal((await flow.retry()).type, 'ignore')
   assert.equal(calls.preview, 1)
 })
+
+test('a code held by someone else can be retried and then hands over', async () => {
+  let busy = true
+  const { flow, calls } = setup({
+    loggedIn: true,
+    exchange: () => (busy
+      ? { success: false, block_reason: 'invite_busy', message: '对方正在与其他球友确认对局，请稍后再试' }
+      : exchangeResponse)
+  })
+  const first = await flow.begin(code)
+  assert.deepEqual(first, { type: 'error', message: '对方正在与其他球友确认对局，请稍后再试' })
+  busy = false
+  assert.equal((await flow.retry()).type, 'confirm')
+  assert.equal(calls.handoff.length, 1)
+})

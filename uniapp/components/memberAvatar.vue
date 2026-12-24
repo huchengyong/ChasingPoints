@@ -14,7 +14,7 @@
 				class="member-avatar-badge"
 				:class="[`member-avatar-badge--${identity.tier}`, { 'member-avatar-badge--corner': badgeCorner }]"
 				:style="{
-					...cornerOffsetStyle,
+					...badgeOffsetStyle,
 					height: `${metrics.badgeHeight}rpx`,
 					lineHeight: `${metrics.badgeHeight}rpx`,
 					padding: `0 ${metrics.badgePaddingX}rpx`,
@@ -51,7 +51,9 @@ const props = defineProps({
 	ringWidth: { type: Number, default: 8 },
 	showBadge: { type: Boolean, default: true },
 	// 标识放在右下角而不是底部居中，用于底部已有其他徽标的位置
-	badgeCorner: { type: Boolean, default: false }
+	badgeCorner: { type: Boolean, default: false },
+	// 标识贴着含头像框的布局盒底边，不压住头像；用于头像较小的位置
+	badgeBelow: { type: Boolean, default: false }
 })
 
 const identity = computed(() => resolveMemberIdentity({ vipLevel: props.vipLevel, rankLevel: props.rankLevel }))
@@ -60,10 +62,12 @@ const metrics = computed(() => resolveMemberAvatarMetrics(props.size, {
 	fitFrame: props.fitFrame,
 	hasFrame: Boolean(identity.value.frameUrl)
 }))
-// 右下角标识贴着布局盒的右缘，而不是缩进后的头像右缘。
-const cornerOffsetStyle = computed(() => (
-	props.badgeCorner ? { right: `${-(Math.round((metrics.value.boxSize - metrics.value.avatarSize) / 2) + 12)}rpx` } : {}
-))
+// 标识贴着布局盒的边缘，而不是缩进后的头像边缘。
+const badgeOffsetStyle = computed(() => {
+	const inset = Math.round((metrics.value.boxSize - metrics.value.avatarSize) / 2)
+	if (props.badgeCorner) return { right: `${-(inset + 12)}rpx` }
+	return props.badgeBelow ? { bottom: `${-(inset + 8)}rpx` } : {}
+})
 const ringStyle = computed(() => (
 	props.ringColor && !identity.value.frameUrl
 		? { border: `${props.ringWidth}rpx solid ${props.ringColor}`, boxSizing: 'border-box' }
