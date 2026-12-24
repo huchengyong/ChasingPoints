@@ -427,7 +427,7 @@ onShow(() => {
 })
 
 // 赛季页接口需要登录，卡片指向首页，避免未登录的好友打开后报错。
-onShareAppMessage(() => buildHomeShareCard())
+onShareAppMessage(() => buildHomeShareCard(userStore.isLoggedIn))
 </script>
 
 <style lang="scss" scoped>

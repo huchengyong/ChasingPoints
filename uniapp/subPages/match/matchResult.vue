@@ -274,6 +274,7 @@
 import { computed, ref } from 'vue'
 import { onLoad, onShareAppMessage, onUnload } from '@dcloudio/uni-app'
 import { getMatchDetail, getMatchRewardSummary } from '@/api/match.js'
+import { useUserStore } from '@/store/user.js'
 import { formatDateTime, formatRelativeTime, parseDateTime } from '@/utils/format.js'
 import memberAvatar from '@/components/memberAvatar.vue'
 import matchGearCard from '@/components/matchGearCard.vue'
@@ -302,6 +303,7 @@ import {
 
 const SHARE_LINK = 'https://appgallery.huawei.com/app/detail?id=hm.dianzaozao.ballmall&channelId=SHARE&source=appshare'
 
+const userStore = useUserStore()
 const matchId = ref(null)
 const fromHistory = ref(false)
 const loading = ref(true)
@@ -561,7 +563,7 @@ onLoad((options) => {
 })
 
 // #ifdef MP-WEIXIN
-onShareAppMessage(() => buildMatchShareCard(matchData.value))
+onShareAppMessage(() => buildMatchShareCard(matchData.value, userStore.isLoggedIn))
 // #endif
 
 onUnload(() => {

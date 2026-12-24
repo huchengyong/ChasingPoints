@@ -20,7 +20,7 @@
 - 签名 token 的格式、校验和开局规则不变；确认页的身份校验不变。
 
 **Non-Goals:**
-- 微信圆形小程序码（`wxacode.getUnlimited`）、分享到朋友圈、自定义分享卡片图片。
+- 微信圆形小程序码（`wxacode.getUnlimited`）、分享到朋友圈、按对局动态生成分享卡片图片。
 - 鸿蒙 App Linking（系统相机直接拉起 App）、鸿蒙系统分享。
 - 公开交手记录页、裁判码改为链接、渠道来源统计、分享奖励。
 - 调整 `hide_match_record` 对公开对局详情的作用范围。
@@ -77,10 +77,11 @@
 - 裸 token 分支保留。这样客户端可以先发布，后端后切换，顺序无关。
 
 **8. 分享卡片用纯函数生成，只在微信小程序注册。**
-- `utils/share-card.js`：`buildMatchShareCard(detail)` 同时接受参与者视角（`is_player1` + `my_*`/`opponent_*`）和公开视角（`player1_*`/`player2_*`），统一成选手 1/选手 2 的顺序；昵称超过 8 个字符截断加「…」。可见性不是公开、状态是已取消或数据为空时，返回通用卡片。`buildHomeShareCard()` 返回通用卡片。
+- `utils/share-card.js`：`buildMatchShareCard(detail)` 同时接受参与者视角（`is_player1` + `my_*`/`opponent_*`）和公开视角（`player1_*`/`player2_*`），统一成选手 1/选手 2 的顺序；昵称超过 8 个字符截断加「…」。可见性不是公开、状态是已取消或数据为空时，返回通用卡片。`buildHomeShareCard(isLoggedIn)` 返回通用卡片，标题按分享者的登录状态区分；微信不提供接收人信息，无法按接收人区分。
 - 页面用 `onShareAppMessage(() => buildMatchShareCard(当前数据))`，外面包 `// #ifdef MP-WEIXIN`。分享回调同步返回，用页面当时已经有的数据，不在分享时发请求。
-- 卡片图片先不设置 `imageUrl`，用微信默认的页面截图；赛果页和观战页顶部本来就是比分区。
-- 备选：分享回调里临时生成卡片图片。否决：要处理异步与失败，本期先看默认截图的效果。
+- 公开对局卡片不设置 `imageUrl`，用微信默认的页面截图；赛果页和观战页顶部本来就是比分区。
+- 其余卡片没有自己的图片时使用随包的品牌封面 `static/images/share-cover.jpg`（5:4）。首期全部用默认截图：真机上首页被裁成半截；按同一机制，私密对局的赛果页、消息页和我的页也会把页面内容带进卡片，所以改掉。
+- 备选：分享回调里临时生成卡片图片。否决：要处理异步与失败。
 
 **9. 观战页的未登录引导直接放在 `matchDetail.vue` 里。**
 - 条件：`isSpectateMode && !userStore.isLoggedIn`。点击 `navigateTo` 登录页，登录后返回同一页；`onShow` 时登录状态变化，引导条自动隐藏。

@@ -612,7 +612,7 @@ onPullDownRefresh(async () => {
 })
 
 // 消息是个人内容，卡片只指向首页。
-onShareAppMessage(() => buildHomeShareCard())
+onShareAppMessage(() => buildHomeShareCard(userStore.isLoggedIn))
 </script>
 
 <style lang="scss" scoped>

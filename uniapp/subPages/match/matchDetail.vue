@@ -338,7 +338,7 @@ onMounted(() => {
 })
 
 // #ifdef MP-WEIXIN
-onShareAppMessage(() => buildMatchShareCard(shareSource.value))
+onShareAppMessage(() => buildMatchShareCard(shareSource.value, userStore.isLoggedIn))
 // #endif
 
 const handleLoginFromSpectate = () => {
