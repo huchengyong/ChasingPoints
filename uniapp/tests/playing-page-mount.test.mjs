@@ -668,7 +668,7 @@ const slideFinishThumb = async (page, distance) => {
 	await page.flushPromises()
 }
 
-test('sliding to the end concedes the frame, buzzes once and goes straight to the next one with an undo', async () => {
+test('sliding to the end concedes the frame, buzzes on grab and at the end, and goes straight to the next one with an undo', async () => {
 	const undone = []
 	const page = await mountPlaying(buildMatch(OVER_SCORED), {}, {
 		frameActionResponse: () => ({ success: true, accepted: true, server_revision: 7, snapshot: NEXT_FRAME }),
@@ -677,7 +677,7 @@ test('sliding to the end concedes the frame, buzzes once and goes straight to th
 			return { success: true, accepted: true, server_revision: 8, snapshot: BEFORE_CONCESSION }
 		}
 	})
-	const buzzes = () => page.recorder.callsOf('vibrateShort').length
+	const buzzes = () => page.recorder.callsOf('vibrateShort').map((item) => item.options?.type)
 	try {
 		const slider = page.wrapper.find('.finish-slider.is-concede')
 		assert.match(slider.text(), /右滑认输本局/)
@@ -686,10 +686,10 @@ test('sliding to the end concedes the frame, buzzes once and goes straight to th
 
 		await slideFinishThumb(page, 200)
 		assert.equal(page.context.frameActions.length, 0, 'letting go halfway does nothing')
-		assert.equal(buzzes(), 0)
+		assert.deepEqual(buzzes(), ['light'], 'grabbing the thumb buzzes; letting go halfway adds nothing')
 
 		await slideFinishThumb(page, 300)
-		assert.equal(buzzes(), 1)
+		assert.deepEqual(buzzes(), ['light', 'light', 'medium'])
 		assert.equal(page.recorder.callsOf('showModal').length, 0)
 		const [action] = page.context.frameActions
 		assert.deepEqual([action.actor, action.action, action.start_next_frame], [1, 'concede_frame', true])

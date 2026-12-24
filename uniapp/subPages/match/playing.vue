@@ -1919,6 +1919,8 @@ const slideDragStartX = ref(0)
 const handleSlideTouchStart = (event) => {
 	const touch = event?.touches?.[0] || event?.changedTouches?.[0]
 	if (!touch) return
+	// 按住认输滑块时轻震一下，让手指知道已经抓住了。
+	if (canConcedeSnookerFrame.value) vibrateSnookerDial('light')
 	slideDragStartX.value = touch.clientX
 	slideDragging.value = true
 	measureSlideTrack()
