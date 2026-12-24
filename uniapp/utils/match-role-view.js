@@ -74,7 +74,18 @@ export const resolvePlayingViewerUi = ({
   })
 }
 
-// 九球追分 0:0 尚未记分时禁止结束结算，仅向无裁判接管的发起方开放「取消对局」入口，
+/**
+ * 九球追分、中式八球与美式九球的「···」菜单项。
+ * 整场认输由调用方按赛制判断；裁判没有自己的一方，分别给出两位选手的入口。
+ */
+export const buildMatchMenuOptions = ({ viewerRole = 'player1', showInviteReferee = false, canConcedeMatch = false } = {}) => {
+  const options = showInviteReferee ? [{ key: 'invite_referee', title: '邀请裁判' }] : []
+  if (!canConcedeMatch) return options
+  if (viewerRole !== 'referee') return [...options, { key: 'concede_match', title: '认输整场比赛' }]
+  return [...options, { key: 'concede_match_1', title: '选手1认输整场比赛' }, { key: 'concede_match_2', title: '选手2认输整场比赛' }]
+}
+
+// 九球追分、中式八球与美式九球 0:0 尚未记分时不能结束结算，仅向无裁判接管的发起方开放「取消对局」入口，
 // 既避免开错模式或临时不打时卡死，也不给已产生比分的排位赛留逃跑口子。
 export const canCancelUnscoredMatch = ({
   viewerRole = '',
@@ -89,7 +100,7 @@ export const canCancelUnscoredMatch = ({
 } = {}) => {
   if (Number(matchStatus) === 2 || Number(matchStatus) === 3) return false
   if (viewerRole !== 'player1' || refereeBound || finishState === 'pending_confirmation') return false
-  if (Number(gameType) !== 2) return false
+  if (![2, 3, 4].includes(Number(gameType))) return false
   if (Number(myScore) !== 0 || Number(opponentScore) !== 0) return false
   return !canFinish && !canRequestFinish
 }

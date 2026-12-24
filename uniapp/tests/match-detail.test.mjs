@@ -220,6 +220,14 @@ test('normalizeMatchRoundRecords labels only the four nine ball win types', () =
   ])
 })
 
+test('the frame that ends a pool match by giving up says so; snooker rows stay blank', () => {
+  const rounds = [{ round_number: 8, player1_score: 3, player2_score: 7, winner: 2, win_type: 'match_concession' }]
+  for (const [gameType, label] of [[3, '整场认输'], [4, '整场认输'], [1, '']]) {
+    const [round] = normalizeMatchDetailPayload({ game_type: gameType, is_player1: true, rounds }).roundRecords
+    assert.deepEqual([round.player1_score, round.player2_score, round.winTypeLabel], [3, 7, label])
+  }
+})
+
 test('normalizeMatchDetailPayload keeps win_type attached to the swapped round', () => {
   const detail = normalizeMatchDetailPayload({
     is_player1: false,

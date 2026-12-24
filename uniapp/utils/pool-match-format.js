@@ -27,7 +27,7 @@ export const normalizePoolMatchFormat = (payload = {}) => {
 export const getPoolMatchFormatLabel = (format, targetWins = 0) => {
   if (format === POOL_MATCH_FORMAT_LEGACY) return '传统赛制'
   return format === POOL_MATCH_FORMAT_RACE_TO
-    ? `抢${Math.min(Math.max(Number(targetWins) || 1, 1), POOL_MATCH_MAX_TARGET_WINS)}局制`
+    ? `抢 ${Math.min(Math.max(Number(targetWins) || 1, 1), POOL_MATCH_MAX_TARGET_WINS)}`
     : '自由局数'
 }
 
@@ -52,3 +52,23 @@ export const canContinuePoolMatch = ({ format, targetWins, myScore, opponentScor
   }
   return true
 }
+
+/**
+ * 记下这一胜后整场是否立即结算：达到赛制终点，且不需要对手确认（练习赛，或由裁判记分）。
+ * @param {object} options
+ * @param {number} options.uiActor 赢下这一局的一方：1 左侧、2 右侧
+ */
+export const willPoolWinSettleMatch = ({ format, targetWins, myScore, opponentScore, uiActor, matchMode, viewerRole } = {}) => {
+  if (matchMode !== 'practice' && viewerRole !== 'referee') return false
+  return !canContinuePoolMatch({
+    format,
+    targetWins,
+    myScore: (Number(myScore) || 0) + (uiActor === 1 ? 1 : 0),
+    opponentScore: (Number(opponentScore) || 0) + (uiActor === 1 ? 0 : 1)
+  })
+}
+
+/** 整场认输后的最终比分：认输方保留已赢局数，对方直接补到目标局数。 */
+export const getPoolConcededScore = ({ targetWins, myScore, opponentScore, uiActor } = {}) => (
+  uiActor === 1 ? [Number(myScore) || 0, targetWins] : [targetWins, Number(opponentScore) || 0]
+)
