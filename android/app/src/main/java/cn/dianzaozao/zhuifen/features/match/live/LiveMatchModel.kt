@@ -10,11 +10,11 @@ import cn.dianzaozao.zhuifen.core.realtime.RealtimeMessage
 import cn.dianzaozao.zhuifen.core.realtime.WSMessageType
 import cn.dianzaozao.zhuifen.core.session.SessionIdentity
 import cn.dianzaozao.zhuifen.core.session.SessionStore
+import cn.dianzaozao.zhuifen.features.match.rules.BoardLastScore
 import cn.dianzaozao.zhuifen.features.match.rules.FinishConfirmInput
 import cn.dianzaozao.zhuifen.features.match.rules.FinishConfirmView
 import cn.dianzaozao.zhuifen.features.match.rules.FinishCountdown
 import cn.dianzaozao.zhuifen.features.match.rules.FinishCountdownAnchor
-import cn.dianzaozao.zhuifen.features.match.rules.JiuqiuLastScore
 import cn.dianzaozao.zhuifen.features.match.rules.LiveMatchSnapshot
 import cn.dianzaozao.zhuifen.features.match.rules.MatchAction
 import cn.dianzaozao.zhuifen.features.match.rules.MatchActionValue
@@ -128,6 +128,7 @@ data class LiveMatchUiState(
     val draftTargetWins: Int = 10,
     val isFormatSaving: Boolean = false,
     val formatError: String = "",
+    val pendingLastFrame: LastFrameWin? = null,
     val snookerRulesVersion: Int = 0,
     val snookerFormat: String = SnookerMatchFormat.FREE,
     val snookerTargetWins: Int = 0,
@@ -180,9 +181,11 @@ data class LiveMatchUiState(
     val isReferee: Boolean get() = viewerRole == "referee"
     val isSpectator: Boolean get() = viewerRole == "spectator"
     val isSnookerV2: Boolean get() = gameType == 1 && snookerRulesVersion == 2
-    val isRoundWinMode: Boolean get() = gameType == 3 || gameType == 4
+
+    /** 中式八球与美式九球：比分是赢下的局数，每局记一胜。 */
+    val isPoolLayout: Boolean get() = PoolMatchFormat.isPoolMatchFormatGameType(gameType)
     val isPoolFormatVisible: Boolean
-        get() = PoolMatchFormat.isPoolMatchFormatGameType(gameType) &&
+        get() = isPoolLayout &&
             matchFormat.isNotEmpty() &&
             matchFormat != PoolMatchFormat.LEGACY
 
@@ -230,12 +233,7 @@ data class LiveMatchUiState(
             !canRequestFinish
 
     val gameSubtitle: String
-        get() = LiveMatchText.gameSubtitle(
-            gameType = gameType,
-            isSnookerV2 = isSnookerV2,
-            isReferee = isReferee,
-            isSpectator = isSpectator,
-        )
+        get() = if (isSpectator) "上方为整场 frame，下方同步当前局得分" else "上方为整场 frame，下方记录当前局得分"
 
     val scoreboardSubtitle: String
         get() = "$gameSubtitle · ${viewerUi.subtitleSuffix}"
@@ -278,9 +276,6 @@ data class LiveMatchUiState(
     val matchFormatLabel: String
         get() = PoolMatchFormat.label(matchFormat, targetWins = targetWins)
 
-    val matchFormatHint: String
-        get() = PoolMatchFormat.hint(matchFormat, targetWins = targetWins)
-
     val draftMatchFormatHint: String
         get() = PoolMatchFormat.hint(draftMatchFormat, targetWins = draftTargetWins)
 
@@ -297,49 +292,18 @@ data class LiveMatchUiState(
     val showInviteRefereeAction: Boolean
         get() = !isReferee && !isSpectator && !refereeBound
 
-    val roundWinActionOptions: List<ScoringActionOption>
-        get() = MatchScoringTarget.buildRoundWinActionOptions(
-            gameType = gameType,
-            viewerRole = viewerRole,
-            uiActor = 2,
-        )
+    private fun winOptions(viewerRole: String, uiActor: Int): List<ScoringActionOption> = if (isPoolLayout) {
+        MatchScoringTarget.buildPoolWinOptions(gameType = gameType, viewerRole = viewerRole, uiActor = uiActor)
+    } else {
+        MatchScoringTarget.buildJiuqiuWinOptions(viewerRole = viewerRole, uiActor = uiActor)
+    }
 
-    val refereeRoundWinGroups: List<LiveMatchRoundWinGroup>
+    val winDialOptions: List<ScoringActionOption>
+        get() = winOptions(viewerRole = viewerRole, uiActor = 2)
+
+    val refereeWinGroups: List<LiveMatchWinGroup>
         get() = listOf(1, 2).map { actor ->
-            LiveMatchRoundWinGroup(
-                actor = actor,
-                label = MatchScoringTarget.resolveScoringParticipantLabel(
-                    viewerRole = "referee",
-                    uiActor = actor,
-                ),
-                options = MatchScoringTarget.buildRoundWinActionOptions(
-                    gameType = gameType,
-                    viewerRole = "referee",
-                    uiActor = actor,
-                ),
-            )
-        }
-
-    val jiuqiuWinOptions: List<ScoringActionOption>
-        get() = MatchScoringTarget.buildJiuqiuWinOptions(viewerRole = viewerRole, uiActor = 2)
-
-    val isJiuqiuPanelVisible: Boolean
-        get() = gameType == 2 && viewerUi.showActionPanel
-
-    /** 每次记分都会加分，0:0 时没有可撤销的操作。 */
-    val hasJiuqiuScore: Boolean
-        get() = myScore + opponentScore > 0
-
-    val jiuqiuLastScore: JiuqiuLastScore?
-        get() = MatchScoringTarget.resolveJiuqiuLastScore(
-            lastAction = lastAction,
-            isPlayer1 = isPlayer1,
-            labels = listOf(viewerUi.leftIdentity, viewerUi.rightIdentity),
-        )
-
-    val refereeJiuqiuGroups: List<LiveMatchJiuqiuGroup>
-        get() = listOf(1, 2).map { actor ->
-            LiveMatchJiuqiuGroup(
+            LiveMatchWinGroup(
                 actor = actor,
                 label = MatchScoringTarget.resolveScoringParticipantLabel(
                     viewerRole = "referee",
@@ -349,12 +313,46 @@ data class LiveMatchUiState(
                     viewerRole = "referee",
                     uiActor = if (actor == 1) 2 else 1,
                 ),
-                options = MatchScoringTarget.buildJiuqiuWinOptions(
-                    viewerRole = "referee",
-                    uiActor = actor,
-                ),
+                options = winOptions(viewerRole = "referee", uiActor = actor),
             )
         }
+
+    /** 首局前修改赛制时占用拨盘的位置。 */
+    val isPoolFormatEditorVisible: Boolean
+        get() = isPoolFormatVisible && canChangeMatchFormat && isFormatEditorShown
+
+    val isWinDialVisible: Boolean
+        get() = (gameType == 2 || isPoolLayout) && viewerUi.showActionPanel
+
+    /** 每次记分都会加分，0:0 时没有可撤销的操作。 */
+    val hasRecordedWin: Boolean
+        get() = myScore + opponentScore > 0
+
+    val boardLastScore: BoardLastScore?
+        get() = if (isPoolLayout) {
+            MatchScoringTarget.resolvePoolLastWin(gameType = gameType, lastAction = lastAction, isPlayer1 = isPlayer1)
+        } else {
+            MatchScoringTarget.resolveJiuqiuLastScore(
+                lastAction = lastAction,
+                isPlayer1 = isPlayer1,
+                labels = listOf(viewerUi.leftIdentity, viewerUi.rightIdentity),
+            )
+        }
+
+    /** 等待滑动确认的最后一局。 */
+    val lastFrameWin: LastFrameWin?
+        get() = pendingLastFrame?.takeIf { isWinDialVisible && it.revision == serverRevision }
+
+    /** 记下最后一局之后的整场比分。 */
+    val lastFrameScoreText: String
+        get() {
+            val actor = lastFrameWin?.actor
+            return "${myScore + if (actor == 1) 1 else 0} : ${opponentScore + if (actor == 2) 1 else 0}"
+        }
+
+    /** 抢 N 局才有明确的终点，对方直接补到目标局数；自由局数随时可以正常结束。 */
+    val canConcedePoolMatch: Boolean
+        get() = isPoolLayout && matchFormat == PoolMatchFormat.RACE_TO && viewerUi.showActionPanel
 
     // 斯诺克派生
 
@@ -593,8 +591,8 @@ data class LiveMatchUiState(
     /** 斯诺克 V2 使用选手视角布局：大比分记分牌 + 彩球拨盘，次要操作收进右上角菜单。 */
     val isSnookerV2Layout: Boolean get() = gameType == 1 && isSnookerV2
 
-    /** 九球追分沿用同一套记分牌；它没有局的概念，比分就是整场总分，也不标击球方。 */
-    val isBoardLayout: Boolean get() = isSnookerV2Layout || gameType == 2
+    /** 九球追分、中式八球与美式九球沿用同一套记分牌：比分就是整场总分或局数，不标击球方。 */
+    val isBoardLayout: Boolean get() = isSnookerV2Layout || gameType == 2 || isPoolLayout
 
     /** 当前击球方在记分牌上的位置：0 左、1 右、-1 未确定。左侧固定是选手1视角下的己方。 */
     val snookerV2StrikerSide: Int
@@ -644,27 +642,26 @@ data class LiveMatchUiState(
 
     val menuOptions: List<LiveMatchMenuOption>
         get() {
+            // 对局还没读到时，角色和球种都是默认值，不能给出操作。
+            if (phase != LiveMatchModel.Phase.Ready) return emptyList()
             // 斯诺克 V2 的邀请裁判、赛制与认输都只在菜单里，约球结束滑块下也要保留。
             if (isSnookerV2Layout) return snookerV2MenuOptions
-            // 九球追分没有赛制可改，结束入口在底部栏，菜单里只有邀请裁判。
-            if (gameType == 2) {
-                if (!showInviteRefereeAction) return emptyList()
-                return listOf(LiveMatchMenuOption(kind = LiveMatchMenuOption.Kind.INVITE_REFEREE, title = "邀请裁判"))
+            // 其余球种的结束入口在底部栏，中八与美九的赛制在记分牌上改，菜单里只有邀请裁判和整场认输。
+            if (isBoardLayout) {
+                return buildList {
+                    if (showInviteRefereeAction) {
+                        add(LiveMatchMenuOption(kind = LiveMatchMenuOption.Kind.INVITE_REFEREE, title = "邀请裁判"))
+                    }
+                    if (canConcedePoolMatch && isReferee) {
+                        add(LiveMatchMenuOption(kind = LiveMatchMenuOption.Kind.CONCEDE_MATCH_PLAYER1, title = "选手1认输整场比赛"))
+                        add(LiveMatchMenuOption(kind = LiveMatchMenuOption.Kind.CONCEDE_MATCH_PLAYER2, title = "选手2认输整场比赛"))
+                    } else if (canConcedePoolMatch) {
+                        add(LiveMatchMenuOption(kind = LiveMatchMenuOption.Kind.CONCEDE_MATCH, title = "认输整场比赛"))
+                    }
+                }
             }
-            if (isChallengeMatchFinishSlider) {
-                return listOf(LiveMatchMenuOption(kind = LiveMatchMenuOption.Kind.SETTINGS, title = "对局设置"))
-            }
-            return listOf(
-                LiveMatchMenuOption(kind = LiveMatchMenuOption.Kind.SETTINGS, title = "对局设置"),
-                LiveMatchMenuOption(
-                    kind = if (isSnookerV2) {
-                        LiveMatchMenuOption.Kind.CONCEDE_MATCH
-                    } else {
-                        LiveMatchMenuOption.Kind.FINISH_MATCH
-                    },
-                    title = if (isSnookerV2) "认输整场比赛" else "结束对局",
-                ),
-            )
+            if (isChallengeMatchFinishSlider) return emptyList()
+            return listOf(LiveMatchMenuOption(kind = LiveMatchMenuOption.Kind.FINISH_MATCH, title = "结束对局"))
         }
 
     fun snookerActorLabel(actor: Int): String {
@@ -735,6 +732,9 @@ class LiveMatchModel(
     private val resultNavigationGuard = ResultNavigationGuard()
     private var choiceHandler: ((Int) -> Unit)? = null
     private var pendingAwardWinner: Int? = null
+
+    /** 弹窗里写明的认输方与当时的修订号；比分变了就不再提交。 */
+    private var pendingConcession: Pair<Int, Long>? = null
 
     private val _state = MutableStateFlow(
         LiveMatchUiState(
@@ -830,7 +830,7 @@ class LiveMatchModel(
     val isReferee: Boolean get() = _state.value.isReferee
     val isSpectator: Boolean get() = _state.value.isSpectator
     val isSnookerV2: Boolean get() = _state.value.isSnookerV2
-    val isRoundWinMode: Boolean get() = _state.value.isRoundWinMode
+    val isPoolLayout: Boolean get() = _state.value.isPoolLayout
     val isPoolFormatVisible: Boolean get() = _state.value.isPoolFormatVisible
     val viewerUi: PlayingViewerUi get() = _state.value.viewerUi
     val showCancelUnscoredButton: Boolean get() = _state.value.showCancelUnscoredButton
@@ -845,18 +845,18 @@ class LiveMatchModel(
     val readonlyTitle: String get() = _state.value.readonlyTitle
     val readonlyDescription: String get() = _state.value.readonlyDescription
     val matchFormatLabel: String get() = _state.value.matchFormatLabel
-    val matchFormatHint: String get() = _state.value.matchFormatHint
     val draftMatchFormatHint: String get() = _state.value.draftMatchFormatHint
     val finishButtonLabel: String get() = _state.value.finishButtonLabel
     val finishRequestButtonLabel: String get() = _state.value.finishRequestButtonLabel
     val showInviteRefereeAction: Boolean get() = _state.value.showInviteRefereeAction
-    val roundWinActionOptions: List<ScoringActionOption> get() = _state.value.roundWinActionOptions
-    val refereeRoundWinGroups: List<LiveMatchRoundWinGroup> get() = _state.value.refereeRoundWinGroups
-    val jiuqiuWinOptions: List<ScoringActionOption> get() = _state.value.jiuqiuWinOptions
-    val isJiuqiuPanelVisible: Boolean get() = _state.value.isJiuqiuPanelVisible
-    val hasJiuqiuScore: Boolean get() = _state.value.hasJiuqiuScore
-    val jiuqiuLastScore: JiuqiuLastScore? get() = _state.value.jiuqiuLastScore
-    val refereeJiuqiuGroups: List<LiveMatchJiuqiuGroup> get() = _state.value.refereeJiuqiuGroups
+    val winDialOptions: List<ScoringActionOption> get() = _state.value.winDialOptions
+    val refereeWinGroups: List<LiveMatchWinGroup> get() = _state.value.refereeWinGroups
+    val isPoolFormatEditorVisible: Boolean get() = _state.value.isPoolFormatEditorVisible
+    val isWinDialVisible: Boolean get() = _state.value.isWinDialVisible
+    val hasRecordedWin: Boolean get() = _state.value.hasRecordedWin
+    val boardLastScore: BoardLastScore? get() = _state.value.boardLastScore
+    val lastFrameWin: LastFrameWin? get() = _state.value.lastFrameWin
+    val lastFrameScoreText: String get() = _state.value.lastFrameScoreText
     val viewerFixedActor: Int get() = _state.value.viewerFixedActor
     val snookerFormatLabel: String get() = _state.value.snookerFormatLabel
     val snookerFormatHint: String get() = _state.value.snookerFormatHint
@@ -1680,6 +1680,8 @@ class LiveMatchModel(
             // 一局结束时新局已经开始，只会是认输；认输方自己有撤销倒计时，不再提示。
             val conceder = if (snapshot.winner == 1) 2 else 1
             val message = when {
+                // 其余球种一局就是一次加分，记分牌的变化已是反馈。
+                s.gameType != 1 -> s.toastMessage
                 s.isSnookerV2 && s.currentFrameStarted && conceder == s.viewerFixedActor -> s.toastMessage
                 s.isSnookerV2 && s.currentFrameStarted ->
                     "${s.snookerActorLabel(conceder)}认输，第${s.currentRound.toString()}局开始"
@@ -1995,7 +1997,91 @@ class LiveMatchModel(
             ),
             successMessage = null,
             failureMessage = "操作失败",
+            onSuccess = ::leaveIfSettled,
         )
+    }
+
+    /** 点一下记一局；记下就会立即结算整场时先等滑动确认，再点同一局或别的胜法只换选择。 */
+    suspend fun tapWin(option: ScoringActionOption, actor: Int) {
+        val current = _state.value
+        if (current.isPoolLayout && PoolMatchFormat.willPoolWinSettleMatch(
+                format = current.matchFormat,
+                targetWins = current.targetWins,
+                myScore = current.myScore,
+                opponentScore = current.opponentScore,
+                uiActor = actor,
+                matchMode = current.matchMode,
+                viewerRole = current.viewerRole,
+            )
+        ) {
+            mutateState { it.copy(pendingLastFrame = LastFrameWin(option, actor, revision = current.serverRevision)) }
+            return
+        }
+        cancelLastFrame()
+        addRoundWin(winType = option.type, score = option.score, winnerActor = actor)
+    }
+
+    fun cancelLastFrame() {
+        mutateState { it.copy(pendingLastFrame = null) }
+    }
+
+    suspend fun commitLastFrame() {
+        val win = _state.value.lastFrameWin ?: return
+        addRoundWin(winType = win.option.type, score = win.option.score, winnerActor = win.actor)
+    }
+
+    /** 正在打的一局判给对方，对方直接获胜。 */
+    private fun offerPoolMatchConcession(actor: Int) {
+        synchronized(stateLock) {
+            val current = _state.value
+            if (!current.canConcedePoolMatch) return
+            val (left, right) = PoolMatchFormat.concededScore(
+                targetWins = current.targetWins,
+                myScore = current.myScore,
+                opponentScore = current.opponentScore,
+                uiActor = actor,
+            )
+            val loser = if (current.isReferee) "选手$actor" else ""
+            pendingConcession = actor to current.serverRevision
+            mutateStateLocked {
+                it.copy(
+                    confirm = LiveMatchConfirm(
+                        kind = LiveMatchConfirmKind.CONCEDE_POOL_MATCH,
+                        title = "${loser}认输整场比赛",
+                        message = "最终比分记为 $left : $right，本场比赛将立即结束，${loser}按负场结算，不可撤销。",
+                        confirmTitle = "确认认输",
+                        cancelTitle = "取消",
+                    ),
+                )
+            }
+        }
+    }
+
+    private suspend fun concedePoolMatch(actor: Int, revision: Long) {
+        val current = _state.value
+        if (!current.canConcedePoolMatch) return
+        if (revision != current.serverRevision) {
+            toast("比分已更新，请重试")
+            return
+        }
+        val apiActor = MatchScoringTarget.resolveMatchApiActor(
+            viewerRole = current.viewerRole,
+            isPlayer1 = current.isPlayer1,
+            uiActor = actor,
+        )
+        send(
+            path = "/api/match/concede",
+            payload = actionPayload(mapOf("actor" to MatchActionValue.IntValue(apiActor))),
+            successMessage = null,
+            failureMessage = "认输失败，请重试",
+            onSuccess = ::leaveIfSettled,
+        )
+    }
+
+    private fun leaveIfSettled(response: LiveMatchWriteResponse) {
+        if (response.snapshot?.status != 2) return
+        emitMatchSettled()
+        navigateToResultOnce()
     }
 
     suspend fun foul(actor: Int) {
@@ -2649,6 +2735,7 @@ class LiveMatchModel(
 
     suspend fun undo() {
         if (!ensure(_state.value.canUndo, "当前只有裁判可以撤销操作")) return
+        cancelLastFrame()
         submitUndo()
     }
 
@@ -2821,6 +2908,7 @@ class LiveMatchModel(
                 } else {
                     current.copy(
                         isFormatEditorShown = true,
+                        pendingLastFrame = null,
                         draftMatchFormat = if (current.matchFormat == PoolMatchFormat.RACE_TO) {
                             PoolMatchFormat.RACE_TO
                         } else {
@@ -2883,7 +2971,7 @@ class LiveMatchModel(
                 mutateState { it.copy(formatError = response.message ?: "赛制保存失败，请重试") }
                 return
             }
-            mutateState { it.copy(isFormatEditorShown = false, toastMessage = "赛制已更新") }
+            mutateState { it.copy(isFormatEditorShown = false) }
         } catch (e: CancellationException) {
             throw e
         } catch (error: Throwable) {
@@ -3512,10 +3600,11 @@ class LiveMatchModel(
 
     fun selectMenu(option: LiveMatchMenuOption) {
         when (option.kind) {
-            LiveMatchMenuOption.Kind.SETTINGS -> toggleFormatEditor()
-            // 放弃对局与中式八球/美式九球的结束入口是同一动作。
             LiveMatchMenuOption.Kind.FINISH_MATCH -> finishMatch()
-            LiveMatchMenuOption.Kind.CONCEDE_MATCH -> offerSnookerMatchConcession()
+            LiveMatchMenuOption.Kind.CONCEDE_MATCH ->
+                if (_state.value.isPoolLayout) offerPoolMatchConcession(actor = 1) else offerSnookerMatchConcession()
+            LiveMatchMenuOption.Kind.CONCEDE_MATCH_PLAYER1 -> offerPoolMatchConcession(actor = 1)
+            LiveMatchMenuOption.Kind.CONCEDE_MATCH_PLAYER2 -> offerPoolMatchConcession(actor = 2)
             LiveMatchMenuOption.Kind.SNOOKER_FORMAT -> toggleSnookerFormatEditor()
             LiveMatchMenuOption.Kind.AWARD_FRAME_PLAYER1 -> awardSnookerFrame(winner = 1)
             LiveMatchMenuOption.Kind.AWARD_FRAME_PLAYER2 -> awardSnookerFrame(winner = 2)
@@ -3528,6 +3617,7 @@ class LiveMatchModel(
     fun acceptConfirm() {
         var finishAction: SnookerFrameAction? = null
         var awardWinner: Int? = null
+        var concession: Pair<Int, Long>? = null
         val kind = synchronized(stateLock) {
             val currentConfirm = _state.value.confirm ?: return
             mutateStateLocked { it.copy(confirm = null) }
@@ -3538,6 +3628,10 @@ class LiveMatchModel(
                 LiveMatchConfirmKind.AWARD_SNOOKER_FRAME -> {
                     awardWinner = pendingAwardWinner
                     pendingAwardWinner = null
+                }
+                LiveMatchConfirmKind.CONCEDE_POOL_MATCH -> {
+                    concession = pendingConcession
+                    pendingConcession = null
                 }
                 LiveMatchConfirmKind.BACK -> {
                     mutateStateLocked { it.copy(shouldDismiss = true) }
@@ -3575,6 +3669,10 @@ class LiveMatchModel(
                     )
                 }
             }
+            LiveMatchConfirmKind.CONCEDE_POOL_MATCH -> {
+                val (actor, revision) = concession ?: return
+                scope.launch { concedePoolMatch(actor = actor, revision = revision) }
+            }
             LiveMatchConfirmKind.AWARD_SNOOKER_FRAME -> {
                 val winner = awardWinner ?: return
                 val label = _state.value.snookerActorLabel(winner)
@@ -3598,6 +3696,7 @@ class LiveMatchModel(
         synchronized(stateLock) {
             pendingFinishAction = null
             pendingAwardWinner = null
+            pendingConcession = null
             mutateStateLocked { it.copy(confirm = null) }
         }
     }
@@ -3695,6 +3794,7 @@ class LiveMatchModel(
         pendingFinishAction = null
         choiceHandler = null
         pendingAwardWinner = null
+        pendingConcession = null
         resultNavigationGuard.hasNavigatedToResult = false
         val preserved = _state.value
         _state.value = LiveMatchUiState(

@@ -24,6 +24,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -36,6 +37,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -62,20 +64,25 @@ private val FOUL_SIZE = 66.dp
 /** 圆环与犯规按钮互不重叠所需的宽度；更窄的屏幕整体缩小。 */
 private val DIAL_WIDTH = 327.dp
 
-/** 9 号球的黄、小金浅金、大金深金；亮暗主题同色，文字固定用 `AppTheme.onPrimary`。 */
-internal fun jiuqiuPaint(type: String): Color = when (type) {
-    "small_gold" -> Color(0xFFF8E6A8)
-    "big_gold" -> AppTheme.primary
+/** 9 号球的黄、左半环浅金、右半环深金；亮暗主题同色，文字固定用 `AppTheme.onPrimary`。 */
+internal fun winPaint(type: String): Color = when (type) {
+    "small_gold", "continue_clear" -> Color(0xFFF8E6A8)
+    "big_gold", "break_clear" -> AppTheme.primary
     else -> Color(0xFFF2C230)
 }
 
+private val EIGHT_BALL = Color(0xFF1C1710)
+
+/** 深色卡片上给黑球描一圈细边，否则看不出边界。 */
+private fun eightBallEdge(palette: AppPalette): Color = if (palette.isDark) Color(0xFF6E5F38) else Color.Transparent
+
 /**
- * 九球追分记分区，点一下记一次。选手视角中心是 9 号球（普胜），左右半环是小金和大金，都记到对手；
- * 右下角的犯规记到我方。裁判视角两位选手并排，各自一列。
- * 对应小程序 `playing.vue` 的 `data-nine-panel` 与 iOS `JiuqiuPanel`。
+ * 九球追分、中式八球与美式九球共用的记分区，点一下记一次。选手视角中心是普胜（中八是 8 号球，其余是 9 号球），
+ * 左右半环是两种特殊胜法，都记到对手；九球追分右下角的犯规记到我方。裁判视角两位选手并排，各自一列。
+ * 对应小程序 `playing.vue` 的 `data-nine-panel` 与 iOS `WinDialPanel`。
  */
 @Composable
-internal fun JiuqiuPanel(
+internal fun WinDialPanel(
     uiState: LiveMatchUiState,
     model: LiveMatchModel,
     scope: CoroutineScope,
@@ -90,9 +97,7 @@ internal fun JiuqiuPanel(
         hapticView.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
         scope.launch { action() }
     }
-    fun recordWin(option: ScoringActionOption, winner: Int) = record {
-        model.addRoundWin(winType = option.type, score = option.score, winnerActor = winner)
-    }
+    fun recordWin(option: ScoringActionOption, winner: Int) = record { model.tapWin(option, actor = winner) }
 
     Column(
         modifier = Modifier
@@ -106,14 +111,14 @@ internal fun JiuqiuPanel(
     ) {
         if (uiState.isReferee) {
             RefereeColumns(
-                groups = uiState.refereeJiuqiuGroups,
+                uiState = uiState,
                 palette = palette,
                 onWin = ::recordWin,
                 onFoul = { actor -> record { model.foul(actor = actor) } },
             )
         } else {
             PlayerDial(
-                options = uiState.jiuqiuWinOptions,
+                uiState = uiState,
                 palette = palette,
                 onWin = { option -> recordWin(option, winner = 2) },
                 onFoul = { record { model.foul(actor = 2) } },
@@ -122,9 +127,9 @@ internal fun JiuqiuPanel(
         if (uiState.viewerUi.showUndoButton) {
             // 还没有记分时占住位置，记分后卡片高度不变。
             Box(modifier = Modifier.heightIn(min = 44.dp)) {
-                if (uiState.hasJiuqiuScore) {
+                if (uiState.hasRecordedWin) {
                     DialUndoButton(
-                        title = "撤销上一次",
+                        title = if (uiState.isPoolLayout) "撤销上一局" else "撤销上一次",
                         palette = palette,
                         onClick = { scope.launch { model.undo() } },
                     )
@@ -134,11 +139,23 @@ internal fun JiuqiuPanel(
     }
 }
 
+private fun LiveMatchUiState.isEightBall(option: ScoringActionOption): Boolean = gameType == 3 && option.type == "normal"
+
+/** 等待滑动确认最后一局时，只保留刚点的那一个，其余变淡。 */
+private fun Modifier.winState(uiState: LiveMatchUiState, option: ScoringActionOption, actor: Int): Modifier {
+    val pending = uiState.lastFrameWin
+    val isChosen = pending != null && pending.option == option && pending.actor == actor
+    return alpha(if (pending == null || isChosen) 1f else 0.3f).semantics {
+        contentDescription = option.accessibilityLabel
+        if (isChosen) selected = true
+    }
+}
+
 // MARK: - 选手视角
 
 @Composable
 private fun PlayerDial(
-    options: List<ScoringActionOption>,
+    uiState: LiveMatchUiState,
     palette: AppPalette,
     onWin: (ScoringActionOption) -> Unit,
     onFoul: () -> Unit,
@@ -150,58 +167,72 @@ private fun PlayerDial(
         CompositionLocalProvider(LocalDensity provides Density(density.density * scale, fontScale = 1f)) {
             Text(text = "记到对手", fontSize = 13.sp, color = palette.textSecondary)
             Box(modifier = Modifier.align(Alignment.TopCenter).size(RING_SIZE)) {
-                options.forEach { option ->
+                // 依次是普胜、左半环、右半环。
+                uiState.winDialOptions.forEachIndexed { index, option ->
                     val onClick = { onWin(option) }
-                    when (option.type) {
-                        "normal" -> HubButton(option, onClick, Modifier.align(Alignment.Center))
-                        "small_gold" -> HalfButton(option, isLeft = true, onClick, Modifier.align(AbsoluteAlignment.CenterLeft))
-                        else -> HalfButton(option, isLeft = false, onClick, Modifier.align(AbsoluteAlignment.CenterRight))
+                    val state = Modifier.winState(uiState, option, actor = 2)
+                    when (index) {
+                        0 -> HubButton(
+                            option = option,
+                            eightBallEdge = if (uiState.isEightBall(option)) eightBallEdge(palette) else null,
+                            onClick = onClick,
+                            modifier = Modifier.align(Alignment.Center).then(state),
+                        )
+                        1 -> HalfButton(option, isLeft = true, onClick, Modifier.align(AbsoluteAlignment.CenterLeft).then(state))
+                        else -> HalfButton(option, isLeft = false, onClick, Modifier.align(AbsoluteAlignment.CenterRight).then(state))
                     }
                 }
             }
-            Text(
-                text = "对手犯规\n我方 +1",
-                fontSize = 12.sp,
-                lineHeight = 16.sp,
-                fontWeight = FontWeight.Bold,
-                color = palette.danger,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .size(FOUL_SIZE)
-                    .clip(CircleShape)
-                    .background(AppTheme.danger.copy(alpha = 0.10f))
-                    .border(1.dp, palette.danger.copy(alpha = 0.35f), CircleShape)
-                    .clickable(role = Role.Button, onClick = onFoul)
-                    .semantics { contentDescription = "对手犯规，我方加 1 分" }
-                    .wrapContentHeight(),
-            )
+            if (uiState.gameType == 2) {
+                Text(
+                    text = "对手犯规\n我方 +1",
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = palette.danger,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .size(FOUL_SIZE)
+                        .clip(CircleShape)
+                        .background(AppTheme.danger.copy(alpha = 0.10f))
+                        .border(1.dp, palette.danger.copy(alpha = 0.35f), CircleShape)
+                        .clickable(role = Role.Button, onClick = onFoul)
+                        .semantics { contentDescription = "对手犯规，我方加 1 分" }
+                        .wrapContentHeight(),
+                )
+            }
         }
     }
 }
 
-/** 白色球面加黄色环带的 9 号球。 */
+/** 8 号球是黑色球身中间一块白底，9 号球是白色球面加黄色环带；[eightBallEdge] 为空时画 9 号球。 */
 @Composable
-private fun HubButton(option: ScoringActionOption, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun HubButton(
+    option: ScoringActionOption,
+    eightBallEdge: Color?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val white = Color(0xFFFFFDF6)
     Box(
         modifier = modifier
             .size(HUB_SIZE)
             .clip(CircleShape)
-            .background(Color(0xFFFFFDF6))
-            .border(1.dp, Color(0xFFE0C878), CircleShape)
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = option.accessibilityLabel },
+            .background(if (eightBallEdge == null) white else EIGHT_BALL)
+            .border(1.dp, eightBallEdge ?: Color(0xFFE0C878), CircleShape)
+            .clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         WinLabel(
             option = option,
             fontSize = 22.sp,
             lineHeight = 28.sp,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(71.dp)
-                .background(jiuqiuPaint(option.type))
-                .wrapContentHeight(),
+            modifier = if (eightBallEdge == null) {
+                Modifier.fillMaxWidth().height(71.dp).background(winPaint(option.type)).wrapContentHeight()
+            } else {
+                Modifier.size(76.dp).background(white, CircleShape).wrapContentHeight()
+            },
         )
     }
 }
@@ -217,10 +248,9 @@ private fun HalfButton(
     Box(
         modifier = modifier
             .size(width = RING_SIZE / 2, height = RING_SIZE)
-            .background(jiuqiuPaint(option.type), shape)
+            .background(winPaint(option.type), shape)
             .clip(shape)
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = option.accessibilityLabel },
+            .clickable(role = Role.Button, onClick = onClick),
         contentAlignment = if (isLeft) AbsoluteAlignment.CenterLeft else AbsoluteAlignment.CenterRight,
     ) {
         // 文字落在半环最宽处的正中。
@@ -236,7 +266,7 @@ private fun HalfButton(
 @Composable
 private fun WinLabel(option: ScoringActionOption, fontSize: TextUnit, lineHeight: TextUnit, modifier: Modifier) {
     Text(
-        text = "${option.title}\n${option.desc}",
+        text = option.lines,
         fontSize = fontSize,
         lineHeight = lineHeight,
         fontWeight = FontWeight.Bold,
@@ -245,6 +275,9 @@ private fun WinLabel(option: ScoringActionOption, fontSize: TextUnit, lineHeight
         modifier = modifier,
     )
 }
+
+/** 名称和分值各占一行；没有分值时只有名称。 */
+private val ScoringActionOption.lines: String get() = if (desc.isEmpty()) title else "$title\n$desc"
 
 /** 一侧的半环，圆心在靠内竖边的中点；与另一侧之间留 4dp 的直缝。 */
 private class HalfRingShape(private val isLeft: Boolean) : Shape {
@@ -271,13 +304,13 @@ private class HalfRingShape(private val isLeft: Boolean) : Shape {
 
 @Composable
 private fun RefereeColumns(
-    groups: List<LiveMatchJiuqiuGroup>,
+    uiState: LiveMatchUiState,
     palette: AppPalette,
     onWin: (ScoringActionOption, Int) -> Unit,
     onFoul: (Int) -> Unit,
 ) {
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        groups.forEach { group ->
+        uiState.refereeWinGroups.forEach { group ->
             Column(
                 modifier = Modifier.weight(1f),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -290,33 +323,38 @@ private fun RefereeColumns(
                     color = palette.textPrimary,
                 )
                 val normal = group.options.first()
+                val isEightBall = uiState.isEightBall(normal)
                 RefereeTile(
-                    text = "${normal.title} ${normal.desc}",
-                    label = normal.accessibilityLabel,
-                    ink = AppTheme.onPrimary,
-                    fill = jiuqiuPaint(normal.type),
+                    text = "${normal.title} ${normal.desc}".trimEnd(),
+                    ink = if (isEightBall) Color(0xFFFFF7E1) else AppTheme.onPrimary,
+                    fill = if (isEightBall) EIGHT_BALL else winPaint(normal.type),
+                    border = if (isEightBall) eightBallEdge(palette) else Color.Transparent,
                     onClick = { onWin(normal, group.actor) },
+                    modifier = Modifier.winState(uiState, normal, group.actor),
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     group.options.drop(1).forEach { option ->
                         RefereeTile(
-                            text = "${option.title}\n${option.desc}",
-                            label = option.accessibilityLabel,
+                            text = option.lines,
                             ink = AppTheme.onPrimary,
-                            fill = jiuqiuPaint(option.type),
+                            fill = winPaint(option.type),
                             onClick = { onWin(option, group.actor) },
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.weight(1f).winState(uiState, option, group.actor),
                         )
                     }
                 }
-                RefereeTile(
-                    text = "犯规 · 对方 +1",
-                    label = "${group.label}犯规，${group.foulScoringLabel}加 1 分",
-                    ink = palette.danger,
-                    fill = AppTheme.danger.copy(alpha = 0.10f),
-                    border = palette.danger.copy(alpha = 0.35f),
-                    onClick = { onFoul(group.actor) },
-                )
+                if (uiState.gameType == 2) {
+                    RefereeTile(
+                        text = "犯规 · 对方 +1",
+                        ink = palette.danger,
+                        fill = AppTheme.danger.copy(alpha = 0.10f),
+                        border = palette.danger.copy(alpha = 0.35f),
+                        onClick = { onFoul(group.actor) },
+                        modifier = Modifier.semantics {
+                            contentDescription = "${group.label}犯规，${group.foulScoringLabel}加 1 分"
+                        },
+                    )
+                }
             }
         }
     }
@@ -325,7 +363,6 @@ private fun RefereeColumns(
 @Composable
 private fun RefereeTile(
     text: String,
-    label: String,
     ink: Color,
     fill: Color,
     onClick: () -> Unit,
@@ -347,7 +384,6 @@ private fun RefereeTile(
             .background(fill)
             .border(1.dp, border, shape)
             .clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = label }
             .wrapContentHeight(),
     )
 }

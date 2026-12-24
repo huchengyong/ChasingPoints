@@ -14,17 +14,14 @@ $text-secondary-dark: #D7C89B;
 
 $me-primary: #0b7aff;
 $opponent-primary: #ff7b54;
-// 按钮标题文字：主色直接做字对比度不足 4.5:1，按亮暗主题各取一档可读的深 / 浅色。
-$me-text-light: #005AC2;
-$opponent-text-light: #B4441F;
-$me-text-dark: #60A5FA;
-$opponent-text-dark: #FF9B7D;
 $gold: #f7c948;
 $brand: #E0AE12;
-// 九球追分的三种赢法：9 号球的黄、小金浅金、大金深金；亮暗主题同色，文字固定用深色。
+// 三种赢法：普胜是 9 号球的黄或 8 号球的黑，小金 / 接清浅金，大金 / 炸清深金；亮暗主题同色，金色上的文字固定用深色。
 $nine-normal: #F2C230;
 $nine-small-gold: #F8E6A8;
 $nine-big-gold: $brand;
+$eight-ball: #1C1710;
+$eight-ball-edge: #6E5F38;
 $success: #18B05B;
 $danger: #EF4444;
 
@@ -129,16 +126,12 @@ $danger: #EF4444;
 	}
 }
 
-.scoreboard-card,
-.action-panel {
+.scoreboard-card {
 	background: rgba(255, 255, 255, 0.94);
 	border: 2rpx solid rgba(255, 255, 255, 0.86);
 	border-radius: 32rpx;
 	box-shadow: $shadow-light;
 	box-sizing: border-box;
-}
-
-.scoreboard-card {
 	padding: 22rpx;
 	display: flex;
 	flex-direction: column;
@@ -522,44 +515,13 @@ $danger: #EF4444;
 	}
 }
 
+/* 拨盘卡片本身就是操作区，不再套一层卡片 */
 .action-panel {
 	flex: 1;
-	padding: 28rpx;
 	display: flex;
 	flex-direction: column;
 	gap: 24rpx;
-}
-
-.panel-header {
-	display: flex;
-	flex-direction: column;
-	gap: 8rpx;
-}
-
-.panel-title {
-	font-size: 32rpx;
-	font-weight: 700;
-	color: $text-primary-light;
-}
-
-.panel-desc {
-	font-size: 24rpx;
-	color: $text-secondary-light;
-}
-
-.action-grid {
-	display: grid;
-	gap: 20rpx;
-
-	&.is-three {
-		grid-template-columns: repeat(3, minmax(0, 1fr));
-	}
-}
-
-.referee-action-groups {
-	display: flex;
-	flex-direction: column;
-	gap: 28rpx;
+	box-sizing: border-box;
 }
 
 .snooker-v2-layout {
@@ -824,85 +786,6 @@ $danger: #EF4444;
 	}
 }
 
-.action-column {
-	display: flex;
-	flex-direction: column;
-	gap: 18rpx;
-}
-
-.action-column__title {
-	display: inline-flex;
-	align-items: center;
-	align-self: flex-start;
-	font-size: 20rpx;
-	font-weight: 500;
-	line-height: 1;
-	letter-spacing: 1rpx;
-
-	&.is-me {
-		color: $me-text-light;
-	}
-
-	&.is-opponent {
-		color: $opponent-text-light;
-	}
-}
-
-.action-btn {
-	margin: 0;
-	width: 100%;
-	min-height: 128rpx;
-	padding: 24rpx 20rpx;
-	border-radius: 18rpx;
-	border: none;
-	display: flex;
-	flex-direction: column;
-	align-items: flex-start;
-	justify-content: center;
-	gap: 10rpx;
-	text-align: left;
-	box-sizing: border-box;
-	transition: transform 0.15s ease, opacity 0.15s ease;
-
-	&::after {
-		display: none;
-	}
-
-	&:active {
-		transform: scale(0.98);
-		opacity: 0.92;
-	}
-
-	&--me {
-		background: linear-gradient(180deg, rgba(11, 122, 255, 0.18), rgba(11, 122, 255, 0.08));
-		border: 2rpx solid rgba(11, 122, 255, 0.2);
-
-		.action-btn__title {
-			color: $me-text-light;
-		}
-	}
-
-	&--opponent {
-		background: linear-gradient(180deg, rgba(255, 123, 84, 0.18), rgba(255, 123, 84, 0.08));
-		border: 2rpx solid rgba(255, 123, 84, 0.16);
-
-		.action-btn__title {
-			color: $opponent-text-light;
-		}
-	}
-}
-
-.action-btn__title {
-	font-size: 28rpx;
-	font-weight: 700;
-}
-
-.action-btn__desc {
-	font-size: 22rpx;
-	color: $text-secondary-light;
-	line-height: 1.4;
-}
-
 .footer {
 	padding: 20rpx 24rpx calc(32rpx + env(safe-area-inset-bottom));
 	display: flex;
@@ -953,6 +836,36 @@ $danger: #EF4444;
 	display: flex;
 	flex-direction: column;
 	gap: 16rpx;
+}
+
+/* 最后一局：左侧取消、右侧滑块，说明单独占一行 */
+.footer-buttons.is-last-frame {
+	flex-direction: row;
+	flex-wrap: wrap;
+	align-items: center;
+
+	.finish-slider {
+		flex: 1;
+		width: auto;
+	}
+
+	.finish-slider-note {
+		margin-top: 0;
+	}
+}
+
+.last-frame-cancel {
+	margin: 0;
+	padding: 0 24rpx;
+	height: 112rpx;
+	line-height: 112rpx;
+	background: transparent;
+	font-size: 28rpx;
+	color: var(--ui-text-secondary);
+
+	&::after {
+		display: none;
+	}
 }
 
 .footer-btn,
@@ -1386,8 +1299,7 @@ $dial-side-center: 336rpx - 52rpx;
 		}
 	}
 
-	.scoreboard-card,
-	.action-panel {
+	.scoreboard-card {
 		background: rgba(30, 24, 13, 0.95);
 		border-color: rgba(255, 255, 255, 0.05);
 		box-shadow: none;
@@ -1398,11 +1310,9 @@ $dial-side-center: 336rpx - 52rpx;
 		background: $surface-dark;
 	}
 
-	.panel-desc,
 	.scoreboard-meta__text,
 	.scoreboard-meta__divider,
 	.player-meta__item,
-	.action-btn__desc,
 	.viewer-banner__hint,
 	.viewer-banner__action {
 		color: $text-secondary-dark;
@@ -1414,7 +1324,6 @@ $dial-side-center: 336rpx - 52rpx;
 
 	.status-chip__text,
 	.player-name,
-	.panel-title,
 	.undo-btn,
 	.readonly-panel__title,
 	.page-state__title {
@@ -1453,24 +1362,6 @@ $dial-side-center: 336rpx - 52rpx;
 	.player-score {
 		background: rgba(255, 255, 255, 0.08);
 		box-shadow: inset 0 0 0 2rpx rgba(255, 255, 255, 0.06);
-	}
-
-	.action-btn--me {
-		background: linear-gradient(180deg, rgba(11, 122, 255, 0.22), rgba(11, 122, 255, 0.08));
-	}
-
-	.action-btn--opponent {
-		background: linear-gradient(180deg, rgba(255, 123, 84, 0.22), rgba(255, 123, 84, 0.08));
-	}
-
-	.action-btn--opponent .action-btn__title,
-	.action-column__title.is-opponent {
-		color: $opponent-text-dark;
-	}
-
-	.action-btn--me .action-btn__title,
-	.action-column__title.is-me {
-		color: $me-text-dark;
 	}
 
 	.btn-secondary {
@@ -1772,10 +1663,6 @@ $dial-side-center: 336rpx - 52rpx;
 	.scoreboard-meta {
 		flex-wrap: wrap;
 	}
-
-	.action-grid.is-three {
-		grid-template-columns: 1fr;
-	}
 }
 
 .finish-slider {
@@ -2001,6 +1888,37 @@ $dial-side-center: 336rpx - 52rpx;
 	white-space: nowrap;
 }
 
+/* 可修改的赛制：外观是小胶囊，点击区域向四周扩到 88rpx 高 */
+.snooker-board__format {
+	position: absolute;
+	left: 50%;
+	transform: translateX(-50%);
+	display: flex;
+	align-items: center;
+	gap: 4rpx;
+	height: 52rpx;
+	margin: 0;
+	padding: 0 14rpx 0 24rpx;
+	border: 2rpx solid var(--ui-border-default);
+	border-radius: 999rpx;
+	box-sizing: border-box;
+	background: var(--ui-surface-subtle);
+	line-height: 48rpx;
+	font-size: 26rpx;
+	font-weight: 600;
+	color: var(--ui-text-primary);
+	white-space: nowrap;
+	overflow: visible;
+
+	&::after {
+		inset: -20rpx -16rpx;
+		width: auto;
+		height: auto;
+		border: none;
+		transform: none;
+	}
+}
+
 .snooker-board__sync {
 	display: flex;
 	align-items: center;
@@ -2167,7 +2085,7 @@ $dial-side-center: 336rpx - 52rpx;
 	box-shadow: 0 0 0 1rpx rgba(255, 255, 255, 0.24);
 }
 
-/* 九球追分最近一次得分放在得分方比分下方；固定留出一行高度，记分后下面的按钮不跳动 */
+/* 九球追分最近一次得分、中八与美九上一局的胜法放在得分方比分下方；固定留出一行高度，记分后下面的按钮不跳动 */
 .snooker-board__row.is-last-score {
 	margin-top: 16rpx;
 	height: 48rpx;
@@ -2239,14 +2157,6 @@ $dial-side-center: 336rpx - 52rpx;
 	margin-top: 20rpx;
 }
 
-/* 拨盘卡片本身就是操作区，不再套一层「记分操作」卡片 */
-.action-panel.is-dial {
-	padding: 0;
-	background: transparent;
-	border: none;
-	box-shadow: none;
-}
-
 .snooker-dial__alerts {
 	display: flex;
 	justify-content: center;
@@ -2291,7 +2201,30 @@ $dial-side-center: 336rpx - 52rpx;
 	background: var(--ui-surface-card);
 }
 
-/* 九球追分选手视角：中心是 9 号球（普胜），左右半环是小金和大金，都记到对手；右下角的犯规记到我方 */
+/* 中八 / 美九首局前修改赛制，占用拨盘的位置 */
+.pool-format-editor {
+	border-color: var(--ui-border-default);
+
+	.snooker-format-mode,
+	.snooker-format-save {
+		height: 88rpx;
+		line-height: 88rpx;
+		font-size: 28rpx;
+		font-weight: 700;
+	}
+
+	.snooker-format-preview,
+	.snooker-format-error {
+		margin-top: 0;
+		text-align: center;
+		font-size: 26rpx;
+	}
+}
+
+/*
+ * 九球追分、中八与美九共用的选手视角：中心是普胜，画成各自的主角球（9 号球或 8 号球），
+ * 左右半环是小金 / 接清与大金 / 炸清，都记到对手；九球追分右下角的犯规记到我方
+ */
 .nine-dial__owner {
 	position: absolute;
 	left: 0;
@@ -2337,19 +2270,23 @@ $dial-side-center: 336rpx - 52rpx;
 
 	/* 文字落在半环露出的部分，其余被中心球盖住 */
 	&.is-small_gold,
-	&.is-big_gold {
+	&.is-continue_clear,
+	&.is-big_gold,
+	&.is-break_clear {
 		top: 0;
 		width: 212rpx;
 		height: 432rpx;
 	}
 
-	&.is-small_gold {
+	&.is-small_gold,
+	&.is-continue_clear {
 		left: 0;
 		padding-right: 123rpx;
 		border-radius: 216rpx 0 0 216rpx;
 	}
 
-	&.is-big_gold {
+	&.is-big_gold,
+	&.is-break_clear {
 		right: 0;
 		padding-left: 123rpx;
 		border-radius: 0 216rpx 216rpx 0;
@@ -2376,11 +2313,25 @@ $dial-side-center: 336rpx - 52rpx;
 	align-items: center;
 }
 
-/* 9 号球中间的黄色环带 */
+/* 9 号球中间的黄色环带；没有分值时也留出两行的高度 */
 .nine-dial__win.is-normal .nine-dial__label {
 	width: 100%;
+	min-height: 142rpx;
 	padding: 16rpx 0;
+	box-sizing: border-box;
+	justify-content: center;
 	background: $nine-normal;
+}
+
+/* 8 号球：黑色球身，中间一块白底 */
+.nine-dial__win.is-eight {
+	border: 41rpx solid $eight-ball;
+
+	.nine-dial__label {
+		min-height: 0;
+		padding: 0;
+		background: transparent;
+	}
 }
 
 .nine-dial__foul {
@@ -2433,13 +2384,33 @@ $dial-side-center: 336rpx - 52rpx;
 	}
 }
 
+.nine-panel__btn.is-eight {
+	color: #FFF7E1;
+	background: $eight-ball;
+}
+
+/* 深色卡片上给黑球描一圈细边，否则看不出边界 */
+.dark-mode {
+	.nine-dial__win.is-eight {
+		box-shadow: 0 0 0 2rpx $eight-ball-edge, 0 0 0 10rpx var(--ui-surface-card);
+	}
+
+	.nine-panel__btn.is-eight {
+		border: 2rpx solid $eight-ball-edge;
+	}
+}
+
 .nine-dial__win.is-small_gold,
-.nine-panel__btn.is-small_gold {
+.nine-dial__win.is-continue_clear,
+.nine-panel__btn.is-small_gold,
+.nine-panel__btn.is-continue_clear {
 	background: $nine-small-gold;
 }
 
 .nine-dial__win.is-big_gold,
-.nine-panel__btn.is-big_gold {
+.nine-dial__win.is-break_clear,
+.nine-panel__btn.is-big_gold,
+.nine-panel__btn.is-break_clear {
 	background: $nine-big-gold;
 }
 
@@ -2448,6 +2419,12 @@ $dial-side-center: 336rpx - 52rpx;
 	color: var(--ui-danger);
 	background: linear-gradient(rgba(185, 28, 28, 0.1), rgba(185, 28, 28, 0.1)), var(--ui-surface-card);
 	border: 2rpx solid rgba(185, 28, 28, 0.35);
+}
+
+/* 等待滑动确认最后一局时，只保留刚点的那一个 */
+.nine-dial__win.is-dimmed,
+.nine-panel__btn.is-dimmed {
+	opacity: 0.3;
 }
 
 /* 还没有记分时占住位置，记分后卡片高度不变 */

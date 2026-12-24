@@ -7,10 +7,77 @@ import XCTest
 final class LiveMatchSnapshotTests: XCTestCase {
     private let size = CGSize(width: 393, height: 852)
 
+    private func poolWin(_ actor: Int, _ description: String) -> [String: Any] {
+        ["last_action": ["action_type": "win", "actor": actor, "score_change": 1, "description": description]]
+    }
+
     func testEightBallPlayerSnapshot() async throws {
         let server = MockHTTPServer()
-        stubDetail(server, detailJSON(viewerRole: "player1", canScore: true, canUndo: true))
-        try await render("live-eight-ball-player", server: server)
+        stubDetail(server, detailJSON(viewerRole: "player1", canFinish: false, extra: poolWin(2, "对手炸清，赢下本局")))
+        let model = try await render("live-eight-ball-player", server: server)
+        XCTAssertEqual(model.boardLastScore?.text, "炸清")
+    }
+
+    func testEightBallUnscoredAndFormatEditorSnapshot() async throws {
+        let server = MockHTTPServer()
+        stubDetail(server, detailJSON(myScore: 0, opponentScore: 0, canFinish: false, extra: ["last_action": NSNull(), "current_round": 1]))
+        let session = await makeRestoredAccountSession(server)
+        let model = LiveMatchModel(session: session, matchId: 88)
+        await model.start()
+        XCTAssertTrue(model.showCancelUnscoredButton)
+        try await render(name: "live-eight-ball-unscored", session: session, model: model)
+
+        // 页面关闭会停掉模型，编辑卡片各用一个。
+        for format in [PoolMatchFormat.free, PoolMatchFormat.raceTo] {
+            let editing = LiveMatchModel(session: session, matchId: 88)
+            await editing.start()
+            editing.toggleFormatEditor()
+            editing.selectFormatMode(format)
+            XCTAssertTrue(editing.isPoolFormatEditorVisible)
+            try await render(name: "live-eight-ball-format-\(format)", session: session, model: editing)
+        }
+    }
+
+    func testEightBallFreeFormatSnapshot() async throws {
+        let server = MockHTTPServer()
+        stubDetail(server, detailJSON(extra: ["match_format": "free", "target_wins": 0]))
+        let model = try await render("live-eight-ball-free", server: server)
+        XCTAssertEqual(model.matchFormatLabel, "自由局数")
+    }
+
+    func testEightBallLegacyFormatSnapshot() async throws {
+        let server = MockHTTPServer()
+        stubDetail(server, detailJSON(extra: ["match_format": "legacy", "target_wins": 0]))
+        let model = try await render("live-eight-ball-legacy", server: server)
+        XCTAssertFalse(model.isPoolFormatVisible)
+    }
+
+    func testEightBallLastFrameSnapshot() async throws {
+        for (role, tapped) in [("player1", 2), ("referee", 0)] {
+            let server = MockHTTPServer()
+            stubDetail(server, detailJSON(
+                viewerRole: role,
+                myScore: 4,
+                opponentScore: 6,
+                canFinish: false,
+                refereeBound: role == "referee",
+                extra: ["match_mode": role == "referee" ? "ranked" : "practice"]
+            ))
+            let session = await makeRestoredAccountSession(server)
+            let model = LiveMatchModel(session: session, matchId: 88)
+            await model.start()
+            let options = role == "referee" ? model.refereeWinGroups[1].options : model.winDialOptions
+            await model.tapWin(options[tapped], actor: 2)
+            XCTAssertEqual(model.lastFrameScoreText, "4 : 7")
+            try await render(name: "live-eight-ball-last-frame-\(role)", session: session, model: model)
+        }
+    }
+
+    func testEightBallReadonlySnapshot() async throws {
+        let server = MockHTTPServer()
+        stubDetail(server, detailJSON(canScore: false, canUndo: false, canFinish: false, refereeBound: true))
+        let model = try await render("live-eight-ball-readonly", server: server)
+        XCTAssertFalse(model.isWinDialVisible)
     }
 
     func testEightBallRefereeSnapshot() async throws {
@@ -19,7 +86,7 @@ final class LiveMatchSnapshotTests: XCTestCase {
             viewerRole: "referee",
             canScore: true,
             canUndo: true,
-            canFinish: true,
+            canFinish: false,
             refereeBound: true
         ))
         let model = try await render("live-eight-ball-referee", server: server)
@@ -28,8 +95,21 @@ final class LiveMatchSnapshotTests: XCTestCase {
 
     func testAmericanNinePlayerSnapshot() async throws {
         let server = MockHTTPServer()
-        stubDetail(server, detailJSON(gameType: 4, viewerRole: "player1"))
+        stubDetail(server, detailJSON(gameType: 4, viewerRole: "player1", canFinish: false, extra: poolWin(1, "我方大金，赢下本局")))
         try await render("live-american-nine-player", server: server)
+    }
+
+    func testAmericanNineRefereeSnapshot() async throws {
+        let server = MockHTTPServer()
+        stubDetail(server, detailJSON(
+            gameType: 4,
+            viewerRole: "referee",
+            canFinish: false,
+            refereeBound: true,
+            extra: poolWin(2, "选手2小金，赢下本局")
+        ))
+        let model = try await render("live-american-nine-referee", server: server)
+        XCTAssertEqual(model.boardLastScore?.text, "小金")
     }
 
     func testNineBallPlayerSnapshot() async throws {
@@ -41,14 +121,14 @@ final class LiveMatchSnapshotTests: XCTestCase {
             extra: ["last_action": ["action_type": "win", "actor": 2, "score_change": 7, "description": "对手小金，得7分"]]
         ))
         let model = try await render("live-nine-ball-player", server: server)
-        XCTAssertEqual(model.jiuqiuLastScore?.text, "小金 +7")
+        XCTAssertEqual(model.boardLastScore?.text, "小金 +7")
     }
 
     func testNineBallUnscoredSnapshot() async throws {
         let server = MockHTTPServer()
         stubDetail(server, detailJSON(gameType: 2, myScore: 0, opponentScore: 0, canFinish: false, extra: ["last_action": NSNull()]))
         let model = try await render("live-nine-ball-unscored", server: server)
-        XCTAssertFalse(model.hasJiuqiuScore)
+        XCTAssertFalse(model.hasRecordedWin)
     }
 
     func testNineBallRefereeSnapshot() async throws {
@@ -62,8 +142,8 @@ final class LiveMatchSnapshotTests: XCTestCase {
             extra: ["last_action": ["action_type": "foul", "actor": 1, "score_change": 1, "description": "选手1犯规，选手2得1分"]]
         ))
         let model = try await render("live-nine-ball-referee", server: server)
-        XCTAssertEqual(model.refereeJiuqiuGroups.map(\.label), ["选手1", "选手2"])
-        XCTAssertEqual(model.jiuqiuLastScore?.text, "选手1犯规 +1")
+        XCTAssertEqual(model.refereeWinGroups.map(\.label), ["选手1", "选手2"])
+        XCTAssertEqual(model.boardLastScore?.text, "选手1犯规 +1")
     }
 
     func testSnookerV1Snapshot() async throws {
@@ -209,8 +289,9 @@ final class LiveMatchSnapshotTests: XCTestCase {
     func testFinishCountdownSnapshot() async throws {
         let server = MockHTTPServer()
         stubDetail(server, detailJSON(
+            canScore: false,
+            canUndo: false,
             canFinish: false,
-            canRequestFinish: true,
             canWithdrawFinish: true,
             finishState: "pending_confirmation",
             finishRequestedBy: 1,
@@ -222,6 +303,8 @@ final class LiveMatchSnapshotTests: XCTestCase {
     func testFinishConfirmDialogSnapshot() async throws {
         let server = MockHTTPServer()
         stubDetail(server, detailJSON(
+            canScore: false,
+            canUndo: false,
             canFinish: false,
             canConfirmFinish: true,
             canDisputeFinish: true,
@@ -349,13 +432,13 @@ final class LiveMatchSnapshotTests: XCTestCase {
             "current_round": 4,
             "match_format": "race_to",
             "target_wins": 7,
-            "can_change_match_format": true,
+            "can_change_match_format": viewerRole == "player1" && myScore + opponentScore == 0,
             "my_name": "我",
             "opponent_name": "对手",
             "my_win_rate": 55,
             "opponent_win_rate": 45,
             "duration_seconds": 1280,
-            "last_action": ["description": lastActionDescription],
+            "last_action": ["action_type": "win", "actor": 1, "score_change": 1, "description": lastActionDescription],
         ]
         if let remainingSeconds {
             json["finish_request_remaining_seconds"] = remainingSeconds

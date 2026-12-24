@@ -291,6 +291,23 @@ class MatchDetailRulesTest {
     }
 
     @Test
+    fun theFrameThatEndsAPoolMatchByGivingUpSaysSoWhileSnookerRowsStayBlank() {
+        listOf(3 to "整场认输", 4 to "整场认输", 1 to "").forEach { (gameType, label) ->
+            val data = MatchDetailRules.normalize(
+                LiveMatchSnapshot(
+                    gameType = gameType,
+                    isPlayer1 = true,
+                    rounds = listOf(
+                        MatchRoundRecord(roundNumber = 8, player1Score = 3, player2Score = 7, winner = 2, winType = "match_concession"),
+                    ),
+                ),
+            )
+            assertEquals(listOf(label), data.roundRecords.map { it.winTypeLabel })
+            assertEquals(listOf(listOf(3, 7)), data.roundRecords.map { listOf(it.player1Score, it.player2Score) })
+        }
+    }
+
+    @Test
     fun normalizeKeepsWinTypeAttachedToSwappedRound() {
         val data = MatchDetailRules.normalize(
             LiveMatchSnapshot(

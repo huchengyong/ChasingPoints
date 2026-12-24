@@ -21,6 +21,7 @@ enum LiveMatchConfirmKind: Equatable {
     case cancelUnscoredMatch
     case nextRound
     case offerSnookerConcession
+    case concedePoolMatch(actor: Int, revision: Int64)
     case awardSnookerFrame
     case back
 }
@@ -308,27 +309,6 @@ enum LiveMatchText {
         }
     }
 
-    static func gameSubtitle(gameType: Int, isSnookerV2: Bool, isReferee: Bool, isSpectator: Bool = false) -> String {
-        if gameType == 1, isSnookerV2 {
-            return "后端权威维护击球方、目标球与上手"
-        }
-        if isSpectator {
-            return gameType == 1 ? "上方为整场 frame，下方同步当前局得分" : "实时同步选手1与选手2比分"
-        }
-        if isReferee {
-            switch gameType {
-            case 1: return "上方为整场 frame，下方记录当前局得分"
-            case 3, 4: return "明确判定双方的本局胜法"
-            default: return ""
-            }
-        }
-        switch gameType {
-        case 1: return "上方为整场 frame，下方记录当前局得分"
-        case 3, 4: return "明确判定对手的本局胜法"
-        default: return ""
-        }
-    }
-
     static func roundText(gameType: Int, currentFrameStarted: Bool, currentRound: Int) -> String {
         if gameType == 1, !currentFrameStarted {
             return "待开始第 \(String(currentRound)) 局"
@@ -345,13 +325,11 @@ enum LiveMatchText {
         if isReferee {
             switch gameType {
             case 1: return "分别选择得分方和犯规方，再记录对应球值"
-            case 3, 4: return "以下按钮会判给对应选手本局胜"
             default: return "请按选手1 / 选手2 的实际结果记分"
             }
         }
         switch gameType {
         case 1: return "对手每进一个球，都在下方点击对应的球进行记分"
-        case 3, 4: return "以下按钮都会判给对手本局胜"
         default: return "请确认分数归属后再点击"
         }
     }

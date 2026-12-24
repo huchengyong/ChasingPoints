@@ -1163,6 +1163,13 @@ type CommonResp struct {
 	Message string `json:"message"`
 }
 
+type ConcedeMatchReq struct {
+	MatchId        int64  `json:"match_id"`
+	Actor          int    `json:"actor"` // 认输方：1=选手1 2=选手2；选手只能提交本人，裁判可代任一方登记
+	ClientActionId string `json:"client_action_id"`
+	BaseRevision   int64  `json:"base_revision"`
+}
+
 type CreateFeedbackTicketReq struct {
 	Source   string `json:"source,optional,default=app"`        // app/website
 	Category string `json:"category,optional,default=feedback"` // feedback/complaint/report
@@ -2849,7 +2856,7 @@ type MatchDetailData struct {
 	SnookerRespottedBlackPending  bool                   `json:"snooker_respotted_black_pending,optional"`
 	SnookerPendingConcessionActor int                    `json:"snooker_pending_concession_actor,optional"`
 	SnookerPendingConcessionScope string                 `json:"snooker_pending_concession_scope,optional"`
-	SnookerFrameEndReason         string                 `json:"snooker_frame_end_reason,optional"`
+	SnookerFrameEndReason         string                 `json:"snooker_frame_end_reason,optional"` // 整场认输为 match_concession，中八/美九同样返回
 	SummaryHighlights             []MatchSummaryItem     `json:"summary_highlights,optional"`
 	SummaryStats                  []MatchSummaryItem     `json:"summary_stats,optional"`
 	ScoreBreakdown                *ChasingScoreBreakdown `json:"score_breakdown,optional"`       // 仅九球追分
@@ -3586,7 +3593,7 @@ type RoundRecord struct {
 	Player1Score int    `json:"player1_score"`
 	Player2Score int    `json:"player2_score"`
 	Winner       int    `json:"winner"`            // 1=玩家1胜 2=玩家2胜
-	WinType      string `json:"win_type,optional"` // 中式八球/美式九球为该局胜法（normal / break_clear / continue_clear / small_gold / big_gold）；其他球种原样返回存储值，客户端只对认识的值显示标签
+	WinType      string `json:"win_type,optional"` // 中式八球/美式九球为该局胜法（normal / break_clear / continue_clear / small_gold / big_gold），整场认输的那一局为 match_concession；其他球种原样返回存储值，客户端只对认识的值显示标签
 }
 
 type RuleCategoryInfo struct {

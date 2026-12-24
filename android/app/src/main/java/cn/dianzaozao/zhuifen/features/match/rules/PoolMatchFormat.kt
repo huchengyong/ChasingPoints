@@ -36,7 +36,7 @@ object PoolMatchFormat {
 
     fun label(format: String, targetWins: Int = 0): String {
         if (format == LEGACY) return "传统赛制"
-        return if (format == RACE_TO) "抢${clampedTarget(targetWins).toString()}局制" else "自由局数"
+        return if (format == RACE_TO) "抢 ${clampedTarget(targetWins).toString()}" else "自由局数"
     }
 
     fun hint(format: String, targetWins: Int = 0): String {
@@ -70,6 +70,32 @@ object PoolMatchFormat {
         }
         return true
     }
+
+    /**
+     * 记下这一胜后整场是否立即结算：达到赛制终点，且不需要对手确认（练习赛，或由裁判记分）。
+     * [uiActor] 是赢下这一局的一方：1 左侧、2 右侧。
+     */
+    fun willPoolWinSettleMatch(
+        format: String,
+        targetWins: Int,
+        myScore: Int,
+        opponentScore: Int,
+        uiActor: Int,
+        matchMode: String,
+        viewerRole: String,
+    ): Boolean {
+        if (matchMode != "practice" && viewerRole != "referee") return false
+        return !canContinuePoolMatch(
+            format = format,
+            targetWins = targetWins,
+            myScore = myScore + if (uiActor == 1) 1 else 0,
+            opponentScore = opponentScore + if (uiActor == 1) 0 else 1,
+        )
+    }
+
+    /** 整场认输后左右两侧的最终比分：认输方保留已赢局数，对方直接补到目标局数。 */
+    fun concededScore(targetWins: Int, myScore: Int, opponentScore: Int, uiActor: Int): Pair<Int, Int> =
+        if (uiActor == 1) myScore to targetWins else targetWins to opponentScore
 
     /** JS 的 `Math.min(Math.max(Number(value) || 1, 1), 65)`：0 和负数都按 1 处理。 */
     private fun clampedTarget(value: Int): Int =

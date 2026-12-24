@@ -1,12 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 
 import {
   buildJiuqiuWinOptions,
-  buildRoundWinActionOptions,
+  buildPoolWinOptions,
   resolveJiuqiuLastScore,
   resolveMatchApiActor,
+  resolvePoolLastWin,
   resolveScoringParticipantLabel
 } from '../utils/match-scoring-target.js'
 
@@ -19,12 +19,35 @@ test('match scoring actor keeps referee fixed and converts both player perspecti
   assert.equal(resolveMatchApiActor({ viewerRole: 'player2', isPlayer1: false, uiActor: 2 }), 1)
 })
 
-test('referee options use fixed participant labels for both round-win game types', () => {
-  const chineseEightBall = buildRoundWinActionOptions({ gameType: 3, viewerRole: 'referee', uiActor: 1 })
-  const americanNineBall = buildRoundWinActionOptions({ gameType: 4, viewerRole: 'referee', uiActor: 2 })
+test('pool options name only the way of winning and tell screen readers who wins the frame', () => {
+  const eightBall = buildPoolWinOptions({ gameType: 3, viewerRole: 'referee', uiActor: 1 })
+  assert.deepEqual(eightBall.map(item => [item.type, item.score, item.title, item.desc]), [
+    ['normal', 1, '普胜', undefined],
+    ['continue_clear', 1, '接清', undefined],
+    ['break_clear', 1, '炸清', undefined]
+  ])
+  assert.deepEqual(eightBall.map(item => item.ariaLabel), ['选手1普胜，赢下本局', '选手1接清，赢下本局', '选手1炸清，赢下本局'])
 
-  assert.deepEqual(chineseEightBall.map(item => item.title), ['选手1普胜', '选手1炸清', '选手1接清'])
-  assert.deepEqual(americanNineBall.map(item => item.title), ['选手2普胜', '选手2小金', '选手2大金'])
+  const nineBall = buildPoolWinOptions({ gameType: 4 })
+  assert.deepEqual(nineBall.map(item => [item.type, item.title]), [['normal', '普胜'], ['small_gold', '小金'], ['big_gold', '大金']])
+  assert.equal(nineBall[1].ariaLabel, '对手小金，赢下本局')
+})
+
+test('the last pool frame says how it was won, under whoever won it', () => {
+  const special = { action_type: 'win', actor: 1, score_change: 1, description: '我方接清，赢下本局' }
+  assert.deepEqual(resolvePoolLastWin({ gameType: 3, lastAction: special }), { side: 0, text: '接清', isFoul: false })
+  assert.deepEqual(resolvePoolLastWin({ gameType: 3, lastAction: special, isPlayer1: false }), { side: 1, text: '接清', isFoul: false })
+  assert.deepEqual(
+    resolvePoolLastWin({ gameType: 4, lastAction: { action_type: 'win', actor: 2, score_change: 1, description: '对手赢下本局' } }),
+    { side: 1, text: '普胜', isFoul: false }
+  )
+  assert.deepEqual(
+    resolvePoolLastWin({ gameType: 4, lastAction: { action_type: 'finish_withdraw', actor: 1, description: '我方撤回结束请求' } }),
+    { side: -1, text: '我方撤回结束请求', isFoul: false }
+  )
+  for (const lastAction of [null, { action_type: 'round_start', actor: 1, description: '开始第1局' }, { action_type: 'win', actor: 0 }]) {
+    assert.equal(resolvePoolLastWin({ gameType: 3, lastAction }), null)
+  }
 })
 
 test('jiuqiu options keep the buttons short and name the scorer for screen readers', () => {
@@ -74,15 +97,4 @@ test('the last jiuqiu score explains a refused finish and ignores everything els
 
 test('participant labels follow the viewer', () => {
   assert.equal(resolveScoringParticipantLabel({ viewerRole: 'player1', uiActor: 1 }), '我方')
-})
-
-test('playing page exposes referee controls for all four game types without fixed actor 2 writes', () => {
-  const page = readFileSync(new URL('../subPages/match/playing.vue', import.meta.url), 'utf8')
-
-  assert.match(page, /isRoundWinMode && isReferee/)
-  assert.match(page, /refereeRoundWinGroups/)
-  assert.match(page, /gameType\.value === 3 \|\| gameType\.value === 4/)
-  assert.match(page, /refereeJiuqiuGroups/)
-  assert.match(page, /actor: convertActor\(actor\)/)
-  assert.doesNotMatch(page, /actor: convertActor\(2\)/)
 })

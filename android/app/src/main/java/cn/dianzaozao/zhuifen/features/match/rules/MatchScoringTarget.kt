@@ -7,13 +7,14 @@ data class ScoringActionOption(
     val type: String,
     val score: Int,
     val title: String,
-    val desc: String,
-    /** 按钮文字不带得分方时的读屏文案；空串表示直接读按钮文字。 */
-    val accessibilityLabel: String = "",
+    /** 按钮第二行的分值；中式八球与美式九球每局只记一胜，不带分值。 */
+    val desc: String = "",
+    /** 按钮文字不带得分方，读屏文案单独给出。 */
+    val accessibilityLabel: String,
 )
 
-/** 九球追分比分下方的最近一次得分；side：0 左、1 右、-1 居中的文字说明。 */
-data class JiuqiuLastScore(
+/** 记分牌比分下方的最近一次得分或上一局胜法；side：0 左、1 右、-1 居中的文字说明。 */
+data class BoardLastScore(
     val side: Int,
     val text: String,
     val isFoul: Boolean,
@@ -46,24 +47,27 @@ object MatchScoringTarget {
         return if (actor == 1) "我方" else "对手"
     }
 
-    fun buildRoundWinActionOptions(
+    /** 中式八球与美式九球每局只记一胜，三种胜法只说明这一局怎么赢的，服务端按同一组胜法校验。 */
+    private fun poolWins(gameType: Int): List<Pair<String, String>> = when (gameType) {
+        3 -> listOf("normal" to "普胜", "continue_clear" to "接清", "break_clear" to "炸清")
+        4 -> listOf("normal" to "普胜", "small_gold" to "小金", "big_gold" to "大金")
+        else -> emptyList()
+    }
+
+    fun buildPoolWinOptions(
         gameType: Int,
         viewerRole: String = "player1",
         uiActor: Int = 2,
     ): List<ScoringActionOption> {
         val label = resolveScoringParticipantLabel(viewerRole = viewerRole, uiActor = uiActor)
-        if (gameType == 4) {
-            return listOf(
-                ScoringActionOption(type = "normal", score = 1, title = "${label}普胜", desc = "本局计给$label"),
-                ScoringActionOption(type = "small_gold", score = 1, title = "${label}小金", desc = "${label}金球直接制胜"),
-                ScoringActionOption(type = "big_gold", score = 1, title = "${label}大金", desc = "${label}开球直接制胜"),
+        return poolWins(gameType).map { (type, title) ->
+            ScoringActionOption(
+                type = type,
+                score = 1,
+                title = title,
+                accessibilityLabel = "$label$title，赢下本局",
             )
         }
-        return listOf(
-            ScoringActionOption(type = "normal", score = 1, title = "${label}普胜", desc = "本局计给$label"),
-            ScoringActionOption(type = "break_clear", score = 1, title = "${label}炸清", desc = "${label}直接清台获胜"),
-            ScoringActionOption(type = "continue_clear", score = 1, title = "${label}接清", desc = "${label}连续清台获胜"),
-        )
     }
 
     /** 九球追分的赢法与分值，服务端按同一张表校验。 */
@@ -92,17 +96,20 @@ object MatchScoringTarget {
     /** 结束确认的处理结果不改变比分，只能用服务端的文字说明。 */
     private val finishResultActions = setOf("finish_dispute", "finish_withdraw", "finish_expired")
 
+    private fun finishNote(action: MatchLastAction): BoardLastScore? {
+        val text = action.description.orEmpty()
+        if (action.actionType !in finishResultActions || text.isEmpty()) return null
+        return BoardLastScore(side = -1, text = text, isFoul = false)
+    }
+
     /** 服务端的 actor 固定为选手 1 / 2：win 的 actor 是得分方；foul 的 actor 是犯规方，得分归另一方。 */
     fun resolveJiuqiuLastScore(
         lastAction: MatchLastAction?,
         isPlayer1: Boolean = true,
         labels: List<String> = listOf("我方", "对手"),
-    ): JiuqiuLastScore? {
+    ): BoardLastScore? {
         val type = lastAction?.actionType ?: return null
-        if (type in finishResultActions) {
-            val text = lastAction.description.orEmpty()
-            return if (text.isEmpty()) null else JiuqiuLastScore(side = -1, text = text, isFoul = false)
-        }
+        finishNote(lastAction)?.let { return it }
         val actor = lastAction.actor ?: return null
         val score = lastAction.scoreChange ?: return null
         if (actor !in 1..2 || score <= 0) return null
@@ -110,14 +117,35 @@ object MatchScoringTarget {
         return when (type) {
             "win" -> {
                 val title = jiuqiuWins.firstOrNull { it.second == score }?.third
-                JiuqiuLastScore(
+                BoardLastScore(
                     side = actorSide,
                     text = if (title == null) "+$score" else "$title +$score",
                     isFoul = false,
                 )
             }
-            "foul" -> JiuqiuLastScore(side = 1 - actorSide, text = "${labels[actorSide]}犯规 +$score", isFoul = true)
+            "foul" -> BoardLastScore(side = 1 - actorSide, text = "${labels[actorSide]}犯规 +$score", isFoul = true)
             else -> null
         }
+    }
+
+    /** 中式八球与美式九球比分下方的上一局胜法；服务端只在描述里给出特殊胜法。 */
+    fun resolvePoolLastWin(
+        gameType: Int,
+        lastAction: MatchLastAction?,
+        isPlayer1: Boolean = true,
+    ): BoardLastScore? {
+        if (lastAction == null) return null
+        val actor = lastAction.actor
+        if (lastAction.actionType != "win" || actor == null || actor !in 1..2) return finishNote(lastAction)
+        val wins = poolWins(gameType)
+        val description = lastAction.description.orEmpty()
+        val win = wins.firstOrNull { (type, title) -> type != "normal" && title in description }
+            ?: wins.firstOrNull()
+            ?: return null
+        return BoardLastScore(
+            side = if (actor == (if (isPlayer1) 1 else 2)) 0 else 1,
+            text = win.second,
+            isFoul = false,
+        )
     }
 }

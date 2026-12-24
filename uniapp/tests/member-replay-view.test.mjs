@@ -199,6 +199,22 @@ test('Chinese eight-ball shows the win sequence, longest streak, win types and n
   assert.deepEqual(view.keyFrames.map((frame) => frame.frameNo), [3])
 })
 
+test('a frame lost by giving up the match uses the name the server sends', () => {
+  const view = resolveReplayView({
+    game_type: 4,
+    frame_count: 2,
+    summary: {
+      my_frame_wins: 1, opponent_frame_wins: 1,
+      win_type_stats: [{ win_type: 'normal', label: '普胜', my_count: 1, opponent_count: 0 }, { win_type: 'match_concession', label: '整场认输', my_count: 0, opponent_count: 1 }]
+    },
+    frames: [
+      { frame_no: 1, winner: 1, my_score: 1, opponent_score: 0, win_type: 'normal' },
+      { frame_no: 2, winner: 2, my_score: 0, opponent_score: 1, win_type: 'match_concession' }
+    ]
+  })
+  assert.deepEqual(view.frames.map((frame) => frame.winTypeText), ['普胜', '整场认输'])
+})
+
 test('frame-only and truncated replays say why there is no per-frame detail', () => {
   const frameOnly = resolveReplayView({ game_type: 1, frame_count: 1, frame_only: true, summary: { my_frame_wins: 1, opponent_frame_wins: 0 }, frames: [{ frame_no: 1, winner: 1, my_score: 60, opponent_score: 20 }] })
   assert.match(frameOnly.notice, /没有逐杆记录/)

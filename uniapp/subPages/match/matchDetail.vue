@@ -576,7 +576,7 @@ const handleSync = (data) => {
 	if (data.completed_by_user_id !== undefined) matchData.value.completed_by_user_id = Number(data.completed_by_user_id || 0)
 	if (data.completion_source !== undefined) matchData.value.completion_source = data.completion_source || 'unknown'
 	if (Array.isArray(data.rounds)) {
-		roundRecords.value = normalizeMatchRoundRecords(data.rounds, roundRecordsSwapped.value)
+		roundRecords.value = normalizeMatchRoundRecords(data.rounds, roundRecordsSwapped.value, matchData.value.game_type)
 	}
 	pageLog('收到同步快照', {
 		matchId: data.match_id,

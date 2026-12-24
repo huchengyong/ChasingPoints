@@ -23,7 +23,9 @@ struct LiveMatchView: View {
             VStack(spacing: 0) {
                 header
                 content
-                footer
+                if model.phase == .ready {
+                    footer
+                }
             }
             if model.showFinishConfirmDialog {
                 finishConfirmDialog
@@ -202,13 +204,12 @@ struct LiveMatchView: View {
                     } else {
                         scoreboard
                     }
-                    if model.isPoolFormatVisible {
-                        poolFormatOverview
-                    }
                     if model.isSnookerV2Layout && model.viewerUi.showActionPanel {
                         snookerV2Panel
-                    } else if model.isJiuqiuPanelVisible {
-                        JiuqiuPanel(model: model, palette: palette)
+                    } else if model.isPoolFormatEditorVisible {
+                        poolFormatEditor
+                    } else if model.isWinDialVisible {
+                        WinDialPanel(model: model, palette: palette)
                     } else {
                         actionArea
                     }
@@ -443,8 +444,8 @@ struct LiveMatchView: View {
     private var snookerFormatEditor: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
-                formatModeButton("自由局数", format: SnookerMatchFormat.free, isSnooker: true)
-                formatModeButton("抢 N 局制", format: SnookerMatchFormat.raceTo, isSnooker: true)
+                formatModeButton("自由局数", format: SnookerMatchFormat.free)
+                formatModeButton("抢 N 局制", format: SnookerMatchFormat.raceTo)
             }
             if model.draftSnookerFormat == SnookerMatchFormat.raceTo {
                 Stepper(
@@ -474,92 +475,79 @@ struct LiveMatchView: View {
         }
     }
 
-    private var poolFormatOverview: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text("对局赛制")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(palette.textSecondary)
-                Spacer()
-                Button {
-                    model.toggleFormatEditor()
-                } label: {
-                    HStack(spacing: 2) {
-                        Text(model.matchFormatLabel)
-                            .font(.system(size: 13, weight: .semibold))
-                        if model.canChangeMatchFormat {
-                            Image(systemName: "chevron.right")
-                                .font(.system(size: 11, weight: .semibold))
-                        }
-                    }
-                    .foregroundStyle(palette.brandStrong)
-                }
-                .buttonStyle(.plain)
-                .disabled(!model.canChangeMatchFormat)
-            }
-            Text(model.matchFormatHint)
-                .font(.system(size: 11))
-                .foregroundStyle(palette.textMuted)
-            if model.isFormatEditorShown {
-                formatEditor
-            }
-        }
-        .padding(14)
-        .background(palette.card, in: RoundedRectangle(cornerRadius: 16))
-        .overlay { RoundedRectangle(cornerRadius: 16).stroke(palette.border) }
+    private func formatModeButton(_ title: String, format: String) -> some View {
+        let active = model.draftSnookerFormat == format
+        return Button(title) { model.selectSnookerFormatMode(format) }
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundStyle(active ? .white : palette.textSecondary)
+            .frame(maxWidth: .infinity)
+            .frame(height: 36)
+            .background(active ? AppTheme.primary : palette.subtle, in: RoundedRectangle(cornerRadius: 10))
+            .buttonStyle(.plain)
     }
 
-    private var formatEditor: some View {
-        VStack(alignment: .leading, spacing: 8) {
+    /// 中八 / 美九首局前修改赛制，占用拨盘的位置。
+    private var poolFormatEditor: some View {
+        VStack(spacing: 10) {
             HStack(spacing: 8) {
-                formatModeButton("自由局数", format: PoolMatchFormat.free)
-                formatModeButton("抢 N 局制", format: PoolMatchFormat.raceTo)
+                poolFormatModeButton("自由局数", format: PoolMatchFormat.free)
+                poolFormatModeButton("抢 N 局制", format: PoolMatchFormat.raceTo)
             }
             if model.draftMatchFormat == PoolMatchFormat.raceTo {
-                Stepper(
-                    "抢 \(String(model.draftTargetWins)) 局制",
-                    value: Binding(
-                        get: { model.draftTargetWins },
-                        set: { model.setDraftTargetWins($0) }
-                    ),
-                    in: 1...PoolMatchFormat.maxTargetWins
-                )
-                .font(.system(size: 13))
-                .foregroundStyle(palette.textPrimary)
+                Picker("目标局数", selection: Binding(
+                    get: { model.draftTargetWins },
+                    set: { model.setDraftTargetWins($0) }
+                )) {
+                    ForEach(PoolMatchFormat.targetOptions, id: \.self) { target in
+                        Text("抢 \(String(target))").tag(target)
+                    }
+                }
+                .pickerStyle(.wheel)
+                .frame(height: 132)
+                .clipped()
             }
             Text(model.draftMatchFormatHint)
-                .font(.system(size: 11))
-                .foregroundStyle(palette.textMuted)
+                .font(.system(size: 13))
+                .foregroundStyle(palette.textSecondary)
             if !model.formatError.isEmpty {
                 Text(model.formatError)
-                    .font(.system(size: 11))
+                    .font(.system(size: 13))
                     .foregroundStyle(palette.danger)
             }
-            Button(model.isFormatSaving ? "保存中..." : "保存赛制") {
+            Button {
                 Task { await model.saveMatchFormat() }
+            } label: {
+                poolFormatButtonLabel(model.isFormatSaving ? "保存中..." : "保存赛制", active: true)
             }
-            .buttonStyle(.appPrimary)
+            .buttonStyle(.plain)
             .disabled(model.isFormatSaving)
         }
+        .multilineTextAlignment(.center)
+        .padding(12)
+        .frame(maxWidth: .infinity)
+        .background(palette.card, in: RoundedRectangle(cornerRadius: 14))
+        .overlay { RoundedRectangle(cornerRadius: 14).stroke(palette.border) }
     }
 
-    private func formatModeButton(_ title: String, format: String, isSnooker: Bool = false) -> some View {
-        let active = isSnooker
-            ? model.draftSnookerFormat == format
-            : model.draftMatchFormat == format
-        return Button(title) {
-            if isSnooker {
-                model.selectSnookerFormatMode(format)
-            } else {
-                model.selectFormatMode(format)
-            }
+    private func poolFormatModeButton(_ title: String, format: String) -> some View {
+        let active = model.draftMatchFormat == format
+        return Button {
+            model.selectFormatMode(format)
+        } label: {
+            poolFormatButtonLabel(title, active: active)
         }
-        .font(.system(size: 13, weight: .semibold))
-        .foregroundStyle(active ? .white : palette.textSecondary)
-        .frame(maxWidth: .infinity)
-        .frame(height: 36)
-        .background(active ? AppTheme.primary : palette.subtle, in: RoundedRectangle(cornerRadius: 10))
         .buttonStyle(.plain)
+        .accessibilityAddTraits(active ? .isSelected : [])
+    }
+
+    private func poolFormatButtonLabel(_ title: String, active: Bool) -> some View {
+        Text(title)
+            .font(.system(size: 14, weight: .bold))
+            .foregroundStyle(active ? AppTheme.onPrimary : palette.textSecondary)
+            .frame(maxWidth: .infinity)
+            .frame(height: 44)
+            .background(active ? AppTheme.primary : palette.subtle, in: RoundedRectangle(cornerRadius: 10))
+            .contentShape(Rectangle())
     }
 
     @ViewBuilder
@@ -575,22 +563,7 @@ struct LiveMatchView: View {
                         .foregroundStyle(palette.textSecondary)
                 }
 
-                if model.isRoundWinMode {
-                    if model.isReferee {
-                        ForEach(model.refereeRoundWinGroups) { group in
-                            VStack(alignment: .leading, spacing: 6) {
-                                Text("\(group.label)获胜")
-                                    .font(.system(size: 12, weight: .semibold))
-                                    .foregroundStyle(palette.textSecondary)
-                                actionGrid(group.options, winnerActor: group.actor)
-                            }
-                        }
-                    } else {
-                        actionGrid(model.roundWinActionOptions, winnerActor: 2)
-                    }
-                } else if model.gameType == 1 {
-                    snookerV1Panel
-                }
+                snookerV1Panel
             }
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -609,31 +582,6 @@ struct LiveMatchView: View {
             .padding(14)
             .background(palette.card, in: RoundedRectangle(cornerRadius: 16))
             .overlay { RoundedRectangle(cornerRadius: 16).stroke(palette.border) }
-        }
-    }
-
-    private func actionGrid(_ options: [ScoringActionOption], winnerActor: Int) -> some View {
-        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
-            ForEach(options, id: \.type) { option in
-                Button {
-                    Task { await model.addRoundWin(winType: option.type, score: option.score, winnerActor: winnerActor) }
-                } label: {
-                    VStack(spacing: 3) {
-                        Text(option.title)
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(palette.textPrimary)
-                        Text(option.desc)
-                            .font(.system(size: 10))
-                            .foregroundStyle(palette.textMuted)
-                            .multilineTextAlignment(.center)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 10)
-                    .background(palette.subtle, in: RoundedRectangle(cornerRadius: 10))
-                    .overlay { RoundedRectangle(cornerRadius: 10).stroke(palette.border) }
-                }
-                .buttonStyle(.plain)
-            }
         }
     }
 
@@ -851,9 +799,44 @@ struct LiveMatchView: View {
             concedeUndoBar(undo)
         } else if model.canConcedeSnookerFrame {
             concedeSlider
+        } else if model.lastFrameWin != nil {
+            lastFrameFooter
         } else {
             defaultFooter
         }
+    }
+
+    /// 刚点的这一局记下就会立即结算整场，先滑动确认；点「取消」或改选其他胜法都不会提交。
+    private var lastFrameFooter: some View {
+        VStack(spacing: 6) {
+            HStack(spacing: 8) {
+                Button {
+                    model.cancelLastFrame()
+                } label: {
+                    Text("取消")
+                        .font(.system(size: 14))
+                        .foregroundStyle(palette.textSecondary)
+                        .padding(.horizontal, 12)
+                        .frame(height: 56)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("取消，先不记这一局")
+                SlideToConfirmView(
+                    label: "滑动结束 \(model.lastFrameScoreText) ››",
+                    accessibilityLabelText: "结束对局 \(model.lastFrameScoreText)，结束后立即结算，不能撤销",
+                    style: .concede
+                ) {
+                    Task { await model.commitLastFrame() }
+                }
+            }
+            Text("结束后立即结算，不能撤销")
+                .font(.system(size: 12))
+                .foregroundStyle(palette.textSecondary)
+                .accessibilityHidden(true)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
     }
 
     /// 对方超分后才出现；拨盘里的"撤销上一杆"移到滑块左侧。
@@ -958,8 +941,8 @@ struct LiveMatchView: View {
                 }
             }
 
-            // 斯诺克 V2 与九球追分的记分卡片底部自带撤销，底部栏不再重复。
-            if model.viewerUi.showUndoButton && !model.isSnookerDialVisible && !model.isJiuqiuPanelVisible {
+            // 记分卡片底部自带撤销，底部栏不再重复。
+            if model.viewerUi.showUndoButton && !model.isSnookerDialVisible && !model.isWinDialVisible {
                 Button("撤销") {
                     Task { await model.undo() }
                 }

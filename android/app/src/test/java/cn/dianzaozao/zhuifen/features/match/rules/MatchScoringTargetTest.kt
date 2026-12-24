@@ -19,12 +19,21 @@ class MatchScoringTargetTest {
     }
 
     @Test
-    fun refereeOptionsUseFixedParticipantLabelsForBothRoundWinGameTypes() {
-        val chineseEightBall = MatchScoringTarget.buildRoundWinActionOptions(gameType = 3, viewerRole = "referee", uiActor = 1)
-        val americanNineBall = MatchScoringTarget.buildRoundWinActionOptions(gameType = 4, viewerRole = "referee", uiActor = 2)
+    fun poolOptionsNameOnlyTheWayOfWinningAndTellScreenReadersWhoWinsTheFrame() {
+        val eightBall = MatchScoringTarget.buildPoolWinOptions(gameType = 3, viewerRole = "referee", uiActor = 1)
+        assertEquals(listOf("normal", "continue_clear", "break_clear"), eightBall.map { it.type })
+        assertEquals(listOf(1, 1, 1), eightBall.map { it.score })
+        assertEquals(listOf("普胜", "接清", "炸清"), eightBall.map { it.title })
+        assertEquals(listOf("", "", ""), eightBall.map { it.desc })
+        assertEquals(
+            listOf("选手1普胜，赢下本局", "选手1接清，赢下本局", "选手1炸清，赢下本局"),
+            eightBall.map { it.accessibilityLabel },
+        )
 
-        assertEquals(listOf("选手1普胜", "选手1炸清", "选手1接清"), chineseEightBall.map { it.title })
-        assertEquals(listOf("选手2普胜", "选手2小金", "选手2大金"), americanNineBall.map { it.title })
+        val nineBall = MatchScoringTarget.buildPoolWinOptions(gameType = 4)
+        assertEquals(listOf("normal", "small_gold", "big_gold"), nineBall.map { it.type })
+        assertEquals(listOf("普胜", "小金", "大金"), nineBall.map { it.title })
+        assertEquals("对手小金，赢下本局", nineBall[1].accessibilityLabel)
     }
 
     @Test
@@ -52,26 +61,26 @@ class MatchScoringTargetTest {
     fun lastJiuqiuScoreSitsUnderWhoeverGotThePointsForBothPlayers() {
         val win = action("win", actor = 1, score = 7)
         assertEquals(
-            JiuqiuLastScore(side = 0, text = "小金 +7", isFoul = false),
+            BoardLastScore(side = 0, text = "小金 +7", isFoul = false),
             MatchScoringTarget.resolveJiuqiuLastScore(win),
         )
         assertEquals(
-            JiuqiuLastScore(side = 1, text = "小金 +7", isFoul = false),
+            BoardLastScore(side = 1, text = "小金 +7", isFoul = false),
             MatchScoringTarget.resolveJiuqiuLastScore(win, isPlayer1 = false),
         )
 
         // foul 的 actor 是犯规方，得分归另一方。
         val foul = action("foul", actor = 2, score = 1)
         assertEquals(
-            JiuqiuLastScore(side = 0, text = "对手犯规 +1", isFoul = true),
+            BoardLastScore(side = 0, text = "对手犯规 +1", isFoul = true),
             MatchScoringTarget.resolveJiuqiuLastScore(foul),
         )
         assertEquals(
-            JiuqiuLastScore(side = 1, text = "我方犯规 +1", isFoul = true),
+            BoardLastScore(side = 1, text = "我方犯规 +1", isFoul = true),
             MatchScoringTarget.resolveJiuqiuLastScore(foul, isPlayer1 = false),
         )
         assertEquals(
-            JiuqiuLastScore(side = 0, text = "选手2犯规 +1", isFoul = true),
+            BoardLastScore(side = 0, text = "选手2犯规 +1", isFoul = true),
             MatchScoringTarget.resolveJiuqiuLastScore(foul, labels = listOf("选手1", "选手2")),
         )
     }
@@ -79,14 +88,14 @@ class MatchScoringTargetTest {
     @Test
     fun lastJiuqiuScoreExplainsARefusedFinishAndIgnoresEverythingElse() {
         assertEquals(
-            JiuqiuLastScore(side = -1, text = "对手提出异议", isFoul = false),
+            BoardLastScore(side = -1, text = "对手提出异议", isFoul = false),
             MatchScoringTarget.resolveJiuqiuLastScore(
                 action("finish_dispute", actor = 2, score = 0, description = "对手提出异议"),
             ),
         )
         // 未知分值仍显示加了多少分。
         assertEquals(
-            JiuqiuLastScore(side = 1, text = "+5", isFoul = false),
+            BoardLastScore(side = 1, text = "+5", isFoul = false),
             MatchScoringTarget.resolveJiuqiuLastScore(action("win", actor = 2, score = 5)),
         )
         listOf(
@@ -95,5 +104,37 @@ class MatchScoringTargetTest {
             action("finish_request", actor = 1, score = 0, description = "我方发起结束确认"),
             action("win", actor = 0, score = 4),
         ).forEach { assertNull(MatchScoringTarget.resolveJiuqiuLastScore(it)) }
+    }
+
+    @Test
+    fun theLastPoolFrameSaysHowItWasWonUnderWhoeverWonIt() {
+        val special = action("win", actor = 1, score = 1, description = "我方接清，赢下本局")
+        assertEquals(
+            BoardLastScore(side = 0, text = "接清", isFoul = false),
+            MatchScoringTarget.resolvePoolLastWin(gameType = 3, lastAction = special),
+        )
+        assertEquals(
+            BoardLastScore(side = 1, text = "接清", isFoul = false),
+            MatchScoringTarget.resolvePoolLastWin(gameType = 3, lastAction = special, isPlayer1 = false),
+        )
+        assertEquals(
+            BoardLastScore(side = 1, text = "普胜", isFoul = false),
+            MatchScoringTarget.resolvePoolLastWin(
+                gameType = 4,
+                lastAction = action("win", actor = 2, score = 1, description = "对手赢下本局"),
+            ),
+        )
+        assertEquals(
+            BoardLastScore(side = -1, text = "我方撤回结束请求", isFoul = false),
+            MatchScoringTarget.resolvePoolLastWin(
+                gameType = 4,
+                lastAction = action("finish_withdraw", actor = 1, score = 0, description = "我方撤回结束请求"),
+            ),
+        )
+        listOf(
+            null,
+            action("round_start", actor = 1, score = 0, description = "开始第1局"),
+            action("win", actor = 0, score = 1),
+        ).forEach { assertNull(MatchScoringTarget.resolvePoolLastWin(gameType = 3, lastAction = it)) }
     }
 }

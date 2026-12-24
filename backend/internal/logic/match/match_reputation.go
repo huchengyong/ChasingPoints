@@ -87,10 +87,15 @@ func (l *FinishMatchLogic) applyMatchReputation(match *model.Match) {
 		return
 	}
 
+	completedRounds := len(rounds)
+	if completedRounds > 1 && poolMatchConceded(match, rounds) {
+		// 认输的那一局没有打完，不能凭它凑够时长检测的局数，误罚提前离场的双方。
+		completedRounds--
+	}
 	triggers := evaluateMatchReputationTriggers(
 		match,
 		cfg.DetectionRules,
-		len(rounds),
+		completedRounds,
 		endTime.Sub(match.MatchTime),
 		priorMatchCount,
 	)

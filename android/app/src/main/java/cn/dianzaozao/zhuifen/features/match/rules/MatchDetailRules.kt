@@ -65,7 +65,7 @@ data class MatchDetailViewData(
 
 /** 逐条对应小程序 `utils/match-detail.js` 与 iOS `MatchDetailRules.swift`。 */
 object MatchDetailRules {
-    /** 只标注四个九球胜法；普胜、斯诺克取值和缺失都留空。 */
+    /** 只标注四个九球胜法，以及中八 / 美九由整场认输补记的最后一局；普胜、斯诺克取值和缺失都留空。 */
     private val ROUND_WIN_TYPES: Map<String, String> = mapOf(
         "break_clear" to (MemberReplayView.winTypeLabels["break_clear"] ?: ""),
         "continue_clear" to (MemberReplayView.winTypeLabels["continue_clear"] ?: ""),
@@ -109,6 +109,7 @@ object MatchDetailRules {
     fun normalizeRoundRecords(
         rounds: List<MatchRoundRecord>,
         shouldSwapPerspective: Boolean = false,
+        gameType: Int = 0,
     ): List<MatchRoundRecordView> = rounds.map { round ->
         val winner = round.winner ?: 0
         val perspectiveWinner = if (shouldSwapPerspective && winner > 0) {
@@ -123,7 +124,11 @@ object MatchDetailRules {
             player2Score = if (shouldSwapPerspective) (round.player1Score ?: 0) else (round.player2Score ?: 0),
             winner = perspectiveWinner,
             winType = winType,
-            winTypeLabel = ROUND_WIN_TYPES[winType].orEmpty(),
+            winTypeLabel = if (winType == "match_concession" && PoolMatchFormat.isPoolMatchFormatGameType(gameType)) {
+                "整场认输"
+            } else {
+                ROUND_WIN_TYPES[winType].orEmpty()
+            },
             result = if (perspectiveWinner == 1) "win" else "loss",
             resultText = if (perspectiveWinner == 1) "胜" else "负",
         )
@@ -275,6 +280,7 @@ object MatchDetailRules {
             roundRecords = normalizeRoundRecords(
                 rounds = match.rounds.orEmpty(),
                 shouldSwapPerspective = swapRoundRecords,
+                gameType = gameType,
             ),
             roundRecordsSwapped = swapRoundRecords,
             roundRecordsNeutral = neutralPerspective,

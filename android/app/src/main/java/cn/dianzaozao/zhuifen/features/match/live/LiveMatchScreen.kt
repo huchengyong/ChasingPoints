@@ -69,6 +69,7 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -86,8 +87,6 @@ import cn.dianzaozao.zhuifen.app.AppNavigator
 import cn.dianzaozao.zhuifen.app.AppRoute
 import cn.dianzaozao.zhuifen.core.session.SessionStore
 import cn.dianzaozao.zhuifen.features.match.rules.MatchScoringTarget
-import cn.dianzaozao.zhuifen.features.match.rules.PoolMatchFormat
-import cn.dianzaozao.zhuifen.features.match.rules.ScoringActionOption
 import cn.dianzaozao.zhuifen.features.match.rules.SnookerBall
 import cn.dianzaozao.zhuifen.features.match.rules.SnookerMatchFormat
 import cn.dianzaozao.zhuifen.features.match.rules.SnookerV2
@@ -297,6 +296,7 @@ fun LiveMatchScreen(
                                 SnookerV2Scoreboard(
                                     uiState = uiState,
                                     onWithdrawFinish = { scope.launch { activeModel.withdrawFinish() } },
+                                    onEditFormat = activeModel::toggleFormatEditor,
                                 )
                             } else {
                                 ScoreboardCard(
@@ -317,24 +317,21 @@ fun LiveMatchScreen(
                                 )
                             }
 
-                            if (uiState.isPoolFormatVisible) {
-                                PoolFormatOverviewCard(
-                                    uiState = uiState,
-                                    onToggleEditor = activeModel::toggleFormatEditor,
-                                    onSelectMode = activeModel::selectFormatMode,
-                                    onSetTargetWins = activeModel::setDraftTargetWins,
-                                    onSave = { scope.launch { activeModel.saveMatchFormat() } },
-                                )
-                            }
-
                             if (uiState.isSnookerV2Layout && uiState.viewerUi.showActionPanel) {
                                 SnookerV2Panel(
                                     uiState = uiState,
                                     model = activeModel,
                                     scope = scope,
                                 )
-                            } else if (uiState.isJiuqiuPanelVisible) {
-                                JiuqiuPanel(
+                            } else if (uiState.isPoolFormatEditorVisible) {
+                                PoolFormatEditor(
+                                    uiState = uiState,
+                                    onSelectFormat = activeModel::selectFormatMode,
+                                    onSelectTargetWins = activeModel::setDraftTargetWins,
+                                    onSave = { scope.launch { activeModel.saveMatchFormat() } },
+                                )
+                            } else if (uiState.isWinDialVisible) {
+                                WinDialPanel(
                                     uiState = uiState,
                                     model = activeModel,
                                     scope = scope,
@@ -366,6 +363,13 @@ fun LiveMatchScreen(
                             uiState = uiState,
                             onUndo = { scope.launch { activeModel.undo() } },
                             onConcede = { scope.launch { activeModel.concedeSnookerFrame() } },
+                        )
+                    }
+                    uiState.lastFrameWin != null -> FooterSurface {
+                        LastFrameSlider(
+                            scoreText = uiState.lastFrameScoreText,
+                            onCancel = activeModel::cancelLastFrame,
+                            onConfirm = { scope.launch { activeModel.commitLastFrame() } },
                         )
                     }
                     else -> LiveMatchFooter(
@@ -533,7 +537,7 @@ private fun LiveMatchHeader(
                 }
             }
 
-            // 菜单为空（如观赛斯诺克 V2 或九球追分）时只留占位，标题保持居中。
+            // 菜单为空（如观赛或对局未读到）时只留占位，标题保持居中。
             if (uiState.menuOptions.isEmpty()) {
                 Spacer(modifier = Modifier.size(48.dp))
             } else Box {
@@ -975,34 +979,6 @@ private fun SnookerFormatOverviewCard(
 }
 
 @Composable
-private fun PoolFormatOverviewCard(
-    uiState: LiveMatchUiState,
-    onToggleEditor: () -> Unit,
-    onSelectMode: (String) -> Unit,
-    onSetTargetWins: (Int) -> Unit,
-    onSave: () -> Unit,
-) {
-    FormatOverviewCard(
-        formatLabel = uiState.matchFormatLabel,
-        formatHint = uiState.matchFormatHint,
-        canChange = uiState.canChangeMatchFormat,
-        isEditorShown = uiState.isFormatEditorShown,
-        draftFormat = uiState.draftMatchFormat,
-        freeValue = PoolMatchFormat.FREE,
-        raceToValue = PoolMatchFormat.RACE_TO,
-        draftTargetWins = uiState.draftTargetWins,
-        maxTargetWins = PoolMatchFormat.MAX_TARGET_WINS,
-        draftHint = uiState.draftMatchFormatHint,
-        errorMessage = uiState.formatError,
-        isSaving = uiState.isFormatSaving,
-        onToggleEditor = onToggleEditor,
-        onSelectMode = onSelectMode,
-        onSetTargetWins = onSetTargetWins,
-        onSave = onSave,
-    )
-}
-
-@Composable
 private fun FormatOverviewCard(
     formatLabel: String,
     formatHint: String,
@@ -1215,55 +1191,11 @@ private fun LiveMatchActionArea(
                     )
                 }
 
-                when {
-                    uiState.isRoundWinMode -> {
-                        if (uiState.isReferee) {
-                            uiState.refereeRoundWinGroups.forEach { group ->
-                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Text(
-                                        text = "${group.label}获胜",
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = if (group.actor == 1) palette.brandStrong else palette.textSecondary,
-                                    )
-                                    RoundWinActionGrid(
-                                        options = group.options,
-                                        onSelect = { option ->
-                                            scope.launch {
-                                                model.addRoundWin(
-                                                    winType = option.type,
-                                                    score = option.score,
-                                                    winnerActor = group.actor,
-                                                )
-                                            }
-                                        },
-                                    )
-                                }
-                            }
-                        } else {
-                            RoundWinActionGrid(
-                                options = uiState.roundWinActionOptions,
-                                onSelect = { option ->
-                                    scope.launch {
-                                        model.addRoundWin(
-                                            winType = option.type,
-                                            score = option.score,
-                                            winnerActor = 2,
-                                        )
-                                    }
-                                },
-                            )
-                        }
-                    }
-
-                    uiState.gameType == 1 -> {
-                        SnookerV1Panel(
-                            uiState = uiState,
-                            model = model,
-                            scope = scope,
-                        )
-                    }
-                }
+                SnookerV1Panel(
+                    uiState = uiState,
+                    model = model,
+                    scope = scope,
+                )
             }
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1278,33 +1210,6 @@ private fun LiveMatchActionArea(
                     fontSize = 12.sp,
                     color = palette.textSecondary,
                 )
-            }
-        }
-    }
-}
-
-@Composable
-private fun RoundWinActionGrid(
-    options: List<ScoringActionOption>,
-    onSelect: (ScoringActionOption) -> Unit,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        options.chunked(3).forEach { rowItems ->
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                rowItems.forEach { option ->
-                    ActionTile(
-                        title = option.title,
-                        desc = option.desc,
-                        onClick = { onSelect(option) },
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                repeat(3 - rowItems.size) {
-                    Spacer(modifier = Modifier.weight(1f))
-                }
             }
         }
     }
@@ -1830,6 +1735,39 @@ private fun ConcedeSlider(uiState: LiveMatchUiState, onUndo: () -> Unit, onConce
     }
 }
 
+/** 记下这一局就会立即结算整场时，先滑动确认；取消或再点别的胜法都可以改。 */
+@Composable
+private fun LastFrameSlider(scoreText: String, onCancel: () -> Unit, onConfirm: () -> Unit) {
+    val palette = LocalAppPalette.current
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            modifier = Modifier
+                .height(56.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .clickable(role = Role.Button, onClick = onCancel)
+                .semantics { contentDescription = "取消，先不记这一局" }
+                .padding(horizontal = 12.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(text = "取消", fontSize = 14.sp, color = palette.textSecondary)
+        }
+        SlideToConfirm(
+            label = "滑动结束 $scoreText ››",
+            accessibilityLabel = "结束对局 $scoreText，结束后立即结算，不能撤销",
+            style = SlideToConfirmStyle.CONCEDE,
+            onConfirm = onConfirm,
+            modifier = Modifier.weight(1f),
+        )
+    }
+    // 滑块的读屏文案已经说明后果。
+    Text(
+        text = "结束后立即结算，不能撤销",
+        fontSize = 12.sp,
+        color = palette.textSecondary,
+        modifier = Modifier.clearAndSetSemantics {},
+    )
+}
+
 /** 认输后的撤销倒计时：与认输滑块同位同高，底色随剩余时间缩短。 */
 @Composable
 private fun ConcedeUndoBar(undo: ConcedeUndo, round: Int, onUndo: () -> Unit) {
@@ -1894,10 +1832,10 @@ private fun LiveMatchFooter(
     val showFinishButton = !uiState.isChallengeMatchFinishSlider && uiState.viewerUi.showFinishButton
     val showFinishRequestButton = !uiState.isChallengeMatchFinishSlider && uiState.viewerUi.showFinishRequestButton == true
     val showCancelUnscoredButton = !uiState.isChallengeMatchFinishSlider && uiState.showCancelUnscoredButton
-    // 斯诺克 V2 与九球追分的记分卡片底部自带撤销，底部栏不再重复。
+    // 记分卡片底部自带撤销，底部栏不再重复。
     val showFooterUndo = uiState.viewerUi.showUndoButton &&
         !uiState.isSnookerDialVisible &&
-        !uiState.isJiuqiuPanelVisible
+        !uiState.isWinDialVisible
     val primaryActionCount = listOf(
         showFinishButton,
         showFinishRequestButton,

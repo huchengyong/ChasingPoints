@@ -105,7 +105,7 @@ enum MatchDetailRules {
         )
     }
 
-    /// 只标注四个九球胜法；普胜、斯诺克取值和缺失都留空。
+    /// 只标注四个九球胜法，以及中八 / 美九由整场认输补记的最后一局；普胜、斯诺克取值和缺失都留空。
     private static let roundWinTypes: [String: String] = [
         "break_clear": MemberReplayView.winTypeLabels["break_clear"] ?? "",
         "continue_clear": MemberReplayView.winTypeLabels["continue_clear"] ?? "",
@@ -115,7 +115,8 @@ enum MatchDetailRules {
 
     static func normalizeRoundRecords(
         _ rounds: [MatchRoundRecord],
-        shouldSwapPerspective: Bool = false
+        shouldSwapPerspective: Bool = false,
+        gameType: Int = 0
     ) -> [MatchRoundRecordView] {
         rounds.map { round in
             let winner = round.winner ?? 0
@@ -127,7 +128,9 @@ enum MatchDetailRules {
                 player2Score: shouldSwapPerspective ? (round.player1Score ?? 0) : (round.player2Score ?? 0),
                 winner: perspectiveWinner,
                 winType: winType,
-                winTypeLabel: roundWinTypes[winType] ?? "",
+                winTypeLabel: winType == "match_concession" && PoolMatchFormat.isPoolMatchFormatGameType(gameType)
+                    ? "整场认输"
+                    : (roundWinTypes[winType] ?? ""),
                 result: perspectiveWinner == 1 ? "win" : "loss",
                 resultText: perspectiveWinner == 1 ? "胜" : "负"
             )
@@ -247,7 +250,11 @@ enum MatchDetailRules {
             player2Info: player2Info,
             player1UserId: shouldSwapPerspective ? player2Id : player1Id,
             player2UserId: shouldSwapPerspective ? player1Id : player2Id,
-            roundRecords: normalizeRoundRecords(match.rounds ?? [], shouldSwapPerspective: swapRoundRecords),
+            roundRecords: normalizeRoundRecords(
+                match.rounds ?? [],
+                shouldSwapPerspective: swapRoundRecords,
+                gameType: gameType
+            ),
             roundRecordsSwapped: swapRoundRecords,
             roundRecordsNeutral: neutralPerspective,
             scoreBreakdown: gameType == 2

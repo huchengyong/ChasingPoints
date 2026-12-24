@@ -54,6 +54,10 @@ export const cancelMatch = (payload) => (
 		? globalThis.${GLOBAL_KEY}.cancelMatch(payload)
 		: Promise.resolve({ success: true })
 )
+export const concedeMatch = (payload) => {
+	globalThis.${GLOBAL_KEY}.concedes.push(payload)
+	return Promise.resolve(globalThis.${GLOBAL_KEY}.concedeResponse || { success: true })
+}
 export const finishMatch = noop
 export const requestFinishMatch = noop
 export const confirmFinishMatch = noop
@@ -65,7 +69,11 @@ export const snookerFrameAction = async (payload) => {
 	return globalThis.${GLOBAL_KEY}.frameActionResponse?.(payload) || { success: true }
 }
 export const updateSnookerFormat = noop
-export const updateMatchFormat = noop
+export const updateMatchFormat = (payload) => (
+	typeof globalThis.${GLOBAL_KEY}.updateMatchFormat === 'function'
+		? globalThis.${GLOBAL_KEY}.updateMatchFormat(payload)
+		: Promise.resolve({})
+)
 export const getMatchDetail = () => globalThis.${GLOBAL_KEY}.detail()
 export const getCurrentMatch = () => Promise.resolve(globalThis.${GLOBAL_KEY}.currentMatch)
 export const snookerStroke = (payload) => {
@@ -163,6 +171,9 @@ const mountPlaying = async (match, uniOverrides = {}, contextOverrides = {}) => 
 		strokes: [],
 		frameActions: [],
 		fouls: [],
+		concedes: [],
+		concedeResponse: contextOverrides.concedeResponse,
+		updateMatchFormat: contextOverrides.updateMatchFormat,
 		endRound: contextOverrides.endRound,
 		matchUndo: contextOverrides.matchUndo,
 		frameActionResponse: contextOverrides.frameActionResponse,
@@ -1207,6 +1218,7 @@ test('scoring shows no success toast because the score itself changes, but a rej
 			page.context.emitWs('round_end', { match_id: 7, server_revision: 6, my_score: 10, opponent_score: 5, winner: 2, actor: 'opponent', current_round: 2 })
 			await page.flushPromises()
 			assert.deepEqual(page.recorder.callsOf('showToast').map((item) => item.options?.title), response.success ? [] : ['比分已变化'])
+			await new Promise((resolve) => setTimeout(resolve, 350))
 		} finally {
 			await page.cleanup()
 		}
@@ -1228,44 +1240,6 @@ test('non-snooker matches hide the single-break stat and the snooker panel', asy
 	try {
 		const content = page.wrapper.text()
 		assert.doesNotMatch(content, /单杆/)
-	} finally {
-		await page.cleanup()
-	}
-})
-
-test('reaching race-to target via endRound navigates to matchResult and renders settled fallback actions', async () => {
-	const page = await mountPlaying(
-		buildMatch({ game_type: 3, match_mode: 'practice', match_format: 'race_to', target_wins: 3, my_score: 1, opponent_score: 2, snooker_rules_version: 0 }),
-		{},
-		{
-			endRound: async () => ({
-				success: true,
-				server_revision: 6,
-				snapshot: {
-					id: 7,
-					status: 2,
-					match_mode: 'practice',
-					server_revision: 6,
-					my_score: 1,
-					opponent_score: 3,
-					can_score: false,
-					can_finish: false
-				}
-			})
-		}
-	)
-	try {
-		const winButton = page.wrapper.findAll('button').find((button) => button.text().includes('对手普胜'))
-		assert.ok(winButton, 'opponent normal win button is rendered')
-		await winButton.trigger('click')
-		await page.flushPromises()
-
-		const navCalls = page.recorder.callsOf('navigateTo')
-		assert.equal(navCalls.length, 1)
-		assert.equal(navCalls[0].options.url, '/subPages/match/matchResult?match_id=7')
-		const text = page.wrapper.text()
-		assert.match(text, /查看本场战报/)
-		assert.match(text, /返回首页/)
 	} finally {
 		await page.cleanup()
 	}
@@ -1296,7 +1270,7 @@ test('match_finish_confirm push with status=2 navigates to matchResult instead o
 })
 
 test('status chip reflects live WebSocket disconnects', async () => {
-	const page = await mountPlaying(buildMatch({ game_type: 3, snooker_rules_version: 0, my_score: 0, opponent_score: 0 }))
+	const page = await mountPlaying(buildMatch({ snooker_rules_version: 1, my_score: 0, opponent_score: 0 }))
 	try {
 		assert.match(page.wrapper.text(), /实时同步中/)
 
@@ -1664,6 +1638,428 @@ test('an empty nine-ball undo never locks the page, and only the initiator can c
 	try {
 		assert.equal(findButton(joiner, '取消对局'), undefined)
 		assert.match(joiner.wrapper.text(), /尚未记分/)
+	} finally {
+		await joiner.cleanup()
+	}
+})
+
+// 中式八球与美式九球共用同一页，只有胜法名称和中心球不同。
+const POOL_GAMES = [
+	{ gameType: 3, name: '中式八球', wins: [['普胜', 'normal'], ['接清', 'continue_clear'], ['炸清', 'break_clear']] },
+	{ gameType: 4, name: '美式九球', wins: [['普胜', 'normal'], ['小金', 'small_gold'], ['大金', 'big_gold']] }
+]
+const buildPool = (overrides = {}) => buildMatch({
+	game_type: 3,
+	snooker_rules_version: 0,
+	my_name: '小周',
+	opponent_name: '老王',
+	match_mode: 'ranked',
+	match_format: 'race_to',
+	target_wins: 7,
+	my_score: 3,
+	opponent_score: 4,
+	can_score: true,
+	can_undo: true,
+	can_finish: false,
+	can_request_finish: false,
+	last_action: { action_type: 'win', actor: 2, score_change: 1, description: '对手炸清，赢下本局' },
+	...overrides
+})
+const LAST_FRAME = { match_mode: 'practice', my_score: 4, opponent_score: 6 }
+const SETTLED = { success: true, server_revision: 6, snapshot: { id: 7, status: 2, server_revision: 6, my_score: 4, opponent_score: 7, can_score: false, can_undo: false, can_finish: false } }
+const buttonNames = (wrapper) => wrapper.findAll('button').map((button) => button.text().replace(/\s+/g, ''))
+const dimmed = (page) => page.wrapper.findAll('[data-nine-panel] .is-dimmed').map((button) => button.text())
+const mountPoolRecording = async (match, contextOverrides = {}) => {
+	const wins = []
+	const page = await mountPlaying(match, {}, { endRound: async (payload) => { wins.push(payload); return SETTLED }, ...contextOverrides })
+	return Object.assign(page, { wins })
+}
+
+test('both pool games are one score board and one dial, with the format on the board and nothing said twice', async () => {
+	for (const { gameType, name, wins } of POOL_GAMES) {
+		const page = await mountPlaying(buildPool({ game_type: gameType, last_action: { action_type: 'win', actor: 2, score_change: 1, description: `对手${wins[2][0]}，赢下本局` } }))
+		try {
+			assert.equal(page.wrapper.find('.game-title').text(), name)
+			const board = page.wrapper.find('.snooker-board')
+			assert.deepEqual(board.findAll('.snooker-board__score').map((score) => score.text()), ['3', '4'])
+			assert.deepEqual(board.findAll('.is-scores .snooker-board__cell').map((cell) => cell.attributes('aria-label')), ['我方 3 局', '对手 4 局'])
+			assert.equal(board.find('[data-pool-format]').text(), '抢 7')
+			assert.equal(board.findAll('button').length, 0, 'the format can no longer change')
+			assert.deepEqual(lastScores(page), ['', wins[2][0]])
+
+			const panel = page.wrapper.find('[data-nine-panel]')
+			assert.deepEqual(buttonNames(panel), [...wins.map(([title]) => title), '撤销上一局'])
+			assert.equal(panel.find('.is-normal').classes('is-eight'), gameType === 3)
+			assert.equal(page.wrapper.find('.footer').findAll('button').length, 0, 'a race ends by itself')
+			assert.doesNotMatch(page.wrapper.text(), /\+1|犯规|胜率|选手视角|最近操作|记分操作|对局赛制|129|分差|明确判定/)
+		} finally {
+			await page.cleanup()
+		}
+	}
+})
+
+test('one tap on the pool dial records the opponent\'s win with a light vibration, from either phone', async () => {
+	for (const { gameType, wins } of POOL_GAMES) {
+		for (const isPlayer1 of [true, false]) {
+			const sent = []
+			const page = await mountPlaying(buildPool({ game_type: gameType, is_player1: isPlayer1, viewer_role: isPlayer1 ? 'player1' : 'player2' }), {}, {
+				endRound: async (payload) => { sent.push(payload); return { success: true } }
+			})
+			try {
+				for (const [title] of wins) {
+					await findButton(page, title).trigger('click')
+					await page.flushPromises()
+				}
+				assert.deepEqual(sent.map((item) => [item.winner, item.win_type, item.score]), wins.map(([, type]) => [isPlayer1 ? 2 : 1, type, 1]))
+				assert.deepEqual(page.recorder.callsOf('vibrateShort').map((item) => item.options.type), Array(3).fill('light'))
+				assert.deepEqual(page.recorder.callsOf('showToast'), [], 'the score itself is the feedback')
+			} finally {
+				await page.cleanup()
+			}
+		}
+	}
+})
+
+test('a second tap while the first is still being saved does nothing', async () => {
+	const sent = []
+	let respond
+	const page = await mountPlaying(buildPool(), {}, {
+		endRound: (payload) => { sent.push(payload); return new Promise((resolve) => { respond = resolve }) }
+	})
+	try {
+		await findButton(page, '普胜').trigger('click')
+		await findButton(page, '炸清').trigger('click')
+		assert.deepEqual(sent.map((item) => item.win_type), ['normal'])
+		assert.equal(page.recorder.callsOf('vibrateShort').length, 1)
+		respond({ success: true })
+		await page.flushPromises()
+		await findButton(page, '炸清').trigger('click')
+		assert.deepEqual(sent.map((item) => item.win_type), ['normal', 'break_clear'])
+		respond({ success: true })
+		await page.flushPromises()
+	} finally {
+		await page.cleanup()
+	}
+})
+
+test('a frame that would end the match at once is only recorded after a full slide', async () => {
+	const page = await mountPoolRecording(buildPool(LAST_FRAME))
+	const buzzes = () => page.recorder.callsOf('vibrateShort').map((item) => item.options.type)
+	try {
+		assert.equal(page.wrapper.find('.finish-slider').exists(), false)
+		await findButton(page, '普胜').trigger('click')
+		await page.flushPromises()
+		assert.equal(page.wins.length, 0)
+		assert.deepEqual(dimmed(page), ['接清', '炸清'])
+		const footer = page.wrapper.find('.footer')
+		assert.equal(footer.classes('is-pinned'), true)
+		assert.match(footer.text(), /取消[\s\S]*滑动结束 4 : 7 ››[\s\S]*结束后立即结算，不能撤销/)
+
+		await slideFinishThumb(page, 200)
+		assert.equal(page.wins.length, 0, 'letting go halfway does nothing')
+		await findButton(page, '炸清').trigger('click')
+		assert.deepEqual(dimmed(page), ['普胜', '接清'], 'another way of winning can still be picked')
+
+		await slideFinishThumb(page, 300)
+		assert.deepEqual(page.wins.map((item) => [item.winner, item.win_type, item.score, item.base_revision]), [[2, 'break_clear', 1, 5]])
+		assert.deepEqual(buzzes(), ['light', 'light', 'light', 'light', 'medium'], 'each tap and grab, then the end of the track')
+		assert.deepEqual(page.recorder.callsOf('navigateTo').map((item) => item.options.url), ['/subPages/match/matchResult?match_id=7'])
+		assert.deepEqual(buttonNames(page.wrapper.find('.footer')), ['查看本场战报', '返回首页'])
+	} finally {
+		await page.cleanup()
+	}
+})
+
+test('cancel, undo or a change from the other phone drops the waiting last frame', async () => {
+	for (const drop of [
+		(page) => findButton(page, '取消').trigger('click'),
+		(page) => page.wrapper.find('.snooker-dial__undo').trigger('click'),
+		(page) => page.context.emitWs('score_update', { match_id: 7, server_revision: 6, player1_score: 4, player2_score: 5, current_round: 10, last_action: null }),
+		// 裁判接管不改变修订号，选手随即只读。
+		(page, match) => {
+			Object.assign(match, { referee_bound: true, referee_name: '小李', can_score: false, can_undo: false })
+			page.context.emitWs('match_role_changed')
+		}
+	]) {
+		const match = buildPool(LAST_FRAME)
+		const page = await mountPoolRecording(match)
+		try {
+			await findButton(page, '普胜').trigger('click')
+			assert.ok(page.wrapper.find('.finish-slider').exists())
+			await drop(page, match)
+			await page.flushPromises()
+			assert.equal(page.wrapper.find('.finish-slider').exists(), false)
+			assert.deepEqual(dimmed(page), [])
+			assert.equal(page.wins.length, 0)
+			await new Promise((resolve) => setTimeout(resolve, 350))
+		} finally {
+			await page.cleanup()
+		}
+	}
+})
+
+test('a ranked match without a referee keeps the 30-second confirmation instead of the slider', async () => {
+	const page = await mountPoolRecording(buildPool({ ...LAST_FRAME, match_mode: 'ranked' }), { endRound: undefined })
+	try {
+		await findButton(page, '普胜').trigger('click')
+		await page.flushPromises()
+		assert.equal(page.wrapper.find('.finish-slider').exists(), false)
+		page.context.emitWs('match_finish_request', {
+			server_revision: 6,
+			snapshot: { id: 7, status: 1, server_revision: 6, viewer_role: 'player1', my_score: 4, opponent_score: 7, can_score: false, can_undo: false, finish_state: 'pending_confirmation', finish_requested_by: 1, finish_request_remaining_seconds: 30, can_withdraw_finish: true }
+		})
+		await page.flushPromises()
+		assert.ok(findButton(page, '撤销结束'))
+		assert.equal(page.wrapper.find('[data-nine-panel]').exists(), false)
+	} finally {
+		await page.cleanup()
+	}
+})
+
+test('the pool referee records either player, and slides only for the frame that wins the race', async () => {
+	const sent = []
+	const page = await mountPlaying(buildPool({ ...LAST_FRAME, match_mode: 'ranked', viewer_role: 'referee', referee_bound: true, referee_name: '小李', last_action: { action_type: 'win', actor: 2, score_change: 1, description: '选手2赢下本局' } }), {}, {
+		endRound: async (payload) => { sent.push(payload); return { success: true } }
+	})
+	try {
+		assert.deepEqual(lastScores(page), ['', '普胜'])
+		for (const actor of [1, 2]) {
+			const column = page.wrapper.find(`[data-referee-actor="${actor}"]`)
+			assert.match(column.text(), new RegExp(`选手${actor}`))
+			assert.deepEqual(buttonNames(column), ['普胜', '接清', '炸清'])
+		}
+		assert.doesNotMatch(page.wrapper.text(), /我方|对手|犯规/)
+
+		await page.wrapper.find('[data-referee-actor="2"] .is-normal').trigger('click')
+		assert.match(page.wrapper.find('.finish-slider').text(), /滑动结束 4 : 7/)
+		assert.equal(dimmed(page).length, 5)
+
+		// 改记另一位选手：没到终点，直接记分。
+		await page.wrapper.find('[data-referee-actor="1"] .is-continue_clear').trigger('click')
+		await page.flushPromises()
+		assert.deepEqual(sent.map((item) => [item.winner, item.win_type]), [[1, 'continue_clear']])
+		assert.equal(page.wrapper.find('.finish-slider').exists(), false)
+	} finally {
+		await page.cleanup()
+	}
+})
+
+test('with a screen reader on, the last frame is confirmed by a tap that says it cannot be undone', async () => {
+	const page = await mountWithScreenReader(buildPool(LAST_FRAME), { confirm: true })
+	const sent = []
+	page.context.endRound = async (payload) => { sent.push(payload); return SETTLED }
+	try {
+		await findButton(page, '普胜').trigger('click')
+		const thumb = page.wrapper.find('.finish-slider-thumb')
+		assert.equal(thumb.attributes('aria-label'), '结束对局 4 : 7')
+		await thumb.trigger('click')
+		await page.flushPromises()
+		assert.equal(page.asked[0].content, '结束后立即结算，不能撤销。')
+		assert.deepEqual(sent.map((item) => item.win_type), ['normal'])
+	} finally {
+		await page.cleanup()
+	}
+})
+
+test('before the first frame the creator changes the format on the board; the editor takes the place of the dial', async () => {
+	const saved = []
+	const start = { my_score: 0, opponent_score: 0, last_action: null, match_format: 'free', target_wins: 0 }
+	const page = await mountPlaying(buildPool({ ...start, can_change_match_format: true }), {}, {
+		updateMatchFormat: async (payload) => {
+			saved.push(payload)
+			return { success: true, snapshot: { id: 7, status: 1, server_revision: 6, my_score: 0, opponent_score: 0, match_format: 'race_to', target_wins: 9, can_change_match_format: true } }
+		}
+	})
+	try {
+		const pill = () => page.wrapper.find('[data-pool-format]')
+		assert.equal(pill().text(), '自由局数')
+		assert.doesNotMatch(page.wrapper.text(), /129/, 'the limit only shows while choosing')
+
+		await pill().trigger('click')
+		const editor = page.wrapper.find('[data-pool-format-editor]')
+		assert.match(editor.text(), /不预设胜局，最多进行129局，允许平局/)
+		assert.equal(page.wrapper.find('[data-nine-panel]').exists(), false)
+		assert.equal(page.wrapper.find('.readonly-panel').exists(), false)
+		assert.deepEqual(buttonNames(page.wrapper.find('.footer')), ['取消对局'])
+
+		await findButton(page, '抢 N 局制').trigger('click')
+		page.wrapper.find('picker-view').element.dispatchEvent(new CustomEvent('change', { detail: { value: [8] } }))
+		await page.flushPromises()
+		assert.match(editor.text(), /先达到9胜，最多可能进行17局/)
+		await findButton(page, '保存赛制').trigger('click')
+		await page.flushPromises()
+		assert.deepEqual(saved, [{ match_id: 7, match_format: 'race_to', target_wins: 9, base_revision: 5 }])
+		assert.equal(pill().text(), '抢 9')
+		assert.ok(page.wrapper.find('[data-nine-panel]').exists())
+		assert.deepEqual(page.recorder.callsOf('showToast'), [], 'the board already shows the new format')
+
+		await pill().trigger('click')
+		page.context.emitWs('score_update', { match_id: 7, server_revision: 7, player1_score: 0, player2_score: 1, current_round: 2, can_change_match_format: false })
+		await page.flushPromises()
+		assert.equal(page.wrapper.find('[data-pool-format-editor]').exists(), false, 'a frame from the other phone brings the dial back')
+		assert.ok(page.wrapper.find('[data-nine-panel]').exists())
+		assert.equal(pill().element.tagName, 'TEXT')
+		await new Promise((resolve) => setTimeout(resolve, 350))
+	} finally {
+		await page.cleanup()
+	}
+
+	for (const [match, text] of [
+		[{ ...start, viewer_role: 'player2', is_player1: false }, '自由局数'],
+		[{ ...start, match_format: 'legacy' }, '']
+	]) {
+		const other = await mountPlaying(buildPool(match))
+		try {
+			const format = other.wrapper.find('[data-pool-format]')
+			assert.equal(format.exists() ? format.text() : '', text)
+			assert.equal(other.wrapper.find('.snooker-board button').exists(), false)
+			assert.equal(other.wrapper.find('.footer').findAll('button').length, match.match_format === 'legacy' ? 1 : 0)
+		} finally {
+			await other.cleanup()
+		}
+	}
+})
+
+test('in a race to one, opening the format editor drops the frame that was waiting for the slide', async () => {
+	const page = await mountPoolRecording(buildPool({ match_mode: 'practice', target_wins: 1, my_score: 0, opponent_score: 0, last_action: null, can_change_match_format: true }))
+	try {
+		await findButton(page, '普胜').trigger('click')
+		assert.match(page.wrapper.find('.footer').text(), /滑动结束 0 : 1/)
+		await page.wrapper.find('[data-pool-format]').trigger('click')
+		assert.equal(page.wrapper.find('.finish-slider').exists(), false)
+		assert.deepEqual(buttonNames(page.wrapper.find('.footer')), ['取消对局'])
+		await page.wrapper.find('[data-pool-format]').trigger('click')
+		assert.equal(page.wrapper.find('.finish-slider').exists(), false)
+		assert.deepEqual(dimmed(page), [])
+		assert.equal(page.wins.length, 0)
+	} finally {
+		await page.cleanup()
+	}
+})
+
+test('a player gives up a race after a dialog that states the final score, from either phone', async () => {
+	for (const isPlayer1 of [true, false]) {
+		const sheets = []
+		const modals = []
+		const page = await mountPlaying(buildPool({ is_player1: isPlayer1, viewer_role: isPlayer1 ? 'player1' : 'player2' }), {
+			showActionSheet: ({ itemList, success }) => { sheets.push(itemList); success({ tapIndex: 1 }) },
+			showModal: (options) => { modals.push(options); options.success({ confirm: modals.length > 1 }) }
+		}, { concedeResponse: { ...SETTLED, snapshot: { ...SETTLED.snapshot, my_score: 3 } } })
+		try {
+			await page.wrapper.find('[data-match-menu]').trigger('click')
+			await page.flushPromises()
+			assert.deepEqual(sheets, [['邀请裁判', '认输整场比赛']])
+			assert.deepEqual([modals[0].title, modals[0].content], ['认输整场比赛', '最终比分记为 3 : 7，本场比赛将立即结束，按负场结算，不可撤销。'])
+			assert.equal(page.context.concedes.length, 0, 'backing out changes nothing')
+
+			await page.wrapper.find('[data-match-menu]').trigger('click')
+			await page.flushPromises()
+			const [sent] = page.context.concedes
+			assert.deepEqual([sent.match_id, sent.actor, sent.base_revision], [7, isPlayer1 ? 1 : 2, 5])
+			assert.ok(sent.client_action_id)
+			assert.equal(page.recorder.callsOf('navigateTo').length, 1, 'straight to the result')
+		} finally {
+			await page.cleanup()
+		}
+	}
+})
+
+test('the referee can record a give-up for either player', async () => {
+	for (const pick of [0, 1]) {
+		const modals = []
+		const page = await mountPlaying(buildPool({ viewer_role: 'referee', referee_bound: true, my_score: 0, opponent_score: 0, last_action: null }), {
+			showActionSheet: ({ itemList, success }) => {
+				assert.deepEqual(itemList, ['选手1认输整场比赛', '选手2认输整场比赛'])
+				success({ tapIndex: pick })
+			},
+			showModal: (options) => { modals.push(options); options.success({ confirm: true }) }
+		}, { concedeResponse: SETTLED })
+		try {
+			await page.wrapper.find('[data-match-menu]').trigger('click')
+			await page.flushPromises()
+			assert.equal(modals[0].content, `最终比分记为 ${pick ? '7 : 0' : '0 : 7'}，本场比赛将立即结束，选手${pick + 1}按负场结算，不可撤销。`)
+			assert.deepEqual(page.context.concedes.map((item) => item.actor), [pick + 1])
+		} finally {
+			await page.cleanup()
+		}
+	}
+})
+
+test('giving up is not sent once the score has moved on, and a refusal says why', async () => {
+	const moved = await mountPlaying(buildPool(), {
+		showActionSheet: ({ success }) => success({ tapIndex: 1 }),
+		showModal: (options) => {
+			moved.context.emitWs('score_update', { match_id: 7, server_revision: 6, player1_score: 3, player2_score: 5, current_round: 9 })
+			options.success({ confirm: true })
+		}
+	})
+	try {
+		await moved.wrapper.find('[data-match-menu]').trigger('click')
+		await moved.flushPromises()
+		assert.equal(moved.context.concedes.length, 0)
+		assert.deepEqual(moved.recorder.callsOf('showToast').map((item) => item.options.title), ['比分已更新，请重试'])
+		await new Promise((resolve) => setTimeout(resolve, 350))
+	} finally {
+		await moved.cleanup()
+	}
+
+	const refused = await mountPlaying(buildPool(), {
+		showActionSheet: ({ success }) => success({ tapIndex: 1 }),
+		showModal: (options) => options.success({ confirm: true })
+	}, { concedeResponse: { success: false, message: '本场已由裁判接管记分' } })
+	try {
+		await refused.wrapper.find('[data-match-menu]').trigger('click')
+		await refused.flushPromises()
+		assert.deepEqual(refused.recorder.callsOf('showToast').map((item) => item.options.title), ['本场已由裁判接管记分'])
+		assert.equal(refused.recorder.callsOf('navigateTo').length, 0)
+		assert.ok(refused.wrapper.find('[data-nine-panel]').exists())
+	} finally {
+		await refused.cleanup()
+	}
+})
+
+test('giving up is only offered where the race cannot be ended another way', async () => {
+	for (const [match, menu] of [
+		[{ match_format: 'free', target_wins: 0 }, ['邀请裁判']],
+		[{ match_format: 'legacy', target_wins: 0 }, ['邀请裁判']],
+		[{ referee_bound: true, can_score: false, can_undo: false }, null],
+		[{ viewer_role: 'spectator', can_score: false, can_undo: false }, null],
+		[{ viewer_role: 'referee', referee_bound: true, match_format: 'free', target_wins: 0 }, null]
+	]) {
+		const sheets = []
+		const page = await mountPlaying(buildPool(match), { showActionSheet: ({ itemList, fail }) => { sheets.push(itemList); fail({}) } })
+		try {
+			const button = page.wrapper.find('[data-match-menu]')
+			assert.equal(button.exists(), !!menu, JSON.stringify(match))
+			if (menu) {
+				await button.trigger('click')
+				assert.deepEqual(sheets, [menu])
+			}
+		} finally {
+			await page.cleanup()
+		}
+	}
+})
+
+test('only the creator of an unscored pool match can cancel it', async () => {
+	const cancelled = []
+	const start = { my_score: 0, opponent_score: 0, last_action: null }
+	const page = await mountPlaying(buildPool({ ...start, game_type: 4 }), { showModal: ({ success }) => success({ confirm: true }) }, {
+		cancelMatch: async (payload) => { cancelled.push(payload); return { success: true } }
+	})
+	try {
+		assert.equal(page.wrapper.find('.snooker-dial__undo').classes('is-hidden'), true)
+		await findButton(page, '取消对局').trigger('click')
+		await page.flushPromises()
+		assert.deepEqual(cancelled, [{ match_id: 7 }])
+		await new Promise((resolve) => setTimeout(resolve, 350))
+	} finally {
+		await page.cleanup()
+	}
+	const joiner = await mountPlaying(buildPool({ ...start, viewer_role: 'player2', is_player1: false }))
+	try {
+		assert.equal(findButton(joiner, '取消对局'), undefined)
+		assert.doesNotMatch(joiner.wrapper.text(), /尚未记分/)
 	} finally {
 		await joiner.cleanup()
 	}

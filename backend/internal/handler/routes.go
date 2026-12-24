@@ -883,6 +883,12 @@ func RegisterHandlers(server *rest.Server, serverCtx *svc.ServiceContext) {
 				Handler: match.CancelMatchHandler(serverCtx),
 			},
 			{
+				// 中八/美九抢 N 局制整场认输
+				Method:  http.MethodPost,
+				Path:    "/concede",
+				Handler: match.ConcedeMatchHandler(serverCtx),
+			},
+			{
 				// 获取进行中对局
 				Method:  http.MethodGet,
 				Path:    "/current",

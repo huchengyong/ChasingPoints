@@ -100,63 +100,141 @@ class Phase5BSnapshotTest {
     }
 
     @Test
-    fun liveMatchPlayerSnapshots() {
+    fun liveMatchPlayerSnapshots() = capturePool("LiveMatch_Player")
+
+    /** 首局前：赛制胶囊可点，发起方可以取消对局。 */
+    @Test
+    fun liveMatchEightBallUnscoredSnapshots() = capturePool("LiveMatch_EightBallUnscored", score = 0 to 0)
+
+    @Test
+    fun liveMatchEightBallFormatFreeSnapshots() = capturePool("LiveMatch_EightBallFormatFree", score = 0 to 0) {
+        it.toggleFormatEditor()
+        it.selectFormatMode(PoolMatchFormat.FREE)
+    }
+
+    @Test
+    fun liveMatchEightBallFormatRaceSnapshots() = capturePool("LiveMatch_EightBallFormatRace", score = 0 to 0) {
+        it.toggleFormatEditor()
+    }
+
+    @Test
+    fun liveMatchEightBallFreeSnapshots() = capturePool("LiveMatch_EightBallFree", format = PoolMatchFormat.FREE)
+
+    @Test
+    fun liveMatchEightBallLegacySnapshots() = capturePool("LiveMatch_EightBallLegacy", format = PoolMatchFormat.LEGACY)
+
+    @Test
+    fun liveMatchEightBallLastFrameSnapshots() =
+        capturePool("LiveMatch_EightBallLastFrame", score = 4 to 6, matchMode = "practice") {
+            it.tapWin(it.winDialOptions[2], actor = 2)
+            assertNotNull(it.lastFrameWin)
+        }
+
+    @Test
+    fun liveMatchEightBallLastFrameRefereeSnapshots() =
+        capturePool("LiveMatch_EightBallLastFrameReferee", viewerRole = "referee", score = 4 to 6) {
+            it.tapWin(it.refereeWinGroups[1].options[0], actor = 2)
+            assertNotNull(it.lastFrameWin)
+        }
+
+    /** 裁判接管后选手端只读。 */
+    @Test
+    fun liveMatchEightBallReadonlySnapshots() =
+        capturePool("LiveMatch_EightBallReadonly", refereeBound = true)
+
+    /** 排位没有裁判：打满后对手有 30 秒确认，拨盘让位给说明。 */
+    @Test
+    fun liveMatchEightBallFinishPendingSnapshots() =
+        capturePool("LiveMatch_EightBallFinishPending", score = 4 to 7, finishRequested = true)
+
+    @Test
+    fun liveMatchAmericanNineSnapshots() = capturePool("LiveMatch_AmericanNine", gameType = 4)
+
+    @Test
+    fun liveMatchAmericanNineRefereeSnapshots() =
+        capturePool("LiveMatch_AmericanNineReferee", gameType = 4, viewerRole = "referee")
+
+    @Test
+    fun liveMatchRefereeSnapshots() = capturePool("LiveMatch_Referee", viewerRole = "referee")
+
+    private fun capturePool(
+        name: String,
+        gameType: Int = 3,
+        viewerRole: String = "player1",
+        score: Pair<Int, Int> = 3 to 4,
+        format: String = PoolMatchFormat.RACE_TO,
+        matchMode: String = "ranked",
+        refereeBound: Boolean = viewerRole == "referee",
+        finishRequested: Boolean = false,
+        prepare: suspend (LiveMatchModel) -> Unit = {},
+    ) {
         val server = StubHttpServer()
         val toastScope = newToastScope()
         try {
             val session = restoredSession(server)
-            val activity = ActivityStore(session = session)
-            val navigator = AppNavigator()
-            val toast = ToastCenter(scope = toastScope)
-            val snapshot = LiveMatchSnapshot(
-                id = 6001L,
-                gameType = 3,
-                gameTypeName = "中式八球",
-                matchMode = "ranked",
-                visibility = "public",
-                status = 1,
-                serverRevision = 12L,
-                isPlayer1 = true,
-                viewerRole = "player1",
-                refereeBound = false,
-                canScore = true,
-                canUndo = true,
-                canFinish = false,
-                canRequestFinish = true,
-                finishState = "none",
-                lastAction = MatchLastAction(description = "第 8 局 阿追 炸清 (+1)"),
-                myScore = 5,
-                opponentScore = 3,
-                player1Id = 8801L,
-                player2Id = 8802L,
-                myName = "阿追",
-                opponentName = "林教练",
-                myVipLevel = 3,
-                opponentVipLevel = 1,
-                myRankLevel = 5,
-                opponentRankLevel = 4,
-                myWinRate = 68.0,
-                opponentWinRate = 54.0,
-                currentRound = 9,
-                matchFormat = PoolMatchFormat.RACE_TO,
-                targetWins = 7,
-                canChangeMatchFormat = true,
-                durationSeconds = 1_620L,
-            )
+            val unscored = score == 0 to 0
+            val canScore = refereeBound == (viewerRole == "referee") && !finishRequested
+            val special = if (gameType == 3) "炸清" else "大金"
             val model = LiveMatchModel.preloaded(
                 session = session,
                 matchId = 6001L,
-                snapshot = snapshot,
+                snapshot = LiveMatchSnapshot(
+                    id = 6001L,
+                    gameType = gameType,
+                    gameTypeName = if (gameType == 3) "中式八球" else "美式九球",
+                    matchMode = matchMode,
+                    visibility = "public",
+                    status = 1,
+                    serverRevision = 12L,
+                    isPlayer1 = true,
+                    viewerRole = viewerRole,
+                    refereeBound = refereeBound,
+                    refereeUserId = if (refereeBound) 8899L else 0L,
+                    refereeName = if (refereeBound) "王裁判" else "",
+                    canScore = canScore,
+                    canUndo = canScore,
+                    canFinish = canScore && !unscored && format != PoolMatchFormat.RACE_TO,
+                    canWithdrawFinish = finishRequested,
+                    finishState = if (finishRequested) "pending_confirmation" else "none",
+                    finishRequestedBy = if (finishRequested) 8801L else 0L,
+                    finishRequestRemainingSeconds = if (finishRequested) 26 else null,
+                    lastAction = if (unscored) {
+                        null
+                    } else {
+                        MatchLastAction(actionType = "win", actor = 2, scoreChange = 1, description = "对手$special，赢下本局")
+                    },
+                    myScore = score.first,
+                    opponentScore = score.second,
+                    player1Score = score.first,
+                    player2Score = score.second,
+                    player1Id = 8801L,
+                    player2Id = 8802L,
+                    myName = "阿追",
+                    opponentName = "林教练",
+                    player1Name = "阿追",
+                    player2Name = "林教练",
+                    myVipLevel = 3,
+                    opponentVipLevel = 1,
+                    myRankLevel = 5,
+                    opponentRankLevel = 4,
+                    currentRound = score.first + score.second + 1,
+                    matchFormat = format,
+                    targetWins = if (format == PoolMatchFormat.RACE_TO) 7 else 0,
+                    canChangeMatchFormat = unscored,
+                    durationSeconds = 1_620L,
+                ),
                 entry = LiveMatchEntry.PARTICIPANT,
                 now = { fixedNow },
+                pageUserId = 8801L,
             )
+            runBlocking { prepare(model) }
 
-            captureLightAndDarkSnapshots(composeRule, "LiveMatch_Player") {
+            captureLightAndDarkSnapshots(composeRule, name) {
                 LiveMatchScreen(
                     session = session,
-                    activity = activity,
-                    navigator = navigator,
-                    toast = toast,
+                    activity = ActivityStore(session = session),
+                    navigator = AppNavigator(),
+                    toast = ToastCenter(scope = toastScope),
                     matchId = 6001L,
                     onBack = {},
                     model = model,
@@ -358,82 +436,6 @@ class Phase5BSnapshotTest {
                     navigator = AppNavigator(),
                     toast = ToastCenter(scope = toastScope),
                     matchId = 6004L,
-                    onBack = {},
-                    model = model,
-                )
-            }
-        } finally {
-            toastScope.cancel()
-            server.shutdown()
-        }
-    }
-
-    @Test
-    fun liveMatchRefereeSnapshots() {
-        val server = StubHttpServer()
-        val toastScope = newToastScope()
-        try {
-            val session = restoredSession(server, userId = 8899L, nickname = "王裁判")
-            val activity = ActivityStore(session = session)
-            val navigator = AppNavigator()
-            val toast = ToastCenter(scope = toastScope)
-            val snapshot = LiveMatchSnapshot(
-                id = 6003L,
-                gameType = 3,
-                gameTypeName = "中式八球",
-                matchMode = "ranked",
-                visibility = "public",
-                status = 1,
-                serverRevision = 15L,
-                isPlayer1 = true,
-                viewerRole = "referee",
-                refereeBound = true,
-                refereeUserId = 8899L,
-                refereeName = "王裁判",
-                refereeAvatar = "",
-                canScore = true,
-                canUndo = true,
-                canFinish = true,
-                finishState = "none",
-                lastAction = MatchLastAction(description = "裁判记录：选手1 接清 (+1)"),
-                player1Score = 4,
-                player2Score = 3,
-                player1Id = 8801L,
-                player2Id = 8802L,
-                myName = "阿追",
-                opponentName = "林教练",
-                player1Name = "阿追",
-                player2Name = "林教练",
-                myVipLevel = 3,
-                opponentVipLevel = 2,
-                myRankLevel = 6,
-                opponentRankLevel = 5,
-                player1VipLevel = 3,
-                player2VipLevel = 2,
-                player1RankLevel = 6,
-                player2RankLevel = 5,
-                myWinRate = 68.0,
-                opponentWinRate = 61.0,
-                currentRound = 8,
-                matchFormat = PoolMatchFormat.RACE_TO,
-                targetWins = 7,
-                canChangeMatchFormat = false,
-            )
-            val model = LiveMatchModel.preloaded(
-                session = session,
-                matchId = 6003L,
-                snapshot = snapshot,
-                entry = LiveMatchEntry.PARTICIPANT,
-                now = { fixedNow },
-            )
-
-            captureLightAndDarkSnapshots(composeRule, "LiveMatch_Referee") {
-                LiveMatchScreen(
-                    session = session,
-                    activity = activity,
-                    navigator = navigator,
-                    toast = toast,
-                    matchId = 6003L,
                     onBack = {},
                     model = model,
                 )

@@ -438,6 +438,8 @@ func replayWinTypeLabel(winType string) string {
 		return "小金"
 	case "big_gold":
 		return "大金"
+	case model.SnookerFrameEndMatchConcession:
+		return "整场认输"
 	default:
 		return winType
 	}

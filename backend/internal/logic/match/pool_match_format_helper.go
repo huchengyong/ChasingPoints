@@ -52,6 +52,11 @@ func poolNormalFinishEligible(match *model.Match) bool {
 	}
 }
 
+// poolMatchConceded 表示中八/美九以整场认输结束：最后一局记录的胜法固定为整场认输。
+func poolMatchConceded(match *model.Match, rounds []model.MatchRound) bool {
+	return isPoolRoundMatch(match) && len(rounds) > 0 && rounds[len(rounds)-1].WinType == model.SnookerFrameEndMatchConcession
+}
+
 func poolMatchFormatLimitReached(match *model.Match) bool {
 	if !model.IsFlexiblePoolMatch(match) {
 		return false

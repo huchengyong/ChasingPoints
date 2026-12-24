@@ -8,7 +8,7 @@ import cn.dianzaozao.zhuifen.core.realtime.WSMessageType
 import cn.dianzaozao.zhuifen.core.session.InMemoryCredentialStore
 import cn.dianzaozao.zhuifen.core.session.SessionStore
 import cn.dianzaozao.zhuifen.core.waitUntil
-import cn.dianzaozao.zhuifen.features.match.rules.JiuqiuLastScore
+import cn.dianzaozao.zhuifen.features.match.rules.BoardLastScore
 import cn.dianzaozao.zhuifen.features.match.rules.LiveMatchSnapshot
 import cn.dianzaozao.zhuifen.features.match.rules.PoolMatchFormat
 import cn.dianzaozao.zhuifen.features.match.rules.SnookerDial
@@ -602,7 +602,7 @@ class LiveMatchModelTest {
 
     @Test
     fun testRoundEndToastUsesViewerPerspective() = withServer { server ->
-        stubDetail(server, detailJson(viewerRole = "player2", isPlayer1 = false))
+        stubDetail(server, detailJson(viewerRole = "player2", isPlayer1 = false, gameType = 1, extra = snookerV1Extra()))
         val channel = FakeLiveChannel()
         val (model, _) = makeModel(server, channel = channel)
         try {
@@ -622,6 +622,38 @@ class LiveMatchModelTest {
             assertEquals("对手赢得本局", model.toastMessage)
         } finally {
             model.stop()
+        }
+    }
+
+    @Test
+    fun testARecordedFrameShowsOnTheBoardWithoutAPopUp() {
+        for (gameType in 2..4) {
+            for (viewerRole in listOf("player1", "referee")) {
+                withServer { server ->
+                    stubDetail(server, detailJson(viewerRole = viewerRole, gameType = gameType))
+                    val channel = FakeLiveChannel()
+                    val (model, _) = makeModel(server, channel = channel)
+                    try {
+                        model.start()
+
+                        channel.send(
+                            WSMessageType.roundEnd,
+                            jsonObj(
+                                "server_revision" to 6,
+                                "player1_score" to 0,
+                                "player2_score" to 1,
+                                "winner" to 2,
+                                "actor" to "opponent",
+                            ),
+                        )
+
+                        assertEquals(1, model.opponentScore)
+                        assertNull(model.toastMessage)
+                    } finally {
+                        model.stop()
+                    }
+                }
+            }
         }
     }
 
@@ -780,7 +812,8 @@ class LiveMatchModelTest {
 
             assertEquals(PoolMatchFormat.RACE_TO, model.matchFormat)
             assertEquals(7, model.targetWins)
-            assertEquals("抢7局制", model.matchFormatLabel)
+            assertEquals("抢 7", model.matchFormatLabel)
+            assertNull("记分牌上已经是新赛制", model.toastMessage)
             assertFalse(model.isFormatEditorShown)
             assertEquals(6L, model.serverRevision)
 
@@ -1403,23 +1436,473 @@ class LiveMatchModelTest {
     }
 
     @Test
-    fun testMenuShowsSettingsAndForfeitUnlessChallengeSlider() = withServer { server ->
-        stubDetail(server, detailJson())
+    fun testLegacySnookerMenuEndsTheMatchUnlessChallengeSlider() = withServer { server ->
+        stubDetail(server, detailJson(gameType = 1, extra = snookerV1Extra()))
         val (model, _) = makeModel(server)
         try {
             model.start()
-            assertEquals(listOf("对局设置", "结束对局"), model.menuOptions.map { it.title })
+            assertEquals(listOf("结束对局"), model.menuOptions.map { it.title })
 
-            stubDetail(server, detailJson(challengeId = 7L))
+            stubDetail(server, detailJson(gameType = 1, challengeId = 7L, extra = snookerV1Extra()))
             model.retry()
-            assertEquals(listOf("对局设置"), model.menuOptions.map { it.title })
+            assertTrue(model.menuOptions.isEmpty())
             assertTrue(model.isChallengeMatchFinishSlider)
         } finally {
             model.stop()
         }
     }
 
-    // 11. 九球追分
+    // 11. 中式八球与美式九球
+
+    /** 抢 7 局、进行中；默认排位、无裁判。 */
+    private fun poolJson(
+        viewerRole: String = "player1",
+        isPlayer1: Boolean = true,
+        gameType: Int = 3,
+        my: Int = 3,
+        opponent: Int = 4,
+        matchMode: String = "ranked",
+        matchFormat: String = PoolMatchFormat.RACE_TO,
+        targetWins: Int = 7,
+        canScore: Boolean = true,
+        canChangeMatchFormat: Boolean = false,
+        refereeBound: Boolean = viewerRole == "referee",
+    ): JSONObject = detailJson(
+        viewerRole = viewerRole,
+        isPlayer1 = isPlayer1,
+        gameType = gameType,
+        canScore = canScore,
+        canFinish = false,
+        myScore = my,
+        opponentScore = opponent,
+        matchMode = matchMode,
+        matchFormat = matchFormat,
+        targetWins = targetWins,
+        canChangeMatchFormat = canChangeMatchFormat,
+        refereeBound = refereeBound,
+    )
+
+    /** 练习赛 4 : 6，对手再赢一局就结束。 */
+    private fun lastFrameJson() = poolJson(my = 4, opponent = 6, matchMode = "practice")
+
+    private fun settledResponse() = jsonObj(
+        "success" to true,
+        "server_revision" to 6,
+        "snapshot" to jsonObj("id" to 88, "status" to 2, "server_revision" to 6, "my_score" to 4, "opponent_score" to 7),
+    )
+
+    @Test
+    fun testPoolPlayerRecordsTheOpponentFromBothSidesWithoutAPopUp() {
+        for (gameType in 3..4) {
+            for (isPlayer1 in listOf(true, false)) {
+                withServer { server ->
+                    stubDetail(
+                        server,
+                        poolJson(viewerRole = if (isPlayer1) "player1" else "player2", isPlayer1 = isPlayer1, gameType = gameType),
+                    )
+                    stubJson(server, "POST", "/api/match/round/end", jsonObj("success" to true, "server_revision" to 6))
+                    val (model, _) = makeModel(server)
+                    try {
+                        model.start()
+                        assertTrue(model.isBoardLayout)
+                        assertTrue(model.isWinDialVisible)
+
+                        model.tapWin(model.winDialOptions[2], actor = 2)
+
+                        val body = server.requests("/api/match/round/end").first().bodyJson
+                        assertEquals(if (gameType == 3) "break_clear" else "big_gold", body.getString("win_type"))
+                        assertEquals(1, body.getInt("score"))
+                        assertEquals("服务端的 actor 1 固定是选手1", if (isPlayer1) 2 else 1, body.getInt("winner"))
+                        assertNull(model.lastFrameWin)
+                        assertNull(model.toastMessage)
+                    } finally {
+                        model.stop()
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun testAFrameThatWouldEndTheMatchAtOnceWaitsForTheSlide() = withServer { server ->
+        stubDetail(server, lastFrameJson())
+        stubJson(server, "POST", "/api/match/round/end", settledResponse())
+        val settled = AtomicInteger(0)
+        val (model, _) = makeModel(server, onSettled = { settled.incrementAndGet() })
+        try {
+            model.start()
+
+            model.tapWin(model.winDialOptions[0], actor = 2)
+            assertEquals(0, server.requestCount("/api/match/round/end"))
+            assertEquals("normal", model.lastFrameWin?.option?.type)
+            assertEquals("4 : 7", model.lastFrameScoreText)
+
+            model.tapWin(model.winDialOptions[2], actor = 2)
+            assertEquals("改选胜法仍然要滑动", 0, server.requestCount("/api/match/round/end"))
+            assertEquals("break_clear", model.lastFrameWin?.option?.type)
+
+            model.commitLastFrame()
+            assertEquals(1, server.requestCount("/api/match/round/end"))
+            val body = server.requests("/api/match/round/end").first().bodyJson
+            assertEquals("break_clear", body.getString("win_type"))
+            assertEquals(5, body.getInt("base_revision"))
+            assertEquals(LiveMatchDestination.Result(88L), model.destination)
+            assertEquals(1, settled.get())
+            assertNull(model.lastFrameWin)
+
+            model.commitLastFrame()
+            assertEquals("没有待确认的一局时不提交", 1, server.requestCount("/api/match/round/end"))
+        } finally {
+            model.stop()
+        }
+    }
+
+    @Test
+    fun testCancelUndoOrAChangeFromTheOtherPhoneDropsTheWaitingLastFrame() {
+        val drops: List<suspend (LiveMatchModel, FakeLiveChannel, StubHttpServer) -> Unit> = listOf(
+            { model, _, _ -> model.cancelLastFrame() },
+            { model, _, _ -> model.undo() },
+            { _, channel, _ ->
+                channel.send(
+                    WSMessageType.scoreUpdate,
+                    jsonObj("server_revision" to 6, "player1_score" to 4, "player2_score" to 5),
+                )
+            },
+            // 裁判接管不改变修订号，选手随即只读。
+            { model, channel, server ->
+                stubDetail(server, poolJson(my = 4, opponent = 6, matchMode = "practice", canScore = false, refereeBound = true))
+                channel.send(WSMessageType.matchRoleChanged, JSONObject())
+                waitUntil { !model.viewerUi.showActionPanel }
+            },
+        )
+        drops.forEach { drop ->
+            withServer { server ->
+                stubDetail(server, lastFrameJson())
+                stubJson(server, "POST", "/api/match/undo", jsonObj("success" to false, "message" to "没有可撤销的操作"))
+                val channel = FakeLiveChannel()
+                val (model, _) = makeModel(server, channel = channel)
+                try {
+                    model.start()
+                    model.tapWin(model.winDialOptions[0], actor = 2)
+                    assertNotNull(model.lastFrameWin)
+
+                    drop(model, channel, server)
+
+                    assertNull(model.lastFrameWin)
+                    assertEquals(0, server.requestCount("/api/match/round/end"))
+                } finally {
+                    model.stop()
+                }
+            }
+        }
+    }
+
+    @Test
+    fun testARankedMatchWithoutARefereeKeepsTheThirtySecondConfirmation() = withServer { server ->
+        stubDetail(server, poolJson(my = 4, opponent = 6))
+        stubJson(
+            server,
+            "POST",
+            "/api/match/round/end",
+            jsonObj(
+                "success" to true,
+                "server_revision" to 6,
+                "snapshot" to jsonObj(
+                    "id" to 88,
+                    "status" to 1,
+                    "server_revision" to 6,
+                    "my_score" to 4,
+                    "opponent_score" to 7,
+                    "can_score" to false,
+                    "can_undo" to false,
+                    "can_withdraw_finish" to true,
+                    "finish_state" to "pending_confirmation",
+                    "finish_requested_by" to 1,
+                    "finish_request_remaining_seconds" to 30,
+                ),
+            ),
+        )
+        val (model, _) = makeModel(server)
+        try {
+            model.start()
+
+            model.tapWin(model.winDialOptions[0], actor = 2)
+
+            assertNull(model.lastFrameWin)
+            assertEquals(1, server.requestCount("/api/match/round/end"))
+            assertEquals(true, model.viewerUi.showFinishWithdrawButton)
+            assertFalse(model.isWinDialVisible)
+            assertNull(model.destination)
+        } finally {
+            model.stop()
+        }
+    }
+
+    @Test
+    fun testThePoolRefereeSlidesOnlyForTheFrameThatWinsTheRace() = withServer { server ->
+        stubDetail(server, poolJson(viewerRole = "referee", my = 4, opponent = 6))
+        stubJson(server, "POST", "/api/match/round/end", jsonObj("success" to true, "server_revision" to 6))
+        val (model, _) = makeModel(server)
+        try {
+            model.start()
+            assertEquals(listOf("选手1", "选手2"), model.refereeWinGroups.map { it.label })
+
+            model.tapWin(model.refereeWinGroups[1].options[0], actor = 2)
+            assertEquals("4 : 7", model.lastFrameScoreText)
+            assertEquals(0, server.requestCount("/api/match/round/end"))
+
+            // 改记另一位选手：没到终点，直接记分。
+            model.tapWin(model.refereeWinGroups[0].options[1], actor = 1)
+            val body = server.requests("/api/match/round/end").first().bodyJson
+            assertEquals(1, body.getInt("winner"))
+            assertEquals("continue_clear", body.getString("win_type"))
+            assertNull(model.lastFrameWin)
+        } finally {
+            model.stop()
+        }
+    }
+
+    @Test
+    fun testPoolMenuGivesUpOnlyARaceAndOnlyWhoeverMayScore() {
+        listOf(
+            poolJson() to listOf("邀请裁判", "认输整场比赛"),
+            poolJson(my = 0, opponent = 0) to listOf("邀请裁判", "认输整场比赛"),
+            poolJson(matchFormat = PoolMatchFormat.FREE, targetWins = 0) to listOf("邀请裁判"),
+            poolJson(viewerRole = "referee") to listOf("选手1认输整场比赛", "选手2认输整场比赛"),
+            poolJson(canScore = false, refereeBound = true) to emptyList(),
+        ).forEach { (json, titles) ->
+            withServer { server ->
+                stubDetail(server, json)
+                val (model, _) = makeModel(server)
+                try {
+                    assertTrue("还没读到对局时不给操作", model.menuOptions.isEmpty())
+                    model.start()
+                    assertEquals(titles, model.menuOptions.map { it.title })
+                    assertEquals(
+                        titles.filter { "认输" in it },
+                        model.menuOptions.filter { it.isDestructive }.map { it.title },
+                    )
+                } finally {
+                    model.stop()
+                }
+            }
+        }
+    }
+
+    private class GiveUpCase(
+        val viewerRole: String,
+        val isPlayer1: Boolean,
+        val menuIndex: Int,
+        val title: String,
+        val message: String,
+        val actor: Int,
+    )
+
+    @Test
+    fun testGivingUpAPoolMatchStatesTheFinalScoreFirst() {
+        listOf(
+            GiveUpCase("player1", true, 1, "认输整场比赛", "最终比分记为 3 : 7，本场比赛将立即结束，按负场结算，不可撤销。", 1),
+            GiveUpCase("player2", false, 1, "认输整场比赛", "最终比分记为 3 : 7，本场比赛将立即结束，按负场结算，不可撤销。", 2),
+            GiveUpCase("referee", true, 0, "选手1认输整场比赛", "最终比分记为 3 : 7，本场比赛将立即结束，选手1按负场结算，不可撤销。", 1),
+            GiveUpCase("referee", true, 1, "选手2认输整场比赛", "最终比分记为 7 : 4，本场比赛将立即结束，选手2按负场结算，不可撤销。", 2),
+        ).forEach { case ->
+            withServer { server ->
+                stubDetail(server, poolJson(viewerRole = case.viewerRole, isPlayer1 = case.isPlayer1))
+                stubJson(server, "POST", "/api/match/concede", settledResponse())
+                val (model, _) = makeModel(server)
+                try {
+                    model.start()
+
+                    model.selectMenu(model.menuOptions[case.menuIndex])
+                    assertEquals(case.title, model.confirm?.title)
+                    assertEquals(case.message, model.confirm?.message)
+                    assertEquals("确认认输", model.confirm?.confirmTitle)
+                    model.cancelConfirm()
+                    assertEquals(0, server.requestCount("/api/match/concede"))
+
+                    model.selectMenu(model.menuOptions[case.menuIndex])
+                    model.acceptConfirm()
+                    waitUntil { model.destination == LiveMatchDestination.Result(88L) }
+                    assertEquals(LiveMatchDestination.Result(88L), model.destination)
+                    val body = server.requests("/api/match/concede").single().bodyJson
+                    assertEquals(case.actor, body.getInt("actor"))
+                    assertEquals(5, body.getInt("base_revision"))
+                    assertTrue(body.getString("client_action_id").isNotEmpty())
+                } finally {
+                    model.stop()
+                }
+            }
+        }
+    }
+
+    @Test
+    fun testGivingUpIsNotSentWhenTheScoreChangedBehindTheDialog() = withServer { server ->
+        stubDetail(server, poolJson())
+        stubJson(server, "POST", "/api/match/concede", settledResponse())
+        val channel = FakeLiveChannel()
+        val (model, _) = makeModel(server, channel = channel)
+        try {
+            model.start()
+
+            model.selectMenu(model.menuOptions[1])
+            channel.send(
+                WSMessageType.scoreUpdate,
+                jsonObj("server_revision" to 6, "player1_score" to 4, "player2_score" to 4),
+            )
+            model.acceptConfirm()
+
+            waitUntil { model.toastMessage == "比分已更新，请重试" }
+            assertEquals("比分已更新，请重试", model.toastMessage)
+            assertEquals(0, server.requestCount("/api/match/concede"))
+            assertNull(model.destination)
+        } finally {
+            model.stop()
+        }
+    }
+
+    @Test
+    fun testARefusedGiveUpShowsTheServerMessage() = withServer { server ->
+        stubDetail(server, poolJson())
+        stubJson(server, "POST", "/api/match/concede", jsonObj("success" to false, "message" to "请先处理结束确认"))
+        val (model, _) = makeModel(server)
+        try {
+            model.start()
+
+            model.selectMenu(model.menuOptions[1])
+            model.acceptConfirm()
+
+            waitUntil { model.toastMessage == "请先处理结束确认" }
+            assertEquals("请先处理结束确认", model.toastMessage)
+            assertNull(model.destination)
+        } finally {
+            model.stop()
+        }
+    }
+
+    @Test
+    fun testPoolCreatorCanCancelBeforeTheFirstFrameWhileTheOtherPlayerCannot() {
+        for (gameType in 3..4) {
+            listOf(Triple(true, 0, true), Triple(false, 0, false), Triple(true, 1, false)).forEach { (isPlayer1, my, expected) ->
+                withServer { server ->
+                    stubDetail(
+                        server,
+                        poolJson(
+                            viewerRole = if (isPlayer1) "player1" else "player2",
+                            isPlayer1 = isPlayer1,
+                            gameType = gameType,
+                            my = my,
+                            opponent = 0,
+                        ),
+                    )
+                    val (model, _) = makeModel(server)
+                    try {
+                        model.start()
+                        assertEquals(expected, model.showCancelUnscoredButton)
+                    } finally {
+                        model.stop()
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun testTheFormatEditorTakesThePlaceOfTheDialAndTheSameTapClosesIt() = withServer { server ->
+        stubDetail(
+            server,
+            poolJson(my = 0, opponent = 0, matchFormat = PoolMatchFormat.FREE, targetWins = 0, canChangeMatchFormat = true),
+        )
+        val channel = FakeLiveChannel()
+        val (model, _) = makeModel(server, channel = channel)
+        try {
+            model.start()
+            assertFalse(model.isPoolFormatEditorVisible)
+            assertEquals("自由局数", model.matchFormatLabel)
+
+            model.toggleFormatEditor()
+            assertTrue(model.isPoolFormatEditorVisible)
+            model.toggleFormatEditor()
+            assertFalse(model.isPoolFormatEditorVisible)
+
+            // 对手先记了一局：不能再改，编辑卡片让回拨盘。
+            model.toggleFormatEditor()
+            channel.send(
+                WSMessageType.scoreUpdate,
+                jsonObj(
+                    "server_revision" to 6,
+                    "player1_score" to 1,
+                    "player2_score" to 0,
+                    "can_change_match_format" to false,
+                ),
+            )
+            assertFalse(model.isPoolFormatEditorVisible)
+            assertTrue(model.isWinDialVisible)
+        } finally {
+            model.stop()
+        }
+    }
+
+    @Test
+    fun testInARaceToOneOpeningTheFormatEditorDropsTheWaitingFrame() = withServer { server ->
+        stubDetail(
+            server,
+            poolJson(my = 0, opponent = 0, matchMode = "practice", targetWins = 1, canChangeMatchFormat = true),
+        )
+        val (model, _) = makeModel(server)
+        try {
+            model.start()
+            model.tapWin(model.winDialOptions[0], actor = 2)
+            assertEquals("0 : 1", model.lastFrameScoreText)
+
+            model.toggleFormatEditor()
+            assertNull(model.lastFrameWin)
+            model.toggleFormatEditor()
+            assertNull(model.lastFrameWin)
+            assertEquals(0, server.requestCount("/api/match/round/end"))
+        } finally {
+            model.stop()
+        }
+    }
+
+    @Test
+    fun testPoolLastWinFollowsPushesAndClearsAfterUndo() = withServer { server ->
+        stubDetail(server, poolJson(my = 0, opponent = 0))
+        val channel = FakeLiveChannel()
+        val (model, _) = makeModel(server, channel = channel)
+        try {
+            model.start()
+            assertNull(model.boardLastScore)
+            assertFalse(model.hasRecordedWin)
+
+            channel.send(
+                WSMessageType.scoreUpdate,
+                jsonObj(
+                    "server_revision" to 6,
+                    "player1_score" to 0,
+                    "player2_score" to 1,
+                    "last_action" to jsonObj(
+                        "action_type" to "win",
+                        "actor" to 2,
+                        "score_change" to 1,
+                        "description" to "对手炸清，赢下本局",
+                    ),
+                ),
+            )
+            assertEquals(BoardLastScore(side = 1, text = "炸清", isFoul = false), model.boardLastScore)
+            assertTrue(model.hasRecordedWin)
+
+            channel.send(
+                WSMessageType.scoreUpdate,
+                jsonObj("server_revision" to 7, "player1_score" to 0, "player2_score" to 0, "last_action" to null),
+            )
+            assertNull(model.boardLastScore)
+            assertFalse(model.hasRecordedWin)
+        } finally {
+            model.stop()
+        }
+    }
+
+    // 11.1 九球追分
 
     @Test
     fun testNineBallRefereeFoulSendsActorWithoutScore() = withServer { server ->
@@ -1442,8 +1925,8 @@ class LiveMatchModelTest {
             assertEquals(1, body.getInt("actor"))
             assertFalse(body.has("score"))
             assertNull(model.toastMessage)
-            assertEquals(listOf("选手1", "选手2"), model.refereeJiuqiuGroups.map { it.label })
-            assertEquals(listOf("选手2", "选手1"), model.refereeJiuqiuGroups.map { it.foulScoringLabel })
+            assertEquals(listOf("选手1", "选手2"), model.refereeWinGroups.map { it.label })
+            assertEquals(listOf("选手2", "选手1"), model.refereeWinGroups.map { it.foulScoringLabel })
         } finally {
             model.stop()
         }
@@ -1463,11 +1946,11 @@ class LiveMatchModelTest {
                 try {
                     model.start()
                     assertTrue(model.isBoardLayout)
-                    assertTrue(model.isJiuqiuPanelVisible)
+                    assertTrue(model.isWinDialVisible)
 
                     // 服务端的 actor 1 固定是选手1。
                     val opponent = if (isPlayer1) 2 else 1
-                    val option = model.jiuqiuWinOptions[1]
+                    val option = model.winDialOptions[1]
                     model.addRoundWin(winType = option.type, score = option.score, winnerActor = 2)
                     val win = server.requests("/api/match/round/end").first().bodyJson
                     assertEquals("small_gold", win.getString("win_type"))
@@ -1495,7 +1978,7 @@ class LiveMatchModelTest {
             stubDetail(server, detailJson(viewerRole = "referee", gameType = 2, refereeBound = true))
             model.retry()
             assertTrue(model.menuOptions.isEmpty())
-            assertTrue(model.isJiuqiuPanelVisible)
+            assertTrue(model.isWinDialVisible)
 
             stubDetail(
                 server,
@@ -1504,7 +1987,7 @@ class LiveMatchModelTest {
             model.retry()
             assertTrue(model.menuOptions.isEmpty())
             assertTrue(model.isBoardLayout)
-            assertFalse("裁判接管后选手端只读", model.isJiuqiuPanelVisible)
+            assertFalse("裁判接管后选手端只读", model.isWinDialVisible)
         } finally {
             model.stop()
         }
@@ -1517,8 +2000,8 @@ class LiveMatchModelTest {
         val (model, _) = makeModel(server, channel = channel)
         try {
             model.start()
-            assertNull(model.jiuqiuLastScore)
-            assertFalse(model.hasJiuqiuScore)
+            assertNull(model.boardLastScore)
+            assertFalse(model.hasRecordedWin)
 
             channel.send(
                 WSMessageType.scoreUpdate,
@@ -1534,8 +2017,8 @@ class LiveMatchModelTest {
                     ),
                 ),
             )
-            assertEquals(JiuqiuLastScore(side = 0, text = "对手犯规 +1", isFoul = true), model.jiuqiuLastScore)
-            assertTrue(model.hasJiuqiuScore)
+            assertEquals(BoardLastScore(side = 0, text = "对手犯规 +1", isFoul = true), model.boardLastScore)
+            assertTrue(model.hasRecordedWin)
 
             channel.send(
                 WSMessageType.scoreUpdate,
@@ -1546,8 +2029,8 @@ class LiveMatchModelTest {
                     "last_action" to null,
                 ),
             )
-            assertNull(model.jiuqiuLastScore)
-            assertFalse(model.hasJiuqiuScore)
+            assertNull(model.boardLastScore)
+            assertFalse(model.hasRecordedWin)
         } finally {
             model.stop()
         }
@@ -3075,7 +3558,8 @@ class LiveMatchModelTest {
 
             assertEquals("当前为只读观赛", model.readonlyTitle)
             assertEquals("比分将随现场实时同步", model.readonlyDescription)
-            assertEquals("实时同步选手1与选手2比分", model.gameSubtitle)
+            assertTrue(model.menuOptions.isEmpty())
+            assertFalse(model.isWinDialVisible)
 
             channel.send(
                 WSMessageType.matchFinishRequest,
@@ -3177,7 +3661,7 @@ class LiveMatchModelTest {
 
         assertEquals(LiveMatchModel.Phase.Ready, playerModel.phase)
         assertEquals(3, playerModel.myScore)
-        assertEquals("抢7局制", playerModel.matchFormatLabel)
+        assertEquals("抢 7", playerModel.matchFormatLabel)
         assertEquals(20, playerModel.finishSecondsLeft)
         assertTrue(playerModel.showFinishConfirmPanel)
         assertFalse(playerModel.showFinishConfirmDialog)

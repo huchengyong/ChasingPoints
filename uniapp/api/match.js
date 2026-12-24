@@ -128,6 +128,15 @@ export const finishMatch = (data) => {
   return post('/api/match/finish', data)
 }
 
+/**
+ * 中式八球 / 美式九球抢 N 局制整场认输，对方直接获胜
+ * @param {Object} data { match_id, actor, client_action_id, base_revision }，actor 为认输方：1=选手1 2=选手2
+ * @returns {Promise}
+ */
+export const concedeMatch = (data) => {
+  return post('/api/match/concede', data)
+}
+
 export const requestFinishMatch = (data) => {
   return post('/api/match/finish/request', data)
 }
