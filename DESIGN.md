@@ -1,6 +1,6 @@
 # 追分公开用户界面设计规范（DESIGN.md）
 
-> 本文件是 `uniapp/`、原生 `iOS/` 与官网 `website/` 公开用户界面的统一视觉规范入口。
+> 本文件是 `uniapp/`、原生 `iOS/`、原生 `android/` 与官网 `website/` 公开用户界面的统一视觉规范入口。
 > 管理后台 `admin/` 不在此规范范围内；除非有独立变更扩展范围，否则后台沿用自身 Element Plus 风格。
 
 ## 1. 适用范围
@@ -9,14 +9,15 @@
 
 - `uniapp/`：同时输出 App、微信小程序等平台的 UniApp Vue3 客户端。
 - `iOS/`：SwiftUI 原生客户端，复用品牌、颜色、状态与可访问性语义，使用原生布局和导航。
+- `android/`：Kotlin + Jetpack Compose 原生客户端，复用范围与 `iOS/` 相同，使用 Compose 布局和导航。
 - `website/`：Nuxt 3 官网与公开页面。
 
 **不适用：**
 
 - `admin/` 管理后台。
-- 后端接口、数据模型、业务流程、页面信息架构与交互流程。
+- 后端接口、数据模型、业务流程、页面信息架构与页面间的交互流程；控件自身的手势与反馈适用，见 9.9。
 
-本规范统一品牌语义与组件层级，不要求各端像素级一致或共享组件代码。下文 App／小程序的 rpx、CSS/WXSS、UniApp 组件与 API 细则仅适用于 `uniapp/`；原生 iOS 不套用这些实现细节，具体开发边界见 [iOS/AGENTS.md](iOS/AGENTS.md)。
+本规范统一品牌语义与组件层级，不要求各端像素级一致或共享组件代码。下文 App／小程序的 rpx、CSS/WXSS、UniApp 组件与 API 细则仅适用于 `uniapp/`；原生 iOS 与 Android 不套用这些实现细节，具体开发边界见 [iOS/AGENTS.md](iOS/AGENTS.md) 与 [android/AGENTS.md](android/AGENTS.md)。
 
 ## 2. 品牌原则
 
@@ -80,6 +81,7 @@
 
 - UniApp：在 `uniapp/App.vue` 的 `page` 与 `.dark-mode` 中提供 `--ui-*` CSS 变量；`uniapp/theme.json` 负责原生主题替换；`uniapp/utils/theme-application.js` 负责运行时导航栏与鸿蒙原生 TabBar，小程序自定义 TabBar 的主题由 `uniapp/utils/use-main-tab-bar.js` 在各 Tab 页下发；`uniapp/uni.scss` 保留 UniApp 默认变量。
 - 原生 iOS：通过 `iOS/iOS/AppTheme.swift` 的 `AppTheme` / `AppPalette` 消费颜色语义；资源目录的 `AccentColor` 设为 `brand-primary`，系统弹窗、操作菜单等系统控件随之使用品牌色；`theme_mode` / `ThemeMode` 管理外观偏好，不引入 CSS 变量或 rpx 映射。
+- 原生 Android：通过 `android/app/src/main/java/cn/dianzaozao/zhuifen/ui/theme/AppTheme.kt` 的 `AppTheme` / `LocalAppPalette` 消费颜色语义，`theme_mode` / `ThemeMode` 管理外观偏好。
 - 官网：在 `website/assets/styles/main.css` 的 `:root` 中提供同名 `--ui-*` 变量，组件通过变量消费视觉角色。
 
 ## 4. 亮暗主题
@@ -89,6 +91,7 @@
 - 官网首期仅亮色；若后续新增暗色，应复用同一套暗色语义。
 - UniApp / 小程序暗色必须通过共享主题机制（`usePageTheme`）驱动，禁止用系统媒体查询绕过用户手动选择。
 - 原生 iOS 复用 `theme_mode` 的跟随系统 / 浅色 / 深色偏好，由 `ContentView` 应用 `preferredColorScheme`，各页面消费当前外观对应的 `AppPalette`。
+- 原生 Android 复用同一偏好，由 `ChasingPointsTheme` 应用，各页面消费 `LocalAppPalette`。
 
 ## 5. 排版
 
@@ -166,6 +169,7 @@
 - 主操作按钮：品牌金柔和阴影（如 App `0 8rpx 32rpx rgba(224,174,18,0.22)`，官网 `0 18px 34px rgba(187,132,0,0.24)`）。
 - 高价值卡片 / 弹层：较深投影表达层级，暗色主题改用深色投影（如 `rgba(0,0,0,0.2)`）。
 - 阴影只辅助层级，不替代边框与对比度。
+- 滑动确认控件例外：轨道与滑块可用暖中性色渐变、高光与内阴影表达可拖动的质感，亮暗主题都要有取值；不扩展到普通按钮与卡片。
 
 ## 9. 组件规范
 
@@ -237,6 +241,14 @@
 - 装备图放在 `uniapp/cdn-assets/static/images/gear/`，页面通过 CDN 加载，不打进小程序主包。
 - 图片不承担信息：卡片上品牌与型号文字始终可见，图片区域亮暗两套主题下都要托得住深色杆身。
 
+### 9.9 手势与操作反馈（UniApp 与原生客户端）
+
+- **拖动即响应**：可拖动、可滑选的控件在手指移动时立即展开或跟随，不要求先长按。轻点时的轻微抖动不算拖动；在目标外松手等于取消，不提交。
+- **触感**：按住滑块、滑到新选项、操作完成时各轻震一次，展开选项或到达终点可稍重。触感只辅助反馈，结果仍须在页面上可见。
+- **Toast**：页面已经显示结果时，不再弹成功 Toast；失败、被拦截，以及页面上看不出的结果仍须提示。
+- **撤销优先于确认弹窗**：可恢复的操作直接执行，并限时提供撤销，到时收起入口。扣费与不可撤销的操作仍须先确认并说明后果。
+- **等价入口**：每个手势操作都要有读屏可用的等价入口。iOS 用 `accessibilityAction(s)`，Android 用 `onClick` / `customActions` 语义，小程序提供可点按的入口。
+
 ## 10. 响应式与可访问性
 
 - 官网在移动端与桌面端均可正常浏览，无横向溢出；导航、栅格、卡片与 CTA 组按断点重排。
@@ -248,13 +260,13 @@
 
 ## 11. 平台单位映射
 
-| 语义 | UniApp / 小程序 | 官网 | 原生 iOS |
-|---|---|---|---|
-| 尺寸单位 | rpx | px / rem | 原生 point 与系统字体样式 |
-| 间距 | 8rpx 基础刻度 | 4px 基础刻度 | 原生布局与 safe area |
-| 圆角 | 12/18/24/32rpx + 999rpx | 8/12/20/28px + 999px | 沿用现有 SwiftUI 组件层级，不换算 rpx |
-| 主题 | 亮 + 暗（共享主题机制） | 首期仅亮色 | 跟随系统 / 浅色 / 深色（AppTheme） |
-| 组件 | `view` / `text` / `button` / `image` / `scroll-view` | HTML + scoped CSS | SwiftUI 与系统导航/控件 |
+| 语义 | UniApp / 小程序 | 官网 | 原生 iOS | 原生 Android |
+|---|---|---|---|---|
+| 尺寸单位 | rpx | px / rem | 原生 point 与系统字体样式 | dp / sp |
+| 间距 | 8rpx 基础刻度 | 4px 基础刻度 | 原生布局与 safe area | Compose 布局与系统栏 inset |
+| 圆角 | 12/18/24/32rpx + 999rpx | 8/12/20/28px + 999px | 沿用现有 SwiftUI 组件层级，不换算 rpx | 沿用现有 Compose 组件层级，不换算 rpx |
+| 主题 | 亮 + 暗（共享主题机制） | 首期仅亮色 | 跟随系统 / 浅色 / 深色（AppTheme） | 跟随系统 / 浅色 / 深色（ChasingPointsTheme） |
+| 组件 | `view` / `text` / `button` / `image` / `scroll-view` | HTML + scoped CSS | SwiftUI 与系统导航/控件 | Jetpack Compose 与系统导航/控件 |
 
 微信小程序 WXSS 不支持 `*` 通配选择器，会编译到 MP-WEIXIN 的 `.vue` / `.scss` 禁止使用 `*`、`*::before`、`*::after`，包括 scoped 样式中的 `.container *`；改用明确的类或组件选择器。仅供其他端使用的规则通过 `#ifndef MP-WEIXIN` 排除。
 
@@ -273,6 +285,7 @@
 9. 官网移动端无横向溢出，交互元素有可见焦点态。
 10. 没有复述界面已表达内容的标签或说明；字段名、图标可访问性标签、后果提示与业务概念释义仍然保留。
 11. 仅做视觉调整时，不顺带改变路由、接口、生命周期、校验或业务数据。
+12. 手势控件一拖即响应、可取消、有触感，并有读屏可用的等价入口；页面已显示结果时不弹成功 Toast（见 9.9）。
 
 ## 13. 视觉 QA 矩阵
 
@@ -286,6 +299,6 @@
 | 下载页 / 联系页 / 协议页 | — | — | — | ✅ | ✅ |
 | 键盘焦点 / 卡片重排 / 横向溢出 | — | — | — | ✅ | ✅ |
 
-> 表中 ✅ 表示需要检查，不代表本次已验收通过。原生 iOS 对当前已迁移页面另行验证三种主题、系统导航、触控目标、安全区与可访问性，不把未迁移页面视为已覆盖。
+> 表中 ✅ 表示需要检查，不代表本次已验收通过。原生 iOS 与 Android 对当前已迁移页面另行验证三种主题、系统导航、触控目标、安全区与可访问性，不把未迁移页面视为已覆盖。
 >
 > 自动化契约测试只覆盖可客观判定的颜色、Token、主题入口与禁用值；「是否好看」仍需按对应平台人工验收。
