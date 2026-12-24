@@ -78,6 +78,8 @@ final class QuickScanFlow: ObservableObject {
     private var scanning = false
     // 凭证只在内存里交给确认页使用一次。
     private var handoff: ScanHandoff?
+    // 匹配码在服务端被本机占用；同一张码可能被重复扫到，最后一个持有方离开时才释放。
+    private var inviteHolds: [String: (identity: SessionIdentity, count: Int)] = [:]
 
     /// 生产入口：实例直接绑定会话，交接不会串到别的会话。
     init(session: SessionStore, api: MatchStartAPI? = nil) {
@@ -114,12 +116,38 @@ final class QuickScanFlow: ObservableObject {
         }
     }
 
-    /// 只交给扫码时的身份；取走或身份不符都会清掉，凭证不会滞留。
+    /// 只交给扫码时的身份；取走或身份不符都会清掉，凭证不会滞留。取走后由确认页负责调用 `releaseInvite`。
     func takeHandoff(identity: SessionIdentity?) -> ScanHandoff? {
         let pending = handoff
         handoff = nil
-        guard let pending, let identity else { return nil }
-        return pending.identity == identity ? pending : nil
+        guard let pending else { return nil }
+        if let identity, pending.identity == identity { return pending }
+        if let inviteToken = pending.inviteToken { releaseInvite(inviteToken) }
+        return nil
+    }
+
+    func releaseInvite(_ inviteToken: String) {
+        guard let held = inviteHolds[inviteToken] else { return }
+        if held.count > 1 {
+            inviteHolds[inviteToken] = (held.identity, held.count - 1)
+            return
+        }
+        inviteHolds[inviteToken] = nil
+        // 换了账号就不能替旧账号释放，交给服务端超时。
+        guard currentIdentity() == held.identity, let api else { return }
+        Task { try? await api.releaseMatchInvite(inviteToken) }
+    }
+
+    private func holdInvite(_ inviteToken: String, identity: SessionIdentity) {
+        inviteHolds[inviteToken] = (identity, (inviteHolds[inviteToken]?.count ?? 0) + 1)
+    }
+
+    /// 先占新、再放旧：重复扫到同一张码时不会中途释放。
+    private func setHandoff(_ next: ScanHandoff) {
+        let previous = handoff
+        if let inviteToken = next.inviteToken { holdInvite(inviteToken, identity: next.identity) }
+        handoff = next
+        if let inviteToken = previous?.inviteToken { releaseInvite(inviteToken) }
     }
 
     /// 承接页（入口链接）兑换成功后交接凭证，不走扫码；身份已变化时丢弃。
@@ -132,7 +160,7 @@ final class QuickScanFlow: ObservableObject {
     ) -> Bool {
         guard let identity, currentIdentity() == identity else { return false }
         guard let inviteToken, !inviteToken.isEmpty else { return false }
-        handoff = ScanHandoff(
+        setHandoff(ScanHandoff(
             identity: identity,
             mode: .start,
             inviteToken: inviteToken,
@@ -141,7 +169,7 @@ final class QuickScanFlow: ObservableObject {
             vitalityGateEnabled: vitalityGateEnabled,
             preset: nil,
             rematch: nil
-        )
+        ))
         return true
     }
 
@@ -161,7 +189,7 @@ final class QuickScanFlow: ObservableObject {
         case .openMatch(let matchId):
             return .spectate(matchId: matchId)
         case .joinReferee(let refereeJoin):
-            handoff = ScanHandoff(
+            setHandoff(ScanHandoff(
                 identity: identity,
                 mode: .referee,
                 inviteToken: nil,
@@ -169,14 +197,16 @@ final class QuickScanFlow: ObservableObject {
                 refereeJoin: refereeJoin,
                 preset: nil,
                 rematch: nil
-            )
+            ))
             return .confirm(mode: .referee)
         case .startMatch(let inviteToken, let opponent, let vitalityGateEnabled):
             let expectedOpponentId = rematch?.opponentId ?? 0
             if expectedOpponentId > 0, opponent.id > 0, opponent.id != expectedOpponentId {
+                holdInvite(inviteToken, identity: identity)
+                releaseInvite(inviteToken)
                 return .mismatch
             }
-            handoff = ScanHandoff(
+            setHandoff(ScanHandoff(
                 identity: identity,
                 mode: .start,
                 inviteToken: inviteToken,
@@ -185,7 +215,7 @@ final class QuickScanFlow: ObservableObject {
                 vitalityGateEnabled: vitalityGateEnabled,
                 preset: rematch.map(Self.buildRematchPreset),
                 rematch: rematch
-            )
+            ))
             return .confirm(mode: .start)
         case .resolveInviteCode, .previewMatchInvite:
             // resolvePayload 已消费这两种解析结果；保留分支只为穷尽。

@@ -28,12 +28,15 @@ export const createQuickScan = ({
   getSession,
   previewMatchInvite,
   resolveMatchInviteCode,
+  releaseMatchInvite = async () => {},
   scan = scanAndResolveMatchCode
 }) => {
   let scanning = false
   // 凭证只在内存里交给确认页使用一次，不进路由、本地存储或日志。
   let handoff = null
   let manualRematch = null
+  // 匹配码在服务端被本机占用；同一张码可能被重复扫到，最后一个持有方离开时才释放。
+  const inviteHolds = new Map()
 
   const readIdentity = () => {
     const session = getSession()
@@ -47,13 +50,37 @@ export const createQuickScan = ({
     return Boolean(current) && sameIdentity(identity, current)
   }
 
+  const holdInvite = (inviteToken, identity) => {
+    inviteHolds.set(inviteToken, { identity, count: (inviteHolds.get(inviteToken)?.count || 0) + 1 })
+  }
+
+  const releaseInvite = (inviteToken) => {
+    const held = inviteHolds.get(inviteToken)
+    if (!held) return
+    if (held.count > 1) {
+      inviteHolds.set(inviteToken, { ...held, count: held.count - 1 })
+      return
+    }
+    inviteHolds.delete(inviteToken)
+    // 换了账号就不能替旧账号释放，交给服务端超时。
+    if (isCurrent(held.identity)) Promise.resolve(releaseMatchInvite(inviteToken)).catch(() => {})
+  }
+
+  // 先占新、再放旧：重复扫到同一张码时不会中途释放。
+  const setHandoff = (next) => {
+    const previous = handoff
+    if (next?.inviteToken) holdInvite(next.inviteToken, next.identity)
+    handoff = next
+    if (previous?.inviteToken) releaseInvite(previous.inviteToken)
+  }
+
   const toast = (title) => uniApi.showToast({ title, icon: 'none' })
 
   const openConfirmPage = (replace) => {
     const options = {
       url: SCAN_CONFIRM_ROUTE,
       fail: () => {
-        handoff = null
+        setHandoff(null)
         toast('打开确认页失败，请重试')
       }
     }
@@ -77,7 +104,7 @@ export const createQuickScan = ({
     }
 
     if (result.type === 'join_referee') {
-      handoff = { identity, mode: 'referee', refereeJoin: result.refereeJoin, preset: null, rematch: null }
+      setHandoff({ identity, mode: 'referee', refereeJoin: result.refereeJoin, preset: null, rematch: null })
       openConfirmPage(replace)
       return { type: 'confirm', mode: 'referee' }
     }
@@ -85,11 +112,13 @@ export const createQuickScan = ({
     const expectedOpponentId = Number(rematch?.opponent_id) || 0
     const scannedOpponentId = Number(result.opponent?.id) || 0
     if (expectedOpponentId > 0 && scannedOpponentId > 0 && scannedOpponentId !== expectedOpponentId) {
+      holdInvite(result.inviteToken, identity)
+      releaseInvite(result.inviteToken)
       if (!silentError) toast('请扫描指定对手的匹配码')
       return { type: 'mismatch', message: '请扫描指定对手的匹配码' }
     }
 
-    handoff = {
+    setHandoff({
       identity,
       mode: 'start',
       inviteToken: result.inviteToken,
@@ -97,7 +126,7 @@ export const createQuickScan = ({
       vitalityGateEnabled: Boolean(result.vitalityGateEnabled),
       preset: rematch ? buildRematchPreset(rematch) : null,
       rematch
-    }
+    })
     openConfirmPage(replace)
     return { type: 'confirm', mode: 'start' }
   }
@@ -170,19 +199,21 @@ export const createQuickScan = ({
     return sameIdentity(pending.identity, current) ? pending.rematch : null
   }
 
-  // 只交给扫码时的身份；取走或身份不符都会清掉，凭证不会滞留。
+  // 只交给扫码时的身份；取走或身份不符都会清掉，凭证不会滞留。取走后由确认页负责调用 releaseInvite。
   const takeHandoff = (identity) => {
     const pending = handoff
     handoff = null
-    if (!pending || !identity) return null
-    const current = { userId: Number(identity.userId) || 0, authGeneration: Number(identity.authGeneration) }
-    return sameIdentity(pending.identity, current) ? pending : null
+    if (!pending) return null
+    const current = { userId: Number(identity?.userId) || 0, authGeneration: Number(identity?.authGeneration) }
+    if (sameIdentity(pending.identity, current)) return pending
+    releaseInvite(pending.inviteToken)
+    return null
   }
 
   // 承接页（入口链接）兑换成功后交接凭证，不走扫码；身份已变化时丢弃。
   const handoffResolved = ({ identity, inviteToken, opponent, vitalityGateEnabled = false } = {}) => {
     if (!inviteToken || !isCurrent(identity)) return false
-    handoff = {
+    setHandoff({
       identity: { userId: Number(identity.userId) || 0, authGeneration: Number(identity.authGeneration) },
       mode: 'start',
       inviteToken,
@@ -190,9 +221,9 @@ export const createQuickScan = ({
       vitalityGateEnabled: Boolean(vitalityGateEnabled),
       preset: null,
       rematch: null
-    }
+    })
     return true
   }
 
-  return { start, submitCode, openManualInput, takeManualRematch, takeHandoff, handoffResolved }
+  return { start, submitCode, openManualInput, takeManualRematch, takeHandoff, handoffResolved, releaseInvite }
 }

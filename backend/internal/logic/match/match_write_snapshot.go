@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"chasing_points/internal/model"
+	"chasing_points/internal/pkg/matchtext"
 	"chasing_points/internal/types"
 )
 
@@ -94,6 +95,7 @@ func buildMatchSyncSnapshotForUser(userId int64, match *model.Match, completedRo
 		SnookerStriker:                snookerState.Striker,
 		SnookerVisitNo:                snookerState.VisitNo,
 		SnookerCurrentBreak:           snookerState.CurrentBreak,
+		SnookerBreakBalls:             matchtext.SnookerBreakBalls(snookerState),
 		SnookerRedsRemaining:          snookerState.RedsRemaining,
 		SnookerFreeBallAvailable:      snookerState.FreeBallAvailable,
 		SnookerCueBallInHand:          snookerState.CueBallInHand,

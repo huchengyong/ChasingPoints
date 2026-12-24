@@ -201,9 +201,11 @@ internal object ProfileFixtures {
     fun matchQrCodeJson(
         qrcodeData: String = "https://zhuifen.cn/invite?code=ABC123",
         expiresInSeconds: Long? = 300L,
+        inviteId: String = "invite-1",
     ): String = JSONObject()
         .put("success", true)
         .put("qrcode_data", qrcodeData)
+        .put("invite_id", inviteId)
         .put("invite_token", "fixture-invite-token")
         .apply {
             if (expiresInSeconds != null) put("expires_in_seconds", expiresInSeconds)

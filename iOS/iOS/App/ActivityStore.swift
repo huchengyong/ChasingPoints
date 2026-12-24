@@ -28,6 +28,9 @@ final class ActivityStore: ObservableObject {
     /// 每次标脏 +1；消息中心用它判断通知列表是否需要回源。
     @Published private(set) var dirtySeq = 0
 
+    /// 出示的匹配码被扫 / 被放开的推送；续期会重复下发，所以用事件而不是状态。
+    let matchInviteStates = PassthroughSubject<MatchInviteState, Never>()
+
     private let session: SessionStore
     private let now: () -> Date
     private var owner: SessionIdentity?

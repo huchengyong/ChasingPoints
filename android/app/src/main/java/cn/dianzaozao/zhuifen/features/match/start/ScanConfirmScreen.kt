@@ -32,6 +32,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -52,6 +53,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import cn.dianzaozao.zhuifen.app.ActivityStore
 import cn.dianzaozao.zhuifen.app.AppNavigator
 import cn.dianzaozao.zhuifen.app.AppRoute
@@ -88,6 +92,7 @@ fun ScanConfirmScreen(
 ) {
     val palette = LocalAppPalette.current
     val scope = rememberCoroutineScope()
+    val lifecycleOwner = LocalLifecycleOwner.current
     val usesInjectedModel = model != null
     val activeModel = remember(session, gameTypePreference, model) {
         model ?: ScanConfirmModel(
@@ -100,6 +105,15 @@ fun ScanConfirmScreen(
     val uiState by activeModel.state.collectAsState()
     val identity by session.identity.collectAsState()
     var isRescanPresented by remember { mutableStateOf(false) }
+
+    // 页面被移除（返回、替换或被其他页面盖住）后表单不会恢复，直接交还匹配码的占用。
+    DisposableEffect(activeModel) {
+        activeModel.onReleaseInvite = quickScan::releaseInvite
+        onDispose { activeModel.leaveInvite() }
+    }
+    LaunchedEffect(activeModel, lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) { activeModel.keepInviteHold() }
+    }
 
     LaunchedEffect(activeModel) {
         if (!usesInjectedModel) {

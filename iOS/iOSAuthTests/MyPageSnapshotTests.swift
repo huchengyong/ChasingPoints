@@ -159,6 +159,15 @@ final class MyPageSnapshotTests: XCTestCase {
             }
             XCTAssertEqual(image.size, size)
         }
+
+        model.handleInviteState(MatchInviteState(inviteId: "invite-1", state: "locked", expiresInSeconds: 60))
+        for scheme in [ColorScheme.light, .dark] {
+            let image = try renderSnapshot("my-qrcode-scanned", colorScheme: scheme, size: size) {
+                MatchQRCodeContent(model: model, onClose: {})
+            }
+            XCTAssertEqual(image.size, size)
+        }
+        model.reset()
     }
 
     private func page(

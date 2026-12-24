@@ -42,6 +42,7 @@ enum WSMessageType {
     static let matchFinishWithdraw = "match_finish_withdraw"
     static let matchFinishExpired = "match_finish_expired"
     static let matchFinishTimeout = "match_finish_timeout"
+    static let matchInviteState = "match_invite_state"
     static let notificationUpdate = "notification_update"
     static let rankInfoUpdated = "rank_info_updated"
     static let userDataUpdated = "user_data_updated"

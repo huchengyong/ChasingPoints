@@ -212,3 +212,15 @@ export const buildSnookerDialView = ({ state = {}, strikerLabel = '', oneWay = f
     background: `radial-gradient(ellipse 70% 45% at 50% 52%, ${glow}, transparent 70%), var(--ui-surface-card)`
   }
 }
+
+/** 单杆的彩球展示：红球阶段一行、清彩一行，没有入袋的行不出现。 */
+export const buildSnookerBreakRows = (breakBalls = []) => [false, true]
+  .map((clearance) => breakBalls
+    .filter(item => Boolean(item.clearance) === clearance && item.count > 0 && SNOOKER_DIAL_PAINT[item.value])
+    .map(item => ({
+      key: `${clearance ? 'clearance' : 'reds'}-${item.value}`,
+      count: item.count,
+      background: SNOOKER_DIAL_PAINT[item.value],
+      color: INK[item.value]
+    })))
+  .filter(row => row.length > 0)

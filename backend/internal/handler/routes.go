@@ -955,10 +955,16 @@ func RegisterHandlers(server *rest.Server, serverCtx *svc.ServiceContext) {
 				Handler: match.GetH2HStatsHandler(serverCtx),
 			},
 			{
-				// 匹配邀请预览
+				// 匹配邀请预览，同时占用匹配码；确认页定时调用以续期
 				Method:  http.MethodPost,
 				Path:    "/invite/preview",
 				Handler: match.PreviewMatchInviteHandler(serverCtx),
+			},
+			{
+				// 放弃匹配邀请，释放对匹配码的占用
+				Method:  http.MethodPost,
+				Path:    "/invite/release",
+				Handler: match.ReleaseMatchInviteHandler(serverCtx),
 			},
 			{
 				// 用匹配码短码兑换邀请 token

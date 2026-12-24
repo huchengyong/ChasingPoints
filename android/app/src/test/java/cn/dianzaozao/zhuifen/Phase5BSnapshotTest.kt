@@ -35,6 +35,7 @@ import cn.dianzaozao.zhuifen.features.match.rules.PoolMatchFormat
 import cn.dianzaozao.zhuifen.features.match.rules.ReplayFrame
 import cn.dianzaozao.zhuifen.features.match.rules.ReplaySummary
 import cn.dianzaozao.zhuifen.features.match.rules.ReplayTrendPoint
+import cn.dianzaozao.zhuifen.features.match.rules.SnookerBreakBall
 import cn.dianzaozao.zhuifen.features.match.rules.SnookerMatchFormat
 import cn.dianzaozao.zhuifen.features.vitalitychase.MatchChasePointsInfo
 import cn.dianzaozao.zhuifen.ui.components.ToastCenter
@@ -224,6 +225,12 @@ class Phase5BSnapshotTest {
                 snookerStriker = 1,
                 snookerVisitNo = 7,
                 snookerCurrentBreak = 48,
+                // 罚分扇面场景带清彩一行，检查两行单杆的排版。
+                snookerBreakBalls = listOf(
+                    SnookerBreakBall(value = 1, count = 15),
+                    SnookerBreakBall(value = 5, count = 2),
+                    SnookerBreakBall(value = 7, count = 13),
+                ) + if (foulFan) (2..6).map { SnookerBreakBall(value = it, count = 1, clearance = true) } else emptyList(),
                 snookerRedsRemaining = 8,
                 snookerFreeBallAvailable = false,
                 snookerCueBallInHand = false,

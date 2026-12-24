@@ -64,9 +64,14 @@ import cn.dianzaozao.zhuifen.features.match.rules.OngoingMatchGuard
 import cn.dianzaozao.zhuifen.ui.theme.AppTheme
 import cn.dianzaozao.zhuifen.ui.theme.LocalAppPalette
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
@@ -120,6 +125,8 @@ class MatchQRCodeModel(
     sealed interface Phase {
         data object Loading : Phase
         data object Failed : Phase
+        /** 对手已扫码，正在确认页选择。 */
+        data object Scanned : Phase
         class Ready(val matrix: Array<BooleanArray>) : Phase {
             val width: Int
                 get() = matrix.firstOrNull()?.size ?: 0
@@ -153,11 +160,33 @@ class MatchQRCodeModel(
         get() = MatchInviteCodeExtractor.extractInviteCode(_state.value.qrcodeData)
 
     private var requestToken: Int = 0
+    private var inviteId: String = ""
+
+    /**
+     * 弹层可见期间监听占用推送。只认当前这张码，旧码的迟到消息直接忽略；
+     * 每次续期都会重新计时，对手离开或失联后换一张新码。
+     */
+    suspend fun watchInviteStates(states: Flow<MatchInviteState>) {
+        states.filter { isShowing(it.inviteId) }.collectLatest { state ->
+            when (state.state) {
+                "released" -> load()
+                "locked" -> {
+                    _state.update { it.copy(phase = Phase.Scanned) }
+                    delay(state.expiresInSeconds * 1_000 + RELEASE_GRACE_MS)
+                    if (isShowing(state.inviteId)) load()
+                }
+            }
+        }
+    }
+
+    private fun isShowing(id: String): Boolean =
+        synchronized(stateLock) { id.isNotEmpty() && id == inviteId }
 
     /** 读取二维码：弹层关闭或身份变化后到达的结果一律丢弃。 */
     suspend fun load() {
         val (token, requestOwner) = synchronized(stateLock) {
             requestToken += 1
+            inviteId = ""
             _state.value = State(phase = Phase.Loading, qrcodeData = "")
             requestToken to session.currentIdentity
         }
@@ -170,6 +199,7 @@ class MatchQRCodeModel(
                 if (matrix == null || matrix.isEmpty() || matrix[0].isEmpty()) {
                     _state.value = State(phase = Phase.Failed, qrcodeData = "")
                 } else {
+                    inviteId = code.inviteId.orEmpty()
                     _state.value = State(
                         phase = Phase.Ready(matrix = matrix),
                         qrcodeData = code.qrcodeData,
@@ -190,8 +220,14 @@ class MatchQRCodeModel(
     fun reset() {
         synchronized(stateLock) {
             requestToken += 1
+            inviteId = ""
             _state.value = State(phase = Phase.Loading, qrcodeData = "")
         }
+    }
+
+    companion object {
+        /** 多等几秒，避免续期推送稍有延迟就误判对手离开。 */
+        private const val RELEASE_GRACE_MS: Long = 5_000L
     }
 }
 
@@ -229,6 +265,7 @@ class MatchQRCodeAutoJoinTracker(
 @Composable
 fun MatchQRCodeSheet(
     session: SessionStore,
+    inviteStates: Flow<MatchInviteState>,
     onDismiss: () -> Unit,
     model: MatchQRCodeModel? = null,
     currentMatchId: Long? = null,
@@ -246,6 +283,9 @@ fun MatchQRCodeSheet(
         if (model == null) {
             activeModel.load()
         }
+    }
+    LaunchedEffect(activeModel, inviteStates) {
+        activeModel.watchInviteStates(inviteStates)
     }
     LaunchedEffect(activeModel, currentMatchId) {
         val startedMatchId = autoJoinTracker.onCurrentMatchChanged(currentMatchId)
@@ -282,6 +322,27 @@ fun MatchQRCodeSheet(
                 onDismiss()
             },
             modifier = Modifier.navigationBarsPadding(),
+        )
+    }
+}
+
+@Composable
+private fun ReloadButton(title: String, onClick: () -> Unit) {
+    val palette = LocalAppPalette.current
+    Box(
+        modifier = Modifier
+            .height(34.dp)
+            .clip(CircleShape)
+            .background(palette.brandTint)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 14.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = title,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = palette.brandStrong,
         )
     }
 }
@@ -405,24 +466,20 @@ fun MatchQRCodeContent(
                             fontSize = 13.sp,
                             color = palette.danger,
                         )
-                        Box(
-                            modifier = Modifier
-                                .height(34.dp)
-                                .clip(CircleShape)
-                                .background(palette.brandTint)
-                                .clickable(role = Role.Button) {
-                                    scope.launch { model.load() }
-                                }
-                                .padding(horizontal = 14.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = "重试",
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = palette.brandStrong,
-                            )
-                        }
+                        ReloadButton(title = "重试", onClick = { scope.launch { model.load() } })
+                    }
+                }
+                MatchQRCodeModel.Phase.Scanned -> {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Text(
+                            text = "已被扫描，等待对方选择",
+                            fontSize = 13.sp,
+                            color = palette.textPrimary,
+                        )
+                        ReloadButton(title = "换一个码", onClick = { scope.launch { model.load() } })
                     }
                 }
                 is MatchQRCodeModel.Phase.Ready -> {

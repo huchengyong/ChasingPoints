@@ -197,4 +197,30 @@ final class SnookerDialTests: XCTestCase {
         pink.currentFrameStarted = false
         XCTAssertFalse(SnookerV2.isOverScored(pink, score: 20, opponentScore: 34))
     }
+
+    func testBreakRowsKeepClearanceOnItsOwnRow() {
+        let rows = SnookerDial.breakRows([
+            SnookerBreakBall(value: 1, count: 15),
+            SnookerBreakBall(value: 7, count: 15),
+            SnookerBreakBall(value: 2, count: 1, clearance: true),
+            SnookerBreakBall(value: 7, count: 1, clearance: true),
+        ])
+        XCTAssertEqual(rows.map { $0.map(\.count) }, [[15, 15], [1, 1]])
+        XCTAssertEqual(rows[0].map(\.paint), [SnookerDial.paint[1], SnookerDial.paint[7]])
+        XCTAssertEqual(rows[1][0].ink, SnookerDial.ink[2])
+        XCTAssertEqual(Set(rows.flatMap { $0.map(\.id) }).count, 4)
+    }
+
+    func testBreakRowsAreEmptyWithoutBallsAndSkipUnknownValues() {
+        XCTAssertTrue(SnookerDial.breakRows([]).isEmpty)
+        XCTAssertTrue(SnookerDial.breakRows([
+            SnookerBreakBall(value: 8, count: 1),
+            SnookerBreakBall(value: 1, count: 0),
+        ]).isEmpty)
+        XCTAssertEqual(SnookerDial.breakRows([SnookerBreakBall(value: 2, count: 1, clearance: true)]).count, 1)
+    }
+
+    func testSideButtonsShareTheHubBottomEdge() {
+        XCTAssertEqual(SnookerDial.sideButtonOffset + SnookerDial.foulButtonSize / 2, SnookerDial.hubSize / 2)
+    }
 }

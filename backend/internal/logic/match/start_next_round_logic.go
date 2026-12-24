@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"chasing_points/internal/model"
+	"chasing_points/internal/pkg/matchtext"
 	"chasing_points/internal/pkg/ws"
 	"chasing_points/internal/svc"
 	"chasing_points/internal/types"
@@ -283,6 +284,7 @@ func (l *StartNextRoundLogic) StartNextRound(req *types.StartNextRoundReq) (resp
 				SnookerStriker:                view.SnookerState.Striker,
 				SnookerVisitNo:                view.SnookerState.VisitNo,
 				SnookerCurrentBreak:           view.SnookerState.CurrentBreak,
+				SnookerBreakBalls:             matchtext.SnookerBreakBalls(view.SnookerState),
 				SnookerRedsRemaining:          view.SnookerState.RedsRemaining,
 				SnookerFreeBallAvailable:      view.SnookerState.FreeBallAvailable,
 				SnookerCueBallInHand:          view.SnookerState.CueBallInHand,

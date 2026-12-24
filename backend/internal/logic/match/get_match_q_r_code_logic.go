@@ -72,6 +72,7 @@ func (l *GetMatchQRCodeLogic) GetMatchQRCode() (resp *types.GetMatchQRCodeResp, 
 		Success:          true,
 		QrcodeData:       matchInviteEntryLinkPrefix + code,
 		InviteToken:      inviteToken,
+		InviteId:         claims.Nonce,
 		ExpiresInSeconds: claims.ExpiresAt - claims.IssuedAt,
 	}, nil
 }

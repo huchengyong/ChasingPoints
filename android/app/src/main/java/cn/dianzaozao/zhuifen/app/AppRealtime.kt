@@ -7,6 +7,7 @@ import cn.dianzaozao.zhuifen.core.realtime.UserRealtime
 import cn.dianzaozao.zhuifen.core.realtime.WSMessageType
 import cn.dianzaozao.zhuifen.core.session.SessionIdentity
 import cn.dianzaozao.zhuifen.core.session.SessionStore
+import cn.dianzaozao.zhuifen.features.profile.MatchInviteState
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -48,6 +49,9 @@ class AppRealtime(
         }
         user.on(WSMessageType.matchStart) { message ->
             handleMatchStart(message)
+        }
+        user.on(WSMessageType.matchInviteState) { message ->
+            handleMatchInviteState(message)
         }
     }
 
@@ -173,6 +177,11 @@ class AppRealtime(
         if (session.currentIdentity == null) return
         activity.markDirty()
         scope.launch { activity.refreshIfDirty() }
+    }
+
+    private fun handleMatchInviteState(message: RealtimeMessage) {
+        if (session.currentIdentity == null) return
+        message.decodePayload<MatchInviteState>(json)?.let(activity::publishMatchInviteState)
     }
 
     @Serializable

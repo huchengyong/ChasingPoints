@@ -1438,7 +1438,7 @@ class LiveMatchModelTest {
             val body = server.requests("/api/match/foul").first().bodyJson
             assertEquals(1, body.getInt("actor"))
             assertFalse(body.has("score"))
-            assertEquals("选手1犯规，选手2 +1 分", model.toastMessage)
+            assertNull(model.toastMessage)
             assertEquals(listOf("选手1", "选手2"), model.refereeJiuqiuGroups.map { it.label })
             assertEquals(listOf("选手2", "选手1"), model.refereeJiuqiuGroups.map { it.foulScoringLabel })
         } finally {
@@ -1486,7 +1486,7 @@ class LiveMatchModelTest {
             val body = server.requests("/api/match/score").first().bodyJson
             assertEquals(2, body.getInt("actor"))
             assertEquals(1, body.getInt("score"))
-            assertEquals("已给对手 +1 分", model.toastMessage)
+            assertNull(model.toastMessage)
         } finally {
             model.stop()
         }
@@ -1544,7 +1544,7 @@ class LiveMatchModelTest {
             val body = server.requests("/api/match/foul").first().bodyJson
             assertEquals(2, body.getInt("actor"))
             assertEquals(7, body.getInt("score"))
-            assertEquals("选手2犯规，选手1 +7 分", model.toastMessage)
+            assertNull(model.toastMessage)
         } finally {
             model.stop()
         }
@@ -1563,7 +1563,7 @@ class LiveMatchModelTest {
 
             val body = server.requests("/api/match/foul").first().bodyJson
             assertEquals(1, body.getInt("actor"))
-            assertEquals("我方犯规，对手 +4 分", model.toastMessage)
+            assertNull(model.toastMessage)
         } finally {
             model.stop()
         }
@@ -1611,7 +1611,7 @@ class LiveMatchModelTest {
             assertEquals(1, body.getInt("ball_on_value"))
             assertEquals(1, body.getInt("potted_reds"))
             assertEquals(false, body.getBoolean("ball_on_potted"))
-            assertEquals("已记录1颗红球", model.toastMessage)
+            assertNull(model.toastMessage)
             assertEquals(LiveMatchDestination.Result(88L), model.destination)
         } finally {
             model.stop()
@@ -1814,7 +1814,7 @@ class LiveMatchModelTest {
             assertEquals(6, body.getInt("penalty"))
             assertEquals(0, body.getInt("reds_removed"))
             assertEquals("incoming_plays", body.getString("foul_resolution"))
-            assertEquals("已记录犯规6分", model.toastMessage)
+            assertNull(model.toastMessage)
         } finally {
             model.stop()
         }
@@ -1947,7 +1947,7 @@ class LiveMatchModelTest {
             val body = server.requests("/api/match/snooker/stroke").first().bodyJson
             assertEquals(2, body.getInt("ball_on_value"))
             assertEquals(true, body.getBoolean("ball_on_potted"))
-            assertEquals("已记录黄球 2分", model.toastMessage)
+            assertNull(model.toastMessage)
         } finally {
             model.stop()
         }
@@ -2005,7 +2005,7 @@ class LiveMatchModelTest {
             )
 
             model.selectChoice(2)
-            waitUntil { server.requestCount("/api/match/snooker/stroke") == 1 && model.toastMessage == "自由球结果已记录" }
+            waitUntil { server.requestCount("/api/match/snooker/stroke") == 1 && model.choice == null }
 
             val body = server.requests("/api/match/snooker/stroke").first().bodyJson
             assertEquals("pot", body.getString("outcome"))
@@ -2013,7 +2013,7 @@ class LiveMatchModelTest {
             assertEquals(true, body.getBoolean("free_ball_potted"))
             assertEquals(1, body.getInt("potted_reds"))
             assertEquals("红球为目标时不能上报 ball_on_potted", false, body.getBoolean("ball_on_potted"))
-            assertEquals("自由球结果已记录", model.toastMessage)
+            assertNull(model.toastMessage)
         } finally {
             model.stop()
         }
@@ -2072,7 +2072,7 @@ class LiveMatchModelTest {
             assertEquals(true, body.getBoolean("foul_and_miss"))
             assertEquals(false, body.getBoolean("miss_sequence_eligible"))
             assertEquals(true, body.getBoolean("cue_ball_in_hand"))
-            assertEquals("已记录犯规5分", model.toastMessage)
+            assertNull(model.toastMessage)
             assertFalse(model.snookerFoulAndMiss)
             assertFalse(model.snookerFreeBallAwarded)
             assertFalse(model.snookerFoulCueBallInHand)

@@ -101,6 +101,7 @@ type ScoreUpdateData struct {
 	SnookerStriker                int    `json:"snooker_striker,omitempty"`
 	SnookerVisitNo                int    `json:"snooker_visit_no,omitempty"`
 	SnookerCurrentBreak           int    `json:"snooker_current_break,omitempty"`
+	SnookerBreakBalls             []types.SnookerBreakBall `json:"snooker_break_balls,omitempty"`
 	SnookerRedsRemaining          int    `json:"snooker_reds_remaining,omitempty"`
 	SnookerFreeBallAvailable      bool   `json:"snooker_free_ball_available,omitempty"`
 	SnookerCueBallInHand          bool   `json:"snooker_cue_ball_in_hand,omitempty"`
@@ -152,6 +153,7 @@ type MatchSyncData struct {
 	SnookerStriker                int                    `json:"snooker_striker,omitempty"`
 	SnookerVisitNo                int                    `json:"snooker_visit_no,omitempty"`
 	SnookerCurrentBreak           int                    `json:"snooker_current_break,omitempty"`
+	SnookerBreakBalls             []types.SnookerBreakBall `json:"snooker_break_balls,omitempty"`
 	SnookerRedsRemaining          int                    `json:"snooker_reds_remaining,omitempty"`
 	SnookerFreeBallAvailable      bool                   `json:"snooker_free_ball_available,omitempty"`
 	SnookerCueBallInHand          bool                   `json:"snooker_cue_ball_in_hand,omitempty"`
@@ -640,6 +642,7 @@ func buildMatchSyncDataForViewer(match *model.Match, userId int64, completedRoun
 		SnookerStriker:                snookerState.Striker,
 		SnookerVisitNo:                snookerState.VisitNo,
 		SnookerCurrentBreak:           snookerState.CurrentBreak,
+		SnookerBreakBalls:             matchtext.SnookerBreakBalls(snookerState),
 		SnookerRedsRemaining:          snookerState.RedsRemaining,
 		SnookerFreeBallAvailable:      snookerState.FreeBallAvailable,
 		SnookerCueBallInHand:          snookerState.CueBallInHand,

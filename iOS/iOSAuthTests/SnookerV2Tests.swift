@@ -15,6 +15,7 @@ final class SnookerV2Tests: XCTestCase {
             snookerStriker: 2,
             snookerVisitNo: 6,
             snookerCurrentBreak: 38,
+            snookerBreakBalls: [SnookerBreakBall(value: 1, count: 4)],
             snookerRedsRemaining: 0,
             snookerFreeBallAvailable: true,
             snookerCueBallInHand: true,
@@ -27,6 +28,8 @@ final class SnookerV2Tests: XCTestCase {
         XCTAssertEqual(state.striker, 2)
         XCTAssertEqual(state.visitNo, 6)
         XCTAssertEqual(state.currentBreak, 38)
+        XCTAssertEqual(state.breakBalls, [SnookerBreakBall(value: 1, count: 4)])
+        XCTAssertEqual(SnookerV2.settleTurn(state, actor: 1).breakBalls, [], "换人后新的一杆从零开始")
         XCTAssertTrue(state.freeBallAvailable)
         XCTAssertTrue(state.missWarningActive)
     }

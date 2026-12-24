@@ -26,34 +26,10 @@ class MatchScoringTargetTest {
     }
 
     @Test
-    fun jiuqiuOptionsAndScoreFeedbackDescribeSelectedParticipant() {
+    fun jiuqiuOptionsDescribeSelectedParticipant() {
         assertEquals(
             listOf("选手1 +4 分", "选手1 +7 分", "选手1 +10 分"),
             MatchScoringTarget.buildJiuqiuWinOptions(viewerRole = "referee", uiActor = 1).map { it.desc },
-        )
-        assertEquals(
-            "已给选手2 +7 分",
-            MatchScoringTarget.resolveScoreFeedback(viewerRole = "referee", uiActor = 2, score = 7),
-        )
-        assertEquals(
-            "已判给选手1",
-            MatchScoringTarget.resolveWinFeedback(viewerRole = "referee", uiActor = 1),
-        )
-    }
-
-    @Test
-    fun foulFeedbackDistinguishesFoulingParticipantFromScoringParticipant() {
-        assertEquals(
-            "选手1犯规，选手2 +4 分",
-            MatchScoringTarget.resolveFoulFeedback(viewerRole = "referee", foulingActor = 1, score = 4),
-        )
-        assertEquals(
-            "选手2犯规，选手1 +7 分",
-            MatchScoringTarget.resolveFoulFeedback(viewerRole = "referee", foulingActor = 2, score = 7),
-        )
-        assertEquals(
-            "对手犯规，我方 +1 分",
-            MatchScoringTarget.resolveFoulFeedback(viewerRole = "player2", foulingActor = 2, score = 1),
         )
         assertEquals(
             "我方",

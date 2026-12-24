@@ -50,12 +50,15 @@ func TestValidateStartMatchReqRejectsSelfMatch(t *testing.T) {
 }
 
 func TestValidateStartMatchReqNegotiatesSnookerRulesVersion(t *testing.T) {
-	legacy := &types.StartMatchReq{GameType: 1, OpponentId: 200}
-	if message := validateStartMatchReq(100, legacy); message != "" {
-		t.Fatalf("legacy client should remain compatible: %q", message)
+	for _, version := range []int{0, model.SnookerRulesVersionLegacy} {
+		legacy := &types.StartMatchReq{GameType: 1, OpponentId: 200, SnookerRulesVersion: version}
+		if message := validateStartMatchReq(100, legacy); message != "当前版本过低，请更新后再开始斯诺克对局" {
+			t.Fatalf("rules version %d must no longer start a match: %q", version, message)
+		}
 	}
-	if legacy.SnookerRulesVersion != model.SnookerRulesVersionLegacy || legacy.BestOfFrames != 0 || legacy.SnookerFormat != model.SnookerFormatLegacy || legacy.SnookerTargetWins != 0 || legacy.StartingActor != 0 {
-		t.Fatalf("unexpected legacy negotiation: %+v", legacy)
+	pool := &types.StartMatchReq{GameType: 3, OpponentId: 200}
+	if message := validateStartMatchReq(100, pool); message != "" {
+		t.Fatalf("other games never submit a snooker rules version: %q", message)
 	}
 
 	version2 := &types.StartMatchReq{

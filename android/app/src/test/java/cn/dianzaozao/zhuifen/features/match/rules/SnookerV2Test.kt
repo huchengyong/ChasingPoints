@@ -23,6 +23,7 @@ class SnookerV2Test {
                 snookerStriker = 2,
                 snookerVisitNo = 6,
                 snookerCurrentBreak = 38,
+                snookerBreakBalls = listOf(SnookerBreakBall(value = 1, count = 5)),
                 snookerRedsRemaining = 0,
                 snookerFreeBallAvailable = true,
                 snookerCueBallInHand = true,
@@ -36,6 +37,8 @@ class SnookerV2Test {
         assertEquals(2, state.striker)
         assertEquals(6, state.visitNo)
         assertEquals(38, state.currentBreak)
+        assertEquals(listOf(SnookerBreakBall(value = 1, count = 5)), state.breakBalls)
+        assertTrue("换人后单杆清空", SnookerV2.settleTurn(state, actor = 1).breakBalls.isEmpty())
         assertTrue(state.freeBallAvailable)
         assertTrue(state.missWarningActive)
     }

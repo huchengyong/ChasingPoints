@@ -238,8 +238,12 @@
 						<text class="qr-error">二维码加载失败</text>
 						<button class="qr-retry" @click="loadMyMatchQRCode">重试</button>
 					</view>
+					<view v-if="matchQrScanned" class="qr-state">
+						<text>已被扫描，等待对方选择</text>
+						<button class="qr-retry" @click="loadMyMatchQRCode">换一个码</button>
+					</view>
 					<canvas
-						v-if="matchQrContent && !matchQrFailed"
+						v-if="matchQrContent && !matchQrFailed && !matchQrScanned"
 						canvas-id="user-match-invite-qrcode"
 						id="user-match-invite-qrcode"
 						class="qr-image"
@@ -249,7 +253,7 @@
 						:height="240"
 					/>
 				</view>
-				<view v-if="!matchQrLoading && !matchQrFailed && matchQrCopyText" class="qr-code-bar">
+				<view v-if="!matchQrLoading && !matchQrFailed && !matchQrScanned && matchQrCopyText" class="qr-code-bar">
 					<view class="qr-code-copy">
 						<text class="qr-code-label">{{ matchQrInviteCode ? '匹配码' : '二维码内容' }}</text>
 						<text class="qr-code-value" selectable>{{ matchQrCopyText }}</text>
@@ -289,6 +293,7 @@ import { parseEntryLink } from '@/utils/entry-link.js'
 import { buildHonorWallUrl, presentLatestSeasonRollover } from '@/utils/honor-wall.js'
 import { readDefaultGameType, saveDefaultGameType } from '@/utils/game-type-preference.js'
 import { renderLocalQRCode, waitForQRCodeCanvasReady } from '@/utils/local-qrcode.js'
+import { createMatchQrLock } from '@/utils/match-qr-lock.js'
 import { resolveAvatarUrl } from '@/utils/user-profile.js'
 import {
 	getFavoriteVenueRewardPopupStorageKey,
@@ -335,6 +340,7 @@ const showMatchQrModal = ref(false)
 let qrModalInitialMatchId = 0
 const matchQrLoading = ref(false)
 const matchQrFailed = ref(false)
+const matchQrScanned = ref(false)
 const matchQrContent = ref('')
 const matchQrInviteCode = computed(() => {
 	const entry = parseEntryLink(matchQrContent.value)
@@ -625,11 +631,26 @@ watch(
 	}
 )
 
+const matchQrLock = createMatchQrLock({
+	onLocked: () => { matchQrScanned.value = true },
+	onReleased: () => loadMyMatchQRCode()
+})
+
+const listenMatchQrEvents = (active) => {
+	if (typeof uni.$off === 'function') {
+		uni.$off('match-start', handleQrMatchStart)
+		uni.$off('match-invite-state', matchQrLock.handleState)
+	}
+	if (active && typeof uni.$on === 'function') {
+		uni.$on('match-start', handleQrMatchStart)
+		uni.$on('match-invite-state', matchQrLock.handleState)
+	}
+}
+
 const showMyMatchQRCode = async () => {
 	qrModalInitialMatchId = Number(activityStore.currentMatch?.id || 0)
 	showMatchQrModal.value = true
-	if (typeof uni.$off === 'function') uni.$off('match-start', handleQrMatchStart)
-	if (typeof uni.$on === 'function') uni.$on('match-start', handleQrMatchStart)
+	listenMatchQrEvents(true)
 	setMainTabBarVisible(false)
 	await loadMyMatchQRCode()
 }
@@ -638,6 +659,8 @@ const loadMyMatchQRCode = async () => {
 	const authGeneration = userStore.authGeneration
 	matchQrLoading.value = true
 	matchQrFailed.value = false
+	matchQrScanned.value = false
+	matchQrLock.track('')
 	matchQrContent.value = ''
 	try {
 		const res = await getMatchQRCode()
@@ -649,6 +672,7 @@ const loadMyMatchQRCode = async () => {
 			return
 		}
 		matchQrContent.value = res.qrcode_data
+		if (showMatchQrModal.value) matchQrLock.track(res.invite_id)
 		await waitForQRCodeCanvasReady(nextTick)
 		if (!showMatchQrModal.value || authGeneration !== userStore.authGeneration) return
 		renderLocalQRCode({
@@ -676,16 +700,18 @@ const copyMyMatchCode = () => {
 }
 
 const closeMatchQrModal = () => {
-	if (typeof uni.$off === 'function') uni.$off('match-start', handleQrMatchStart)
+	listenMatchQrEvents(false)
 	showMatchQrModal.value = false
 	matchQrLoading.value = false
 	matchQrFailed.value = false
+	matchQrScanned.value = false
+	matchQrLock.track('')
 	matchQrContent.value = ''
 	setMainTabBarVisible(true)
 }
 
 onUnmounted(() => {
-	if (typeof uni.$off === 'function') uni.$off('match-start', handleQrMatchStart)
+	listenMatchQrEvents(false)
 	if (showMatchQrModal.value) setMainTabBarVisible(true)
 })
 

@@ -67,6 +67,7 @@ object WSMessageType {
     const val matchFinishWithdraw = "match_finish_withdraw"
     const val matchFinishExpired = "match_finish_expired"
     const val matchFinishTimeout = "match_finish_timeout"
+    const val matchInviteState = "match_invite_state"
     const val notificationUpdate = "notification_update"
     const val rankInfoUpdated = "rank_info_updated"
     const val userDataUpdated = "user_data_updated"

@@ -110,4 +110,13 @@ struct RankInfosResponse: Decodable, Equatable {
 struct MatchQRCode: Decodable, Equatable {
     let qrcodeData: String
     let expiresInSeconds: Int64?
+    /// 本张码的标识，用来认领 `match_invite_state` 推送；不是凭证。
+    var inviteId: String? = nil
+}
+
+/// `match_invite_state` 推送：对手扫码后 `locked`，离开后 `released`。
+struct MatchInviteState: Decodable, Equatable {
+    let inviteId: String
+    let state: String
+    let expiresInSeconds: Double?
 }

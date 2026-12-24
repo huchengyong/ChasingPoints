@@ -56,10 +56,12 @@
 			userWS.off(WS_MESSAGE_TYPES.USER_DATA_UPDATED, this.handleUserDataUpdated)
 			userWS.off(WS_MESSAGE_TYPES.NOTIFICATION_UPDATE, this.handleNotificationUpdate)
 			userWS.off(WS_MESSAGE_TYPES.MATCH_START, this.handleMatchStart)
+			userWS.off(WS_MESSAGE_TYPES.MATCH_INVITE_STATE, this.handleMatchInviteState)
 			userWS.on(WS_MESSAGE_TYPES.RANK_INFO_UPDATED, this.handleRankInfoUpdated)
 			userWS.on(WS_MESSAGE_TYPES.USER_DATA_UPDATED, this.handleUserDataUpdated)
 			userWS.on(WS_MESSAGE_TYPES.NOTIFICATION_UPDATE, this.handleNotificationUpdate)
 			userWS.on(WS_MESSAGE_TYPES.MATCH_START, this.handleMatchStart)
+			userWS.on(WS_MESSAGE_TYPES.MATCH_INVITE_STATE, this.handleMatchInviteState)
 			if (this.userSessionReadyCallback && typeof uni.$off === 'function') {
 				uni.$off('user-session-ready', this.userSessionReadyCallback)
 			}
@@ -374,6 +376,9 @@
 				if (data.category === 'season_rollover' || data.category === 'challenge') {
 					useActivityStore().markDirty()
 				}
+			},
+			handleMatchInviteState(payload) {
+				if (typeof uni.$emit === 'function') uni.$emit('match-invite-state', payload)
 			},
 			handleMatchStart() {
 				const payload = arguments[0]

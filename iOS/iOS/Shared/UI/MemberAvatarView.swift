@@ -12,7 +12,9 @@ struct MemberAvatarView: View {
     private let reserveFrame: Bool
     private let fitFrame: Bool
     private let showBadge: Bool
+    private let badgeBelow: Bool
 
+    /// badgeBelow：标识贴着含头像框的布局盒底边，不压住头像；用于头像较小的位置。
     init(
         avatar: String,
         userId: Int64,
@@ -21,7 +23,8 @@ struct MemberAvatarView: View {
         size: CGFloat = 48,
         reserveFrame: Bool = false,
         fitFrame: Bool = false,
-        showBadge: Bool = true
+        showBadge: Bool = true,
+        badgeBelow: Bool = false
     ) {
         self.avatar = avatar
         self.userId = userId
@@ -31,6 +34,7 @@ struct MemberAvatarView: View {
         self.reserveFrame = reserveFrame
         self.fitFrame = fitFrame
         self.showBadge = showBadge
+        self.badgeBelow = badgeBelow
     }
 
     private var identity: MemberIdentity {
@@ -67,13 +71,16 @@ struct MemberAvatarView: View {
                     Text(identity.badgeText)
                         .font(.system(size: metrics.badgeFontSize, weight: .heavy))
                         .foregroundStyle(badgeTextColor(identity.tier, palette: palette))
+                        // 标识可以比头像宽，小头像上也不截断文字。
+                        .fixedSize()
                         .padding(.horizontal, metrics.badgePaddingX)
                         .frame(height: metrics.badgeHeight)
                         .background(badgeBackground(identity.tier, palette: palette))
                         .overlay {
                             Capsule().stroke(badgeBorderColor(identity.tier), lineWidth: 1)
                         }
-                        .offset(y: metrics.badgeHeight * 0.35)
+                        .offset(y: metrics.badgeHeight * 0.35
+                            + (badgeBelow ? (metrics.boxSize - metrics.avatarSize) / 2 : 0))
                         .allowsHitTesting(false)
                 }
             }

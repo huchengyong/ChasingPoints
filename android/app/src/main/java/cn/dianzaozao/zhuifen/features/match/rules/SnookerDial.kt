@@ -110,10 +110,30 @@ object SnookerDial {
     /** 手指离中心按钮圆心的距离（舞台坐标）。 */
     fun distanceFromCenter(x: Double, y: Double): Double = hypot(x - CENTER_X, y - CENTER_Y)
 
+    data class BreakBall(val key: String, val count: Int, val paint: Long, val ink: Long)
+
+    /** 单杆的彩球展示：红球阶段一行、清彩一行，没有入袋的行不出现。 */
+    fun breakRows(balls: List<SnookerBreakBall>): List<List<BreakBall>> = listOf(false, true)
+        .map { clearance ->
+            balls.filter { it.clearance == clearance && it.count > 0 && it.value in 1..7 }
+                .map { ball ->
+                    BreakBall(
+                        key = "${if (clearance) "clearance" else "reds"}-${ball.value}",
+                        count = ball.count,
+                        paint = paint[ball.value],
+                        ink = ink[ball.value],
+                    )
+                }
+        }
+        .filter { it.isNotEmpty() }
+
     /** 犯规扇面：以犯规按钮为圆心向左展开半圈，从上到下各占 45°，依次是 4、5、6、7 分。 */
     val FOUL_PENALTIES = listOf(4, 5, 6, 7)
     const val FOUL_SEGMENT_ANGLE = 45.0
     const val FOUL_BUTTON_SIZE = 52.0
+
+    /** 两侧圆按钮与中心按钮底部对齐，圆心低于舞台中心的距离。 */
+    const val SIDE_BUTTON_OFFSET = (HUB_SIZE - FOUL_BUTTON_SIZE) / 2
     const val FOUL_OPEN_RADIUS = 86.0
     const val FOUL_ACTIVE_RADIUS = 95.0
 

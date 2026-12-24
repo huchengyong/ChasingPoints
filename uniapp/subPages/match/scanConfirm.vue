@@ -103,15 +103,15 @@
 
 <script setup>
 import { computed, ref } from 'vue'
-import { onLoad, onShow } from '@dcloudio/uni-app'
-import { joinMatchReferee, previewMatchReferee, startMatch } from '@/api/match.js'
+import { onHide, onLoad, onShow, onUnload } from '@dcloudio/uni-app'
+import { joinMatchReferee, previewMatchInvite, previewMatchReferee, startMatch } from '@/api/match.js'
 import { useUserStore } from '@/store/user.js'
 import { GAME_TYPE_OPTIONS } from '@/utils/game-types.js'
 import { readDefaultGameType, saveDefaultGameType } from '@/utils/game-type-preference.js'
 import { buildPlayingRoute, resolveStartMatchGuardAction } from '@/utils/ongoing-match-guard.js'
 import { resolveVitalityGatePrompt } from '@/utils/vitality-chase.js'
 import { usePageTheme } from '@/utils/page-theme.js'
-import { openManualMatchCode, startQuickScan, takeScanHandoff } from '@/utils/quick-scan-entry.js'
+import { openManualMatchCode, releaseScannedInvite, startQuickScan, takeScanHandoff } from '@/utils/quick-scan-entry.js'
 import { START_MATCH_MODE_OPTIONS, buildStartMatchPayload } from '@/utils/start-match.js'
 import { resolveAvatarUrl } from '@/utils/user-profile.js'
 
@@ -147,6 +147,11 @@ let refereeJoin = null
 let rematch = null
 let pageIdentity = null
 
+// 占用 60 秒无续期会自动释放；20 秒一次，丢一两次请求也不会掉。
+const INVITE_RENEW_INTERVAL = 20000
+let renewTimer = null
+let renewSequence = 0
+
 const canSetDefault = computed(() => gameType.value > 0 && gameType.value !== defaultGameType.value)
 const refereeModeText = computed(() => (refereePreview.value.match_mode === 'ranked' ? '排位赛' : '练习赛'))
 
@@ -157,12 +162,42 @@ const isCurrentIdentity = () => (
 	&& userStore.authGeneration === pageIdentity.authGeneration
 )
 
+const stopInviteRenewal = () => {
+	renewSequence += 1
+	if (renewTimer) clearInterval(renewTimer)
+	renewTimer = null
+}
+
+const leaveInvite = () => {
+	stopInviteRenewal()
+	releaseScannedInvite(inviteToken)
+	inviteToken = ''
+}
+
 const showExpired = (message) => {
 	stage.value = 'expired'
 	errorMessage.value = message
-	inviteToken = ''
+	leaveInvite()
 	refereeJoin = null
 	vitalityGateEnabled.value = false
+}
+
+const renewInvite = async () => {
+	// 开局请求本身会确认占用，期间不再续期。
+	if (submitting.value) return
+	const sequence = renewSequence
+	try {
+		const res = await previewMatchInvite(inviteToken, { silent: true })
+		if (sequence !== renewSequence || submitting.value || !isCurrentIdentity()) return
+		if (!res?.success && res?.block_reason) showExpired(res.message)
+	} catch {
+		// 网络抖动不代表失去占用，等下一次续期。
+	}
+}
+
+const startInviteRenewal = () => {
+	stopInviteRenewal()
+	renewTimer = setInterval(renewInvite, INVITE_RENEW_INTERVAL)
 }
 
 const resolveModeIndex = (preset) => {
@@ -218,14 +253,25 @@ onLoad(() => {
 	gameType.value = handoff.preset?.gameType || defaultGameType.value
 	modeIndex.value = resolveModeIndex(handoff.preset)
 	stage.value = 'ready'
+	startInviteRenewal()
 })
 
 // 在确认页期间账号发生变化（会话失效后重新登录等）：旧凭证不再可用。
 onShow(() => {
 	if (pageIdentity && !isCurrentIdentity() && stage.value !== 'expired') {
 		showExpired('登录状态已变更，请重新扫码')
+		return
+	}
+	// 从后台或其他页面回来：占用可能已过期，马上确认一次。
+	if (inviteToken && !renewTimer) {
+		startInviteRenewal()
+		renewInvite()
 	}
 })
+
+onHide(stopInviteRenewal)
+
+onUnload(leaveInvite)
 
 const selectGameType = (value) => {
 	gameType.value = value
@@ -233,6 +279,7 @@ const selectGameType = (value) => {
 }
 
 const redirectToPlaying = (match) => {
+	stopInviteRenewal()
 	uni.redirectTo({ url: buildPlayingRoute(match) })
 }
 

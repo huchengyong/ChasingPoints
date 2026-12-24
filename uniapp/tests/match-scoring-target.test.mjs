@@ -5,11 +5,8 @@ import { readFileSync } from 'node:fs'
 import {
   buildJiuqiuWinOptions,
   buildRoundWinActionOptions,
-  resolveFoulFeedback,
   resolveMatchApiActor,
-  resolveScoreFeedback,
-  resolveScoringParticipantLabel,
-  resolveWinFeedback
+  resolveScoringParticipantLabel
 } from '../utils/match-scoring-target.js'
 
 test('match scoring actor keeps referee fixed and converts both player perspectives', () => {
@@ -29,19 +26,14 @@ test('referee options use fixed participant labels for both round-win game types
   assert.deepEqual(americanNineBall.map(item => item.title), ['选手2普胜', '选手2小金', '选手2大金'])
 })
 
-test('jiuqiu options and score feedback describe the selected participant', () => {
+test('jiuqiu options describe the selected participant', () => {
   assert.deepEqual(
     buildJiuqiuWinOptions({ viewerRole: 'referee', uiActor: 1 }).map(item => item.desc),
     ['选手1 +4 分', '选手1 +7 分', '选手1 +10 分']
   )
-  assert.equal(resolveScoreFeedback({ viewerRole: 'referee', uiActor: 2, score: 7 }), '已给选手2 +7 分')
-  assert.equal(resolveWinFeedback({ viewerRole: 'referee', uiActor: 1 }), '已判给选手1')
 })
 
-test('foul feedback distinguishes the fouling participant from the scoring participant', () => {
-  assert.equal(resolveFoulFeedback({ viewerRole: 'referee', foulingActor: 1, score: 4 }), '选手1犯规，选手2 +4 分')
-  assert.equal(resolveFoulFeedback({ viewerRole: 'referee', foulingActor: 2, score: 7 }), '选手2犯规，选手1 +7 分')
-  assert.equal(resolveFoulFeedback({ viewerRole: 'player2', foulingActor: 2, score: 1 }), '对手犯规，我方 +1 分')
+test('participant labels follow the viewer', () => {
   assert.equal(resolveScoringParticipantLabel({ viewerRole: 'player1', uiActor: 1 }), '我方')
 })
 
@@ -53,10 +45,7 @@ test('playing page exposes referee controls for all four game types without fixe
   assert.match(page, /gameType\.value === 3 \|\| gameType\.value === 4/)
   assert.match(page, /gameType === 2 && isReferee/)
   assert.match(page, /refereeJiuqiuGroups/)
-  assert.match(page, /data-referee-score-target/)
-  assert.match(page, /data-referee-foul-target/)
-  assert.match(page, /actor: convertActor\(scoringActor\)/)
-  assert.match(page, /actor: convertActor\(foulingActor\)/)
+  assert.match(page, /actor: convertActor\(actor\)/)
   assert.doesNotMatch(page, /actor: convertActor\(2\)/)
 })
 

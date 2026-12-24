@@ -1,6 +1,7 @@
 package cn.dianzaozao.zhuifen.features.match.live
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,10 +22,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -32,13 +36,25 @@ import androidx.compose.ui.text.style.TextGeometricTransform
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import cn.dianzaozao.zhuifen.features.match.rules.SnookerDial
+import cn.dianzaozao.zhuifen.features.match.rules.SnookerV2State
 import cn.dianzaozao.zhuifen.ui.components.AppCard
 import cn.dianzaozao.zhuifen.ui.components.MemberAvatarView
 import cn.dianzaozao.zhuifen.ui.theme.AppPalette
 import cn.dianzaozao.zhuifen.ui.theme.AppTheme
 import cn.dianzaozao.zhuifen.ui.theme.LocalAppPalette
 
-private val SYNCED_DOT = androidx.compose.ui.graphics.Color(0xFF18B05B)
+private val SYNCED_DOT = Color(0xFF18B05B)
+
+private val BREAK_BALL_SIZE = 18.dp
+private val BREAK_ROW_SPACING = 3.dp
+
+/** 去掉字体自带的上下留白，数字才能落在圆心。 */
+private val BREAK_COUNT_STYLE = TextStyle(
+    fontWeight = FontWeight.Bold,
+    fontFeatureSettings = "tnum",
+    platformStyle = PlatformTextStyle(includeFontPadding = false),
+)
 
 /** 斜体窄体大比分，对应设计稿 `font: 900 64px 'Helvetica Neue'; skew(-10deg) scaleX(.82)`。Android 的 skewX 负值才是向右斜。 */
 private val SCORE_STYLE = TextStyle(
@@ -51,8 +67,8 @@ private val SCORE_STYLE = TextStyle(
 )
 
 /**
- * 斯诺克 V2 选手视角记分牌：顶部局数 / 局分 / 同步状态，昵称在上，本局大比分居中，
- * 头像贴在比分外侧下角；当前击球方用金色短条标出，底部是单杆、台面剩余分数与剩余红球。
+ * 斯诺克 V2 选手视角记分牌：顶部局数 / 局分 / 同步状态，头像和昵称在上，本局大比分居中；
+ * 当前击球方用金色短条标出，本杆进的球画在其下方，底部是台面剩余分数与剩余红球。
  * 对应小程序 `playing.vue` 的 `snooker-board` 与 iOS `SnookerV2Scoreboard`。
  */
 @Composable
@@ -75,6 +91,7 @@ internal fun SnookerV2Scoreboard(
             Row(modifier = Modifier.fillMaxWidth()) {
                 PlayerName(
                     name = uiState.myInfo.nickname.ifEmpty { "我" },
+                    info = uiState.myInfo,
                     tag = uiState.viewerUi.leftIdentity,
                     mine = !uiState.isReferee && !uiState.isSpectator,
                     active = strikerSide == 0,
@@ -84,6 +101,7 @@ internal fun SnookerV2Scoreboard(
                 Spacer(modifier = Modifier.width(28.dp))
                 PlayerName(
                     name = uiState.opponentInfo.nickname.ifEmpty { "对手" },
+                    info = uiState.opponentInfo,
                     tag = uiState.viewerUi.rightIdentity,
                     mine = false,
                     active = strikerSide == 1,
@@ -99,9 +117,7 @@ internal fun SnookerV2Scoreboard(
             ) {
                 FrameScore(
                     score = uiState.currentFrameMyScore,
-                    info = uiState.myInfo,
                     label = uiState.viewerUi.leftIdentity,
-                    avatarOnLeft = true,
                     active = strikerSide == 0,
                     palette = palette,
                     modifier = Modifier.weight(1f),
@@ -119,9 +135,7 @@ internal fun SnookerV2Scoreboard(
                 )
                 FrameScore(
                     score = uiState.currentFrameOpponentScore,
-                    info = uiState.opponentInfo,
                     label = uiState.viewerUi.rightIdentity,
-                    avatarOnLeft = false,
                     active = strikerSide == 1,
                     palette = palette,
                     modifier = Modifier.weight(1f),
@@ -135,6 +149,14 @@ internal fun SnookerV2Scoreboard(
                 StrikerBar(visible = strikerSide == 1, modifier = Modifier.weight(1f))
             }
 
+            Spacer(modifier = Modifier.height(8.dp))
+            // 固定留出两行高度，进球和清彩时下面的拨盘不跳动。
+            Row(modifier = Modifier.fillMaxWidth().height(BREAK_BALL_SIZE * 2 + BREAK_ROW_SPACING)) {
+                BreakBalls(state = v2, visible = strikerSide == 0, modifier = Modifier.weight(1f))
+                Spacer(modifier = Modifier.width(28.dp))
+                BreakBalls(state = v2, visible = strikerSide == 1, modifier = Modifier.weight(1f))
+            }
+
             HorizontalDivider(
                 thickness = 1.dp,
                 color = palette.border,
@@ -145,8 +167,6 @@ internal fun SnookerV2Scoreboard(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                BoardStat(label = "单杆", value = v2.currentBreak, palette = palette)
-                Spacer(modifier = Modifier.weight(1f))
                 if (uiState.currentFrameStarted) {
                     Row(
                         modifier = Modifier.semantics(mergeDescendants = true) {},
@@ -168,8 +188,8 @@ internal fun SnookerV2Scoreboard(
                             )
                         }
                     }
-                    Spacer(modifier = Modifier.weight(1f))
                 }
+                Spacer(modifier = Modifier.weight(1f))
                 BoardStat(label = "剩余红球", value = v2.redsRemaining, palette = palette)
             }
 
@@ -271,47 +291,61 @@ private fun BoardTopRow(uiState: LiveMatchUiState, palette: AppPalette) {
 @Composable
 private fun PlayerName(
     name: String,
+    info: LiveMatchPlayerInfo,
     tag: String,
     mine: Boolean,
     active: Boolean,
     palette: AppPalette,
     modifier: Modifier = Modifier,
 ) {
-    Row(
+    Column(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(
-            text = name,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Medium,
-            color = if (active) palette.textPrimary else palette.textSecondary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false),
+        MemberAvatarView(
+            avatar = info.avatar,
+            userId = info.userId,
+            vipLevel = info.vipLevel,
+            rankLevel = info.rankLevel,
+            size = 48.dp,
+            fitFrame = true,
+            badgeBelow = true,
+            modifier = Modifier.clearAndSetSemantics {},
         )
-        Text(
-            text = tag,
-            fontSize = 11.sp,
-            lineHeight = 18.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = if (mine) palette.brandStrong else palette.textSecondary,
-            maxLines = 1,
-            modifier = Modifier
-                .clip(CircleShape)
-                .background(if (mine) AppTheme.primary.copy(alpha = 0.18f) else palette.subtle)
-                .padding(horizontal = 7.dp),
-        )
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = name,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+                color = if (active) palette.textPrimary else palette.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            Text(
+                text = tag,
+                fontSize = 11.sp,
+                lineHeight = 18.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = if (mine) palette.brandStrong else palette.textSecondary,
+                maxLines = 1,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(if (mine) AppTheme.primary.copy(alpha = 0.18f) else palette.subtle)
+                    .padding(horizontal = 7.dp),
+            )
+        }
     }
 }
 
 @Composable
 private fun FrameScore(
     score: Int,
-    info: LiveMatchPlayerInfo,
     label: String,
-    avatarOnLeft: Boolean,
     active: Boolean,
     palette: AppPalette,
     modifier: Modifier = Modifier,
@@ -320,29 +354,15 @@ private fun FrameScore(
         modifier = modifier.clearAndSetSemantics { contentDescription = "$label 本局 $score 分" },
         contentAlignment = Alignment.Center,
     ) {
-        Box {
-            Text(
-                text = score.toString(),
-                style = SCORE_STYLE,
-                color = if (active) palette.textPrimary else palette.textSecondary,
-                maxLines = 1,
-                softWrap = false,
-                // Android 以基线为轴倾斜，字形整体偏右，左移 4dp 回到居中位置。
-                modifier = Modifier.padding(end = 3.dp).offset(x = (-4).dp),
-            )
-            // 头像贴在比分外侧下角，不占比分的居中位置；右侧少移 6dp，抵消比分的左移与右内边距，两侧间隙一致。
-            MemberAvatarView(
-                avatar = info.avatar,
-                userId = info.userId,
-                vipLevel = info.vipLevel,
-                rankLevel = info.rankLevel,
-                size = 32.dp,
-                fitFrame = true,
-                modifier = Modifier
-                    .align(if (avatarOnLeft) Alignment.BottomStart else Alignment.BottomEnd)
-                    .offset(x = if (avatarOnLeft) (-38).dp else 32.dp),
-            )
-        }
+        Text(
+            text = score.toString(),
+            style = SCORE_STYLE,
+            color = if (active) palette.textPrimary else palette.textSecondary,
+            maxLines = 1,
+            softWrap = false,
+            // Android 以基线为轴倾斜，字形整体偏右，左移 4dp 回到居中位置。
+            modifier = Modifier.padding(end = 3.dp).offset(x = (-4).dp),
+        )
     }
 }
 
@@ -357,6 +377,42 @@ private fun StrikerBar(visible: Boolean, modifier: Modifier = Modifier) {
                     .clip(RoundedCornerShape(2.dp))
                     .background(AppTheme.primary),
             )
+        }
+    }
+}
+
+/** 单杆：每种球一颗，中间写入袋数。 */
+@Composable
+private fun BreakBalls(state: SnookerV2State, visible: Boolean, modifier: Modifier = Modifier) {
+    val rows = if (visible) SnookerDial.breakRows(state.breakBalls) else emptyList()
+    Column(
+        modifier = modifier.clearAndSetSemantics {
+            if (rows.isNotEmpty()) contentDescription = "单杆 ${state.currentBreak} 分"
+        },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(BREAK_ROW_SPACING),
+    ) {
+        rows.forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                row.forEach { ball ->
+                    Box(
+                        modifier = Modifier
+                            .size(BREAK_BALL_SIZE)
+                            .clip(CircleShape)
+                            .background(Color(0xFF000000L or ball.paint))
+                            .border(0.5.dp, Color.White.copy(alpha = 0.24f), CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = ball.count.toString(),
+                            style = BREAK_COUNT_STYLE,
+                            // 圆点大小固定，数字不跟随系统字号，避免被裁掉。
+                            fontSize = with(LocalDensity.current) { 11.dp.toSp() },
+                            color = Color(0xFF000000L or ball.ink),
+                        )
+                    }
+                }
+            }
         }
     }
 }

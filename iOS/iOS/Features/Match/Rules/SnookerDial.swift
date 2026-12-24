@@ -92,12 +92,39 @@ enum SnookerDial {
         return pressed ? ringPressed : ringIdle
     }
 
+    // MARK: - 单杆
+
+    struct BreakBall: Equatable, Identifiable {
+        let id: String
+        let count: Int
+        let paint: UInt32
+        let ink: UInt32
+    }
+
+    /// 单杆的彩球展示：红球阶段一行、清彩一行，没有入袋的行不出现。
+    static func breakRows(_ balls: [SnookerBreakBall]) -> [[BreakBall]] {
+        [false, true].map { clearance in
+            balls.filter { ($0.clearance ?? false) == clearance && $0.count > 0 && (1...7).contains($0.value) }
+                .map { ball in
+                    BreakBall(
+                        id: "\(clearance ? "clearance" : "reds")-\(ball.value)",
+                        count: ball.count,
+                        paint: paint[ball.value],
+                        ink: ink[ball.value]
+                    )
+                }
+        }
+        .filter { !$0.isEmpty }
+    }
+
     // MARK: - 犯规扇面
 
     /// 以犯规按钮为圆心，向左展开半圈，从上到下各占 45°：4、5、6、7 分。
     static let foulPenalties = [4, 5, 6, 7]
     static let foulSegmentAngle: Double = 45
     static let foulButtonSize: Double = 52
+    /// 两侧圆按钮与中心按钮底部对齐，圆心低于舞台中心的距离。
+    static let sideButtonOffset: Double = (hubSize - foulButtonSize) / 2
     static let foulOpenRadius: Double = 86
     static let foulActiveRadius: Double = 95
 

@@ -17,6 +17,8 @@ struct MatchInvitePreviewInfo: Decodable, Equatable {
 struct MatchInviteResolveResponse: Decodable, Equatable {
     let success: Bool
     let message: String?
+    /// `invite_busy` 可稍后重试，`invite_expired` 需重新扫码；服务异常时为空。
+    var blockReason: String? = nil
     let inviteToken: String?
     let preview: MatchInvitePreviewInfo?
 }
@@ -25,6 +27,8 @@ struct MatchInviteResolveResponse: Decodable, Equatable {
 struct MatchInvitePreviewResponse: Decodable, Equatable {
     let success: Bool
     let message: String?
+    /// 含义同 `MatchInviteResolveResponse.blockReason`。
+    var blockReason: String? = nil
     let preview: MatchInvitePreviewInfo?
 }
 
@@ -44,6 +48,13 @@ struct SnookerMatchFormatInput: Decodable, Equatable {
 
 // MARK: - 斯诺克 V2 局面（SnookerV2）
 
+/// 本杆某种球的入袋数；`value` 为计分值 1～7，清彩阶段单列。
+struct SnookerBreakBall: Decodable, Equatable {
+    let value: Int
+    let count: Int
+    var clearance: Bool? = nil
+}
+
 /// `MatchSyncSnapshot` 里斯诺克 V2 规则用到的字段。
 struct SnookerV2SnapshotInput: Decodable, Equatable {
     var snookerRulesVersion: Int? = nil
@@ -54,6 +65,7 @@ struct SnookerV2SnapshotInput: Decodable, Equatable {
     var snookerStriker: Int? = nil
     var snookerVisitNo: Int? = nil
     var snookerCurrentBreak: Int? = nil
+    var snookerBreakBalls: [SnookerBreakBall]? = nil
     var snookerRedsRemaining: Int? = nil
     var snookerFreeBallAvailable: Bool? = nil
     var snookerCueBallInHand: Bool? = nil

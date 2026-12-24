@@ -1032,7 +1032,7 @@ final class LiveMatchModelTests: XCTestCase {
         let body = try? XCTUnwrap(server.requests("/api/match/foul").first).bodyJSON
         XCTAssertEqual((body?["actor"] as? NSNumber)?.intValue, 1)
         XCTAssertNil(body?["score"], "九球犯规不带分值")
-        XCTAssertEqual(model.toastMessage, "选手1犯规，选手2 +1 分")
+        XCTAssertNil(model.toastMessage, "分数由记分牌反馈，不再弹提示")
         XCTAssertEqual(model.refereeJiuqiuGroups.map(\.label), ["选手1", "选手2"])
         XCTAssertEqual(model.refereeJiuqiuGroups.map(\.foulScoringLabel), ["选手2", "选手1"])
     }
@@ -1093,7 +1093,7 @@ final class LiveMatchModelTests: XCTestCase {
         let body = try? XCTUnwrap(server.requests("/api/match/score").first).bodyJSON
         XCTAssertEqual((body?["actor"] as? NSNumber)?.intValue, 2, "选手端只给对手计分")
         XCTAssertEqual((body?["score"] as? NSNumber)?.intValue, 1)
-        XCTAssertEqual(model.toastMessage, "已给对手 +1 分")
+        XCTAssertNil(model.toastMessage, "分数由记分牌反馈，不再弹提示")
     }
 
     func testSnookerV1ClearanceBlocksOutOfOrderColors() async {
@@ -1134,7 +1134,7 @@ final class LiveMatchModelTests: XCTestCase {
         let body = try? XCTUnwrap(server.requests("/api/match/foul").first).bodyJSON
         XCTAssertEqual((body?["actor"] as? NSNumber)?.intValue, 2)
         XCTAssertEqual((body?["score"] as? NSNumber)?.intValue, 7)
-        XCTAssertEqual(model.toastMessage, "选手2犯规，选手1 +7 分")
+        XCTAssertNil(model.toastMessage, "分数由记分牌反馈，不再弹提示")
     }
 
     func testSnookerV1PlayerFoulGivesPointsToOpponent() async {
@@ -1149,7 +1149,7 @@ final class LiveMatchModelTests: XCTestCase {
 
         let body = try? XCTUnwrap(server.requests("/api/match/foul").first).bodyJSON
         XCTAssertEqual((body?["actor"] as? NSNumber)?.intValue, 1, "选手端只记录自己的犯规")
-        XCTAssertEqual(model.toastMessage, "我方犯规，对手 +4 分")
+        XCTAssertNil(model.toastMessage, "分数由记分牌反馈，不再弹提示")
     }
 
     func testSnookerV1ScoreBeforeFrameStartsOnlyShowsHint() async {
@@ -1259,7 +1259,7 @@ final class LiveMatchModelTests: XCTestCase {
         XCTAssertEqual((body?["ball_on_value"] as? NSNumber)?.intValue, 1)
         XCTAssertEqual((body?["potted_reds"] as? NSNumber)?.intValue, 1)
         XCTAssertEqual(body?["ball_on_potted"] as? Bool, false)
-        XCTAssertEqual(model.toastMessage, "已记录1颗红球")
+        XCTAssertNil(model.toastMessage, "分数由记分牌反馈，不再弹提示")
         XCTAssertEqual(model.destination, .result(88))
     }
 
@@ -1420,7 +1420,7 @@ final class LiveMatchModelTests: XCTestCase {
         let body = try? XCTUnwrap(server.requests("/api/match/snooker/stroke").first).bodyJSON
         XCTAssertEqual((body?["ball_on_value"] as? NSNumber)?.intValue, 2)
         XCTAssertEqual(body?["ball_on_potted"] as? Bool, true)
-        XCTAssertEqual(model.toastMessage, "已记录黄球 2分")
+        XCTAssertNil(model.toastMessage, "分数由记分牌反馈，不再弹提示")
     }
 
     func testSnookerPlayerOnMyTurnStillScoresOpponentButNotMyMissOrFreeBall() async {
@@ -1468,7 +1468,7 @@ final class LiveMatchModelTests: XCTestCase {
         XCTAssertEqual((body?["penalty"] as? NSNumber)?.intValue, 6)
         XCTAssertEqual((body?["reds_removed"] as? NSNumber)?.intValue, 0)
         XCTAssertEqual(body?["foul_resolution"] as? String, "incoming_plays")
-        XCTAssertEqual(model.toastMessage, "已记录犯规6分")
+        XCTAssertNil(model.toastMessage, "分数由记分牌反馈，不再弹提示")
     }
 
     func testSnookerPlayerFoulBelowBallOnIsNotPickable() async {
@@ -1560,7 +1560,7 @@ final class LiveMatchModelTests: XCTestCase {
         XCTAssertEqual(body?["free_ball_potted"] as? Bool, true)
         XCTAssertEqual((body?["potted_reds"] as? NSNumber)?.intValue, 1)
         XCTAssertEqual(body?["ball_on_potted"] as? Bool, false, "红球为目标时不能上报 ball_on_potted")
-        XCTAssertEqual(model.toastMessage, "自由球结果已记录")
+        XCTAssertNil(model.toastMessage, "分数由记分牌反馈，不再弹提示")
     }
 
     func testSnookerV2FreeBallMissOnColorSendsNoScore() async {
@@ -1613,7 +1613,7 @@ final class LiveMatchModelTests: XCTestCase {
         XCTAssertEqual(body?["foul_and_miss"] as? Bool, true)
         XCTAssertEqual(body?["miss_sequence_eligible"] as? Bool, false)
         XCTAssertEqual(body?["cue_ball_in_hand"] as? Bool, true)
-        XCTAssertEqual(model.toastMessage, "已记录犯规5分")
+        XCTAssertNil(model.toastMessage, "分数由记分牌反馈，不再弹提示")
         XCTAssertFalse(model.snookerFoulAndMiss)
         XCTAssertFalse(model.snookerFreeBallAwarded)
         XCTAssertFalse(model.snookerFoulCueBallInHand)

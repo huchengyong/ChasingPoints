@@ -66,6 +66,7 @@ export const waitForQRCodeCanvasReady = async (nextTickFn) => {
 // 纯逻辑工具直接复用真实实现。
 const realModules = [
   '@/utils/entry-link.js',
+  '@/utils/match-qr-lock.js',
   '@/utils/ongoing-match-guard.js',
   '@/utils/user-homepage.js',
   '@/utils/game-types.js',
@@ -317,6 +318,42 @@ test('出示二维码等待匹配时收到 match-start 自动关闭弹窗并进�
       uniStub.callsOf('navigateTo').map((item) => item.options.url),
       ['/subPages/match/playing?match_id=99&game_type=4&opponent_name=%E6%B5%8B%E8%AF%95%E5%AF%B9%E6%89%8B&opponent_avatar=']
     )
+  } finally {
+    await page.cleanup()
+  }
+})
+
+test('匹配码被扫后收起二维码，对方离开后自动换新码', async () => {
+  const uniStub = createUniStub()
+  let reads = 0
+  const page = await mountPage({
+    uniStub,
+    api: {
+      getMatchQRCode: async () => {
+        reads += 1
+        return { success: true, qrcode_data: `https://www.zhuifen.cn/go/?j=Ab3dEf6hIj9${reads}`, invite_id: `invite-${reads}` }
+      }
+    }
+  })
+  try {
+    await page.wrapper.find('[aria-label="出示我的二维码"]').trigger('click')
+    await page.flushPromises()
+
+    uniStub.emit('match-invite-state', { invite_id: 'other', state: 'locked', expires_in_seconds: 60 })
+    await page.flushPromises()
+    assert.equal(page.wrapper.find('.qr-image').exists(), true, '旧码的推送不影响当前二维码')
+
+    uniStub.emit('match-invite-state', { invite_id: 'invite-1', state: 'locked', expires_in_seconds: 60 })
+    await page.flushPromises()
+    assert.match(page.wrapper.find('.qr-body').text(), /已被扫描，等待对方选择/)
+    assert.equal(page.wrapper.find('.qr-image').exists(), false)
+    assert.equal(page.wrapper.find('.qr-code-bar').exists(), false, '匹配码也不能再被抄走')
+
+    uniStub.emit('match-invite-state', { invite_id: 'invite-1', state: 'released', expires_in_seconds: 0 })
+    await page.flushPromises()
+    assert.equal(reads, 2)
+    assert.equal(page.wrapper.find('.qr-image').exists(), true)
+    assert.equal(page.wrapper.find('.qr-code-value').text(), 'Ab3dEf6hIj92')
   } finally {
     await page.cleanup()
   }

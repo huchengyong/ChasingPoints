@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"chasing_points/internal/model"
+	"chasing_points/internal/pkg/matchtext"
 	"chasing_points/internal/pkg/ws"
 	"chasing_points/internal/svc"
 	"chasing_points/internal/types"
@@ -476,6 +477,7 @@ func broadcastSnookerAction(svcCtx *svc.ServiceContext, match *model.Match, stat
 		SnookerStriker:                state.Striker,
 		SnookerVisitNo:                state.VisitNo,
 		SnookerCurrentBreak:           state.CurrentBreak,
+		SnookerBreakBalls:             matchtext.SnookerBreakBalls(state),
 		SnookerRedsRemaining:          state.RedsRemaining,
 		SnookerFreeBallAvailable:      state.FreeBallAvailable,
 		SnookerCueBallInHand:          state.CueBallInHand,

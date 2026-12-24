@@ -58,20 +58,4 @@ enum MatchScoringTarget {
             ScoringActionOption(type: "big_gold", score: 10, title: "\(label)大金", desc: "\(label) +10 分"),
         ]
     }
-
-    static func resolveScoreFeedback(viewerRole: String = "player1", uiActor: Int = 2, score: Int = 0) -> String {
-        "已给\(resolveScoringParticipantLabel(viewerRole: viewerRole, uiActor: uiActor)) +\(score) 分"
-    }
-
-    static func resolveWinFeedback(viewerRole: String = "player1", uiActor: Int = 2) -> String {
-        "已判给\(resolveScoringParticipantLabel(viewerRole: viewerRole, uiActor: uiActor))"
-    }
-
-    static func resolveFoulFeedback(viewerRole: String = "player1", foulingActor: Int = 2, score: Int = 1) -> String {
-        let foulActor = normalizedActor(foulingActor)
-        let scoringActor = foulActor == 1 ? 2 : 1
-        let foulLabel = resolveScoringParticipantLabel(viewerRole: viewerRole, uiActor: foulActor)
-        let scoringLabel = resolveScoringParticipantLabel(viewerRole: viewerRole, uiActor: scoringActor)
-        return "\(foulLabel)犯规，\(scoringLabel) +\(score) 分"
-    }
 }

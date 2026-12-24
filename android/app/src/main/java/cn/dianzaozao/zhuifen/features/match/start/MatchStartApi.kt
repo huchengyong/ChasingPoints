@@ -23,6 +23,11 @@ data class PreviewMatchInviteRequest(
 }
 
 @Serializable
+data class ReleaseMatchInviteResponse(
+    val success: Boolean = false,
+)
+
+@Serializable
 data class ResolveMatchInviteCodeRequest(
     val inviteCode: String,
 ) {
@@ -87,6 +92,13 @@ class MatchStartApi(
         session.authorizedPost(
             path = "/api/match/invite/resolve",
             body = ResolveMatchInviteCodeRequest(inviteCode = inviteCode.trim()),
+        )
+
+    /** 交还匹配码的占用，只会释放自己的占用。 */
+    suspend fun releaseMatchInvite(inviteToken: String): ReleaseMatchInviteResponse =
+        session.authorizedPost(
+            path = "/api/match/invite/release",
+            body = PreviewMatchInviteRequest(inviteToken = inviteToken),
         )
 
     suspend fun previewMatchReferee(join: RefereeJoin): RefereePreviewResponse =

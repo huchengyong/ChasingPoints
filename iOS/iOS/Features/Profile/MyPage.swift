@@ -81,7 +81,10 @@ struct MyPage: View {
             rolloverPresenter.respond(confirmed: false)
         }
         .sheet(isPresented: $isQRCodePresented) {
-            MatchQRCodeSheet(session: session)
+            MatchQRCodeSheet(session: session) { matchId in
+                isQRCodePresented = false
+                navigator.open(.liveMatch(matchId: matchId))
+            }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if model.floatRewardVisible {

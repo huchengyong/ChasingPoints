@@ -174,10 +174,25 @@ export const getMatchQRCode = () => {
   return get('/api/match/qrcode')
 }
 
-export const previewMatchInvite = (inviteToken) => {
+/**
+ * 预览匹配邀请并占用匹配码；确认页停留期间重复调用即为续期
+ * @param {String} inviteToken 邀请凭据
+ * @param {Object} options 请求选项
+ */
+export const previewMatchInvite = (inviteToken, options = {}) => {
   return post('/api/match/invite/preview', {
     invite_token: String(inviteToken || '').trim()
-  })
+  }, options)
+}
+
+/**
+ * 放弃开局，释放对匹配码的占用；失败时服务端会自动超时释放
+ * @param {String} inviteToken 邀请凭据
+ */
+export const releaseMatchInvite = (inviteToken) => {
+  return post('/api/match/invite/release', {
+    invite_token: String(inviteToken || '').trim()
+  }, { silent: true })
 }
 
 /**
@@ -236,15 +251,6 @@ export const previewMatchReferee = (data) => {
  */
 export const getRefereeHistory = (params = {}) => {
   return get('/api/match/referee/history', params)
-}
-
-/**
- * 加分
- * @param {Object} data { match_id, actor, score }
- * @returns {Promise}
- */
-export const matchScore = (data) => {
-  return post('/api/match/score', data)
 }
 
 /**

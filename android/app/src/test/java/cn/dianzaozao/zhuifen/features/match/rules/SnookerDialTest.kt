@@ -213,4 +213,41 @@ class SnookerDialTest {
         assertTrue(SnookerV2.isOverScored(pink, score = 20, opponentScore = 34))
         assertFalse(SnookerV2.isOverScored(pink.copy(currentFrameStarted = false), score = 20, opponentScore = 34))
     }
+
+    @Test
+    fun breakRowsKeepClearanceColoursApart() {
+        val rows = SnookerDial.breakRows(
+            listOf(
+                SnookerBreakBall(value = 1, count = 15),
+                SnookerBreakBall(value = 7, count = 15),
+                SnookerBreakBall(value = 2, count = 1, clearance = true),
+                SnookerBreakBall(value = 3, count = 1, clearance = true),
+            ),
+        )
+        assertEquals(listOf(listOf(15, 15), listOf(1, 1)), rows.map { row -> row.map { it.count } })
+        assertEquals(listOf("reds-1", "reds-7"), rows[0].map { it.key })
+        assertEquals(listOf(SnookerDial.paint[2], SnookerDial.paint[3]), rows[1].map { it.paint })
+    }
+
+    @Test
+    fun breakRowsSkipEmptyRowsAndUnknownBalls() {
+        assertTrue(SnookerDial.breakRows(emptyList()).isEmpty())
+        val rows = SnookerDial.breakRows(
+            listOf(
+                SnookerBreakBall(value = 8, count = 2),
+                SnookerBreakBall(value = 1, count = 0),
+                SnookerBreakBall(value = 6, count = 1, clearance = true),
+            ),
+        )
+        assertEquals(listOf(listOf("clearance-6")), rows.map { row -> row.map { it.key } })
+    }
+
+    @Test
+    fun sideButtonsShareTheHubBottomEdge() {
+        assertEquals(
+            SnookerDial.HUB_SIZE / 2,
+            SnookerDial.SIDE_BUTTON_OFFSET + SnookerDial.FOUL_BUTTON_SIZE / 2,
+            0.0,
+        )
+    }
 }

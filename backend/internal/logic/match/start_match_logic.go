@@ -2,6 +2,7 @@ package match
 
 import (
 	"context"
+	"errors"
 	"sort"
 	"strings"
 	"time"
@@ -9,6 +10,7 @@ import (
 	"chasing_points/internal/config"
 	logicx "chasing_points/internal/logic"
 	"chasing_points/internal/model"
+	"chasing_points/internal/pkg/matchinvite"
 	"chasing_points/internal/pkg/ws"
 	"chasing_points/internal/svc"
 	"chasing_points/internal/types"
@@ -57,7 +59,12 @@ func (l *StartMatchLogic) StartMatch(req *types.StartMatchReq) (resp *types.Star
 		l.Logger.Errorf("获取用户ID失败: %v", err)
 		return &types.StartMatchResp{Success: false, Message: "获取用户信息失败"}, nil
 	}
-	if message := l.applyInviteOpponent(userId, req); message != "" {
+	inviteClaims, message := l.applyInviteOpponent(userId, req)
+	if message != "" {
+		return &types.StartMatchResp{Success: false, Message: message}, nil
+	}
+	inviteUsed, message := l.claimInvite(userId, inviteClaims)
+	if message != "" {
 		return &types.StartMatchResp{Success: false, Message: message}, nil
 	}
 	// 兼容旧客户端：仅显式传 ranked 时开启双方结束确认，省略 match_mode 的旧请求沿用直接结束。
@@ -97,6 +104,7 @@ func (l *StartMatchLogic) StartMatch(req *types.StartMatchReq) (resp *types.Star
 
 	var (
 		decision     startMatchDecision
+		inviteVoided bool
 		vitalityGate logicx.VitalityGateResult
 		createdMatch *model.Match
 	)
@@ -121,6 +129,11 @@ func (l *StartMatchLogic) StartMatch(req *types.StartMatchReq) (resp *types.Star
 
 		decision = evaluateStartMatchDecision(userId, req, existing, opponentCurrent)
 		if decision.Action != startMatchActionCreated {
+			return nil
+		}
+		// 用过的匹配码只能回到那场对局，不能再开新的一场。
+		if inviteUsed {
+			inviteVoided = true
 			return nil
 		}
 		if req.MatchMode == model.MatchModeRanked {
@@ -198,6 +211,10 @@ func (l *StartMatchLogic) StartMatch(req *types.StartMatchReq) (resp *types.Star
 		return &types.StartMatchResp{Success: false, Message: "创建对局失败"}, nil
 	}
 
+	if inviteVoided {
+		return &types.StartMatchResp{Success: false, Message: logicx.MatchInviteExpiredMessage}, nil
+	}
+
 	switch decision.Action {
 	case startMatchActionResumeExisting:
 		l.Logger.Infof("用户 %d 继续对局 %d", userId, decision.Match.Id)
@@ -232,6 +249,13 @@ func (l *StartMatchLogic) StartMatch(req *types.StartMatchReq) (resp *types.Star
 
 	l.Logger.Infof("用户 %d 开始对局 %d，对手: %s", userId, createdMatch.Id, req.OpponentName)
 
+	if inviteClaims != nil {
+		// 对局已创建，作废失败只记录：占用仍会挡住他人，对手的进行中对局也会拦截再次开局。
+		if err := l.svcCtx.MatchInviteCodeStore.MarkUsed(l.ctx, inviteClaims, userId); err != nil {
+			l.Logger.Errorf("作废匹配二维码失败: userId=%d matchId=%d err=%v", userId, createdMatch.Id, err)
+		}
+	}
+
 	// 通知对手有新对局（如果对手是注册用户）
 	if req.OpponentId > 0 && ws.GlobalHub != nil {
 		// 获取当前用户信息用于通知对手
@@ -264,41 +288,67 @@ func (l *StartMatchLogic) StartMatch(req *types.StartMatchReq) (resp *types.Star
 	}, nil
 }
 
-func (l *StartMatchLogic) applyInviteOpponent(userId int64, req *types.StartMatchReq) string {
+func (l *StartMatchLogic) applyInviteOpponent(userId int64, req *types.StartMatchReq) (*matchinvite.Claims, string) {
 	if req == nil {
-		return "请选择有效的平台对手"
+		return nil, "请选择有效的平台对手"
 	}
 	inviteToken := strings.TrimSpace(req.InviteToken)
 	if inviteToken == "" {
 		if config.IsProductionEnv(l.svcCtx.Config.AppEnv) {
-			return "请扫描有效的匹配二维码"
+			return nil, "请扫描有效的匹配二维码"
 		}
-		return ""
+		return nil, ""
 	}
 	claims, message := verifyMatchInvite(l.svcCtx, inviteToken)
 	if message != "" {
-		return message
+		return nil, message
 	}
 	if claims.InviterUserID == userId {
-		return "不能和自己发起 PK"
+		return nil, "不能和自己发起 PK"
 	}
 	if req.OpponentId > 0 && req.OpponentId != claims.InviterUserID {
-		return "匹配二维码对手不匹配"
+		return nil, "匹配二维码对手不匹配"
 	}
 	inviter, err := l.svcCtx.UserModel.FindByIdWithContext(l.ctx, claims.InviterUserID)
 	if err != nil {
 		l.Logger.Errorf("读取匹配邀请发起人失败: userId=%d err=%v", claims.InviterUserID, err)
-		return "匹配二维码服务暂不可用"
+		return nil, "匹配二维码服务暂不可用"
 	}
 	if inviter == nil || inviter.Status != 1 {
-		return "匹配二维码已失效，请让对方刷新二维码"
+		return nil, "匹配二维码已失效，请让对方刷新二维码"
 	}
 
 	req.OpponentId = inviter.Id
 	req.OpponentName = inviter.Nickname
 	req.OpponentAvatar = inviter.Avatar
 	req.InviteToken = inviteToken
-	return ""
+	return claims, ""
+}
+
+// claimInvite 开局前再确认一次占用：旧客户端不会续期，期间匹配码可能已被他人占用或用掉。
+// used 表示本人已用这张码开过局。
+func (l *StartMatchLogic) claimInvite(userId int64, claims *matchinvite.Claims) (used bool, message string) {
+	if claims == nil {
+		return false, ""
+	}
+	state, _, err := l.svcCtx.MatchInviteCodeStore.Claim(l.ctx, claims, userId)
+	if errors.Is(err, matchinvite.ErrExpiredToken) {
+		return false, logicx.MatchInviteExpiredMessage
+	}
+	if err != nil {
+		l.Logger.Errorf("开局占用匹配二维码失败: userId=%d err=%v", userId, err)
+		return false, logicx.MatchInviteUnavailableMessage
+	}
+	switch state {
+	case matchinvite.LockHeld:
+		return false, ""
+	case matchinvite.LockUsedBySelf:
+		return true, ""
+	case matchinvite.LockBusy:
+		return false, logicx.MatchInviteBusyMessage
+	default:
+		return false, logicx.MatchInviteExpiredMessage
+	}
 }
 
 func (l *StartMatchLogic) linkedChallengeResumeResponse(userId, matchID int64) *types.StartMatchResp {
@@ -373,15 +423,10 @@ func validateStartMatchReq(userId int64, req *types.StartMatchReq) string {
 		return "请选择有效的球种"
 	}
 	if req.GameType == 1 {
-		if req.SnookerRulesVersion == 0 {
-			req.SnookerRulesVersion = model.SnookerRulesVersionLegacy
-		}
 		switch req.SnookerRulesVersion {
-		case model.SnookerRulesVersionLegacy:
-			req.BestOfFrames = 0
-			req.SnookerFormat = model.SnookerFormatLegacy
-			req.SnookerTargetWins = 0
-			req.StartingActor = 0
+		case 0, model.SnookerRulesVersionLegacy:
+			// 规则版本1已停止新建（旧客户端缺省不传版本），存量对局仍可结算与回放。
+			return "当前版本过低，请更新后再开始斯诺克对局"
 		case model.SnookerRulesVersionWPBSA:
 			if req.SnookerFormat == "" {
 				if req.BestOfFrames <= 0 || req.BestOfFrames%2 == 0 {

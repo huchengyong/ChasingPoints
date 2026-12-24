@@ -356,6 +356,7 @@ func applySnookerPot(state SnookerRoundState, event SnookerEvent) (SnookerTransi
 	}
 
 	points := 0
+	clearing := false
 	switch state.BallOn {
 	case SnookerBallRed:
 		if event.BallOnPotted {
@@ -387,6 +388,7 @@ func applySnookerPot(state SnookerRoundState, event SnookerEvent) (SnookerTransi
 		points = ballOnValue
 		advanceAfterColorFollowingRed(&state)
 	default:
+		clearing = true
 		if event.PottedReds != 0 || (!event.BallOnPotted && !event.FreeBallPotted) {
 			return SnookerTransition{}, errors.New("清彩进球结果不合法")
 		}
@@ -406,6 +408,15 @@ func applySnookerPot(state SnookerRoundState, event SnookerEvent) (SnookerTransi
 	}
 	addSnookerScore(&state, event.Actor, points)
 	state.CurrentBreak += points
+	// 按计分值归类：自由球算作目标球，球数乘分值之和始终等于单杆。
+	switch {
+	case clearing:
+		state.BreakClearance[ballOnValue-1]++
+	case ballOnValue == 1:
+		state.BreakBalls[0] += points
+	default:
+		state.BreakBalls[ballOnValue-1]++
+	}
 	state.FreeBallAvailable = false
 	state.CueBallInHand = false
 	resetSnookerMissSequence(&state)
@@ -481,7 +492,7 @@ func applySnookerFoul(state SnookerRoundState, event SnookerEvent) (SnookerTrans
 
 	nonOffender := otherSnookerActor(event.Actor)
 	addSnookerScore(&state, nonOffender, event.Penalty)
-	state.CurrentBreak = 0
+	resetSnookerBreak(&state)
 	state.FreeBallAvailable = false
 	state.CueBallInHand = false
 
@@ -788,7 +799,7 @@ func finishAfterFinalBlack(state *SnookerRoundState) {
 		state.Phase = SnookerPhaseRespottedBlackPending
 		state.BallOn = SnookerBallBlack
 		state.Striker = 0
-		state.CurrentBreak = 0
+		resetSnookerBreak(state)
 		state.FreeBallAvailable = false
 		state.CueBallInHand = false
 		return
@@ -804,7 +815,7 @@ func finishSnookerFrame(state *SnookerRoundState, winner int, reason string) {
 	state.Phase = SnookerPhaseEnded
 	state.BallOn = ""
 	state.Striker = 0
-	state.CurrentBreak = 0
+	resetSnookerBreak(state)
 	state.FreeBallAvailable = false
 	state.CueBallInHand = false
 	state.PendingConcessionActor = 0
@@ -815,10 +826,16 @@ func finishSnookerFrame(state *SnookerRoundState, winner int, reason string) {
 	resetSnookerMissSequence(state)
 }
 
+func resetSnookerBreak(state *SnookerRoundState) {
+	state.CurrentBreak = 0
+	state.BreakBalls = [7]int{}
+	state.BreakClearance = [7]int{}
+}
+
 func startNextSnookerVisit(state *SnookerRoundState, striker int) {
 	state.VisitNo++
 	state.Striker = striker
-	state.CurrentBreak = 0
+	resetSnookerBreak(state)
 }
 
 func addSnookerScore(state *SnookerRoundState, actor, score int) {

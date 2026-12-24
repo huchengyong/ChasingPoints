@@ -2,6 +2,7 @@ package cn.dianzaozao.zhuifen.features.linkentry
 
 import cn.dianzaozao.zhuifen.app.AppRoute
 import cn.dianzaozao.zhuifen.core.domain.AppFormat
+import cn.dianzaozao.zhuifen.core.network.ApiClient
 import cn.dianzaozao.zhuifen.core.network.ApiError
 import cn.dianzaozao.zhuifen.core.session.SessionIdentity
 import cn.dianzaozao.zhuifen.core.session.SessionStore
@@ -142,6 +143,8 @@ class LinkEntryFlow(
             // 迟到响应：登录期间换了账号或登出，直接丢弃，不交接凭据。
             if (!isCurrent(identity)) return LinkEntryAction.Ignore
 
+            busyAction(response)?.let { return it }
+
             val token = response.inviteToken
             val preview = response.preview
             if (!response.success || token.isNullOrEmpty() || preview == null || preview.opponentId == 0L) {
@@ -167,6 +170,8 @@ class LinkEntryFlow(
             throw error
         } catch (error: Throwable) {
             if (!isCurrent(identity)) return LinkEntryAction.Ignore
+            (error as? ApiError)?.decodeBody<MatchInviteResolveResponse>(responseJson)
+                ?.let(::busyAction)?.let { return it }
             val message = businessMessage(error)
             if (message != null) {
                 synchronized(stateLock) { settled = true }
@@ -187,6 +192,16 @@ class LinkEntryFlow(
     companion object {
         const val EXPIRED_MESSAGE: String = "匹配二维码已失效，请让对方刷新二维码"
         const val UNAVAILABLE_MESSAGE: String = "匹配二维码服务暂不可用，请稍后重试"
+
+        private val responseJson = ApiClient.defaultJson()
+
+        /** 码还有效，只是正被别人占用：不结束流程，页面可以重试。 */
+        private fun busyAction(response: MatchInviteResolveResponse): LinkEntryAction? =
+            if (!response.success && response.blockReason == "invite_busy") {
+                LinkEntryAction.Error(message = response.message ?: UNAVAILABLE_MESSAGE)
+            } else {
+                null
+            }
 
         private fun failureMessage(message: String?): String =
             if (message.isNullOrEmpty()) EXPIRED_MESSAGE else message

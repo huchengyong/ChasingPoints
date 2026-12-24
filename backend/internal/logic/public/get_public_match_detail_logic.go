@@ -6,6 +6,7 @@ import (
 
 	logicx "chasing_points/internal/logic"
 	"chasing_points/internal/model"
+	"chasing_points/internal/pkg/matchtext"
 	"chasing_points/internal/svc"
 	"chasing_points/internal/types"
 
@@ -225,6 +226,7 @@ func (l *GetPublicMatchDetailLogic) GetPublicMatchDetail(req *types.GetPublicMat
 			SnookerStriker:                snookerState.Striker,
 			SnookerVisitNo:                snookerState.VisitNo,
 			SnookerCurrentBreak:           snookerState.CurrentBreak,
+			SnookerBreakBalls:             matchtext.SnookerBreakBalls(snookerState),
 			SnookerRedsRemaining:          snookerState.RedsRemaining,
 			SnookerFreeBallAvailable:      snookerState.FreeBallAvailable,
 			SnookerCueBallInHand:          snookerState.CueBallInHand,

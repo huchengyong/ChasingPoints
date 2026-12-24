@@ -37,9 +37,18 @@ final class ScanConfirmModel: ObservableObject {
     /// 自己活力值不足：弹窗引导去活力中心或切到练习模式。
     @Published private(set) var selfVitalityPrompt: VitalityGatePrompt?
 
+    /// 占用 60 秒无续期会自动释放；20 秒一次，丢一两次请求也不会掉。
+    static let inviteRenewInterval: TimeInterval = 20
+
+    /// 由页面接到扫码流程：离开、失效或换码时交还匹配码的占用。
+    var onReleaseInvite: (String) -> Void = { _ in }
+
     private let session: SessionStore
     private let api: MatchStartAPI
     private let preferences: GameTypePreference
+    private let now: () -> Date
+    private let sleep: (TimeInterval) async throws -> Void
+    private var inviteRenewedAt = Date.distantPast
     private var pageIdentity: SessionIdentity?
     private var inviteToken = ""
     private var refereeJoin: RefereeJoin?
@@ -54,8 +63,12 @@ final class ScanConfirmModel: ObservableObject {
         session: SessionStore,
         handoff: ScanHandoff?,
         api: MatchStartAPI? = nil,
-        preferences: GameTypePreference? = nil
+        preferences: GameTypePreference? = nil,
+        now: @escaping () -> Date = Date.init,
+        sleep: @escaping (TimeInterval) async throws -> Void = { try await Task.sleep(for: .seconds($0)) }
     ) {
+        self.now = now
+        self.sleep = sleep
         self.session = session
         self.api = api ?? MatchStartAPI(session: session)
         self.preferences = preferences ?? GameTypePreference()
@@ -110,6 +123,45 @@ final class ScanConfirmModel: ObservableObject {
     func handleIdentityChange() {
         guard pageIdentity != nil, !isCurrentIdentity, stage != .expired else { return }
         showExpired("登录状态已变更，请重新扫码")
+    }
+
+    /// 页面可见期间持续续期；从后台或其他页面回来时，超过间隔会马上确认一次。
+    func keepInviteHold() async {
+        while !Task.isCancelled {
+            let wait = Self.inviteRenewInterval - now().timeIntervalSince(inviteRenewedAt)
+            guard wait > 0 else {
+                await renewInvite()
+                continue
+            }
+            do { try await sleep(wait) } catch { return }
+        }
+    }
+
+    /// 离开页面：交还占用，在途续期的结果不再生效。
+    func leaveInvite() {
+        guard !inviteToken.isEmpty else { return }
+        let token = inviteToken
+        inviteToken = ""
+        onReleaseInvite(token)
+    }
+
+    private func renewInvite() async {
+        inviteRenewedAt = now()
+        let token = inviteToken
+        // 开局请求本身会确认占用，期间不再续期。
+        guard !token.isEmpty, !submitting, isCurrentIdentity else { return }
+
+        var response: MatchInvitePreviewResponse?
+        do {
+            response = try await api.previewMatchInvite(token)
+        } catch {
+            // 网络抖动不代表失去占用，等下一次续期。
+            response = (error as? APIError)?.decodeBody(MatchInvitePreviewResponse.self)
+        }
+        guard token == inviteToken, !submitting, isCurrentIdentity,
+              let response, !response.success,
+              let blockReason = response.blockReason, !blockReason.isEmpty else { return }
+        showExpired(Self.firstNonEmpty(response.message, "匹配二维码已失效，请让对方刷新二维码"))
     }
 
     func start() async {
@@ -232,6 +284,7 @@ final class ScanConfirmModel: ObservableObject {
 
     /// 重新扫码拿到新的交接后就地重载，避免重复压栈。
     func apply(handoff: ScanHandoff?) {
+        leaveInvite()
         guard let handoff else {
             showExpired("扫码信息已失效，请重新扫码")
             return
@@ -258,6 +311,7 @@ final class ScanConfirmModel: ObservableObject {
 
         refereeJoin = nil
         inviteToken = handoff.inviteToken ?? ""
+        inviteRenewedAt = now()
         opponent = handoff.opponent ?? MatchScanOpponent(id: 0, nickname: "对手", avatar: "")
         vitalityGateEnabled = handoff.vitalityGateEnabled
         defaultGameType = preferences.read(userId: handoff.identity.userId)
@@ -274,7 +328,7 @@ final class ScanConfirmModel: ObservableObject {
     private func showExpired(_ message: String) {
         stage = .expired
         errorMessage = message
-        inviteToken = ""
+        leaveInvite()
         refereeJoin = nil
         vitalityGateEnabled = false
     }

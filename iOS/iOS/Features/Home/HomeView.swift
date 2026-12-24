@@ -149,7 +149,10 @@ struct HomeView: View {
             Button("取消", role: .cancel) {}
         }
         .sheet(isPresented: $isQRCodePresented) {
-            MatchQRCodeSheet(session: session)
+            MatchQRCodeSheet(session: session) { matchId in
+                isQRCodePresented = false
+                navigator.open(.liveMatch(matchId: matchId))
+            }
         }
     }
 

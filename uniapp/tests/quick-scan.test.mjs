@@ -21,7 +21,7 @@ const refereeResult = () => ({
   refereeJoin: { match_id: 77, join_token: 'referee-secret' }
 })
 
-const setup = ({ scan, session, resolveMatchInviteCode, previewMatchInvite } = {}) => {
+const setup = ({ scan, session, resolveMatchInviteCode, previewMatchInvite, releases = [] } = {}) => {
   const currentSession = { isLoggedIn: true, userId: 7, authGeneration: 1, ...session }
   const calls = []
   const uniApi = {
@@ -35,6 +35,7 @@ const setup = ({ scan, session, resolveMatchInviteCode, previewMatchInvite } = {
     getSession: () => ({ ...currentSession }),
     previewMatchInvite: previewMatchInvite || (async () => ({ success: true })),
     resolveMatchInviteCode,
+    releaseMatchInvite: async (token) => { releases.push(token) },
     scan: async (options) => {
       scanCalls.push(options)
       return scan ? scan(options) : startResult()
@@ -310,4 +311,40 @@ test('openManualInput carries rematch only in memory for the same identity', () 
   assert.equal(calls[1][0], 'redirectTo')
   assert.deepEqual(quickScan.takeManualRematch(identity), rematch)
   assert.equal(quickScan.takeManualRematch(identity), null)
+})
+
+test('leaving the confirm page releases the code once, but rescanning the same code keeps it', async () => {
+  const releases = []
+  const { quickScan } = setup({ releases })
+  await quickScan.start()
+  quickScan.takeHandoff(identity)
+  await quickScan.start({ replace: true })
+  quickScan.takeHandoff(identity)
+
+  quickScan.releaseInvite('secret.token')
+  assert.deepEqual(releases, [], 'the replacing page still holds the same code')
+  quickScan.releaseInvite('secret.token')
+  quickScan.releaseInvite('secret.token')
+  assert.deepEqual(releases, ['secret.token'])
+})
+
+test('a code that never reaches the confirm page is released', async () => {
+  const releases = []
+  const { quickScan, calls } = setup({ releases })
+  await quickScan.start({ rematch: { opponent_id: 5 } })
+  assert.deepEqual(releases, ['secret.token'], 'wrong rematch opponent')
+
+  await quickScan.start()
+  calls.at(-1)[1].fail()
+  assert.deepEqual(releases, ['secret.token', 'secret.token'], 'page failed to open')
+})
+
+test('another account never releases a code held by the previous one', async () => {
+  const releases = []
+  const { quickScan, session } = setup({ releases })
+  await quickScan.start()
+  quickScan.takeHandoff(identity)
+  session.userId = 8
+  quickScan.releaseInvite('secret.token')
+  assert.deepEqual(releases, [])
 })

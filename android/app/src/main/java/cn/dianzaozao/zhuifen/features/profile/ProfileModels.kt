@@ -156,6 +156,16 @@ data class RankInfosResponse(
 data class MatchQRCode(
     val qrcodeData: String = "",
     val expiresInSeconds: Long? = null,
+    /** 本张码的标识，用来认领 `match_invite_state` 推送；不是凭证。 */
+    val inviteId: String? = null,
+)
+
+/** `match_invite_state` 推送：对手扫码后 `locked`，离开后 `released`。 */
+@Serializable
+data class MatchInviteState(
+    val inviteId: String = "",
+    val state: String = "",
+    val expiresInSeconds: Long = 0L,
 )
 
 /** `GET /api/user/upload-token` 七牛上传凭证响应。 */

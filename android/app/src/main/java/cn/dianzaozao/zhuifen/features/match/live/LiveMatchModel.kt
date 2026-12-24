@@ -1388,6 +1388,7 @@ class LiveMatchModel(
                 snookerStriker = snapshot.snookerStriker,
                 snookerVisitNo = snapshot.snookerVisitNo,
                 snookerCurrentBreak = snapshot.snookerCurrentBreak,
+                snookerBreakBalls = snapshot.snookerBreakBalls,
                 snookerRedsRemaining = snapshot.snookerRedsRemaining,
                 snookerFreeBallAvailable = snapshot.snookerFreeBallAvailable,
                 snookerCueBallInHand = snapshot.snookerCueBallInHand,
@@ -1953,10 +1954,7 @@ class LiveMatchModel(
                     "score" to MatchActionValue.IntValue(score),
                 ),
             ),
-            successMessage = MatchScoringTarget.resolveWinFeedback(
-                viewerRole = current.viewerRole,
-                uiActor = winnerActor,
-            ),
+            successMessage = null,
             failureMessage = "操作失败",
         )
     }
@@ -1972,11 +1970,7 @@ class LiveMatchModel(
         send(
             path = "/api/match/foul",
             payload = actionPayload(mapOf("actor" to MatchActionValue.IntValue(apiActor))),
-            successMessage = MatchScoringTarget.resolveFoulFeedback(
-                viewerRole = current.viewerRole,
-                foulingActor = actor,
-                score = 1,
-            ),
+            successMessage = null,
             failureMessage = "操作失败",
             businessFailureMessage = "比分已更新，请重试",
         )
@@ -2028,11 +2022,7 @@ class LiveMatchModel(
                     "score" to MatchActionValue.IntValue(score),
                 ),
             ),
-            successMessage = MatchScoringTarget.resolveScoreFeedback(
-                viewerRole = current.viewerRole,
-                uiActor = uiActor,
-                score = score,
-            ),
+            successMessage = null,
             failureMessage = "操作失败",
             businessFailureMessage = "比分已更新，请重试",
         )
@@ -2056,11 +2046,7 @@ class LiveMatchModel(
                     "score" to MatchActionValue.IntValue(score),
                 ),
             ),
-            successMessage = MatchScoringTarget.resolveFoulFeedback(
-                viewerRole = current.viewerRole,
-                foulingActor = uiActor,
-                score = score,
-            ),
+            successMessage = null,
             failureMessage = "操作失败",
             businessFailureMessage = "比分已更新，请重试",
         )
@@ -2068,9 +2054,10 @@ class LiveMatchModel(
 
     // 斯诺克 V2
 
+    /** 得分和犯规由记分牌上的数字反馈，只有不改变分数的操作才传 [successMessage]。 */
     private suspend fun submitSnookerV2Stroke(
         fields: Map<String, MatchActionValue>,
-        successMessage: String,
+        successMessage: String? = null,
     ): Boolean {
         val current = _state.value
         if (!ensure(current.canScore, "当前只有裁判可以记分")) return false
@@ -2155,7 +2142,6 @@ class LiveMatchModel(
             submitSnookerV2Stroke(
                 // 红球后又进红球：上一颗彩球没进，目标球已回到红球。
                 fields = potFields(SnookerV2.potPayload(state = shot.copy(ballOn = "red"), actor = actor, pottedReds = 1)),
-                successMessage = "已记录1颗红球",
             )
             return
         }
@@ -2168,7 +2154,6 @@ class LiveMatchModel(
                     ballOnPotted = true,
                 ),
             ),
-            successMessage = "已记录${ball.label} ${ball.value.toString()}分",
         )
     }
 
@@ -2297,7 +2282,6 @@ class LiveMatchModel(
                             ballOnPotted = latestV2.ballOn != "red" && index != 0,
                         ),
                     ),
-                    successMessage = "自由球结果已记录",
                 )
             }
         }
@@ -2359,7 +2343,6 @@ class LiveMatchModel(
                     ballOnValue = 2,
                 ),
             ),
-            successMessage = "已记录犯规${penalty.toString()}分",
         )
     }
 
@@ -2440,7 +2423,6 @@ class LiveMatchModel(
                     cueBallInHand = current.snookerFoulCueBallInHand,
                 ),
             ),
-            successMessage = "已记录犯规${current.snookerFoulPenalty.toString()}分",
         )
         if (!submitted) return
         mutateState {

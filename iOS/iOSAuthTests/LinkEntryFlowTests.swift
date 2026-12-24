@@ -6,6 +6,32 @@ import XCTest
 final class LinkEntryFlowTests: XCTestCase {
     private let code = "Ab3dEf6hIj9k"
 
+    func testCodeHeldBySomeoneElseCanBeRetriedAndThenHandsOver() async {
+        let session = LinkSession(loggedIn: true)
+        let (flow, calls) = makeFlow(session: session, exchange: { calls in
+            guard calls.exchange > 1 else {
+                throw APIError(
+                    message: "对方正在与其他球友确认对局，请稍后再试",
+                    statusCode: 200,
+                    kind: .business,
+                    responseBody: Data(#"{"success":false,"block_reason":"invite_busy","message":"对方正在与其他球友确认对局，请稍后再试"}"#.utf8)
+                )
+            }
+            return MatchInviteResolveResponse(
+                success: true,
+                message: nil,
+                inviteToken: "signed.token",
+                preview: MatchInvitePreviewInfo(opponentId: 9, opponentName: "邀请人", opponentAvatar: "a.png")
+            )
+        })
+
+        let first = await flow.begin(code)
+        XCTAssertEqual(first, .error(message: "对方正在与其他球友确认对局，请稍后再试"))
+        let second = await flow.retry()
+        XCTAssertEqual(second, .confirm)
+        XCTAssertEqual(calls.handoffs.count, 1)
+    }
+
     func testGuestSeesInviterFirstAndExchangesOnlyAfterLoggingIn() async throws {
         let session = LinkSession(loggedIn: false)
         let (flow, calls) = makeFlow(session: session)

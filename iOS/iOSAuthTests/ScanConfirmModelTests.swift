@@ -346,6 +346,86 @@ final class ScanConfirmModelTests: XCTestCase {
         XCTAssertEqual(model.opponent.nickname, "对手乙")
     }
 
+    // MARK: - 匹配码占用
+
+    func testVisiblePageRenewsEveryTwentySecondsAndLeavingReleasesOnce() async throws {
+        let server = MockHTTPServer()
+        let session = await makeRestoredAccountSession(server)
+        server.stub("POST", "/api/match/invite/preview", .json(["success": true]))
+        let clock = TestRealtimeClock()
+        var date = Date(timeIntervalSince1970: 0)
+        let model = ScanConfirmModel(
+            session: session,
+            handoff: MatchStartFixtures.startHandoff(identity: session.identity!),
+            preferences: preferences,
+            now: { date },
+            sleep: { try await clock.sleep($0) }
+        )
+        var released: [String] = []
+        model.onReleaseInvite = { released.append($0) }
+
+        let visible = Task { await model.keepInviteHold() }
+        await waitUntil { clock.pendingCount == 1 }
+        XCTAssertEqual(clock.requestedDelays, [20])
+        XCTAssertEqual(server.requestCount("/api/match/invite/preview"), 0, "刚扫到时已经占用")
+        date += 20
+        clock.releaseAll()
+        await waitUntil { clock.requestedDelays.count == 2 }
+        XCTAssertEqual(server.requestCount("/api/match/invite/preview"), 1)
+
+        visible.cancel()
+        await visible.value
+        date += 50
+        let returned = Task { await model.keepInviteHold() }
+        await waitUntil { server.requestCount("/api/match/invite/preview") == 2 }
+        returned.cancel()
+        await returned.value
+
+        model.leaveInvite()
+        model.leaveInvite()
+        XCTAssertEqual(released, [MatchStartFixtures.inviteToken])
+        XCTAssertEqual(model.stage, .ready)
+    }
+
+    func testLosingTheCodeEndsThePageButServiceOrNetworkFailureDoesNot() async throws {
+        let server = MockHTTPServer()
+        let session = await makeRestoredAccountSession(server)
+        let clock = TestRealtimeClock()
+        var date = Date(timeIntervalSince1970: 0)
+        let model = ScanConfirmModel(
+            session: session,
+            handoff: MatchStartFixtures.startHandoff(identity: session.identity!),
+            preferences: preferences,
+            now: { date },
+            sleep: { try await clock.sleep($0) }
+        )
+        let visible = Task { await model.keepInviteHold() }
+        defer { visible.cancel() }
+        func tick() async {
+            let delays = clock.requestedDelays.count
+            date += 20
+            clock.releaseAll()
+            await waitUntil { clock.requestedDelays.count > delays }
+        }
+        await waitUntil { clock.pendingCount == 1 }
+
+        server.stub("POST", "/api/match/invite/preview", .raw("offline", status: 503))
+        await tick()
+        XCTAssertEqual(model.stage, .ready)
+        server.stub("POST", "/api/match/invite/preview", .json(["success": false, "message": "匹配二维码服务暂不可用"]))
+        await tick()
+        XCTAssertEqual(model.stage, .ready)
+        server.stub("POST", "/api/match/invite/preview", .json([
+            "success": false,
+            "block_reason": "invite_busy",
+            "message": "对方正在与其他球友确认对局，请稍后再试",
+        ]))
+        await tick()
+        XCTAssertEqual(model.stage, .expired)
+        XCTAssertEqual(model.errorMessage, "对方正在与其他球友确认对局，请稍后再试")
+        XCTAssertEqual(server.requestCount("/api/match/invite/preview"), 3)
+    }
+
     func testRescanHandoffReplacesTheOpponent() async throws {
         let session = await makeRestoredAccountSession(MockHTTPServer())
         let identity = try XCTUnwrap(session.identity)
