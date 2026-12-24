@@ -3,6 +3,7 @@ import SwiftUI
 /// 斯诺克 V2 选手视角记分牌：顶部局数 / 局分 / 同步状态，头像和昵称在上，本局大比分居中；
 /// 当前击球方用金色短条标出，本杆进的球画在其下方，底部是台面剩余分数与剩余红球。
 /// 九球追分共用同一张记分牌：左上角是分差，大比分是整场总分，下方是最近一次得分。
+/// 中式八球与美式九球也用它：左上角是第几局，中间是赛制，大比分是赢下的局数，下方是上一局的胜法。
 /// 对应小程序 `playing.vue` 的 `snooker-board` 与 Android `SnookerV2Scoreboard`。
 struct SnookerV2Scoreboard<FinishPanel: View>: View {
     @ObservedObject var model: LiveMatchModel
@@ -136,9 +137,9 @@ struct SnookerV2Scoreboard<FinishPanel: View>: View {
         }
     }
 
-    /// 九球追分最近一次得分放在得分方比分下方；固定留出一行高度，记分后下面的按钮不跳动。
+    /// 最近一次得分或上一局胜法放在得分方比分下方；固定留出一行高度，记分后下面的按钮不跳动。
     private var lastScoreRow: some View {
-        let last = model.jiuqiuLastScore
+        let last = model.boardLastScore
         return ZStack {
             if let last, last.side == -1 {
                 Text(last.text)
@@ -155,7 +156,7 @@ struct SnookerV2Scoreboard<FinishPanel: View>: View {
                                 .foregroundStyle(last.isFoul ? palette.danger : AppTheme.onPrimary)
                                 .padding(.horizontal, 10)
                                 .frame(height: 24)
-                                .background(last.isFoul ? palette.danger.opacity(0.14) : JiuqiuPanel.paint("normal"), in: Capsule())
+                                .background(last.isFoul ? palette.danger.opacity(0.14) : WinDialPanel.paint("normal"), in: Capsule())
                                 .fixedSize()
                                 .accessibilityLabel("\(side == 0 ? model.viewerUi.leftIdentity : model.viewerUi.rightIdentity) \(last.text)")
                         }
@@ -168,11 +169,11 @@ struct SnookerV2Scoreboard<FinishPanel: View>: View {
         .padding(.top, 8)
     }
 
-    /// 左右两栏等宽，局分始终居中。
+    /// 左右两栏等宽，局分或赛制始终居中。
     private var topRow: some View {
         ZStack {
             HStack {
-                if model.isSnookerV2Layout {
+                if model.isSnookerV2Layout || model.isPoolLayout {
                     Text(model.currentRoundText)
                         .foregroundStyle(palette.textSecondary)
                 } else {
@@ -192,10 +193,45 @@ struct SnookerV2Scoreboard<FinishPanel: View>: View {
                 Text("局分 \(String(model.myScore)) : \(String(model.opponentScore))")
                     .font(.system(size: 13, weight: .semibold).monospacedDigit())
                     .foregroundStyle(palette.textPrimary)
+            } else if model.isPoolFormatVisible {
+                formatTitle
             }
         }
         .font(.system(size: 13))
         .lineLimit(1)
+    }
+
+    /// 中式八球与美式九球的赛制：首局开始前由发起方点按修改，之后只读。
+    @ViewBuilder
+    private var formatTitle: some View {
+        let label = Text(model.matchFormatLabel)
+            .font(.system(size: 13, weight: .semibold).monospacedDigit())
+            .foregroundStyle(palette.textPrimary)
+        if model.canChangeMatchFormat {
+            Button {
+                model.toggleFormatEditor()
+            } label: {
+                HStack(spacing: 2) {
+                    label
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(palette.textSecondary)
+                }
+                .padding(.leading, 12)
+                .padding(.trailing, 8)
+                .frame(height: 26)
+                .background(palette.subtle, in: Capsule())
+                .overlay { Capsule().stroke(palette.border) }
+                .frame(height: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            // 触控高 44pt，只占一行文字的高度，与只读时的卡片等高。
+            .padding(.vertical, -14)
+            .accessibilityLabel("对局赛制：\(model.matchFormatLabel)，修改")
+        } else {
+            label
+        }
     }
 
     private func name(
@@ -246,7 +282,7 @@ struct SnookerV2Scoreboard<FinishPanel: View>: View {
             .padding(.trailing, 3)
             .frame(maxWidth: .infinity)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(label) \(String(score)) 分")
+            .accessibilityLabel("\(label) \(String(score)) \(model.isPoolLayout ? "局" : "分")")
     }
 
     private func strikerBar(visible: Bool) -> some View {

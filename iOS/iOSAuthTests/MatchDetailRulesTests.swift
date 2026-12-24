@@ -244,6 +244,18 @@ final class MatchDetailRulesTests: XCTestCase {
         )
     }
 
+    func testTheFrameThatEndsAPoolMatchByGivingUpSaysSoWhileSnookerRowsStayBlank() throws {
+        for (gameType, label) in [(3, "整场认输"), (4, "整场认输"), (1, "")] {
+            let data = MatchDetailRules.normalize(try snapshot([
+                "game_type": gameType,
+                "is_player1": true,
+                "rounds": [["round_number": 8, "player1_score": 3, "player2_score": 7, "winner": 2, "win_type": "match_concession"]],
+            ]))
+            XCTAssertEqual(data.roundRecords.map(\.winTypeLabel), [label])
+            XCTAssertEqual(data.roundRecords.map { [$0.player1Score, $0.player2Score] }, [[3, 7]])
+        }
+    }
+
     func testNormalizeKeepsWinTypeAttachedToTheSwappedRound() throws {
         let data = MatchDetailRules.normalize(try snapshot([
             "is_player1": false,

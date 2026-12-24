@@ -34,7 +34,7 @@ enum PoolMatchFormat {
 
     static func label(_ format: String, targetWins: Int = 0) -> String {
         if format == legacy { return "传统赛制" }
-        return format == raceTo ? "抢\(clampedTarget(targetWins))局制" : "自由局数"
+        return format == raceTo ? "抢 \(clampedTarget(targetWins))" : "自由局数"
     }
 
     static func hint(_ format: String, targetWins: Int = 0) -> String {
@@ -60,6 +60,31 @@ enum PoolMatchFormat {
             return myWins < target && opponentWins < target
         }
         return true
+    }
+
+    /// 记下这一胜后整场是否立即结算：达到赛制终点，且不需要对手确认（练习赛，或由裁判记分）。
+    /// `uiActor` 是赢下这一局的一方：1 左侧、2 右侧。
+    static func willPoolWinSettleMatch(
+        format: String,
+        targetWins: Int,
+        myScore: Int,
+        opponentScore: Int,
+        uiActor: Int,
+        matchMode: String,
+        viewerRole: String
+    ) -> Bool {
+        guard matchMode == "practice" || viewerRole == "referee" else { return false }
+        return !canContinuePoolMatch(
+            format: format,
+            targetWins: targetWins,
+            myScore: myScore + (uiActor == 1 ? 1 : 0),
+            opponentScore: opponentScore + (uiActor == 1 ? 0 : 1)
+        )
+    }
+
+    /// 整场认输后左右两侧的最终比分：认输方保留已赢局数，对方直接补到目标局数。
+    static func concededScore(targetWins: Int, myScore: Int, opponentScore: Int, uiActor: Int) -> (left: Int, right: Int) {
+        uiActor == 1 ? (myScore, targetWins) : (targetWins, opponentScore)
     }
 
     /// JS 的 `Math.min(Math.max(Number(value) || 1, 1), 65)`：0 和负数都按 1 处理。

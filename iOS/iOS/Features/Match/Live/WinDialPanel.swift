@@ -1,12 +1,13 @@
 import SwiftUI
 
-/// 九球追分记分区，点一下记一次。选手视角中心是 9 号球（普胜），左右半环是小金和大金，都记到对手；
-/// 右下角的犯规记到我方。裁判视角两位选手并排，各自一列。
-/// 对应小程序 `playing.vue` 的 `data-nine-panel` 与 Android `JiuqiuPanel`。
-struct JiuqiuPanel: View {
+/// 九球追分、中式八球与美式九球共用的记分区，点一下记一次。选手视角中心是普胜（中八是 8 号球，其余是 9 号球），
+/// 左右半环是两种特殊胜法，都记到对手；九球追分右下角的犯规记到我方。裁判视角两位选手并排，各自一列。
+/// 对应小程序 `playing.vue` 的 `data-nine-panel` 与 Android `WinDialPanel`。
+struct WinDialPanel: View {
     @ObservedObject var model: LiveMatchModel
     let palette: AppPalette
 
+    @Environment(\.colorScheme) private var colorScheme
     /// 每次记分加一，用来触发轻震。
     @State private var scoreTaps = 0
 
@@ -18,13 +19,31 @@ struct JiuqiuPanel: View {
     /// 圆环与犯规按钮互不重叠所需的宽度；更窄的屏幕整体缩小。
     private static let dialWidth: CGFloat = 327
 
-    /// 9 号球的黄、小金浅金、大金深金；亮暗主题同色，文字固定用 `AppTheme.onPrimary`。
+    /// 9 号球的黄、左半环浅金、右半环深金；亮暗主题同色，文字固定用 `AppTheme.onPrimary`。
     static func paint(_ type: String) -> Color {
         switch type {
-        case "small_gold": Color(hex: 0xF8E6A8)
-        case "big_gold": AppTheme.primary
+        case "small_gold", "continue_clear": Color(hex: 0xF8E6A8)
+        case "big_gold", "break_clear": AppTheme.primary
         default: Color(hex: 0xF2C230)
         }
+    }
+
+    private static let eightBall = Color(hex: 0x1C1710)
+
+    /// 深色卡片上给黑球描一圈细边，否则看不出边界。
+    private var eightBallEdge: Color { colorScheme == .dark ? Color(hex: 0x6E5F38) : .clear }
+
+    private func isEightBall(_ option: ScoringActionOption) -> Bool {
+        model.gameType == 3 && option.type == "normal"
+    }
+
+    /// 等待滑动确认最后一局时，只保留刚点的那一个。
+    private func isChosen(_ option: ScoringActionOption, actor: Int) -> Bool {
+        model.lastFrameWin?.option == option && model.lastFrameWin?.actor == actor
+    }
+
+    private func winOpacity(_ option: ScoringActionOption, actor: Int) -> Double {
+        model.lastFrameWin == nil || isChosen(option, actor: actor) ? 1 : 0.3
     }
 
     var body: some View {
@@ -53,7 +72,7 @@ struct JiuqiuPanel: View {
     }
 
     private func recordWin(_ option: ScoringActionOption, winner: Int) {
-        record { await model.addRoundWin(winType: option.type, score: option.score, winnerActor: winner) }
+        record { await model.tapWin(option, actor: winner) }
     }
 
     // MARK: - 选手视角
@@ -62,7 +81,9 @@ struct JiuqiuPanel: View {
         GeometryReader { proxy in
             ZStack(alignment: .bottomTrailing) {
                 ring.frame(maxWidth: .infinity)
-                playerFoulButton
+                if model.gameType == 2 {
+                    playerFoulButton
+                }
             }
             .overlay(alignment: .topLeading) {
                 Text("记到对手")
@@ -77,10 +98,12 @@ struct JiuqiuPanel: View {
 
     private var ring: some View {
         ZStack {
-            ForEach(model.jiuqiuWinOptions, id: \.type) { option in
-                switch option.type {
-                case "normal": hubButton(option)
-                default: halfButton(option, isLeft: option.type == "small_gold")
+            // 依次是普胜、左半环、右半环。
+            ForEach(Array(model.winDialOptions.enumerated()), id: \.element.type) { index, option in
+                if index == 0 {
+                    hubButton(option)
+                } else {
+                    halfButton(option, isLeft: index == 1)
                 }
             }
         }
@@ -88,7 +111,7 @@ struct JiuqiuPanel: View {
     }
 
     private func halfButton(_ option: ScoringActionOption, isLeft: Bool) -> some View {
-        let shape = JiuqiuHalfRing(isLeft: isLeft)
+        let shape = HalfRing(isLeft: isLeft)
         // 文字落在半环最宽处的正中。
         let labelOffset = (Self.ringSize + Self.hubSize) / 4 + Self.hubGap / 2
         return Button {
@@ -104,31 +127,51 @@ struct JiuqiuPanel: View {
                 .contentShape(.accessibility, shape)
         }
         .buttonStyle(.plain)
+        .opacity(winOpacity(option, actor: 2))
         .accessibilityLabel(option.accessibilityLabel)
+        .accessibilityAddTraits(isChosen(option, actor: 2) ? .isSelected : [])
     }
 
-    /// 白色球面加黄色环带的 9 号球。
     private func hubButton(_ option: ScoringActionOption) -> some View {
         Button {
             recordWin(option, winner: 2)
         } label: {
+            hubFace(option)
+                .clipShape(Circle())
+                .overlay { Circle().stroke(isEightBall(option) ? eightBallEdge : Color(hex: 0xE0C878), lineWidth: 1) }
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .opacity(winOpacity(option, actor: 2))
+        .accessibilityLabel(option.accessibilityLabel)
+        .accessibilityAddTraits(isChosen(option, actor: 2) ? .isSelected : [])
+    }
+
+    /// 8 号球是黑色球身中间一块白底，9 号球是白色球面加黄色环带。
+    @ViewBuilder
+    private func hubFace(_ option: ScoringActionOption) -> some View {
+        let white = Color(hex: 0xFFFDF6)
+        if isEightBall(option) {
+            winLabel(option, size: 22)
+                .frame(width: 76, height: 76)
+                .background(white, in: Circle())
+                .frame(width: Self.hubSize, height: Self.hubSize)
+                .background(Self.eightBall)
+        } else {
             winLabel(option, size: 22)
                 .frame(width: Self.hubSize, height: 71)
                 .background(Self.paint(option.type))
                 .frame(width: Self.hubSize, height: Self.hubSize)
-                .background(Color(hex: 0xFFFDF6))
-                .clipShape(Circle())
-                .overlay { Circle().stroke(Color(hex: 0xE0C878), lineWidth: 1) }
-                .contentShape(Circle())
+                .background(white)
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(option.accessibilityLabel)
     }
 
     private func winLabel(_ option: ScoringActionOption, size: CGFloat) -> some View {
         VStack(spacing: 1) {
             Text(option.title)
-            Text(option.desc)
+            if !option.desc.isEmpty {
+                Text(option.desc)
+            }
         }
         .font(.system(size: size, weight: .bold))
         .foregroundStyle(AppTheme.onPrimary)
@@ -157,7 +200,7 @@ struct JiuqiuPanel: View {
 
     private var refereeColumns: some View {
         HStack(alignment: .top, spacing: 10) {
-            ForEach(model.refereeJiuqiuGroups) { group in
+            ForEach(model.refereeWinGroups) { group in
                 VStack(spacing: 8) {
                     Text(group.label)
                         .font(.system(size: 15, weight: .bold))
@@ -168,16 +211,18 @@ struct JiuqiuPanel: View {
                             winTile(option, winner: group.actor, layout: AnyLayout(VStackLayout(spacing: 1)))
                         }
                     }
-                    Button {
-                        record { await model.foul(actor: group.actor) }
-                    } label: {
-                        tile(AppTheme.danger.opacity(0.10), border: palette.danger.opacity(0.35)) {
-                            Text("犯规 · 对方 +1")
-                                .foregroundStyle(palette.danger)
+                    if model.gameType == 2 {
+                        Button {
+                            record { await model.foul(actor: group.actor) }
+                        } label: {
+                            tile(AppTheme.danger.opacity(0.10), border: palette.danger.opacity(0.35)) {
+                                Text("犯规 · 对方 +1")
+                                    .foregroundStyle(palette.danger)
+                            }
                         }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("\(group.label)犯规，\(group.foulScoringLabel)加 1 分")
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("\(group.label)犯规，\(group.foulScoringLabel)加 1 分")
                 }
                 .frame(maxWidth: .infinity)
             }
@@ -188,16 +233,23 @@ struct JiuqiuPanel: View {
         Button {
             recordWin(option, winner: winner)
         } label: {
-            tile(Self.paint(option.type)) {
+            tile(
+                isEightBall(option) ? Self.eightBall : Self.paint(option.type),
+                border: isEightBall(option) ? eightBallEdge : .clear
+            ) {
                 layout {
                     Text(option.title)
-                    Text(option.desc)
+                    if !option.desc.isEmpty {
+                        Text(option.desc)
+                    }
                 }
-                .foregroundStyle(AppTheme.onPrimary)
+                .foregroundStyle(isEightBall(option) ? Color(hex: 0xFFF7E1) : AppTheme.onPrimary)
             }
         }
         .buttonStyle(.plain)
+        .opacity(winOpacity(option, actor: winner))
         .accessibilityLabel(option.accessibilityLabel)
+        .accessibilityAddTraits(isChosen(option, actor: winner) ? .isSelected : [])
     }
 
     private func tile<Content: View>(
@@ -222,7 +274,7 @@ struct JiuqiuPanel: View {
         Button {
             Task { await model.undo() }
         } label: {
-            Label("撤销上一次", systemImage: "arrow.uturn.backward")
+            Label(model.isPoolLayout ? "撤销上一局" : "撤销上一次", systemImage: "arrow.uturn.backward")
                 .font(.system(size: 15))
                 .foregroundStyle(palette.textSecondary)
                 .padding(.horizontal, 16)
@@ -231,20 +283,20 @@ struct JiuqiuPanel: View {
         }
         .buttonStyle(.plain)
         // 还没有记分时占住位置，记分后卡片高度不变。
-        .opacity(model.hasJiuqiuScore ? 1 : 0)
-        .disabled(!model.hasJiuqiuScore)
-        .accessibilityHidden(!model.hasJiuqiuScore)
+        .opacity(model.hasRecordedWin ? 1 : 0)
+        .disabled(!model.hasRecordedWin)
+        .accessibilityHidden(!model.hasRecordedWin)
     }
 }
 
 /// 一侧的半环，与另一侧之间留 4pt 的直缝。
-private struct JiuqiuHalfRing: Shape {
+private struct HalfRing: Shape {
     let isLeft: Bool
 
     func path(in rect: CGRect) -> Path {
         let center = CGPoint(x: rect.midX, y: rect.midY)
         let outer = rect.width / 2
-        let inner = JiuqiuPanel.hubSize / 2 + JiuqiuPanel.hubGap
+        let inner = WinDialPanel.hubSize / 2 + WinDialPanel.hubGap
         // 内外两段弧的端点都离中线 2pt。
         let outerTrim = Angle(radians: asin(2 / outer))
         let innerTrim = Angle(radians: asin(2 / inner))

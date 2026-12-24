@@ -2,15 +2,7 @@ import Combine
 import Foundation
 import UIKit
 
-struct LiveMatchRoundWinGroup: Identifiable, Equatable {
-    let actor: Int
-    let label: String
-    let options: [ScoringActionOption]
-
-    var id: Int { actor }
-}
-
-struct LiveMatchJiuqiuGroup: Identifiable, Equatable {
+struct LiveMatchWinGroup: Identifiable, Equatable {
     let actor: Int
     let label: String
     let foulScoringLabel: String
@@ -21,8 +13,9 @@ struct LiveMatchJiuqiuGroup: Identifiable, Equatable {
 
 struct LiveMatchMenuOption: Identifiable, Equatable {
     enum Kind: Equatable {
-        case settings
         case concedeMatch
+        case concedeMatchPlayer1
+        case concedeMatchPlayer2
         case finishMatch
         case inviteReferee
         case snookerFormat
@@ -37,7 +30,7 @@ struct LiveMatchMenuOption: Identifiable, Equatable {
     /// 认输、判局等会改变比赛走向的菜单项用危险色提示。
     var isDestructive: Bool {
         switch kind {
-        case .settings, .inviteReferee, .snookerFormat: false
+        case .inviteReferee, .snookerFormat: false
         default: true
         }
     }
@@ -138,6 +131,15 @@ final class LiveMatchModel: ObservableObject {
     @Published private(set) var draftTargetWins = 10
     @Published private(set) var isFormatSaving = false
     @Published private(set) var formatError = ""
+
+    /// 记下就会立即结算整场的一局先不提交，等滑动确认；局面一有新变化就作废。
+    struct LastFrameWin: Equatable {
+        let option: ScoringActionOption
+        let actor: Int
+        let revision: Int64
+    }
+
+    @Published private var pendingLastFrame: LastFrameWin?
     @Published private(set) var snookerRulesVersion = 0
     @Published private(set) var snookerFormat = SnookerMatchFormat.free
     @Published private(set) var snookerTargetWins = 0
@@ -238,9 +240,10 @@ final class LiveMatchModel: ObservableObject {
     var isReferee: Bool { viewerRole == "referee" }
     var isSpectator: Bool { viewerRole == "spectator" }
     var isSnookerV2: Bool { gameType == 1 && snookerRulesVersion == 2 }
-    var isRoundWinMode: Bool { gameType == 3 || gameType == 4 }
+    /// 中式八球与美式九球：比分是赢下的局数，每局记一胜。
+    var isPoolLayout: Bool { PoolMatchFormat.isPoolMatchFormatGameType(gameType) }
     var isPoolFormatVisible: Bool {
-        PoolMatchFormat.isPoolMatchFormatGameType(gameType)
+        isPoolLayout
             && !matchFormat.isEmpty
             && matchFormat != PoolMatchFormat.legacy
     }
@@ -290,7 +293,7 @@ final class LiveMatchModel: ObservableObject {
     }
 
     var gameSubtitle: String {
-        LiveMatchText.gameSubtitle(gameType: gameType, isSnookerV2: isSnookerV2, isReferee: isReferee, isSpectator: isSpectator)
+        isSpectator ? "上方为整场 frame，下方同步当前局得分" : "上方为整场 frame，下方记录当前局得分"
     }
 
     var scoreboardSubtitle: String { "\(gameSubtitle) · \(viewerUi.subtitleSuffix)" }
@@ -323,7 +326,6 @@ final class LiveMatchModel: ObservableObject {
     }
 
     var matchFormatLabel: String { PoolMatchFormat.label(matchFormat, targetWins: targetWins) }
-    var matchFormatHint: String { PoolMatchFormat.hint(matchFormat, targetWins: targetWins) }
     var draftMatchFormatHint: String { PoolMatchFormat.hint(draftMatchFormat, targetWins: draftTargetWins) }
 
     private var isFreeNormalFinish: Bool {
@@ -338,53 +340,62 @@ final class LiveMatchModel: ObservableObject {
         !isReferee && !isSpectator && !refereeBound
     }
 
-    var roundWinActionOptions: [ScoringActionOption] {
-        MatchScoringTarget.buildRoundWinActionOptions(gameType: gameType, viewerRole: viewerRole, uiActor: 2)
+    private func winOptions(viewerRole: String, uiActor: Int) -> [ScoringActionOption] {
+        isPoolLayout
+            ? MatchScoringTarget.buildPoolWinOptions(gameType: gameType, viewerRole: viewerRole, uiActor: uiActor)
+            : MatchScoringTarget.buildJiuqiuWinOptions(viewerRole: viewerRole, uiActor: uiActor)
     }
 
-    var refereeRoundWinGroups: [LiveMatchRoundWinGroup] {
+    var winDialOptions: [ScoringActionOption] { winOptions(viewerRole: viewerRole, uiActor: 2) }
+
+    var refereeWinGroups: [LiveMatchWinGroup] {
         [1, 2].map { actor in
-            LiveMatchRoundWinGroup(
-                actor: actor,
-                label: MatchScoringTarget.resolveScoringParticipantLabel(viewerRole: "referee", uiActor: actor),
-                options: MatchScoringTarget.buildRoundWinActionOptions(
-                    gameType: gameType,
-                    viewerRole: "referee",
-                    uiActor: actor
-                )
-            )
-        }
-    }
-
-    var jiuqiuWinOptions: [ScoringActionOption] {
-        MatchScoringTarget.buildJiuqiuWinOptions(viewerRole: viewerRole, uiActor: 2)
-    }
-
-    var isJiuqiuPanelVisible: Bool { gameType == 2 && viewerUi.showActionPanel }
-
-    /// 每次记分都会加分，0:0 时没有可撤销的操作。
-    var hasJiuqiuScore: Bool { myScore + opponentScore > 0 }
-
-    var jiuqiuLastScore: JiuqiuLastScore? {
-        MatchScoringTarget.resolveJiuqiuLastScore(
-            lastAction: lastAction,
-            isPlayer1: isPlayer1,
-            labels: [viewerUi.leftIdentity, viewerUi.rightIdentity]
-        )
-    }
-
-    var refereeJiuqiuGroups: [LiveMatchJiuqiuGroup] {
-        [1, 2].map { actor in
-            LiveMatchJiuqiuGroup(
+            LiveMatchWinGroup(
                 actor: actor,
                 label: MatchScoringTarget.resolveScoringParticipantLabel(viewerRole: "referee", uiActor: actor),
                 foulScoringLabel: MatchScoringTarget.resolveScoringParticipantLabel(
                     viewerRole: "referee",
                     uiActor: actor == 1 ? 2 : 1
                 ),
-                options: MatchScoringTarget.buildJiuqiuWinOptions(viewerRole: "referee", uiActor: actor)
+                options: winOptions(viewerRole: "referee", uiActor: actor)
             )
         }
+    }
+
+    /// 首局前修改赛制时占用拨盘的位置。
+    var isPoolFormatEditorVisible: Bool { isPoolFormatVisible && canChangeMatchFormat && isFormatEditorShown }
+
+    var isWinDialVisible: Bool { (gameType == 2 || isPoolLayout) && viewerUi.showActionPanel }
+
+    /// 每次记分都会加分，0:0 时没有可撤销的操作。
+    var hasRecordedWin: Bool { myScore + opponentScore > 0 }
+
+    var boardLastScore: BoardLastScore? {
+        if isPoolLayout {
+            return MatchScoringTarget.resolvePoolLastWin(gameType: gameType, lastAction: lastAction, isPlayer1: isPlayer1)
+        }
+        return MatchScoringTarget.resolveJiuqiuLastScore(
+            lastAction: lastAction,
+            isPlayer1: isPlayer1,
+            labels: [viewerUi.leftIdentity, viewerUi.rightIdentity]
+        )
+    }
+
+    /// 等待滑动确认的最后一局。
+    var lastFrameWin: LastFrameWin? {
+        guard isWinDialVisible, let pending = pendingLastFrame, pending.revision == serverRevision else { return nil }
+        return pending
+    }
+
+    /// 记下最后一局之后的整场比分。
+    var lastFrameScoreText: String {
+        let actor = lastFrameWin?.actor
+        return "\(String(myScore + (actor == 1 ? 1 : 0))) : \(String(opponentScore + (actor == 2 ? 1 : 0)))"
+    }
+
+    /// 抢 N 局才有明确的终点，对方直接补到目标局数；自由局数随时可以正常结束。
+    private var canConcedePoolMatch: Bool {
+        isPoolLayout && matchFormat == PoolMatchFormat.raceTo && viewerUi.showActionPanel
     }
 
     // MARK: - 斯诺克派生
@@ -609,8 +620,8 @@ final class LiveMatchModel: ObservableObject {
     /// 斯诺克 V2 使用选手视角布局：大比分记分牌 + 彩球拨盘，次要操作收进右上角菜单。
     var isSnookerV2Layout: Bool { gameType == 1 && isSnookerV2 }
 
-    /// 九球追分沿用同一套记分牌；它没有局的概念，比分就是整场总分，也不标击球方。
-    var isBoardLayout: Bool { isSnookerV2Layout || gameType == 2 }
+    /// 九球追分、中式八球与美式九球沿用同一套记分牌：比分就是整场总分或局数，不标击球方。
+    var isBoardLayout: Bool { isSnookerV2Layout || gameType == 2 || isPoolLayout }
 
     /// 当前击球方在记分牌上的位置：0 左、1 右、-1 未确定。
     var snookerV2StrikerSide: Int {
@@ -662,22 +673,23 @@ final class LiveMatchModel: ObservableObject {
     }
 
     var menuOptions: [LiveMatchMenuOption] {
+        // 对局还没读到时，角色和球种都是默认值，不能给出操作。
+        guard phase == .ready else { return [] }
         // 斯诺克 V2 的邀请裁判、赛制与认输都只在菜单里，约球结束滑块下也要保留。
         if isSnookerV2Layout { return snookerV2MenuOptions }
-        // 九球追分没有赛制可改，结束入口在底部栏，菜单里只有邀请裁判。
-        if gameType == 2 {
-            return showInviteRefereeAction ? [LiveMatchMenuOption(kind: .inviteReferee, title: "邀请裁判")] : []
+        // 其余球种的结束入口在底部栏，中八与美九的赛制在记分牌上改，菜单里只有邀请裁判和整场认输。
+        if isBoardLayout {
+            var options = showInviteRefereeAction ? [LiveMatchMenuOption(kind: .inviteReferee, title: "邀请裁判")] : []
+            guard canConcedePoolMatch else { return options }
+            if isReferee {
+                options.append(LiveMatchMenuOption(kind: .concedeMatchPlayer1, title: "选手1认输整场比赛"))
+                options.append(LiveMatchMenuOption(kind: .concedeMatchPlayer2, title: "选手2认输整场比赛"))
+            } else {
+                options.append(LiveMatchMenuOption(kind: .concedeMatch, title: "认输整场比赛"))
+            }
+            return options
         }
-        if isChallengeMatchFinishSlider {
-            return [LiveMatchMenuOption(kind: .settings, title: "对局设置")]
-        }
-        return [
-            LiveMatchMenuOption(kind: .settings, title: "对局设置"),
-            LiveMatchMenuOption(
-                kind: isSnookerV2 ? .concedeMatch : .finishMatch,
-                title: isSnookerV2 ? "认输整场比赛" : "结束对局"
-            ),
-        ]
+        return isChallengeMatchFinishSlider ? [] : [LiveMatchMenuOption(kind: .finishMatch, title: "结束对局")]
     }
 
     // MARK: - 入口
@@ -1218,6 +1230,8 @@ final class LiveMatchModel: ObservableObject {
             }
             return
         }
+        // 其余球种一局就是一次加分，记分牌的变化已是反馈。
+        guard gameType == 1 else { return }
         let isMyWin = isPlayer1 ? snapshot.actor == "me" : snapshot.actor == "opponent"
         if isReferee {
             toast("本局已判给\(snapshot.winner == 1 ? "选手1" : "选手2")")
@@ -1436,7 +1450,81 @@ final class LiveMatchModel: ObservableObject {
             ]),
             successMessage: nil,
             failureMessage: "操作失败"
+        ) { [weak self] response in
+            self?.leaveIfSettled(response)
+        }
+    }
+
+    /// 点一下记一局；记下就会立即结算整场时先等滑动确认，再点同一局或别的胜法只换选择。
+    func tapWin(_ option: ScoringActionOption, actor: Int) async {
+        if isPoolLayout, PoolMatchFormat.willPoolWinSettleMatch(
+            format: matchFormat,
+            targetWins: targetWins,
+            myScore: myScore,
+            opponentScore: opponentScore,
+            uiActor: actor,
+            matchMode: matchMode,
+            viewerRole: viewerRole
+        ) {
+            pendingLastFrame = LastFrameWin(option: option, actor: actor, revision: serverRevision)
+            return
+        }
+        cancelLastFrame()
+        await addRoundWin(winType: option.type, score: option.score, winnerActor: actor)
+    }
+
+    func cancelLastFrame() {
+        pendingLastFrame = nil
+    }
+
+    func commitLastFrame() async {
+        guard let win = lastFrameWin else { return }
+        await addRoundWin(winType: win.option.type, score: win.option.score, winnerActor: win.actor)
+    }
+
+    /// 正在打的一局判给对方，对方直接获胜；弹窗里写明的比分变了就不再提交。
+    private func offerPoolMatchConcession(actor: Int) {
+        guard canConcedePoolMatch else { return }
+        let score = PoolMatchFormat.concededScore(
+            targetWins: targetWins,
+            myScore: myScore,
+            opponentScore: opponentScore,
+            uiActor: actor
         )
+        let loser = isReferee ? "选手\(actor)" : ""
+        confirm = LiveMatchConfirm(
+            kind: .concedePoolMatch(actor: actor, revision: serverRevision),
+            title: "\(loser)认输整场比赛",
+            message: "最终比分记为 \(score.left) : \(score.right)，本场比赛将立即结束，\(loser)按负场结算，不可撤销。",
+            confirmTitle: "确认认输",
+            cancelTitle: "取消"
+        )
+    }
+
+    private func concedePoolMatch(actor: Int, revision: Int64) async {
+        guard canConcedePoolMatch else { return }
+        guard revision == serverRevision else {
+            toast("比分已更新，请重试")
+            return
+        }
+        await send(
+            "/api/match/concede",
+            payload: actionPayload(["actor": .int(MatchScoringTarget.resolveMatchApiActor(
+                viewerRole: viewerRole,
+                isPlayer1: isPlayer1,
+                uiActor: actor
+            ))]),
+            successMessage: nil,
+            failureMessage: "认输失败，请重试"
+        ) { [weak self] response in
+            self?.leaveIfSettled(response)
+        }
+    }
+
+    private func leaveIfSettled(_ response: LiveMatchWriteResponse) {
+        guard response.snapshot?.status == 2 else { return }
+        onMatchSettled()
+        navigateToResultOnce()
     }
 
     func foul(actor: Int) async {
@@ -1993,6 +2081,7 @@ final class LiveMatchModel: ObservableObject {
 
     func undo() async {
         guard ensure(canUndo, "当前只有裁判可以撤销操作") else { return }
+        cancelLastFrame()
         await submitUndo()
     }
 
@@ -2117,6 +2206,7 @@ final class LiveMatchModel: ObservableObject {
 
     func toggleFormatEditor() {
         guard canChangeMatchFormat, !isFormatSaving else { return }
+        cancelLastFrame()
         isFormatEditorShown.toggle()
         guard isFormatEditorShown else { return }
         draftMatchFormat = matchFormat == PoolMatchFormat.raceTo ? PoolMatchFormat.raceTo : PoolMatchFormat.free
@@ -2159,7 +2249,6 @@ final class LiveMatchModel: ObservableObject {
                 return
             }
             isFormatEditorShown = false
-            toast("赛制已更新")
         } catch {
             guard session.identity == identity else { return }
             formatError = Self.failureMessage(error, fallback: "赛制保存失败，请重试")
@@ -2572,13 +2661,18 @@ final class LiveMatchModel: ObservableObject {
 
     func selectMenu(_ option: LiveMatchMenuOption) {
         switch option.kind {
-        case .settings:
-            toggleFormatEditor()
         case .finishMatch:
-            // 放弃对局与中式八球/美式九球的结束入口是同一动作。
             finishMatch()
         case .concedeMatch:
-            offerSnookerMatchConcession()
+            if isPoolLayout {
+                offerPoolMatchConcession(actor: 1)
+            } else {
+                offerSnookerMatchConcession()
+            }
+        case .concedeMatchPlayer1:
+            offerPoolMatchConcession(actor: 1)
+        case .concedeMatchPlayer2:
+            offerPoolMatchConcession(actor: 2)
         case .snookerFormat:
             toggleSnookerFormatEditor()
         case .awardFramePlayer1:
@@ -2605,6 +2699,8 @@ final class LiveMatchModel: ObservableObject {
             Task { await executeCancelUnscoredMatch() }
         case .nextRound:
             Task { await executeNextRound() }
+        case let .concedePoolMatch(actor, revision):
+            Task { await concedePoolMatch(actor: actor, revision: revision) }
         case .offerSnookerConcession:
             let actor = viewerFixedActor
             guard actor != 0 else { return }
@@ -2732,6 +2828,7 @@ final class LiveMatchModel: ObservableObject {
         canChangeMatchFormat = false
         isFormatEditorShown = false
         formatError = ""
+        cancelLastFrame()
         snookerRulesVersion = 0
         snookerFormat = SnookerMatchFormat.free
         snookerTargetWins = 0

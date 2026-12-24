@@ -288,6 +288,7 @@ final class LiveMatchModelTests: XCTestCase {
             return XCTFail("期望加载失败")
         }
         XCTAssertFalse(message.isEmpty)
+        XCTAssertTrue(model.menuOptions.isEmpty, "对局没读到时不给操作")
 
         stubDetail(server, detailJSON())
         await model.retry()
@@ -383,7 +384,7 @@ final class LiveMatchModelTests: XCTestCase {
 
     func testRoundEndToastUsesViewerPerspective() async {
         let server = MockHTTPServer()
-        stubDetail(server, detailJSON(viewerRole: "player2", isPlayer1: false))
+        stubDetail(server, detailJSON(viewerRole: "player2", isPlayer1: false, gameType: 1, extra: snookerV1Extra()))
         let channel = FakeLiveChannel()
         let (model, _) = await makeModel(server: server, channel: channel)
         await model.start()
@@ -398,6 +399,30 @@ final class LiveMatchModelTests: XCTestCase {
         ])
 
         XCTAssertEqual(model.toastMessage, "对手赢得本局")
+    }
+
+    func testARecordedFrameShowsOnTheBoardWithoutAPopUp() async {
+        for gameType in [2, 3, 4] {
+            for viewerRole in ["player1", "referee"] {
+                let server = MockHTTPServer()
+                stubDetail(server, detailJSON(viewerRole: viewerRole, gameType: gameType))
+                let channel = FakeLiveChannel()
+                let (model, _) = await makeModel(server: server, channel: channel)
+                await model.start()
+
+                channel.send(WSMessageType.roundEnd, [
+                    "server_revision": 6,
+                    "player1_score": 0,
+                    "player2_score": 1,
+                    "winner": 2,
+                    "actor": "opponent",
+                ])
+
+                XCTAssertEqual(model.opponentScore, 1)
+                XCTAssertNil(model.toastMessage)
+                model.stop()
+            }
+        }
     }
 
     // MARK: - 写锁与失败提示
@@ -507,8 +532,9 @@ final class LiveMatchModelTests: XCTestCase {
 
         XCTAssertEqual(model.matchFormat, PoolMatchFormat.raceTo)
         XCTAssertEqual(model.targetWins, 7)
-        XCTAssertEqual(model.matchFormatLabel, "抢7局制")
+        XCTAssertEqual(model.matchFormatLabel, "抢 7")
         XCTAssertFalse(model.isFormatEditorShown)
+        XCTAssertNil(model.toastMessage, "记分牌上已经是新赛制")
         XCTAssertEqual(model.serverRevision, 6)
 
         let request = try XCTUnwrap(server.requests("/api/match/format").first)
@@ -1001,17 +1027,353 @@ final class LiveMatchModelTests: XCTestCase {
         XCTAssertTrue(model.shouldDismiss)
     }
 
-    func testMenuShowsSettingsAndForfeitUnlessChallengeSlider() async {
+    func testLegacySnookerMenuEndsTheMatchUnlessChallengeSlider() async {
         let server = MockHTTPServer()
-        stubDetail(server, detailJSON())
+        stubDetail(server, detailJSON(gameType: 1, extra: snookerV1Extra()))
         let (model, _) = await makeModel(server: server)
         await model.start()
-        XCTAssertEqual(model.menuOptions.map(\.title), ["对局设置", "结束对局"])
+        XCTAssertEqual(model.menuOptions.map(\.title), ["结束对局"])
 
-        server.stub("GET", "/api/match/detail", .json(["success": true, "match": detailJSON(challengeId: 7)]))
+        stubDetail(server, detailJSON(gameType: 1, challengeId: 7, extra: snookerV1Extra()))
         await model.retry()
-        XCTAssertEqual(model.menuOptions.map(\.title), ["对局设置"])
+        XCTAssertTrue(model.menuOptions.isEmpty)
         XCTAssertTrue(model.isChallengeMatchFinishSlider)
+    }
+
+    // MARK: - 中式八球与美式九球
+
+    /// 抢 7 局、进行中；默认排位、无裁判。
+    private func poolJSON(
+        viewerRole: String = "player1",
+        isPlayer1: Bool = true,
+        gameType: Int = 3,
+        my: Int = 3,
+        opponent: Int = 4,
+        matchMode: String = "ranked",
+        matchFormat: String = PoolMatchFormat.raceTo,
+        targetWins: Int = 7,
+        canScore: Bool = true,
+        extra: [String: Any] = [:]
+    ) -> [String: Any] {
+        detailJSON(
+            viewerRole: viewerRole,
+            isPlayer1: isPlayer1,
+            gameType: gameType,
+            canScore: canScore,
+            canFinish: false,
+            myScore: my,
+            opponentScore: opponent,
+            matchMode: matchMode,
+            matchFormat: matchFormat,
+            targetWins: targetWins,
+            refereeBound: viewerRole == "referee",
+            extra: extra
+        )
+    }
+
+    /// 练习赛 4 : 6，对手再赢一局就结束。
+    private var lastFrameJSON: [String: Any] { poolJSON(my: 4, opponent: 6, matchMode: "practice") }
+
+    private let settledResponse: [String: Any] = [
+        "success": true,
+        "server_revision": 6,
+        "snapshot": ["id": 88, "status": 2, "server_revision": 6, "my_score": 4, "opponent_score": 7],
+    ]
+
+    func testPoolPlayerRecordsTheOpponentFromBothSidesWithoutAPopUp() async throws {
+        for gameType in [3, 4] {
+            for isPlayer1 in [true, false] {
+                let server = MockHTTPServer()
+                stubDetail(server, poolJSON(viewerRole: isPlayer1 ? "player1" : "player2", isPlayer1: isPlayer1, gameType: gameType))
+                server.stub("POST", "/api/match/round/end", .json(["success": true, "server_revision": 6]))
+                let (model, _) = await makeModel(server: server)
+                await model.start()
+                XCTAssertTrue(model.isBoardLayout)
+                XCTAssertTrue(model.isWinDialVisible)
+
+                await model.tapWin(model.winDialOptions[2], actor: 2)
+
+                let body = try XCTUnwrap(server.requests("/api/match/round/end").first).bodyJSON
+                XCTAssertEqual(body["win_type"] as? String, gameType == 3 ? "break_clear" : "big_gold")
+                XCTAssertEqual((body["score"] as? NSNumber)?.intValue, 1)
+                XCTAssertEqual((body["winner"] as? NSNumber)?.intValue, isPlayer1 ? 2 : 1, "服务端的 actor 1 固定是选手1")
+                XCTAssertNil(model.lastFrameWin)
+                XCTAssertNil(model.toastMessage)
+                model.stop()
+            }
+        }
+    }
+
+    func testAFrameThatWouldEndTheMatchAtOnceWaitsForTheSlide() async throws {
+        let server = MockHTTPServer()
+        stubDetail(server, lastFrameJSON)
+        server.stub("POST", "/api/match/round/end", .json(settledResponse))
+        let settled = CallCounter()
+        let (model, _) = await makeModel(server: server, onSettled: { settled.increment() })
+        await model.start()
+
+        await model.tapWin(model.winDialOptions[0], actor: 2)
+        XCTAssertEqual(server.requestCount("/api/match/round/end"), 0)
+        XCTAssertEqual(model.lastFrameWin?.option.type, "normal")
+        XCTAssertEqual(model.lastFrameScoreText, "4 : 7")
+
+        await model.tapWin(model.winDialOptions[2], actor: 2)
+        XCTAssertEqual(server.requestCount("/api/match/round/end"), 0, "改选胜法仍然要滑动")
+        XCTAssertEqual(model.lastFrameWin?.option.type, "break_clear")
+
+        await model.commitLastFrame()
+        let body = try XCTUnwrap(server.requests("/api/match/round/end").first).bodyJSON
+        XCTAssertEqual(server.requestCount("/api/match/round/end"), 1)
+        XCTAssertEqual(body["win_type"] as? String, "break_clear")
+        XCTAssertEqual((body["base_revision"] as? NSNumber)?.intValue, 5)
+        XCTAssertEqual(model.destination, .result(88))
+        XCTAssertEqual(settled.count, 1)
+        XCTAssertNil(model.lastFrameWin)
+
+        await model.commitLastFrame()
+        XCTAssertEqual(server.requestCount("/api/match/round/end"), 1, "没有待确认的一局时不提交")
+    }
+
+    func testCancelUndoOrAChangeFromTheOtherPhoneDropsTheWaitingLastFrame() async {
+        let drops: [(LiveMatchModel, FakeLiveChannel, MockHTTPServer) async -> Void] = [
+            { model, _, _ in model.cancelLastFrame() },
+            { model, _, _ in await model.undo() },
+            { _, channel, _ in
+                channel.send(WSMessageType.scoreUpdate, ["server_revision": 6, "player1_score": 4, "player2_score": 5])
+            },
+            // 裁判接管不改变修订号，选手随即只读。
+            { [self] model, channel, server in
+                stubDetail(server, poolJSON(my: 4, opponent: 6, matchMode: "practice", canScore: false, extra: ["referee_bound": true]))
+                channel.send(WSMessageType.matchRoleChanged, [:])
+                await waitUntil { !model.viewerUi.showActionPanel }
+            },
+        ]
+        for drop in drops {
+            let server = MockHTTPServer()
+            stubDetail(server, lastFrameJSON)
+            server.stub("POST", "/api/match/undo", .json(["success": false, "message": "没有可撤销的操作"]))
+            let channel = FakeLiveChannel()
+            let (model, _) = await makeModel(server: server, channel: channel)
+            await model.start()
+            await model.tapWin(model.winDialOptions[0], actor: 2)
+            XCTAssertNotNil(model.lastFrameWin)
+
+            await drop(model, channel, server)
+
+            XCTAssertNil(model.lastFrameWin)
+            XCTAssertEqual(server.requestCount("/api/match/round/end"), 0)
+            model.stop()
+        }
+    }
+
+    func testARankedMatchWithoutARefereeKeepsTheThirtySecondConfirmation() async {
+        let server = MockHTTPServer()
+        stubDetail(server, poolJSON(my: 4, opponent: 6))
+        server.stub("POST", "/api/match/round/end", .json([
+            "success": true,
+            "server_revision": 6,
+            "snapshot": [
+                "id": 88, "status": 1, "server_revision": 6, "my_score": 4, "opponent_score": 7,
+                "can_score": false, "can_undo": false, "can_withdraw_finish": true,
+                "finish_state": "pending_confirmation", "finish_requested_by": 1, "finish_request_remaining_seconds": 30,
+            ],
+        ]))
+        let (model, _) = await makeModel(server: server)
+        await model.start()
+
+        await model.tapWin(model.winDialOptions[0], actor: 2)
+
+        XCTAssertNil(model.lastFrameWin)
+        XCTAssertEqual(server.requestCount("/api/match/round/end"), 1)
+        XCTAssertEqual(model.viewerUi.showFinishWithdrawButton, true)
+        XCTAssertFalse(model.isWinDialVisible)
+        XCTAssertNil(model.destination)
+    }
+
+    func testThePoolRefereeSlidesOnlyForTheFrameThatWinsTheRace() async throws {
+        let server = MockHTTPServer()
+        stubDetail(server, poolJSON(viewerRole: "referee", my: 4, opponent: 6))
+        server.stub("POST", "/api/match/round/end", .json(["success": true, "server_revision": 6]))
+        let (model, _) = await makeModel(server: server)
+        await model.start()
+        XCTAssertEqual(model.refereeWinGroups.map(\.label), ["选手1", "选手2"])
+
+        await model.tapWin(model.refereeWinGroups[1].options[0], actor: 2)
+        XCTAssertEqual(model.lastFrameScoreText, "4 : 7")
+        XCTAssertEqual(server.requestCount("/api/match/round/end"), 0)
+
+        // 改记另一位选手：没到终点，直接记分。
+        await model.tapWin(model.refereeWinGroups[0].options[1], actor: 1)
+        let body = try XCTUnwrap(server.requests("/api/match/round/end").first).bodyJSON
+        XCTAssertEqual((body["winner"] as? NSNumber)?.intValue, 1)
+        XCTAssertEqual(body["win_type"] as? String, "continue_clear")
+        XCTAssertNil(model.lastFrameWin)
+    }
+
+    func testPoolMenuGivesUpOnlyARaceAndOnlyWhoeverMayScore() async {
+        let cases: [([String: Any], [String])] = [
+            (poolJSON(), ["邀请裁判", "认输整场比赛"]),
+            (poolJSON(my: 0, opponent: 0), ["邀请裁判", "认输整场比赛"]),
+            (poolJSON(matchFormat: PoolMatchFormat.free, targetWins: 0), ["邀请裁判"]),
+            (poolJSON(viewerRole: "referee"), ["选手1认输整场比赛", "选手2认输整场比赛"]),
+            (poolJSON(canScore: false, extra: ["referee_bound": true]), []),
+        ]
+        for (json, titles) in cases {
+            let server = MockHTTPServer()
+            stubDetail(server, json)
+            let (model, _) = await makeModel(server: server)
+            XCTAssertTrue(model.menuOptions.isEmpty, "还没读到对局时不给操作")
+            await model.start()
+            XCTAssertEqual(model.menuOptions.map(\.title), titles)
+            XCTAssertEqual(model.menuOptions.filter(\.isDestructive).map(\.title), titles.filter { $0.contains("认输") })
+            model.stop()
+        }
+    }
+
+    func testGivingUpAPoolMatchStatesTheFinalScoreFirst() async throws {
+        let cases: [(viewerRole: String, isPlayer1: Bool, menuIndex: Int, title: String, message: String, actor: Int)] = [
+            ("player1", true, 1, "认输整场比赛", "最终比分记为 3 : 7，本场比赛将立即结束，按负场结算，不可撤销。", 1),
+            ("player2", false, 1, "认输整场比赛", "最终比分记为 3 : 7，本场比赛将立即结束，按负场结算，不可撤销。", 2),
+            ("referee", true, 0, "选手1认输整场比赛", "最终比分记为 3 : 7，本场比赛将立即结束，选手1按负场结算，不可撤销。", 1),
+            ("referee", true, 1, "选手2认输整场比赛", "最终比分记为 7 : 4，本场比赛将立即结束，选手2按负场结算，不可撤销。", 2),
+        ]
+        for item in cases {
+            let server = MockHTTPServer()
+            stubDetail(server, poolJSON(viewerRole: item.viewerRole, isPlayer1: item.isPlayer1))
+            server.stub("POST", "/api/match/concede", .json(settledResponse))
+            let (model, _) = await makeModel(server: server)
+            await model.start()
+
+            model.selectMenu(model.menuOptions[item.menuIndex])
+            XCTAssertEqual(model.confirm?.title, item.title)
+            XCTAssertEqual(model.confirm?.message, item.message)
+            XCTAssertEqual(model.confirm?.confirmTitle, "确认认输")
+            model.cancelConfirm()
+            XCTAssertEqual(server.requestCount("/api/match/concede"), 0)
+
+            model.selectMenu(model.menuOptions[item.menuIndex])
+            model.acceptConfirm()
+            await waitUntil { model.destination == .result(88) }
+            let body = try XCTUnwrap(server.requests("/api/match/concede").first).bodyJSON
+            XCTAssertEqual((body["actor"] as? NSNumber)?.intValue, item.actor)
+            XCTAssertEqual((body["base_revision"] as? NSNumber)?.intValue, 5)
+            XCTAssertFalse((body["client_action_id"] as? String ?? "").isEmpty)
+            model.stop()
+        }
+    }
+
+    func testGivingUpIsNotSentWhenTheScoreChangedBehindTheDialog() async {
+        let server = MockHTTPServer()
+        stubDetail(server, poolJSON())
+        server.stub("POST", "/api/match/concede", .json(settledResponse))
+        let channel = FakeLiveChannel()
+        let (model, _) = await makeModel(server: server, channel: channel)
+        await model.start()
+
+        model.selectMenu(model.menuOptions[1])
+        channel.send(WSMessageType.scoreUpdate, ["server_revision": 6, "player1_score": 4, "player2_score": 4])
+        model.acceptConfirm()
+
+        await waitUntil { model.toastMessage == "比分已更新，请重试" }
+        XCTAssertEqual(server.requestCount("/api/match/concede"), 0)
+        XCTAssertNil(model.destination)
+    }
+
+    func testARefusedGiveUpShowsTheServerMessage() async {
+        let server = MockHTTPServer()
+        stubDetail(server, poolJSON())
+        server.stub("POST", "/api/match/concede", .json(["success": false, "message": "请先处理结束确认"]))
+        let (model, _) = await makeModel(server: server)
+        await model.start()
+
+        model.selectMenu(model.menuOptions[1])
+        model.acceptConfirm()
+
+        await waitUntil { model.toastMessage == "请先处理结束确认" }
+        XCTAssertNil(model.destination)
+    }
+
+    func testPoolCreatorCanCancelBeforeTheFirstFrameWhileTheOtherPlayerCannot() async {
+        for gameType in [3, 4] {
+            for (isPlayer1, my, expected) in [(true, 0, true), (false, 0, false), (true, 1, false)] {
+                let server = MockHTTPServer()
+                stubDetail(server, poolJSON(
+                    viewerRole: isPlayer1 ? "player1" : "player2",
+                    isPlayer1: isPlayer1,
+                    gameType: gameType,
+                    my: my,
+                    opponent: 0
+                ))
+                let (model, _) = await makeModel(server: server)
+                await model.start()
+                XCTAssertEqual(model.showCancelUnscoredButton, expected)
+                model.stop()
+            }
+        }
+    }
+
+    func testTheFormatEditorTakesThePlaceOfTheDialAndTheSameTapClosesIt() async {
+        let server = MockHTTPServer()
+        stubDetail(server, poolJSON(my: 0, opponent: 0, matchFormat: PoolMatchFormat.free, targetWins: 0, extra: ["can_change_match_format": true]))
+        let channel = FakeLiveChannel()
+        let (model, _) = await makeModel(server: server, channel: channel)
+        await model.start()
+        XCTAssertFalse(model.isPoolFormatEditorVisible)
+        XCTAssertEqual(model.matchFormatLabel, "自由局数")
+
+        model.toggleFormatEditor()
+        XCTAssertTrue(model.isPoolFormatEditorVisible)
+        model.toggleFormatEditor()
+        XCTAssertFalse(model.isPoolFormatEditorVisible)
+
+        // 对手先记了一局：不能再改，编辑卡片让回拨盘。
+        model.toggleFormatEditor()
+        channel.send(WSMessageType.scoreUpdate, ["server_revision": 6, "player1_score": 1, "player2_score": 0, "can_change_match_format": false])
+        XCTAssertFalse(model.isPoolFormatEditorVisible)
+        XCTAssertTrue(model.isWinDialVisible)
+    }
+
+    func testInARaceToOneOpeningTheFormatEditorDropsTheWaitingFrame() async {
+        let server = MockHTTPServer()
+        stubDetail(server, poolJSON(my: 0, opponent: 0, matchMode: "practice", targetWins: 1, extra: ["can_change_match_format": true]))
+        let (model, _) = await makeModel(server: server)
+        await model.start()
+        await model.tapWin(model.winDialOptions[0], actor: 2)
+        XCTAssertEqual(model.lastFrameScoreText, "0 : 1")
+
+        model.toggleFormatEditor()
+        XCTAssertNil(model.lastFrameWin)
+        model.toggleFormatEditor()
+        XCTAssertNil(model.lastFrameWin)
+        XCTAssertEqual(server.requestCount("/api/match/round/end"), 0)
+    }
+
+    func testPoolLastWinFollowsPushesAndClearsAfterUndo() async {
+        let server = MockHTTPServer()
+        stubDetail(server, poolJSON(my: 0, opponent: 0))
+        let channel = FakeLiveChannel()
+        let (model, _) = await makeModel(server: server, channel: channel)
+        await model.start()
+        XCTAssertNil(model.boardLastScore)
+        XCTAssertFalse(model.hasRecordedWin)
+
+        channel.send(WSMessageType.scoreUpdate, [
+            "server_revision": 6,
+            "player1_score": 0,
+            "player2_score": 1,
+            "last_action": ["action_type": "win", "actor": 2, "score_change": 1, "description": "对手炸清，赢下本局"],
+        ])
+        XCTAssertEqual(model.boardLastScore, BoardLastScore(side: 1, text: "炸清", isFoul: false))
+        XCTAssertTrue(model.hasRecordedWin)
+
+        channel.send(WSMessageType.scoreUpdate, [
+            "server_revision": 7,
+            "player1_score": 0,
+            "player2_score": 0,
+            "last_action": NSNull(),
+        ])
+        XCTAssertNil(model.boardLastScore)
+        XCTAssertFalse(model.hasRecordedWin)
     }
 
     // MARK: - 九球追分
@@ -1033,8 +1395,8 @@ final class LiveMatchModelTests: XCTestCase {
         XCTAssertEqual((body?["actor"] as? NSNumber)?.intValue, 1)
         XCTAssertNil(body?["score"], "九球犯规不带分值")
         XCTAssertNil(model.toastMessage, "分数由记分牌反馈，不再弹提示")
-        XCTAssertEqual(model.refereeJiuqiuGroups.map(\.label), ["选手1", "选手2"])
-        XCTAssertEqual(model.refereeJiuqiuGroups.map(\.foulScoringLabel), ["选手2", "选手1"])
+        XCTAssertEqual(model.refereeWinGroups.map(\.label), ["选手1", "选手2"])
+        XCTAssertEqual(model.refereeWinGroups.map(\.foulScoringLabel), ["选手2", "选手1"])
     }
 
     func testNineBallPlayerRecordsTheOpponentFromBothSides() async {
@@ -1046,11 +1408,11 @@ final class LiveMatchModelTests: XCTestCase {
             let (model, _) = await makeModel(server: server)
             await model.start()
             XCTAssertTrue(model.isBoardLayout)
-            XCTAssertTrue(model.isJiuqiuPanelVisible)
+            XCTAssertTrue(model.isWinDialVisible)
 
             // 服务端的 actor 1 固定是选手1。
             let opponent = isPlayer1 ? 2 : 1
-            let option = model.jiuqiuWinOptions[1]
+            let option = model.winDialOptions[1]
             await model.addRoundWin(winType: option.type, score: option.score, winnerActor: 2)
             let win = try? XCTUnwrap(server.requests("/api/match/round/end").first).bodyJSON
             XCTAssertEqual(win?["win_type"] as? String, "small_gold")
@@ -1073,13 +1435,13 @@ final class LiveMatchModelTests: XCTestCase {
         stubDetail(server, detailJSON(viewerRole: "referee", gameType: 2, refereeBound: true))
         await model.retry()
         XCTAssertTrue(model.menuOptions.isEmpty)
-        XCTAssertTrue(model.isJiuqiuPanelVisible)
+        XCTAssertTrue(model.isWinDialVisible)
 
         stubDetail(server, detailJSON(gameType: 2, canScore: false, canUndo: false, canFinish: false, refereeBound: true))
         await model.retry()
         XCTAssertTrue(model.menuOptions.isEmpty)
         XCTAssertTrue(model.isBoardLayout)
-        XCTAssertFalse(model.isJiuqiuPanelVisible, "裁判接管后选手端只读")
+        XCTAssertFalse(model.isWinDialVisible, "裁判接管后选手端只读")
     }
 
     func testNineBallLastScoreFollowsPushesAndClearsAfterUndo() async {
@@ -1088,8 +1450,8 @@ final class LiveMatchModelTests: XCTestCase {
         let channel = FakeLiveChannel()
         let (model, _) = await makeModel(server: server, channel: channel)
         await model.start()
-        XCTAssertNil(model.jiuqiuLastScore)
-        XCTAssertFalse(model.hasJiuqiuScore)
+        XCTAssertNil(model.boardLastScore)
+        XCTAssertFalse(model.hasRecordedWin)
 
         channel.send(WSMessageType.scoreUpdate, [
             "server_revision": 6,
@@ -1097,8 +1459,8 @@ final class LiveMatchModelTests: XCTestCase {
             "player2_score": 0,
             "last_action": ["action_type": "foul", "actor": 2, "score_change": 1, "description": "对手犯规，我方得1分"],
         ])
-        XCTAssertEqual(model.jiuqiuLastScore, JiuqiuLastScore(side: 0, text: "对手犯规 +1", isFoul: true))
-        XCTAssertTrue(model.hasJiuqiuScore)
+        XCTAssertEqual(model.boardLastScore, BoardLastScore(side: 0, text: "对手犯规 +1", isFoul: true))
+        XCTAssertTrue(model.hasRecordedWin)
 
         channel.send(WSMessageType.scoreUpdate, [
             "server_revision": 7,
@@ -1106,8 +1468,8 @@ final class LiveMatchModelTests: XCTestCase {
             "player2_score": 0,
             "last_action": NSNull(),
         ])
-        XCTAssertNil(model.jiuqiuLastScore)
-        XCTAssertFalse(model.hasJiuqiuScore)
+        XCTAssertNil(model.boardLastScore)
+        XCTAssertFalse(model.hasRecordedWin)
     }
 
     // MARK: - 斯诺克 V1
@@ -2421,7 +2783,8 @@ final class LiveMatchModelTests: XCTestCase {
 
         XCTAssertEqual(model.readonlyTitle, "当前为只读观赛")
         XCTAssertEqual(model.readonlyDescription, "比分将随现场实时同步")
-        XCTAssertEqual(model.gameSubtitle, "实时同步选手1与选手2比分")
+        XCTAssertTrue(model.menuOptions.isEmpty)
+        XCTAssertFalse(model.isWinDialVisible)
 
         channel.send(WSMessageType.matchFinishRequest, [
             "server_revision": 6,

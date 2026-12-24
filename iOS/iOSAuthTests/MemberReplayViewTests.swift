@@ -292,6 +292,26 @@ final class MemberReplayViewTests: XCTestCase {
         XCTAssertEqual((view.keyFrames ?? []).map(\.frameNo), [3])
     }
 
+    func testAFrameLostByGivingUpTheMatchUsesTheNameTheServerSends() {
+        let view = MemberReplayView.resolveReplayView(MatchReplayResponse(
+            gameType: 4,
+            frameCount: 2,
+            summary: ReplaySummary(
+                myFrameWins: 1,
+                opponentFrameWins: 1,
+                winTypeStats: [
+                    ReplayWinTypeStat(winType: "normal", label: "普胜", myCount: 1, opponentCount: 0),
+                    ReplayWinTypeStat(winType: "match_concession", label: "整场认输", myCount: 0, opponentCount: 1),
+                ]
+            ),
+            frames: [
+                ReplayFrame(frameNo: 1, winner: 1, myScore: 1, winType: "normal"),
+                ReplayFrame(frameNo: 2, winner: 2, opponentScore: 1, winType: "match_concession"),
+            ]
+        ))
+        XCTAssertEqual((view.frames ?? []).map(\.winTypeText), ["普胜", "整场认输"])
+    }
+
     func testFrameOnlyAndTruncatedReplaysSayWhyThereIsNoPerFrameDetail() {
         let frameOnly = MemberReplayView.resolveReplayView(MatchReplayResponse(
             gameType: 1,
