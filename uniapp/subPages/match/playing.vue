@@ -383,7 +383,7 @@
 								>{{ item.value }}</text>
 								<button
 									class="snooker-dial__side is-foul"
-									aria-label="犯规，按住滑选罚分"
+									:aria-label="isScreenReaderOn ? '犯规，选择罚分' : '犯规，按住滑选罚分'"
 									data-snooker-foul
 									@touchstart="handleSnookerFoulPressStart"
 									@touchmove.stop.prevent="handleSnookerFoulSlide"
@@ -395,6 +395,7 @@
 							</template>
 						</view>
 						<text class="snooker-dial__tip">{{ snookerDialTip }}</text>
+						<button v-if="isScreenReaderOn && canRecordSnookerStroke && snookerDialView.canOpenColors" class="snooker-v2-action snooker-dial__action" @click="handleSnookerColorMenu">选彩球</button>
 						<button v-if="canRecordSnookerStroke && snookerShotState.freeBallAvailable" class="snooker-v2-action is-highlight snooker-dial__free" @click="handleSnookerV2FreeBall">记录自由球</button>
 						<view v-if="canRecordSnookerStroke && isReferee" class="snooker-v2-actions is-two">
 							<button class="snooker-v2-action snooker-dial__action" @click="handleSnookerV2NoScore">上手结束</button>
@@ -563,6 +564,7 @@
 						:style="{ transform: `translateX(${slideThumbOffsetPx}px)` }"
 						tabindex="0"
 						role="button"
+						aria-role="button"
 						:aria-label="finishSliderAriaLabel"
 						@touchstart="handleSlideTouchStart"
 						@touchmove.stop.prevent="handleSlideTouchMove"
@@ -570,6 +572,7 @@
 						@touchcancel="handleSlideTouchCancel"
 						@mousedown="handleSlideMouseDown"
 						@keydown="handleSlideKeydown"
+						@click="handleSlideTap"
 					>
 						<text>→</text>
 					</view>
@@ -600,13 +603,15 @@
 						:style="{ transform: `translateX(${slideThumbOffsetPx}px)` }"
 						tabindex="0"
 						role="button"
-						aria-label="滑动确认结束对局"
+						aria-role="button"
+						:aria-label="isScreenReaderOn ? '确认结束对局' : '滑动确认结束对局'"
 						@touchstart="handleSlideTouchStart"
 						@touchmove.stop.prevent="handleSlideTouchMove"
 						@touchend="handleSlideTouchEnd"
 						@touchcancel="handleSlideTouchCancel"
 						@mousedown="handleSlideMouseDown"
 						@keydown="handleSlideKeydown"
+						@click="handleSlideTap"
 					>
 						<text>→</text>
 					</view>
@@ -740,6 +745,8 @@ const currentFrameOpponentScore = ref(0)
 const currentFrameStarted = ref(true)
 const currentRound = ref(1)
 const serverRevision = ref(0)
+// 读屏开启时，只能滑动完成的操作改为点按；其他用户的界面不变。
+const isScreenReaderOn = ref(false)
 const snookerRulesVersion = ref(0)
 const snookerFormat = ref(SNOOKER_FORMAT_FREE)
 const snookerTargetWins = ref(0)
@@ -1237,6 +1244,8 @@ onMounted(async () => {
 
 onShow(() => {
 	isPageVisible.value = true
+	// 仅微信小程序提供；其他端没有这个接口，保持滑动操作。
+	uni.checkIsOpenAccessibility?.({ success: ({ open }) => { isScreenReaderOn.value = Boolean(open) } })
 	matchWS.setTargetActive(true)
 	if (wsHandlersReady && matchId.value) {
 		resumeMatchIfStillActive()
@@ -1798,7 +1807,19 @@ const saveMatchFormat = async () => {
 const isChallengeMatchFinishSlider = computed(() => challengeId.value > 0 &&
 	finishState.value !== 'pending_confirmation' &&
 	(viewerUi.value.showFinishButton || viewerUi.value.showFinishRequestButton))
+// 点按滑块时说明将执行的操作和后果，顺序与 executeSlideCommit 一致。
+const slideTapAction = computed(() => {
+	if (showFinishConfirmDialog.value) return { title: '确认结束对局', content: finishConfirmView.value.desc }
+	if (canConcedeSnookerFrame.value) {
+		return isConcedingMatchPoint.value
+			? { title: '认输，结束比赛', content: '本局判给对手，本场比赛随即结束。' }
+			: { title: '认输本局', content: '本局判给对手，直接开始下一局。' }
+	}
+	if (canRequestFinish.value) return { title: '发起结束', content: '对方确认后结束；超时无人处理，则按当前比分自动结束。' }
+	return { title: '结束对局', content: '按当前比分结束，无需对方确认。' }
+})
 const finishSliderAriaLabel = computed(() => {
+	if (isScreenReaderOn.value) return slideTapAction.value.title
 	if (canConcedeSnookerFrame.value) return isConcedingMatchPoint.value ? '右滑认输，结束比赛' : '右滑认输本局'
 	return canRequestFinish.value ? '向右滑动发起结束' : '向右滑动结束对局'
 })
@@ -1978,6 +1999,25 @@ const handleSlideKeydown = (event) => {
 	} else if (isSlideResetKey(key)) {
 		resetSlide()
 	}
+}
+
+// 读屏开启时点按滑块等同滑到底，先说明后果再确认；确认期间局面或操作有变化则不提交。
+const handleSlideTap = () => {
+	if (!isScreenReaderOn.value || slideCommitted.value) return
+	const { title, content } = slideTapAction.value
+	const revision = serverRevision.value
+	uni.showModal({
+		title,
+		content,
+		success: ({ confirm }) => {
+			if (!confirm) return
+			if (revision !== serverRevision.value || title !== slideTapAction.value.title) {
+				uni.showToast({ title: '局面已更新，请重试', icon: 'none' })
+				return
+			}
+			commitSlide()
+		}
+	})
 }
 
 // 同一时刻只有一个滑块：确认弹窗里的滑块确认结束；底部滑块在对方超分时认输本局，局间对排位发起确认、对练习直接结束。
@@ -2608,6 +2648,21 @@ const handleSnookerDialLongPress = () => {
 	else activateSnookerDialHub()
 }
 
+// 读屏开启时用菜单代替滑选；选择期间局面被推进则不提交，避免误记。取消或不提交返回 undefined。
+const pickSnookerMenuItem = async (items, toLabel) => {
+	const revision = serverRevision.value
+	const index = await selectActionSheetIndex(items.map(toLabel))
+	if (index < 0) return undefined
+	if (revision === serverRevision.value) return items[index]
+	uni.showToast({ title: '局面已更新，请重试', icon: 'none' })
+	return undefined
+}
+
+const handleSnookerColorMenu = async () => {
+	const ball = await pickSnookerMenuItem(snookerDialView.value.balls, (item) => `${item.label} ${item.value} 分`)
+	if (ball) potSnookerDialValue(ball.value)
+}
+
 const closeSnookerFoulFan = () => {
 	snookerFoulOpen.value = false
 	snookerFoulActivePenalty.value = 0
@@ -2661,7 +2716,10 @@ const handleSnookerFoulRelease = (event) => {
 	if (event?.changedTouches?.length) handleSnookerFoulSlide(event)
 	const penalty = snookerFoulOpen.value ? snookerFoulActivePenalty.value : 0
 	closeSnookerFoulFan()
-	if (!penalty) return
+	if (penalty) recordSnookerPlayerFoul(penalty)
+}
+
+const recordSnookerPlayerFoul = (penalty) => {
 	vibrateSnookerDial('light')
 	submitSnookerV2Stroke(buildSnookerV2FoulPayload({
 		state: snookerFoulState.value,
@@ -2671,9 +2729,15 @@ const handleSnookerFoulRelease = (event) => {
 	}))
 }
 
-const handleSnookerFoulTap = () => {
+const handleSnookerFoulTap = async () => {
 	if (snookerFoulLongPressed) {
 		snookerFoulLongPressed = false
+		return
+	}
+	if (isScreenReaderOn.value) {
+		const penalties = snookerFoulFan.value.filter((item) => !item.disabled)
+		const picked = await pickSnookerMenuItem(penalties, (item) => `犯规 ${item.value} 分`)
+		if (picked) recordSnookerPlayerFoul(picked.value)
 		return
 	}
 	uni.showToast({ title: '按住犯规，滑选罚分', icon: 'none' })

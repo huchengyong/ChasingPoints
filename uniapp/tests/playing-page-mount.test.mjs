@@ -902,6 +902,113 @@ test('the concession undo goes away when its time is up or the opponent plays on
 	}
 })
 
+// 微信读屏（旁白 / TalkBack）开启时，滑动操作都有可点按的入口。
+const mountWithScreenReader = async (match, { pick = -1, confirm = true, open = true, onAsk } = {}) => {
+	const asked = []
+	const sheet = (options) => { asked.push(options.itemList); onAsk?.(page); pick < 0 ? options.fail?.({}) : options.success({ tapIndex: pick }) }
+	const modal = (options) => { asked.push(options); onAsk?.(page); options.success({ confirm }) }
+	const page = await mountPlaying(match, {
+		checkIsOpenAccessibility: ({ success }) => success({ open }),
+		showActionSheet: sheet,
+		showModal: modal
+	}, { frameActionResponse: () => ({ success: true, accepted: true, server_revision: 7, snapshot: NEXT_FRAME }) })
+	return Object.assign(page, { asked })
+}
+const moveFrameOn = (page) => page.context.emitWs('sync', buildMatch({ match_id: 7, server_revision: 6, ...AFTER_RED, snooker_reds_remaining: 4 }))
+
+test('with a screen reader on, a colour is picked from a menu', async () => {
+	const page = await mountWithScreenReader(buildMatch({ snooker_striker: 2, ...AFTER_RED }), { pick: 3 })
+	try {
+		await findButton(page, '选彩球').trigger('click')
+		await page.flushPromises()
+		assert.deepEqual(page.asked, [['黄球 2 分', '绿球 3 分', '咖啡球 4 分', '蓝球 5 分', '粉球 6 分', '黑球 7 分']])
+		assert.deepEqual(page.context.strokes.map((item) => [item.outcome, item.ball_on_value]), [['pot', 5]])
+	} finally {
+		await page.cleanup()
+	}
+	const beforeRed = await mountWithScreenReader(buildMatch({ snooker_striker: 2 }))
+	try {
+		assert.equal(findButton(beforeRed, '选彩球'), undefined, 'a colour still needs a recorded red first')
+	} finally {
+		await beforeRed.cleanup()
+	}
+})
+
+test('with a screen reader on, tapping the foul button offers only the allowed penalties', async () => {
+	const page = await mountWithScreenReader(buildMatch({ snooker_phase: 'colors', snooker_ball_on: 'pink', snooker_reds_remaining: 0 }), { pick: 1 })
+	try {
+		const foul = page.wrapper.find('[data-snooker-foul]')
+		assert.equal(foul.attributes('aria-label'), '犯规，选择罚分')
+		await foul.trigger('touchstart', { touches: [ON_FOUL] })
+		await foul.trigger('touchend', { changedTouches: [ON_FOUL] })
+		await foul.trigger('click')
+		await page.flushPromises()
+		assert.deepEqual(page.asked, [['犯规 6 分', '犯规 7 分']])
+		assert.deepEqual(page.context.strokes.map((item) => [item.outcome, item.actor, item.penalty]), [['foul', 1, 7]])
+	} finally {
+		await page.cleanup()
+	}
+})
+
+test('with a screen reader on, tapping the slider says what happens and asks first', async () => {
+	for (const confirm of [false, true]) {
+		const page = await mountWithScreenReader(buildMatch(OVER_SCORED), { confirm })
+		try {
+			const thumb = page.wrapper.find('.finish-slider-thumb')
+			assert.equal(thumb.attributes('aria-label'), '认输本局')
+			assert.equal(thumb.attributes('aria-role'), 'button', 'WeChat only reads aria-role')
+			await thumb.trigger('click')
+			await page.flushPromises()
+			assert.deepEqual([page.asked[0].title, page.asked[0].content], ['认输本局', '本局判给对手，直接开始下一局。'])
+			assert.deepEqual(page.context.frameActions.map((item) => item.action), confirm ? ['concede_frame'] : [])
+		} finally {
+			await page.cleanup()
+		}
+	}
+})
+
+test('a menu answered after the frame moved on, or cancelled, records nothing', async () => {
+	for (const options of [{ pick: 1, onAsk: moveFrameOn }, { pick: -1 }]) {
+		const page = await mountWithScreenReader(buildMatch({ snooker_striker: 2, ...AFTER_RED }), options)
+		try {
+			await page.wrapper.find('[data-snooker-foul]').trigger('click')
+			await page.flushPromises()
+			assert.equal(page.asked.length, 1)
+			assert.equal(page.context.strokes.length, 0)
+			assert.equal(page.recorder.callsOf('showToast').some((item) => item.options?.title === '局面已更新，请重试'), !!options.onAsk)
+		} finally {
+			await page.cleanup()
+		}
+	}
+	const page = await mountWithScreenReader(buildMatch(OVER_SCORED), { onAsk: moveFrameOn })
+	try {
+		await page.wrapper.find('.finish-slider-thumb').trigger('click')
+		await page.flushPromises()
+		assert.equal(page.context.frameActions.length, 0)
+	} finally {
+		await page.cleanup()
+	}
+})
+
+test('without a screen reader, nothing extra shows and tapping keeps its usual meaning', async () => {
+	const page = await mountWithScreenReader(buildMatch({ snooker_striker: 2, ...AFTER_RED }), { open: false })
+	try {
+		assert.equal(findButton(page, '选彩球'), undefined)
+		await page.wrapper.find('[data-snooker-foul]').trigger('click')
+		assert.ok(page.recorder.callsOf('showToast').some((item) => item.options?.title === '按住犯规，滑选罚分'))
+	} finally {
+		await page.cleanup()
+	}
+	const over = await mountWithScreenReader(buildMatch(OVER_SCORED), { open: false })
+	try {
+		await over.wrapper.find('.finish-slider-thumb').trigger('click')
+		assert.deepEqual([over.asked.length, over.context.frameActions.length], [0, 0])
+		assert.match(over.wrapper.find('.finish-slider').text(), /右滑认输本局/)
+	} finally {
+		await over.cleanup()
+	}
+})
+
 test('a failed concession undo can be tried again', async () => {
 	const page = await mountPlaying(buildMatch(OVER_SCORED), {}, {
 		frameActionResponse: () => ({ success: true, accepted: true, server_revision: 7, snapshot: NEXT_FRAME }),
