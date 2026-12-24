@@ -28,8 +28,9 @@ export const getSnookerFormatHint = (format, targetWins = 0) => {
   return `先达到${target}胜，最多可能进行${target * 2 - 1}局`
 }
 
-export const canFinishFreeSnookerMatch = ({ format, currentFrameStarted, myScore, opponentScore } = {}) => {
-  return format === SNOOKER_FORMAT_FREE && !currentFrameStarted && Number(myScore || 0) + Number(opponentScore || 0) >= 1
+// 局中能否结束由服务端 can_finish 决定，这里只保证至少完成过一局。
+export const canFinishFreeSnookerMatch = ({ format, myScore, opponentScore } = {}) => {
+  return format === SNOOKER_FORMAT_FREE && Number(myScore || 0) + Number(opponentScore || 0) >= 1
 }
 
 export const canStartNextSnookerFrame = ({ format, targetWins, myScore, opponentScore } = {}) => {
