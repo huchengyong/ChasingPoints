@@ -1381,6 +1381,25 @@ final class LiveMatchModelTests: XCTestCase {
         XCTAssertEqual(model.toastMessage, "已记录没进")
     }
 
+    func testSnookerDialWaitsForTheColourAfterMyLastRed() async {
+        let server = MockHTTPServer()
+        server.stub("POST", "/api/match/snooker/stroke", .json(["success": true, "server_revision": 6]))
+        let (waiting, _) = await makeSnookerV2Model(server, extra: snookerV2Extra(ballOn: "color_choice", phase: "color_after_red", striker: 1, redsRemaining: 0))
+
+        XCTAssertEqual(waiting.snookerDialView.hub.title, "等待中")
+        XCTAssertEqual(waiting.snookerDialTip, "等对手记完彩球")
+        await waiting.tapSnookerDialHub()
+        await waiting.holdSnookerDialHub()
+        XCTAssertTrue(server.requests("/api/match/snooker/stroke").isEmpty)
+
+        // 对手记了彩球（仍轮我方）或记了没进（换对手），都会进入清彩。
+        for striker in [1, 2] {
+            let (settled, _) = await makeSnookerV2Model(server, extra: snookerV2Extra(ballOn: "yellow", phase: "colors", striker: striker, redsRemaining: 0))
+            XCTAssertEqual(settled.snookerDialView.hub.title, "黄球")
+            XCTAssertFalse(settled.snookerDialView.hub.disabled)
+        }
+    }
+
     func testSnookerRefereeKeepsShotByShotDial() async {
         let server = MockHTTPServer()
         let (model, _) = await makeSnookerV2Model(server, viewerRole: "referee", extra: snookerV2Extra(ballOn: "color_choice", phase: "color_after_red"))

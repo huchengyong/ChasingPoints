@@ -136,6 +136,31 @@ final class SnookerDialTests: XCTestCase {
         XCTAssertTrue(view.balls.allSatisfy(\.open))
     }
 
+    func testWaitingForLastColourShowsDisabledHubWithoutYellow() {
+        let view = SnookerDial.view(
+            state: state(phase: "colors", ballOn: "yellow", redsRemaining: 0),
+            strikerLabel: "对手",
+            oneWay: true,
+            waiting: true
+        )
+        XCTAssertEqual(view.hub.title, "等待中")
+        XCTAssertTrue(view.hub.disabled)
+        XCTAssertTrue(view.hub.neutral)
+        XCTAssertEqual(view.tip, "等对手记完彩球")
+        XCTAssertEqual(view.status, "")
+        XCTAssertNil(view.glow)
+        XCTAssertTrue(view.balls.allSatisfy { $0.hidden && $0.disabled })
+    }
+
+    func testOnlyTheStrikerWaitsForTheColourAfterTheLastRed() {
+        let pending = state(phase: "color_after_red", ballOn: "color_choice", redsRemaining: 0)
+        XCTAssertTrue(SnookerV2.isLastColorPending(pending, actor: 1))
+        XCTAssertFalse(SnookerV2.isLastColorPending(pending, actor: 2), "对手的手机负责记这颗彩球")
+        XCTAssertFalse(SnookerV2.isLastColorPending(pending, actor: 0), "裁判不等待")
+        XCTAssertFalse(SnookerV2.isLastColorPending(state(phase: "color_after_red", ballOn: "color_choice", redsRemaining: 1), actor: 1))
+        XCTAssertFalse(SnookerV2.isLastColorPending(state(phase: "colors", ballOn: "yellow", redsRemaining: 0), actor: 1))
+    }
+
     func testSettleTurnStartsAFreshVisitForTheOtherSide() {
         var before = state(phase: "color_after_red", ballOn: "color_choice", redsRemaining: 3)
         before.freeBallAvailable = true

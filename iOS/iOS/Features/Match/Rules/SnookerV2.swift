@@ -157,6 +157,12 @@ enum SnookerV2 {
         return next
     }
 
+    /// 最后一颗红球后的自选彩球还没有结果，且轮 actor 击球。这颗彩球由对手的手机记录，
+    /// 记完或记「没进」之前，actor 自己的手机不能提前跳到黄球，否则误点会让这颗彩球无法补记。
+    static func isLastColorPending(_ state: SnookerV2State, actor: Int) -> Bool {
+        (1...2).contains(actor) && state.striker == actor && state.phase == "color_after_red" && state.redsRemaining == 0
+    }
+
     static func ballOnValue(_ state: SnookerV2State, selectedColor: Int = 0) -> Int {
         if state.ballOn == "red" { return 1 }
         if state.ballOn == "color_choice" {
