@@ -293,7 +293,7 @@ fun LiveMatchScreen(
                                 .padding(start = 12.dp, top = 8.dp, end = 12.dp, bottom = 12.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            if (uiState.isSnookerV2Layout) {
+                            if (uiState.isBoardLayout) {
                                 SnookerV2Scoreboard(
                                     uiState = uiState,
                                     onWithdrawFinish = { scope.launch { activeModel.withdrawFinish() } },
@@ -329,6 +329,12 @@ fun LiveMatchScreen(
 
                             if (uiState.isSnookerV2Layout && uiState.viewerUi.showActionPanel) {
                                 SnookerV2Panel(
+                                    uiState = uiState,
+                                    model = activeModel,
+                                    scope = scope,
+                                )
+                            } else if (uiState.isJiuqiuPanelVisible) {
+                                JiuqiuPanel(
                                     uiState = uiState,
                                     model = activeModel,
                                     scope = scope,
@@ -516,7 +522,7 @@ private fun LiveMatchHeader(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (!uiState.isSnookerV2Layout) {
+                if (!uiState.isBoardLayout) {
                     Text(
                         text = uiState.scoreboardSubtitle,
                         fontSize = 11.sp,
@@ -527,7 +533,7 @@ private fun LiveMatchHeader(
                 }
             }
 
-            // 菜单为空（如观赛斯诺克 V2）时只留占位，标题保持居中。
+            // 菜单为空（如观赛斯诺克 V2 或九球追分）时只留占位，标题保持居中。
             if (uiState.menuOptions.isEmpty()) {
                 Spacer(modifier = Modifier.size(48.dp))
             } else Box {
@@ -615,18 +621,16 @@ private fun ScoreboardCard(
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (uiState.gameType != 2) {
-                    Text(
-                        text = uiState.currentRoundText,
-                        fontSize = 12.sp,
-                        color = palette.textSecondary,
-                    )
-                    Text(
-                        text = " · ",
-                        fontSize = 12.sp,
-                        color = palette.textSecondary,
-                    )
-                }
+                Text(
+                    text = uiState.currentRoundText,
+                    fontSize = 12.sp,
+                    color = palette.textSecondary,
+                )
+                Text(
+                    text = " · ",
+                    fontSize = 12.sp,
+                    color = palette.textSecondary,
+                )
                 Text(
                     text = uiState.syncStatusText,
                     fontSize = 12.sp,
@@ -1259,14 +1263,6 @@ private fun LiveMatchActionArea(
                             scope = scope,
                         )
                     }
-
-                    uiState.gameType == 2 -> {
-                        JiuqiuPanel(
-                            uiState = uiState,
-                            model = model,
-                            scope = scope,
-                        )
-                    }
                 }
             }
         } else {
@@ -1302,7 +1298,6 @@ private fun RoundWinActionGrid(
                     ActionTile(
                         title = option.title,
                         desc = option.desc,
-                        compact = false,
                         onClick = { onSelect(option) },
                         modifier = Modifier.weight(1f),
                     )
@@ -1310,157 +1305,6 @@ private fun RoundWinActionGrid(
                 repeat(3 - rowItems.size) {
                     Spacer(modifier = Modifier.weight(1f))
                 }
-            }
-        }
-    }
-}
-
-// MARK: - 九球追分面板
-
-@Composable
-private fun JiuqiuPanel(
-    uiState: LiveMatchUiState,
-    model: LiveMatchModel,
-    scope: kotlinx.coroutines.CoroutineScope,
-) {
-    val palette = LocalAppPalette.current
-    if (uiState.isReferee) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.Top,
-        ) {
-            uiState.refereeJiuqiuGroups.forEach { group ->
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Text(
-                        text = "记到${group.label}",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (group.actor == 1) palette.brandStrong else palette.textSecondary,
-                    )
-                    val first = group.options.firstOrNull()
-                    if (first != null) {
-                        ActionTile(
-                            title = first.title,
-                            desc = first.desc,
-                            onClick = {
-                                scope.launch {
-                                    model.addRoundWin(
-                                        winType = first.type,
-                                        score = first.score,
-                                        winnerActor = group.actor,
-                                    )
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        group.options.drop(1).forEach { option ->
-                            ActionTile(
-                                title = option.title,
-                                desc = option.desc,
-                                compact = true,
-                                onClick = {
-                                    scope.launch {
-                                        model.addRoundWin(
-                                            winType = option.type,
-                                            score = option.score,
-                                            winnerActor = group.actor,
-                                        )
-                                    }
-                                },
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                    }
-                    ActionTile(
-                        title = "${group.label}犯规",
-                        desc = "${group.foulScoringLabel} +1 分",
-                        compact = true,
-                        onClick = { scope.launch { model.foul(actor = group.actor) } },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-            }
-        }
-    } else {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.Top,
-        ) {
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Text(
-                    text = "记到对手",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = palette.textSecondary,
-                )
-                val normalOption = uiState.jiuqiuNormalOption
-                ActionTile(
-                    title = normalOption.title,
-                    desc = normalOption.desc,
-                    onClick = {
-                        scope.launch {
-                            model.addRoundWin(
-                                winType = normalOption.type,
-                                score = normalOption.score,
-                                winnerActor = 2,
-                            )
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    uiState.jiuqiuGoldOptions.forEach { option ->
-                        ActionTile(
-                            title = option.title,
-                            desc = option.desc,
-                            compact = true,
-                            onClick = {
-                                scope.launch {
-                                    model.addRoundWin(
-                                        winType = option.type,
-                                        score = option.score,
-                                        winnerActor = 2,
-                                    )
-                                }
-                            },
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                }
-            }
-
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Text(
-                    text = "记到我方",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = palette.brandStrong,
-                )
-                ActionTile(
-                    title = "对手犯规",
-                    desc = "我方 +1 分",
-                    onClick = { scope.launch { model.foul(actor = 2) } },
-                    modifier = Modifier.fillMaxWidth(),
-                )
             }
         }
     }
@@ -1866,7 +1710,6 @@ private fun CompactActionButton(
 private fun ActionTile(
     title: String,
     desc: String,
-    compact: Boolean = false,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -1882,13 +1725,13 @@ private fun ActionTile(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 6.dp, vertical = if (compact) 7.dp else 10.dp),
+                .padding(horizontal = 6.dp, vertical = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             Text(
                 text = title,
-                fontSize = if (compact) 12.sp else 13.sp,
+                fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = palette.textPrimary,
                 textAlign = TextAlign.Center,
@@ -1898,7 +1741,7 @@ private fun ActionTile(
             if (desc.isNotEmpty()) {
                 Text(
                     text = desc,
-                    fontSize = if (compact) 9.sp else 10.sp,
+                    fontSize = 10.sp,
                     color = palette.textMuted,
                     textAlign = TextAlign.Center,
                     maxLines = 2,
@@ -2051,14 +1894,16 @@ private fun LiveMatchFooter(
     val showFinishButton = !uiState.isChallengeMatchFinishSlider && uiState.viewerUi.showFinishButton
     val showFinishRequestButton = !uiState.isChallengeMatchFinishSlider && uiState.viewerUi.showFinishRequestButton == true
     val showCancelUnscoredButton = !uiState.isChallengeMatchFinishSlider && uiState.showCancelUnscoredButton
-    // 斯诺克 V2 拨盘卡片底部自带"撤销上一杆"，底部栏不再重复。
-    val showFooterUndo = uiState.viewerUi.showUndoButton && !uiState.isSnookerDialVisible
+    // 斯诺克 V2 与九球追分的记分卡片底部自带撤销，底部栏不再重复。
+    val showFooterUndo = uiState.viewerUi.showUndoButton &&
+        !uiState.isSnookerDialVisible &&
+        !uiState.isJiuqiuPanelVisible
     val primaryActionCount = listOf(
         showFinishButton,
         showFinishRequestButton,
         showCancelUnscoredButton,
     ).count { it }
-    // 对齐 playing.vue / playing.scss：单个主/取消操作与撤销并排紧凑展示，避免九球追分等页面首屏被底部撑高。
+    // 对齐 playing.vue / playing.scss：单个主/取消操作与撤销并排紧凑展示，避免首屏被底部撑高。
     val isInlineFooterActions = !uiState.isChallengeMatchFinishSlider &&
         !showNextSnookerFrame &&
         showFooterUndo &&

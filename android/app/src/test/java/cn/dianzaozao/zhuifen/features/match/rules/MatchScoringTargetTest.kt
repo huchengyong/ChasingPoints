@@ -1,6 +1,8 @@
 package cn.dianzaozao.zhuifen.features.match.rules
 
+import cn.dianzaozao.zhuifen.core.domain.MatchLastAction
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 /** 逐条对应小程序 `uniapp/tests/match-scoring-target.test.mjs` 与 iOS `MatchScoringTargetTests.swift`。 */
@@ -26,14 +28,72 @@ class MatchScoringTargetTest {
     }
 
     @Test
-    fun jiuqiuOptionsDescribeSelectedParticipant() {
+    fun jiuqiuOptionsKeepTheButtonsShortAndNameTheScorerForScreenReaders() {
+        val options = MatchScoringTarget.buildJiuqiuWinOptions(viewerRole = "referee", uiActor = 1)
+        assertEquals(listOf("normal", "small_gold", "big_gold"), options.map { it.type })
+        assertEquals(listOf(4, 7, 10), options.map { it.score })
+        assertEquals(listOf("普胜", "小金", "大金"), options.map { it.title })
+        assertEquals(listOf("+4", "+7", "+10"), options.map { it.desc })
         assertEquals(
-            listOf("选手1 +4 分", "选手1 +7 分", "选手1 +10 分"),
-            MatchScoringTarget.buildJiuqiuWinOptions(viewerRole = "referee", uiActor = 1).map { it.desc },
+            listOf("选手1普胜，加 4 分", "选手1小金，加 7 分", "选手1大金，加 10 分"),
+            options.map { it.accessibilityLabel },
         )
+        assertEquals("对手普胜，加 4 分", MatchScoringTarget.buildJiuqiuWinOptions().first().accessibilityLabel)
         assertEquals(
             "我方",
             MatchScoringTarget.resolveScoringParticipantLabel(viewerRole = "player1", uiActor = 1),
         )
+    }
+
+    private fun action(type: String, actor: Int, score: Int, description: String? = null) =
+        MatchLastAction(actionType = type, actor = actor, scoreChange = score, description = description)
+
+    @Test
+    fun lastJiuqiuScoreSitsUnderWhoeverGotThePointsForBothPlayers() {
+        val win = action("win", actor = 1, score = 7)
+        assertEquals(
+            JiuqiuLastScore(side = 0, text = "小金 +7", isFoul = false),
+            MatchScoringTarget.resolveJiuqiuLastScore(win),
+        )
+        assertEquals(
+            JiuqiuLastScore(side = 1, text = "小金 +7", isFoul = false),
+            MatchScoringTarget.resolveJiuqiuLastScore(win, isPlayer1 = false),
+        )
+
+        // foul 的 actor 是犯规方，得分归另一方。
+        val foul = action("foul", actor = 2, score = 1)
+        assertEquals(
+            JiuqiuLastScore(side = 0, text = "对手犯规 +1", isFoul = true),
+            MatchScoringTarget.resolveJiuqiuLastScore(foul),
+        )
+        assertEquals(
+            JiuqiuLastScore(side = 1, text = "我方犯规 +1", isFoul = true),
+            MatchScoringTarget.resolveJiuqiuLastScore(foul, isPlayer1 = false),
+        )
+        assertEquals(
+            JiuqiuLastScore(side = 0, text = "选手2犯规 +1", isFoul = true),
+            MatchScoringTarget.resolveJiuqiuLastScore(foul, labels = listOf("选手1", "选手2")),
+        )
+    }
+
+    @Test
+    fun lastJiuqiuScoreExplainsARefusedFinishAndIgnoresEverythingElse() {
+        assertEquals(
+            JiuqiuLastScore(side = -1, text = "对手提出异议", isFoul = false),
+            MatchScoringTarget.resolveJiuqiuLastScore(
+                action("finish_dispute", actor = 2, score = 0, description = "对手提出异议"),
+            ),
+        )
+        // 未知分值仍显示加了多少分。
+        assertEquals(
+            JiuqiuLastScore(side = 1, text = "+5", isFoul = false),
+            MatchScoringTarget.resolveJiuqiuLastScore(action("win", actor = 2, score = 5)),
+        )
+        listOf(
+            null,
+            action("round_start", actor = 1, score = 0, description = "开始第1局"),
+            action("finish_request", actor = 1, score = 0, description = "我方发起结束确认"),
+            action("win", actor = 0, score = 4),
+        ).forEach { assertNull(MatchScoringTarget.resolveJiuqiuLastScore(it)) }
     }
 }

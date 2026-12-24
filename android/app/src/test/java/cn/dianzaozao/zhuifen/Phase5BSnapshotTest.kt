@@ -289,6 +289,86 @@ class Phase5BSnapshotTest {
     }
 
     @Test
+    fun liveMatchNineBallSnapshots() = captureNineBall(
+        "LiveMatch_NineBall",
+        lastAction = MatchLastAction(actionType = "win", actor = 2, scoreChange = 7, description = "对手小金，得7分"),
+    )
+
+    /** 0:0 时不显示分差以外的得分信息，撤销只占位。 */
+    @Test
+    fun liveMatchNineBallUnscoredSnapshots() = captureNineBall("LiveMatch_NineBallUnscored", lastAction = null)
+
+    @Test
+    fun liveMatchNineBallRefereeSnapshots() = captureNineBall(
+        "LiveMatch_NineBallReferee",
+        lastAction = MatchLastAction(actionType = "foul", actor = 2, scoreChange = 1, description = "选手2犯规，选手1得1分"),
+        isReferee = true,
+    )
+
+    private fun captureNineBall(name: String, lastAction: MatchLastAction?, isReferee: Boolean = false) {
+        val server = StubHttpServer()
+        val toastScope = newToastScope()
+        try {
+            val session = restoredSession(server)
+            val scores = if (lastAction == null) 0 to 0 else 23 to 18
+            val model = LiveMatchModel.preloaded(
+                session = session,
+                matchId = 6004L,
+                snapshot = LiveMatchSnapshot(
+                    id = 6004L,
+                    gameType = 2,
+                    gameTypeName = "九球追分",
+                    matchMode = "ranked",
+                    visibility = "public",
+                    status = 1,
+                    serverRevision = 9L,
+                    isPlayer1 = true,
+                    viewerRole = if (isReferee) "referee" else "player1",
+                    refereeBound = isReferee,
+                    refereeUserId = if (isReferee) 8801L else 0L,
+                    refereeName = if (isReferee) "王裁判" else "",
+                    canScore = true,
+                    canUndo = true,
+                    canFinish = lastAction != null,
+                    finishState = "none",
+                    lastAction = lastAction,
+                    myScore = scores.first,
+                    opponentScore = scores.second,
+                    player1Score = scores.first,
+                    player2Score = scores.second,
+                    player1Id = 8801L,
+                    player2Id = 8802L,
+                    myName = "阿追",
+                    opponentName = "林教练",
+                    player1Name = "阿追",
+                    player2Name = "林教练",
+                    myVipLevel = 3,
+                    opponentVipLevel = 1,
+                    myRankLevel = 5,
+                    opponentRankLevel = 4,
+                ),
+                entry = LiveMatchEntry.PARTICIPANT,
+                now = { fixedNow },
+            )
+
+            captureLightAndDarkSnapshots(composeRule, name) {
+                LiveMatchScreen(
+                    session = session,
+                    activity = ActivityStore(session = session),
+                    navigator = AppNavigator(),
+                    toast = ToastCenter(scope = toastScope),
+                    matchId = 6004L,
+                    onBack = {},
+                    model = model,
+                )
+            }
+        } finally {
+            toastScope.cancel()
+            server.shutdown()
+        }
+    }
+
+    @Test
     fun liveMatchRefereeSnapshots() {
         val server = StubHttpServer()
         val toastScope = newToastScope()

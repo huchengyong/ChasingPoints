@@ -245,7 +245,7 @@ test('snooker v2 board shows frame scores and reds left, and a tap on the red di
 		assert.equal(board.findAll('.snooker-board__break-ball').length, 0, 'an empty break shows nothing')
 		assert.match(board.text(), /剩余红球\s*8/)
 		assert.doesNotMatch(content, /记分操作|当前局比分|邀请裁判扫码|局与比赛决定|当前击球：/)
-		assert.ok(page.wrapper.find('[data-snooker-v2-menu]').exists(), 'secondary actions live in the ··· menu')
+		assert.ok(page.wrapper.find('[data-match-menu]').exists(), 'secondary actions live in the ··· menu')
 		assert.ok(findButton(page, '撤销上一杆'), 'undo sits inside the dial card')
 		assert.ok(!page.wrapper.findAll('button.undo-btn').length, 'the footer undo is not repeated')
 		assert.doesNotMatch(content, /换我打|轮到我|我方犯规|给对手记分|没进球/, 'both players see the same page, with no turn wording')
@@ -1295,11 +1295,9 @@ test('match_finish_confirm push with status=2 navigates to matchResult instead o
 	}
 })
 
-test('status chip reflects live WebSocket disconnects and nine-ball chasing hint matches actual columns', async () => {
-	const page = await mountPlaying(buildMatch({ game_type: 2, snooker_rules_version: 0, my_score: 0, opponent_score: 0 }))
+test('status chip reflects live WebSocket disconnects', async () => {
+	const page = await mountPlaying(buildMatch({ game_type: 3, snooker_rules_version: 0, my_score: 0, opponent_score: 0 }))
 	try {
-		assert.match(page.wrapper.text(), /对手普胜\/大小金记到对手，对手犯规记到我方/)
-		assert.doesNotMatch(page.wrapper.text(), /左列记到我方，右列记到对手/)
 		assert.match(page.wrapper.text(), /实时同步中/)
 
 		page.context.setWsState('closed')
@@ -1380,7 +1378,7 @@ test('peer round_end push updates can_finish and readonly panel copy distinguish
 
 test('spectator view hides win rate, shows observer countdown, and routes finished match to public matchDetail', async () => {
 	const page = await mountPlaying(buildMatch({
-		game_type: 2,
+		game_type: 3,
 		match_mode: 'ranked',
 		snooker_rules_version: 0,
 		viewer_role: 'spectator',
@@ -1440,20 +1438,182 @@ test('spectator view hides win rate, shows observer countdown, and routes finish
 	}
 })
 
-test('nine-ball 0:0 empty undo zero-value snapshot never locks page readonly and exposes cancel entry for initiator only', async () => {
+const buildNineBall = (overrides = {}) => buildMatch({
+	game_type: 2,
+	snooker_rules_version: 0,
+	my_name: '小周',
+	opponent_name: '老王',
+	my_score: 23,
+	opponent_score: 18,
+	can_score: true,
+	can_undo: true,
+	can_finish: true,
+	last_action: { action_type: 'win', actor: 2, score_change: 7, description: '对手小金，得7分' },
+	...overrides
+})
+const lastScores = (page) => page.wrapper.find('[data-last-score]').findAll('.snooker-board__cell').map((cell) => cell.text())
+
+test('nine-ball player page is one score board and one dial, with nothing said twice', async () => {
+	const page = await mountPlaying(buildNineBall())
+	try {
+		const board = page.wrapper.find('.snooker-board')
+		assert.deepEqual(board.findAll('.snooker-board__score').map((score) => score.text()), ['23', '18'])
+		assert.ok(board.findAll('.snooker-board__score').every((score) => score.classes('is-active')), 'no side is dimmed as waiting')
+		assert.match(board.text(), /分差\s*5/)
+		assert.match(board.text(), /已同步/)
+		assert.deepEqual(lastScores(page), ['', '小金 +7'])
+
+		const panel = page.wrapper.find('[data-nine-panel]')
+		assert.deepEqual(panel.findAll('button').map((button) => button.text().replace(/\s+/g, '')), [
+			'普胜+4', '小金+7', '大金+10', '对手犯规我方+1', '撤销上一次'
+		])
+		assert.match(panel.text(), /记到对手/)
+		assert.equal(page.wrapper.findAll('button.undo-btn').length, 0, 'the footer undo is not repeated')
+		assert.ok(findButton(page, '结束本场对局'))
+		assert.doesNotMatch(page.wrapper.text(), /第 \d+ 局|局分|剩余|单杆|胜率|选手视角|最近操作|记分操作|邀请裁判|区分我方得分/)
+	} finally {
+		await page.cleanup()
+	}
+})
+
+test('one tap on the nine-ball dial scores with a light vibration, always from the tapping player\'s side', async () => {
+	for (const isPlayer1 of [true, false]) {
+		const wins = []
+		const page = await mountPlaying(buildNineBall({ is_player1: isPlayer1, viewer_role: isPlayer1 ? 'player1' : 'player2' }), {}, {
+			endRound: async (payload) => {
+				wins.push(payload)
+				return { success: true }
+			}
+		})
+		try {
+			// 服务端的 actor 1 固定是选手1。
+			const opponent = isPlayer1 ? 2 : 1
+			for (const name of ['普胜', '小金', '大金']) {
+				await findButton(page, name).trigger('click')
+				await page.flushPromises()
+			}
+			assert.deepEqual(wins.map((item) => [item.winner, item.win_type, item.score]), [
+				[opponent, 'normal', 4], [opponent, 'small_gold', 7], [opponent, 'big_gold', 10]
+			])
+
+			await findButton(page, '对手犯规').trigger('click')
+			await page.flushPromises()
+			assert.deepEqual(page.context.fouls.map((item) => item.actor), [opponent], 'the opponent fouled, so the point is mine')
+
+			assert.deepEqual(page.recorder.callsOf('vibrateShort').map((item) => item.options.type), Array(4).fill('light'))
+			assert.deepEqual(page.recorder.callsOf('showToast'), [], 'the score itself is the feedback')
+		} finally {
+			await page.cleanup()
+		}
+	}
+})
+
+test('the last nine-ball score follows live updates and disappears again after undo', async () => {
+	const page = await mountPlaying(buildNineBall({ my_score: 0, opponent_score: 0, can_finish: false, last_action: null }))
+	try {
+		const undo = () => page.wrapper.find('.snooker-dial__undo')
+		assert.deepEqual(lastScores(page), ['', ''])
+		assert.equal(undo().classes('is-hidden'), true, 'nothing to undo yet')
+
+		page.context.emitWs('score_update', {
+			match_id: 7, server_revision: 6, player1_score: 1, player2_score: 0, current_round: 1, can_finish: true,
+			last_action: { action_type: 'foul', actor: 2, score_change: 1, description: '对手犯规，我方得1分' }
+		})
+		await page.flushPromises()
+		assert.deepEqual(lastScores(page), ['对手犯规 +1', ''])
+		assert.equal(page.wrapper.find('[data-last-score] .snooker-board__cell').attributes('aria-label'), '我方 对手犯规 +1')
+		assert.equal(page.wrapper.find('.snooker-board__last-score').classes('is-foul'), true)
+		assert.equal(undo().classes('is-hidden'), false)
+
+		page.context.emitWs('score_update', { match_id: 7, server_revision: 7, player1_score: 0, player2_score: 0, current_round: 1, can_finish: false, last_action: null })
+		await page.flushPromises()
+		assert.deepEqual(lastScores(page), ['', ''])
+		assert.equal(undo().classes('is-hidden'), true)
+
+		page.context.emitWs('match_finish_dispute', {
+			server_revision: 8,
+			last_action: { action_type: 'finish_dispute', actor: 2, score_change: 0, description: '对手提出异议' }
+		})
+		await page.flushPromises()
+		assert.equal(page.wrapper.find('[data-last-score]').text(), '对手提出异议')
+		await new Promise((resolve) => setTimeout(resolve, 350))
+	} finally {
+		await page.cleanup()
+	}
+})
+
+test('the nine-ball referee records either player side by side with fixed player numbers', async () => {
+	const wins = []
+	const page = await mountPlaying(buildNineBall({ viewer_role: 'referee', referee_bound: true, referee_name: '小李' }), {}, {
+		endRound: async (payload) => {
+			wins.push(payload)
+			return { success: true }
+		}
+	})
+	try {
+		assert.equal(page.wrapper.find('[data-match-menu]').exists(), false, 'nothing left for the menu')
+		assert.match(page.wrapper.text(), /本场裁判：小李/)
+		assert.doesNotMatch(page.wrapper.text(), /我方|对手/)
+		for (const actor of [1, 2]) {
+			const column = page.wrapper.find(`[data-referee-actor="${actor}"]`)
+			assert.match(column.text(), new RegExp(`选手${actor}`))
+			for (const button of column.findAll('button')) {
+				await button.trigger('click')
+				await page.flushPromises()
+			}
+		}
+		assert.deepEqual(wins.map((item) => [item.winner, item.win_type, item.score]), [
+			[1, 'normal', 4], [1, 'small_gold', 7], [1, 'big_gold', 10],
+			[2, 'normal', 4], [2, 'small_gold', 7], [2, 'big_gold', 10]
+		])
+		assert.deepEqual(page.context.fouls.map((item) => item.actor), [1, 2])
+	} finally {
+		await page.cleanup()
+	}
+})
+
+test('the nine-ball menu invites a referee, and watching or being refereed hides the dial', async () => {
+	const sheets = []
+	const page = await mountPlaying(buildNineBall(), {
+		showActionSheet: ({ itemList, success }) => {
+			sheets.push(itemList)
+			success({ tapIndex: 0 })
+		}
+	})
+	try {
+		await page.wrapper.find('[data-match-menu]').trigger('click')
+		await page.flushPromises()
+		assert.deepEqual(sheets, [['邀请裁判']])
+		assert.match(page.wrapper.text(), /让球童、助教或第三方扫码后接管本场记分/)
+	} finally {
+		await page.cleanup()
+	}
+
+	for (const [viewer, readonlyText, scorer] of [
+		[{ viewer_role: 'player1', referee_bound: true, referee_name: '小李' }, /本场由小李负责记分/, /我方[\s\S]*对手/],
+		[{ viewer_role: 'spectator', referee_bound: false }, /当前为只读观赛/, /选手1[\s\S]*选手2/]
+	]) {
+		const watching = await mountPlaying(buildNineBall({ ...viewer, can_score: false, can_undo: false, can_finish: false }))
+		try {
+			assert.match(watching.wrapper.text(), readonlyText)
+			assert.match(watching.wrapper.find('.snooker-board').text(), scorer)
+			assert.deepEqual(lastScores(watching), ['', '小金 +7'])
+			assert.equal(watching.wrapper.find('[data-nine-panel]').exists(), false)
+			assert.equal(watching.wrapper.find('[data-match-menu]').exists(), false)
+		} finally {
+			await watching.cleanup()
+		}
+	}
+})
+
+test('an empty nine-ball undo never locks the page, and only the initiator can cancel at 0:0', async () => {
 	const cancelCalls = []
-	const page = await mountPlaying(buildMatch({
-		game_type: 2,
+	const page = await mountPlaying(buildNineBall({
 		match_mode: 'ranked',
-		snooker_rules_version: 0,
-		viewer_role: 'player1',
-		referee_bound: false,
-		can_score: true,
-		can_undo: true,
-		can_finish: false,
-		can_request_finish: false,
 		my_score: 0,
-		opponent_score: 0
+		opponent_score: 4,
+		can_finish: false,
+		can_request_finish: true
 	}), {
 		showModal: ({ success }) => success?.({ confirm: true })
 	}, {
@@ -1477,24 +1637,34 @@ test('nine-ball 0:0 empty undo zero-value snapshot never locks page readonly and
 		}
 	})
 	try {
-		assert.match(page.wrapper.text(), /取消对局/)
-		assert.match(page.wrapper.text(), /对手普胜/)
+		assert.equal(findButton(page, '取消对局'), undefined)
+
+		// 对方已先撤销：收到零值 snapshot 后仍保持可记分，不得锁死为只读。
+		await page.wrapper.find('.snooker-dial__undo').trigger('click')
+		await page.flushPromises()
+		assert.ok(findButton(page, '普胜'))
 		assert.doesNotMatch(page.wrapper.text(), /当前为只读/)
 
-		// 点撤销收到零值 snapshot 后仍保持可记分、可撤销、可取消，不得锁死为只读。
-		await page.wrapper.find('.undo-btn').trigger('click')
+		page.context.emitWs('score_update', { match_id: 7, server_revision: 6, player1_score: 0, player2_score: 0, current_round: 1, can_undo: true, can_finish: false, can_request_finish: false, last_action: null })
 		await page.flushPromises()
-		assert.match(page.wrapper.text(), /对手普胜/)
-		assert.match(page.wrapper.text(), /取消对局/)
-		assert.doesNotMatch(page.wrapper.text(), /当前为只读/)
+		assert.ok(findButton(page, '普胜'))
 
 		// 发起方确认取消对局后调用 /api/match/cancel。
-		const cancelBtn = page.wrapper.findAll('button').find((btn) => btn.text().includes('取消对局'))
+		const cancelBtn = findButton(page, '取消对局')
 		assert.ok(cancelBtn, '0:0 nine-ball initiator must see 取消对局 button')
 		await cancelBtn.trigger('click')
 		await page.flushPromises()
 		assert.deepEqual(cancelCalls, [{ match_id: 7 }])
+		await new Promise((resolve) => setTimeout(resolve, 350))
 	} finally {
 		await page.cleanup()
+	}
+
+	const joiner = await mountPlaying(buildNineBall({ is_player1: false, viewer_role: 'player2', my_score: 0, opponent_score: 0, can_finish: false, last_action: null }))
+	try {
+		assert.equal(findButton(joiner, '取消对局'), undefined)
+		assert.match(joiner.wrapper.text(), /尚未记分/)
+	} finally {
+		await joiner.cleanup()
 	}
 })

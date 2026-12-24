@@ -8,6 +8,7 @@ import cn.dianzaozao.zhuifen.core.realtime.WSMessageType
 import cn.dianzaozao.zhuifen.core.session.InMemoryCredentialStore
 import cn.dianzaozao.zhuifen.core.session.SessionStore
 import cn.dianzaozao.zhuifen.core.waitUntil
+import cn.dianzaozao.zhuifen.features.match.rules.JiuqiuLastScore
 import cn.dianzaozao.zhuifen.features.match.rules.LiveMatchSnapshot
 import cn.dianzaozao.zhuifen.features.match.rules.PoolMatchFormat
 import cn.dianzaozao.zhuifen.features.match.rules.SnookerDial
@@ -1449,24 +1450,104 @@ class LiveMatchModelTest {
     }
 
     @Test
-    fun testNineBallPlayerWinUsesJiuqiuScores() = withServer { server ->
-        stubDetail(server, detailJson(gameType = 2))
-        stubJson(server, "POST", "/api/match/round/end", jsonObj("success" to true, "server_revision" to 6))
+    fun testNineBallPlayerRecordsTheOpponentFromBothSides() {
+        listOf(true, false).forEach { isPlayer1 ->
+            withServer { server ->
+                stubDetail(
+                    server,
+                    detailJson(viewerRole = if (isPlayer1) "player1" else "player2", isPlayer1 = isPlayer1, gameType = 2),
+                )
+                stubJson(server, "POST", "/api/match/round/end", jsonObj("success" to true, "server_revision" to 6))
+                stubJson(server, "POST", "/api/match/foul", jsonObj("success" to true, "server_revision" to 7))
+                val (model, _) = makeModel(server)
+                try {
+                    model.start()
+                    assertTrue(model.isBoardLayout)
+                    assertTrue(model.isJiuqiuPanelVisible)
+
+                    // 服务端的 actor 1 固定是选手1。
+                    val opponent = if (isPlayer1) 2 else 1
+                    val option = model.jiuqiuWinOptions[1]
+                    model.addRoundWin(winType = option.type, score = option.score, winnerActor = 2)
+                    val win = server.requests("/api/match/round/end").first().bodyJson
+                    assertEquals("small_gold", win.getString("win_type"))
+                    assertEquals(7, win.getInt("score"))
+                    assertEquals(opponent, win.getInt("winner"))
+
+                    model.foul(actor = 2)
+                    val foul = server.requests("/api/match/foul").first().bodyJson
+                    assertEquals("对手犯规，我方得分", opponent, foul.getInt("actor"))
+                } finally {
+                    model.stop()
+                }
+            }
+        }
+    }
+
+    @Test
+    fun testNineBallMenuOnlyInvitesARefereeAndIsEmptyOnceNobodyCan() = withServer { server ->
+        stubDetail(server, detailJson(gameType = 2, challengeId = 7L))
         val (model, _) = makeModel(server)
         try {
             model.start()
+            assertEquals(listOf("邀请裁判"), model.menuOptions.map { it.title })
 
-            assertEquals("对手普胜", model.jiuqiuNormalOption.title)
-            assertEquals(4, model.jiuqiuNormalOption.score)
-            assertEquals(listOf("对手小金", "对手大金"), model.jiuqiuGoldOptions.map { it.title })
+            stubDetail(server, detailJson(viewerRole = "referee", gameType = 2, refereeBound = true))
+            model.retry()
+            assertTrue(model.menuOptions.isEmpty())
+            assertTrue(model.isJiuqiuPanelVisible)
 
-            val option = model.jiuqiuGoldOptions.first()
-            model.addRoundWin(winType = option.type, score = option.score, winnerActor = 2)
+            stubDetail(
+                server,
+                detailJson(gameType = 2, canScore = false, canUndo = false, canFinish = false, refereeBound = true),
+            )
+            model.retry()
+            assertTrue(model.menuOptions.isEmpty())
+            assertTrue(model.isBoardLayout)
+            assertFalse("裁判接管后选手端只读", model.isJiuqiuPanelVisible)
+        } finally {
+            model.stop()
+        }
+    }
 
-            val body = server.requests("/api/match/round/end").first().bodyJson
-            assertEquals("small_gold", body.getString("win_type"))
-            assertEquals(7, body.getInt("score"))
-            assertEquals(2, body.getInt("winner"))
+    @Test
+    fun testNineBallLastScoreFollowsPushesAndClearsAfterUndo() = withServer { server ->
+        stubDetail(server, detailJson(gameType = 2))
+        val channel = FakeLiveChannel()
+        val (model, _) = makeModel(server, channel = channel)
+        try {
+            model.start()
+            assertNull(model.jiuqiuLastScore)
+            assertFalse(model.hasJiuqiuScore)
+
+            channel.send(
+                WSMessageType.scoreUpdate,
+                jsonObj(
+                    "server_revision" to 6,
+                    "player1_score" to 1,
+                    "player2_score" to 0,
+                    "last_action" to jsonObj(
+                        "action_type" to "foul",
+                        "actor" to 2,
+                        "score_change" to 1,
+                        "description" to "对手犯规，我方得1分",
+                    ),
+                ),
+            )
+            assertEquals(JiuqiuLastScore(side = 0, text = "对手犯规 +1", isFoul = true), model.jiuqiuLastScore)
+            assertTrue(model.hasJiuqiuScore)
+
+            channel.send(
+                WSMessageType.scoreUpdate,
+                jsonObj(
+                    "server_revision" to 7,
+                    "player1_score" to 0,
+                    "player2_score" to 0,
+                    "last_action" to null,
+                ),
+            )
+            assertNull(model.jiuqiuLastScore)
+            assertFalse(model.hasJiuqiuScore)
         } finally {
             model.stop()
         }
@@ -2811,18 +2892,6 @@ class LiveMatchModelTest {
         } finally {
             model.stop()
         }
-    }
-
-    @Test
-    fun testNineBallChasingHintMatchesActualColumns() {
-        val hint = LiveMatchText.actionPanelDescription(
-            canScore = true,
-            readonlyHint = "",
-            gameType = 2,
-            isSnookerV2 = false,
-            isReferee = false,
-        )
-        assertEquals("对手普胜/大小金记到对手，对手犯规记到我方", hint)
     }
 
     @Test

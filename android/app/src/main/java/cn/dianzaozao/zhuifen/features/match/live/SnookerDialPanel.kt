@@ -197,24 +197,34 @@ internal fun SnookerDialPanel(
         }
         // 认输滑块出现时，撤销移到底部与它并排。
         if (uiState.viewerUi.showUndoButton && !uiState.canConcedeSnookerFrame) {
-            Row(
-                modifier = Modifier
-                    .heightIn(min = 44.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .clickable(role = Role.Button) { scope.launch { model.undo() } }
-                    .padding(horizontal = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.Undo,
-                    contentDescription = null,
-                    tint = palette.textSecondary,
-                    modifier = Modifier.size(16.dp),
-                )
-                Text(text = "撤销上一杆", fontSize = 15.sp, color = palette.textSecondary)
-            }
+            DialUndoButton(
+                title = "撤销上一杆",
+                palette = palette,
+                onClick = { scope.launch { model.undo() } },
+            )
         }
+    }
+}
+
+/** 记分卡片底部的撤销，九球追分共用。 */
+@Composable
+internal fun DialUndoButton(title: String, palette: AppPalette, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .heightIn(min = 44.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Icon(
+            imageVector = Icons.AutoMirrored.Rounded.Undo,
+            contentDescription = null,
+            tint = palette.textSecondary,
+            modifier = Modifier.size(16.dp),
+        )
+        Text(text = title, fontSize = 15.sp, color = palette.textSecondary)
     }
 }
 

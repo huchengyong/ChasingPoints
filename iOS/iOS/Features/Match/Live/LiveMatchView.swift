@@ -132,7 +132,7 @@ struct LiveMatchView: View {
                 Text(model.gameTypeName)
                     .font(.system(size: 16, weight: .bold))
                     .foregroundStyle(palette.textPrimary)
-                if !model.isSnookerV2Layout {
+                if !model.isBoardLayout {
                     Text(model.scoreboardSubtitle)
                         .font(.system(size: 11))
                         .foregroundStyle(palette.textSecondary)
@@ -142,7 +142,7 @@ struct LiveMatchView: View {
 
             Spacer(minLength: 4)
 
-            // 菜单为空（如观赛斯诺克 V2）时只留占位，标题保持居中。
+            // 菜单为空（如观赛斯诺克 V2 或九球追分）时只留占位，标题保持居中。
             if model.menuOptions.isEmpty {
                 Color.clear.frame(width: 40, height: 40)
             } else {
@@ -193,7 +193,7 @@ struct LiveMatchView: View {
         case .ready:
             ScrollView {
                 VStack(spacing: 12) {
-                    if model.isSnookerV2Layout {
+                    if model.isBoardLayout {
                         SnookerV2Scoreboard(model: model, palette: palette) { finishConfirmPanel }
                         // V2 的赛制从右上角菜单打开，编辑时才出现。
                         if model.isSnookerFormatEditorShown {
@@ -207,6 +207,8 @@ struct LiveMatchView: View {
                     }
                     if model.isSnookerV2Layout && model.viewerUi.showActionPanel {
                         snookerV2Panel
+                    } else if model.isJiuqiuPanelVisible {
+                        JiuqiuPanel(model: model, palette: palette)
                     } else {
                         actionArea
                     }
@@ -239,10 +241,8 @@ struct LiveMatchView: View {
             }
 
             HStack(spacing: 6) {
-                if model.gameType != 2 {
-                    Text(model.currentRoundText)
-                    Text("·")
-                }
+                Text(model.currentRoundText)
+                Text("·")
                 Text(model.syncStatusText)
                     .foregroundStyle(model.isSyncing ? AppTheme.warning : palette.textSecondary)
             }
@@ -590,8 +590,6 @@ struct LiveMatchView: View {
                     }
                 } else if model.gameType == 1 {
                     snookerV1Panel
-                } else if model.gameType == 2 {
-                    jiuqiuPanel
                 }
             }
             .padding(14)
@@ -635,104 +633,6 @@ struct LiveMatchView: View {
                     .overlay { RoundedRectangle(cornerRadius: 10).stroke(palette.border) }
                 }
                 .buttonStyle(.plain)
-            }
-        }
-    }
-
-    // MARK: - 九球追分
-
-    private var jiuqiuPanel: some View {
-        Group {
-            if model.isReferee {
-                HStack(alignment: .top, spacing: 8) {
-                    ForEach(model.refereeJiuqiuGroups) { group in
-                        VStack(spacing: 6) {
-                            Text("记到\(group.label)")
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(group.actor == 1 ? palette.brandStrong : palette.textSecondary)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                            actionTile(
-                                title: group.options[0].title,
-                                desc: group.options[0].desc
-                            ) {
-                                Task {
-                                    await model.addRoundWin(
-                                        winType: group.options[0].type,
-                                        score: group.options[0].score,
-                                        winnerActor: group.actor
-                                    )
-                                }
-                            }
-                            HStack(spacing: 6) {
-                                ForEach(Array(group.options.dropFirst()), id: \.type) { option in
-                                    actionTile(title: option.title, desc: option.desc, compact: true) {
-                                        Task {
-                                            await model.addRoundWin(
-                                                winType: option.type,
-                                                score: option.score,
-                                                winnerActor: group.actor
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                            actionTile(
-                                title: "\(group.label)犯规",
-                                desc: "\(group.foulScoringLabel) +1 分",
-                                compact: true
-                            ) {
-                                Task { await model.foul(actor: group.actor) }
-                            }
-                        }
-                        .frame(maxWidth: .infinity)
-                    }
-                }
-            } else {
-                HStack(alignment: .top, spacing: 8) {
-                    VStack(spacing: 6) {
-                        Text("记到对手")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(palette.textSecondary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        actionTile(
-                            title: model.jiuqiuNormalOption.title,
-                            desc: model.jiuqiuNormalOption.desc
-                        ) {
-                            Task {
-                                await model.addRoundWin(
-                                    winType: model.jiuqiuNormalOption.type,
-                                    score: model.jiuqiuNormalOption.score,
-                                    winnerActor: 2
-                                )
-                            }
-                        }
-                        HStack(spacing: 6) {
-                            ForEach(Array(model.jiuqiuGoldOptions), id: \.type) { option in
-                                actionTile(title: option.title, desc: option.desc, compact: true) {
-                                    Task {
-                                        await model.addRoundWin(
-                                            winType: option.type,
-                                            score: option.score,
-                                            winnerActor: 2
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    .frame(maxWidth: .infinity)
-
-                    VStack(spacing: 6) {
-                        Text("记到我方")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(palette.brandStrong)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        actionTile(title: "对手犯规", desc: "我方 +1 分") {
-                            Task { await model.foul(actor: 2) }
-                        }
-                    }
-                    .frame(maxWidth: .infinity)
-                }
             }
         }
     }
@@ -943,30 +843,6 @@ struct LiveMatchView: View {
         .buttonStyle(.plain)
     }
 
-    private func actionTile(
-        title: String,
-        desc: String,
-        compact: Bool = false,
-        action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
-            VStack(spacing: 2) {
-                Text(title)
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(palette.textPrimary)
-                Text(desc)
-                    .font(.system(size: 9))
-                    .foregroundStyle(palette.textMuted)
-                    .multilineTextAlignment(.center)
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, compact ? 7 : 9)
-            .background(palette.subtle, in: RoundedRectangle(cornerRadius: 10))
-            .overlay { RoundedRectangle(cornerRadius: 10).stroke(palette.border) }
-        }
-        .buttonStyle(.plain)
-    }
-
     // MARK: - 底部
 
     @ViewBuilder
@@ -1082,8 +958,8 @@ struct LiveMatchView: View {
                 }
             }
 
-            // 斯诺克 V2 拨盘卡片底部自带"撤销上一杆"，底部栏不再重复。
-            if model.viewerUi.showUndoButton && !model.isSnookerDialVisible {
+            // 斯诺克 V2 与九球追分的记分卡片底部自带撤销，底部栏不再重复。
+            if model.viewerUi.showUndoButton && !model.isSnookerDialVisible && !model.isJiuqiuPanelVisible {
                 Button("撤销") {
                     Task { await model.undo() }
                 }

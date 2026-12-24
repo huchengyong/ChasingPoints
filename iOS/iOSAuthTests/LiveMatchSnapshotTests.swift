@@ -34,15 +34,36 @@ final class LiveMatchSnapshotTests: XCTestCase {
 
     func testNineBallPlayerSnapshot() async throws {
         let server = MockHTTPServer()
-        stubDetail(server, detailJSON(gameType: 2, viewerRole: "player1"))
-        try await render("live-nine-ball-player", server: server)
+        stubDetail(server, detailJSON(
+            gameType: 2,
+            myScore: 23,
+            opponentScore: 18,
+            extra: ["last_action": ["action_type": "win", "actor": 2, "score_change": 7, "description": "对手小金，得7分"]]
+        ))
+        let model = try await render("live-nine-ball-player", server: server)
+        XCTAssertEqual(model.jiuqiuLastScore?.text, "小金 +7")
+    }
+
+    func testNineBallUnscoredSnapshot() async throws {
+        let server = MockHTTPServer()
+        stubDetail(server, detailJSON(gameType: 2, myScore: 0, opponentScore: 0, canFinish: false, extra: ["last_action": NSNull()]))
+        let model = try await render("live-nine-ball-unscored", server: server)
+        XCTAssertFalse(model.hasJiuqiuScore)
     }
 
     func testNineBallRefereeSnapshot() async throws {
         let server = MockHTTPServer()
-        stubDetail(server, detailJSON(gameType: 2, viewerRole: "referee", refereeBound: true))
+        stubDetail(server, detailJSON(
+            gameType: 2,
+            viewerRole: "referee",
+            myScore: 128,
+            opponentScore: 107,
+            refereeBound: true,
+            extra: ["last_action": ["action_type": "foul", "actor": 1, "score_change": 1, "description": "选手1犯规，选手2得1分"]]
+        ))
         let model = try await render("live-nine-ball-referee", server: server)
         XCTAssertEqual(model.refereeJiuqiuGroups.map(\.label), ["选手1", "选手2"])
+        XCTAssertEqual(model.jiuqiuLastScore?.text, "选手1犯规 +1")
     }
 
     func testSnookerV1Snapshot() async throws {

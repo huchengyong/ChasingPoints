@@ -1037,24 +1037,77 @@ final class LiveMatchModelTests: XCTestCase {
         XCTAssertEqual(model.refereeJiuqiuGroups.map(\.foulScoringLabel), ["选手2", "选手1"])
     }
 
-    func testNineBallPlayerWinUsesJiuqiuScores() async {
+    func testNineBallPlayerRecordsTheOpponentFromBothSides() async {
+        for isPlayer1 in [true, false] {
+            let server = MockHTTPServer()
+            stubDetail(server, detailJSON(viewerRole: isPlayer1 ? "player1" : "player2", isPlayer1: isPlayer1, gameType: 2))
+            server.stub("POST", "/api/match/round/end", .json(["success": true, "server_revision": 6]))
+            server.stub("POST", "/api/match/foul", .json(["success": true, "server_revision": 7]))
+            let (model, _) = await makeModel(server: server)
+            await model.start()
+            XCTAssertTrue(model.isBoardLayout)
+            XCTAssertTrue(model.isJiuqiuPanelVisible)
+
+            // 服务端的 actor 1 固定是选手1。
+            let opponent = isPlayer1 ? 2 : 1
+            let option = model.jiuqiuWinOptions[1]
+            await model.addRoundWin(winType: option.type, score: option.score, winnerActor: 2)
+            let win = try? XCTUnwrap(server.requests("/api/match/round/end").first).bodyJSON
+            XCTAssertEqual(win?["win_type"] as? String, "small_gold")
+            XCTAssertEqual((win?["score"] as? NSNumber)?.intValue, 7)
+            XCTAssertEqual((win?["winner"] as? NSNumber)?.intValue, opponent)
+
+            await model.foul(actor: 2)
+            let foul = try? XCTUnwrap(server.requests("/api/match/foul").first).bodyJSON
+            XCTAssertEqual((foul?["actor"] as? NSNumber)?.intValue, opponent, "对手犯规，我方得分")
+        }
+    }
+
+    func testNineBallMenuOnlyInvitesARefereeAndIsEmptyOnceNobodyCan() async {
         let server = MockHTTPServer()
-        stubDetail(server, detailJSON(gameType: 2))
-        server.stub("POST", "/api/match/round/end", .json(["success": true, "server_revision": 6]))
+        stubDetail(server, detailJSON(gameType: 2, challengeId: 7))
         let (model, _) = await makeModel(server: server)
         await model.start()
+        XCTAssertEqual(model.menuOptions.map(\.title), ["邀请裁判"])
 
-        XCTAssertEqual(model.jiuqiuNormalOption.title, "对手普胜")
-        XCTAssertEqual(model.jiuqiuNormalOption.score, 4)
-        XCTAssertEqual(model.jiuqiuGoldOptions.map(\.title), ["对手小金", "对手大金"])
+        stubDetail(server, detailJSON(viewerRole: "referee", gameType: 2, refereeBound: true))
+        await model.retry()
+        XCTAssertTrue(model.menuOptions.isEmpty)
+        XCTAssertTrue(model.isJiuqiuPanelVisible)
 
-        let option = model.jiuqiuGoldOptions.first!
-        await model.addRoundWin(winType: option.type, score: option.score, winnerActor: 2)
+        stubDetail(server, detailJSON(gameType: 2, canScore: false, canUndo: false, canFinish: false, refereeBound: true))
+        await model.retry()
+        XCTAssertTrue(model.menuOptions.isEmpty)
+        XCTAssertTrue(model.isBoardLayout)
+        XCTAssertFalse(model.isJiuqiuPanelVisible, "裁判接管后选手端只读")
+    }
 
-        let body = try? XCTUnwrap(server.requests("/api/match/round/end").first).bodyJSON
-        XCTAssertEqual(body?["win_type"] as? String, "small_gold")
-        XCTAssertEqual((body?["score"] as? NSNumber)?.intValue, 7)
-        XCTAssertEqual((body?["winner"] as? NSNumber)?.intValue, 2)
+    func testNineBallLastScoreFollowsPushesAndClearsAfterUndo() async {
+        let server = MockHTTPServer()
+        stubDetail(server, detailJSON(gameType: 2))
+        let channel = FakeLiveChannel()
+        let (model, _) = await makeModel(server: server, channel: channel)
+        await model.start()
+        XCTAssertNil(model.jiuqiuLastScore)
+        XCTAssertFalse(model.hasJiuqiuScore)
+
+        channel.send(WSMessageType.scoreUpdate, [
+            "server_revision": 6,
+            "player1_score": 1,
+            "player2_score": 0,
+            "last_action": ["action_type": "foul", "actor": 2, "score_change": 1, "description": "对手犯规，我方得1分"],
+        ])
+        XCTAssertEqual(model.jiuqiuLastScore, JiuqiuLastScore(side: 0, text: "对手犯规 +1", isFoul: true))
+        XCTAssertTrue(model.hasJiuqiuScore)
+
+        channel.send(WSMessageType.scoreUpdate, [
+            "server_revision": 7,
+            "player1_score": 0,
+            "player2_score": 0,
+            "last_action": NSNull(),
+        ])
+        XCTAssertNil(model.jiuqiuLastScore)
+        XCTAssertFalse(model.hasJiuqiuScore)
     }
 
     // MARK: - 斯诺克 V1
@@ -2223,17 +2276,6 @@ final class LiveMatchModelTests: XCTestCase {
         XCTAssertEqual(model.serverRevision, 8)
         XCTAssertEqual(model.destination, .result(88))
         XCTAssertEqual(model.toastMessage, "确认已超时，对局自动结束")
-    }
-
-    func testNineBallChasingHintMatchesActualColumns() {
-        let hint = LiveMatchText.actionPanelDescription(
-            canScore: true,
-            readonlyHint: "",
-            gameType: 2,
-            isSnookerV2: false,
-            isReferee: false
-        )
-        XCTAssertEqual(hint, "对手普胜/大小金记到对手，对手犯规记到我方")
     }
 
     func testLastActionUpdatesFromPeerPushClearsOnExplicitNullAndNavigatesOnSettledFinishEvent() async {

@@ -5,15 +5,18 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
@@ -25,8 +28,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
@@ -43,6 +48,7 @@ import cn.dianzaozao.zhuifen.ui.components.MemberAvatarView
 import cn.dianzaozao.zhuifen.ui.theme.AppPalette
 import cn.dianzaozao.zhuifen.ui.theme.AppTheme
 import cn.dianzaozao.zhuifen.ui.theme.LocalAppPalette
+import kotlin.math.abs
 
 private val SYNCED_DOT = Color(0xFF18B05B)
 
@@ -69,6 +75,7 @@ private val SCORE_STYLE = TextStyle(
 /**
  * 斯诺克 V2 选手视角记分牌：顶部局数 / 局分 / 同步状态，头像和昵称在上，本局大比分居中；
  * 当前击球方用金色短条标出，本杆进的球画在其下方，底部是台面剩余分数与剩余红球。
+ * 九球追分共用同一张记分牌：左上角是分差，大比分是整场总分，下方是最近一次得分。
  * 对应小程序 `playing.vue` 的 `snooker-board` 与 iOS `SnookerV2Scoreboard`。
  */
 @Composable
@@ -77,8 +84,8 @@ internal fun SnookerV2Scoreboard(
     onWithdrawFinish: () -> Unit,
 ) {
     val palette = LocalAppPalette.current
-    val v2 = uiState.snookerV2State
     val strikerSide = uiState.snookerV2StrikerSide
+    val isSnooker = uiState.isSnookerV2Layout
 
     AppCard(
         modifier = Modifier.fillMaxWidth(),
@@ -94,7 +101,7 @@ internal fun SnookerV2Scoreboard(
                     info = uiState.myInfo,
                     tag = uiState.viewerUi.leftIdentity,
                     mine = !uiState.isReferee && !uiState.isSpectator,
-                    active = strikerSide == 0,
+                    active = !isSnooker || strikerSide == 0,
                     palette = palette,
                     modifier = Modifier.weight(1f),
                 )
@@ -104,7 +111,7 @@ internal fun SnookerV2Scoreboard(
                     info = uiState.opponentInfo,
                     tag = uiState.viewerUi.rightIdentity,
                     mine = false,
-                    active = strikerSide == 1,
+                    active = !isSnooker || strikerSide == 1,
                     palette = palette,
                     modifier = Modifier.weight(1f),
                 )
@@ -115,10 +122,10 @@ internal fun SnookerV2Scoreboard(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                FrameScore(
-                    score = uiState.currentFrameMyScore,
-                    label = uiState.viewerUi.leftIdentity,
-                    active = strikerSide == 0,
+                BigScore(
+                    score = if (isSnooker) uiState.currentFrameMyScore else uiState.myScore,
+                    label = uiState.viewerUi.leftIdentity + if (isSnooker) " 本局" else "",
+                    active = !isSnooker || strikerSide == 0,
                     palette = palette,
                     modifier = Modifier.weight(1f),
                 )
@@ -133,64 +140,19 @@ internal fun SnookerV2Scoreboard(
                         .clearAndSetSemantics {},
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 )
-                FrameScore(
-                    score = uiState.currentFrameOpponentScore,
-                    label = uiState.viewerUi.rightIdentity,
-                    active = strikerSide == 1,
+                BigScore(
+                    score = if (isSnooker) uiState.currentFrameOpponentScore else uiState.opponentScore,
+                    label = uiState.viewerUi.rightIdentity + if (isSnooker) " 本局" else "",
+                    active = !isSnooker || strikerSide == 1,
                     palette = palette,
                     modifier = Modifier.weight(1f),
                 )
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
-            Row(modifier = Modifier.fillMaxWidth().height(3.dp)) {
-                StrikerBar(visible = strikerSide == 0, modifier = Modifier.weight(1f))
-                Spacer(modifier = Modifier.width(28.dp))
-                StrikerBar(visible = strikerSide == 1, modifier = Modifier.weight(1f))
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-            // 固定留出两行高度，进球和清彩时下面的拨盘不跳动。
-            Row(modifier = Modifier.fillMaxWidth().height(BREAK_BALL_SIZE * 2 + BREAK_ROW_SPACING)) {
-                BreakBalls(state = v2, visible = strikerSide == 0, modifier = Modifier.weight(1f))
-                Spacer(modifier = Modifier.width(28.dp))
-                BreakBalls(state = v2, visible = strikerSide == 1, modifier = Modifier.weight(1f))
-            }
-
-            HorizontalDivider(
-                thickness = 1.dp,
-                color = palette.border,
-                modifier = Modifier.padding(vertical = 14.dp),
-            )
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (uiState.currentFrameStarted) {
-                    Row(
-                        modifier = Modifier.semantics(mergeDescendants = true) {},
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        BoardStat(label = "剩余分数", value = uiState.snookerRemainingPoints, palette = palette)
-                        if (uiState.isSnookerOverScored) {
-                            Text(
-                                text = "已超分",
-                                fontSize = 11.sp,
-                                lineHeight = 18.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = palette.danger,
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .background(palette.danger.copy(alpha = 0.14f))
-                                    .padding(horizontal = 7.dp),
-                            )
-                        }
-                    }
-                }
-                Spacer(modifier = Modifier.weight(1f))
-                BoardStat(label = "剩余红球", value = v2.redsRemaining, palette = palette)
+            if (isSnooker) {
+                SnookerDetail(uiState = uiState, palette = palette)
+            } else {
+                LastScoreRow(uiState = uiState, palette = palette)
             }
 
             if (uiState.refereeBound) {
@@ -224,26 +186,140 @@ internal fun SnookerV2Scoreboard(
 }
 
 @Composable
-private fun BoardTopRow(uiState: LiveMatchUiState, palette: AppPalette) {
-    // 左右两栏等宽，局分始终居中。
-    Layout(
-        content = {
+private fun ColumnScope.SnookerDetail(uiState: LiveMatchUiState, palette: AppPalette) {
+    val v2 = uiState.snookerV2State
+    val strikerSide = uiState.snookerV2StrikerSide
+    Spacer(modifier = Modifier.height(10.dp))
+    Row(modifier = Modifier.fillMaxWidth().height(3.dp)) {
+        StrikerBar(visible = strikerSide == 0, modifier = Modifier.weight(1f))
+        Spacer(modifier = Modifier.width(28.dp))
+        StrikerBar(visible = strikerSide == 1, modifier = Modifier.weight(1f))
+    }
+
+    Spacer(modifier = Modifier.height(8.dp))
+    // 固定留出两行高度，进球和清彩时下面的拨盘不跳动。
+    Row(modifier = Modifier.fillMaxWidth().height(BREAK_BALL_SIZE * 2 + BREAK_ROW_SPACING)) {
+        BreakBalls(state = v2, visible = strikerSide == 0, modifier = Modifier.weight(1f))
+        Spacer(modifier = Modifier.width(28.dp))
+        BreakBalls(state = v2, visible = strikerSide == 1, modifier = Modifier.weight(1f))
+    }
+
+    HorizontalDivider(
+        thickness = 1.dp,
+        color = palette.border,
+        modifier = Modifier.padding(vertical = 14.dp),
+    )
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (uiState.currentFrameStarted) {
+            Row(
+                modifier = Modifier.semantics(mergeDescendants = true) {},
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                BoardStat(label = "剩余分数", value = uiState.snookerRemainingPoints, palette = palette)
+                if (uiState.isSnookerOverScored) {
+                    Text(
+                        text = "已超分",
+                        fontSize = 11.sp,
+                        lineHeight = 18.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = palette.danger,
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(palette.danger.copy(alpha = 0.14f))
+                            .padding(horizontal = 7.dp),
+                    )
+                }
+            }
+        }
+        Spacer(modifier = Modifier.weight(1f))
+        BoardStat(label = "剩余红球", value = v2.redsRemaining, palette = palette)
+    }
+}
+
+/** 九球追分最近一次得分放在得分方比分下方；固定留出一行高度，记分后下面的按钮不跳动。 */
+@Composable
+private fun LastScoreRow(uiState: LiveMatchUiState, palette: AppPalette) {
+    val last = uiState.jiuqiuLastScore
+    Box(
+        modifier = Modifier
+            .padding(top = 8.dp)
+            .fillMaxWidth()
+            .heightIn(min = 24.dp)
+            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (last != null && last.side == -1) {
             Text(
-                text = uiState.currentRoundText,
+                text = last.text,
                 fontSize = 13.sp,
                 color = palette.textSecondary,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
-            Text(
-                text = "局分 ${uiState.myScore} : ${uiState.opponentScore}",
-                style = TextStyle(
+        } else if (last != null) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(28.dp),
+            ) {
+                listOf(uiState.viewerUi.leftIdentity, uiState.viewerUi.rightIdentity).forEachIndexed { side, identity ->
+                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                        if (last.side == side) {
+                            Text(
+                                text = last.text,
+                                fontSize = 13.sp,
+                                lineHeight = 24.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (last.isFoul) palette.danger else AppTheme.onPrimary,
+                                softWrap = false,
+                                // 大字号下允许略宽于本侧，保证 +N 不被截掉。
+                                modifier = Modifier
+                                    .wrapContentWidth(unbounded = true)
+                                    .clip(CircleShape)
+                                    .background(if (last.isFoul) palette.danger.copy(alpha = 0.14f) else jiuqiuPaint("normal"))
+                                    .padding(horizontal = 10.dp)
+                                    .semantics { contentDescription = "$identity ${last.text}" },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BoardTopRow(uiState: LiveMatchUiState, palette: AppPalette) {
+    val isSnooker = uiState.isSnookerV2Layout
+    // 左右两栏等宽，局分始终居中。
+    Layout(
+        content = {
+            if (isSnooker) {
+                Text(
+                    text = uiState.currentRoundText,
                     fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    fontFeatureSettings = "tnum",
-                ),
-                color = palette.textPrimary,
-                maxLines = 1,
-            )
+                    color = palette.textSecondary,
+                    maxLines = 1,
+                )
+                Text(
+                    text = "局分 ${uiState.myScore} : ${uiState.opponentScore}",
+                    style = TextStyle(
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        fontFeatureSettings = "tnum",
+                    ),
+                    color = palette.textPrimary,
+                    maxLines = 1,
+                )
+            } else {
+                BoardStat(label = "分差", value = abs(uiState.myScore - uiState.opponentScore), palette = palette)
+                // 中间没有内容，留空占住布局里的位置。
+                Spacer(modifier = Modifier)
+            }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -343,7 +419,7 @@ private fun PlayerName(
 }
 
 @Composable
-private fun FrameScore(
+private fun BigScore(
     score: Int,
     label: String,
     active: Boolean,
@@ -351,7 +427,7 @@ private fun FrameScore(
     modifier: Modifier = Modifier,
 ) {
     Box(
-        modifier = modifier.clearAndSetSemantics { contentDescription = "$label 本局 $score 分" },
+        modifier = modifier.clearAndSetSemantics { contentDescription = "$label $score 分" },
         contentAlignment = Alignment.Center,
     ) {
         Text(

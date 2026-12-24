@@ -318,14 +318,12 @@ enum LiveMatchText {
         if isReferee {
             switch gameType {
             case 1: return "上方为整场 frame，下方记录当前局得分"
-            case 2: return "分别记录选手1与选手2得分"
             case 3, 4: return "明确判定双方的本局胜法"
             default: return ""
             }
         }
         switch gameType {
         case 1: return "上方为整场 frame，下方记录当前局得分"
-        case 2: return "区分我方得分与对手得分"
         case 3, 4: return "明确判定对手的本局胜法"
         default: return ""
         }
@@ -347,14 +345,12 @@ enum LiveMatchText {
         if isReferee {
             switch gameType {
             case 1: return "分别选择得分方和犯规方，再记录对应球值"
-            case 2: return "为选手1或选手2记录得分与犯规"
             case 3, 4: return "以下按钮会判给对应选手本局胜"
             default: return "请按选手1 / 选手2 的实际结果记分"
             }
         }
         switch gameType {
         case 1: return "对手每进一个球，都在下方点击对应的球进行记分"
-        case 2: return "对手普胜/大小金记到对手，对手犯规记到我方"
         case 3, 4: return "以下按钮都会判给对手本局胜"
         default: return "请确认分数归属后再点击"
         }

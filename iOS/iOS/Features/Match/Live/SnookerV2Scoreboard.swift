@@ -2,6 +2,7 @@ import SwiftUI
 
 /// 斯诺克 V2 选手视角记分牌：顶部局数 / 局分 / 同步状态，头像和昵称在上，本局大比分居中；
 /// 当前击球方用金色短条标出，本杆进的球画在其下方，底部是台面剩余分数与剩余红球。
+/// 九球追分共用同一张记分牌：左上角是分差，大比分是整场总分，下方是最近一次得分。
 /// 对应小程序 `playing.vue` 的 `snooker-board` 与 Android `SnookerV2Scoreboard`。
 struct SnookerV2Scoreboard<FinishPanel: View>: View {
     @ObservedObject var model: LiveMatchModel
@@ -14,6 +15,7 @@ struct SnookerV2Scoreboard<FinishPanel: View>: View {
 
     var body: some View {
         let side = model.snookerV2StrikerSide
+        let isSnooker = model.isSnookerV2Layout
         VStack(spacing: 0) {
             topRow
 
@@ -23,7 +25,7 @@ struct SnookerV2Scoreboard<FinishPanel: View>: View {
                     info: model.myInfo,
                     tag: model.viewerUi.leftIdentity,
                     mine: !model.isReferee && !model.isSpectator,
-                    active: side == 0
+                    active: !isSnooker || side == 0
                 )
                 Spacer().frame(width: 28)
                 name(
@@ -31,16 +33,16 @@ struct SnookerV2Scoreboard<FinishPanel: View>: View {
                     info: model.opponentInfo,
                     tag: model.viewerUi.rightIdentity,
                     mine: false,
-                    active: side == 1
+                    active: !isSnooker || side == 1
                 )
             }
             .padding(.top, 14)
 
             HStack(spacing: 0) {
-                frameScore(
-                    model.currentFrameMyScore,
-                    label: model.viewerUi.leftIdentity,
-                    active: side == 0
+                bigScore(
+                    isSnooker ? model.currentFrameMyScore : model.myScore,
+                    label: isSnooker ? "\(model.viewerUi.leftIdentity) 本局" : model.viewerUi.leftIdentity,
+                    active: !isSnooker || side == 0
                 )
                 Text(":")
                     .font(.system(size: 30, weight: .medium))
@@ -48,53 +50,18 @@ struct SnookerV2Scoreboard<FinishPanel: View>: View {
                     .frame(width: 28)
                     .padding(.bottom, 6)
                     .accessibilityHidden(true)
-                frameScore(
-                    model.currentFrameOpponentScore,
-                    label: model.viewerUi.rightIdentity,
-                    active: side == 1
+                bigScore(
+                    isSnooker ? model.currentFrameOpponentScore : model.opponentScore,
+                    label: isSnooker ? "\(model.viewerUi.rightIdentity) 本局" : model.viewerUi.rightIdentity,
+                    active: !isSnooker || side == 1
                 )
             }
             .padding(.top, 6)
 
-            HStack(spacing: 0) {
-                strikerBar(visible: side == 0)
-                Spacer().frame(width: 28)
-                strikerBar(visible: side == 1)
-            }
-            .frame(height: 3)
-            .padding(.top, 10)
-
-            // 固定留出两行高度，进球和清彩时下面的拨盘不跳动。
-            HStack(alignment: .top, spacing: 0) {
-                breakBalls(visible: side == 0)
-                Spacer().frame(width: 28)
-                breakBalls(visible: side == 1)
-            }
-            .frame(height: Self.breakBallSize * 2 + Self.breakRowSpacing, alignment: .top)
-            .padding(.top, 8)
-
-            Rectangle()
-                .fill(palette.border)
-                .frame(height: 1)
-                .padding(.vertical, 14)
-
-            HStack {
-                if model.currentFrameStarted {
-                    HStack(spacing: 6) {
-                        stat("剩余分数", value: model.snookerRemainingPoints)
-                        if model.isSnookerOverScored {
-                            Text("已超分")
-                                .font(.system(size: 11, weight: .semibold))
-                                .foregroundStyle(palette.danger)
-                                .padding(.horizontal, 7)
-                                .frame(height: 18)
-                                .background(palette.danger.opacity(0.14), in: Capsule())
-                        }
-                    }
-                    .accessibilityElement(children: .combine)
-                }
-                Spacer()
-                stat("剩余红球", value: model.snookerV2State.redsRemaining)
+            if isSnooker {
+                snookerDetail(side)
+            } else {
+                lastScoreRow
             }
 
             if model.refereeBound {
@@ -125,12 +92,92 @@ struct SnookerV2Scoreboard<FinishPanel: View>: View {
         .overlay { RoundedRectangle(cornerRadius: 16).stroke(palette.border) }
     }
 
+    @ViewBuilder
+    private func snookerDetail(_ side: Int) -> some View {
+        HStack(spacing: 0) {
+            strikerBar(visible: side == 0)
+            Spacer().frame(width: 28)
+            strikerBar(visible: side == 1)
+        }
+        .frame(height: 3)
+        .padding(.top, 10)
+
+        // 固定留出两行高度，进球和清彩时下面的拨盘不跳动。
+        HStack(alignment: .top, spacing: 0) {
+            breakBalls(visible: side == 0)
+            Spacer().frame(width: 28)
+            breakBalls(visible: side == 1)
+        }
+        .frame(height: Self.breakBallSize * 2 + Self.breakRowSpacing, alignment: .top)
+        .padding(.top, 8)
+
+        Rectangle()
+            .fill(palette.border)
+            .frame(height: 1)
+            .padding(.vertical, 14)
+
+        HStack {
+            if model.currentFrameStarted {
+                HStack(spacing: 6) {
+                    stat("剩余分数", value: model.snookerRemainingPoints)
+                    if model.isSnookerOverScored {
+                        Text("已超分")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(palette.danger)
+                            .padding(.horizontal, 7)
+                            .frame(height: 18)
+                            .background(palette.danger.opacity(0.14), in: Capsule())
+                    }
+                }
+                .accessibilityElement(children: .combine)
+            }
+            Spacer()
+            stat("剩余红球", value: model.snookerV2State.redsRemaining)
+        }
+    }
+
+    /// 九球追分最近一次得分放在得分方比分下方；固定留出一行高度，记分后下面的按钮不跳动。
+    private var lastScoreRow: some View {
+        let last = model.jiuqiuLastScore
+        return ZStack {
+            if let last, last.side == -1 {
+                Text(last.text)
+                    .font(.system(size: 13))
+                    .foregroundStyle(palette.textSecondary)
+                    .lineLimit(1)
+            }
+            HStack(spacing: 28) {
+                ForEach(0..<2, id: \.self) { side in
+                    ZStack {
+                        if let last, last.side == side {
+                            Text(last.text)
+                                .font(.system(size: 13, weight: .bold).monospacedDigit())
+                                .foregroundStyle(last.isFoul ? palette.danger : AppTheme.onPrimary)
+                                .padding(.horizontal, 10)
+                                .frame(height: 24)
+                                .background(last.isFoul ? palette.danger.opacity(0.14) : JiuqiuPanel.paint("normal"), in: Capsule())
+                                .fixedSize()
+                                .accessibilityLabel("\(side == 0 ? model.viewerUi.leftIdentity : model.viewerUi.rightIdentity) \(last.text)")
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+            }
+        }
+        .frame(height: 24)
+        .padding(.top, 8)
+    }
+
     /// 左右两栏等宽，局分始终居中。
     private var topRow: some View {
         ZStack {
             HStack {
-                Text(model.currentRoundText)
-                    .foregroundStyle(palette.textSecondary)
+                if model.isSnookerV2Layout {
+                    Text(model.currentRoundText)
+                        .foregroundStyle(palette.textSecondary)
+                } else {
+                    stat("分差", value: abs(model.myScore - model.opponentScore))
+                }
                 Spacer()
                 HStack(spacing: 6) {
                     Circle()
@@ -141,9 +188,11 @@ struct SnookerV2Scoreboard<FinishPanel: View>: View {
                         .foregroundStyle(palette.textSecondary)
                 }
             }
-            Text("局分 \(String(model.myScore)) : \(String(model.opponentScore))")
-                .font(.system(size: 13, weight: .semibold).monospacedDigit())
-                .foregroundStyle(palette.textPrimary)
+            if model.isSnookerV2Layout {
+                Text("局分 \(String(model.myScore)) : \(String(model.opponentScore))")
+                    .font(.system(size: 13, weight: .semibold).monospacedDigit())
+                    .foregroundStyle(palette.textPrimary)
+            }
         }
         .font(.system(size: 13))
         .lineLimit(1)
@@ -186,7 +235,7 @@ struct SnookerV2Scoreboard<FinishPanel: View>: View {
     }
 
     /// 斜体窄体大比分，对应设计稿 `font: 900 64px 'Helvetica Neue'; skew(-10deg) scaleX(.82)`。
-    private func frameScore(_ score: Int, label: String, active: Bool) -> some View {
+    private func bigScore(_ score: Int, label: String, active: Bool) -> some View {
         Text(String(score))
             .font(.system(size: 64, weight: .black).width(.condensed).monospacedDigit())
             .foregroundStyle(active ? palette.textPrimary : palette.textSecondary)
@@ -197,7 +246,7 @@ struct SnookerV2Scoreboard<FinishPanel: View>: View {
             .padding(.trailing, 3)
             .frame(maxWidth: .infinity)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(label) 本局 \(String(score)) 分")
+            .accessibilityLabel("\(label) \(String(score)) 分")
     }
 
     private func strikerBar(visible: Bool) -> some View {
