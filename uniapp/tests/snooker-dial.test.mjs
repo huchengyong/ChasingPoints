@@ -94,7 +94,7 @@ test('one-way scoring always shows the red, and opens the colours only after a r
   const state = stateOf({ snooker_phase: 'color_after_red', snooker_ball_on: 'color_choice' })
   const closed = buildSnookerDialView({ state, strikerLabel: '对手', oneWay: true })
   assert.deepEqual([closed.status, closed.hub.value, closed.hub.disabled, closed.canOpenColors], ['', 1, false, true])
-  assert.equal(closed.tip, '轻点红球 +1，长按选彩球')
+  assert.equal(closed.tip, '轻点红球 +1，按住滑选彩球')
   assert.ok(closed.balls.every((ball) => !ball.open && ball.disabled))
 
   const open = buildSnookerDialView({ state, strikerLabel: '对手', oneWay: true, colorsOpen: true })

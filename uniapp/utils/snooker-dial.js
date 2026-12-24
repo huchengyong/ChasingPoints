@@ -191,7 +191,7 @@ export const buildSnookerDialView = ({ state = {}, strikerLabel = '', oneWay = f
   let tip = ''
   if (waiting) tip = '等对手记完彩球'
   else if (sliding) tip = '滑到彩边上松手记分'
-  else if (redStaysOn && !needsRed) tip = '轻点红球 +1，长按选彩球'
+  else if (redStaysOn && !needsRed) tip = '轻点红球 +1，按住滑选彩球'
   else if (target === 1) tip = '轻点红球 +1'
   else if (colourChoice) tip = '轻点进袋的彩球'
   else if (target) tip = '轻点记分'
