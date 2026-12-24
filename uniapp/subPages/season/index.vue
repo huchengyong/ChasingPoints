@@ -177,7 +177,7 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
-import { onShow } from '@dcloudio/uni-app'
+import { onShow, onShareAppMessage } from '@dcloudio/uni-app'
 import { getSeasonLeaderboard, getSeasonOverview } from '@/api/season.js'
 import { useUserDataInvalidationStore } from '@/store/userDataInvalidation.js'
 import { useUserStore } from '@/store/user.js'
@@ -191,6 +191,7 @@ import {
 	resolveSeasonQualification
 } from '@/utils/season-qualification.js'
 import { usePageTheme } from '@/utils/page-theme.js'
+import { buildHomeShareCard } from '@/utils/share-card.js'
 import { resolveAvatarUrl } from '@/utils/user-profile.js'
 import {
 	ASYNC_PAGE_STATUS,
@@ -424,6 +425,9 @@ onShow(() => {
 		loadSeasonOverview()
 	}
 })
+
+// 赛季页接口需要登录，卡片指向首页，避免未登录的好友打开后报错。
+onShareAppMessage(() => buildHomeShareCard())
 </script>
 
 <style lang="scss" scoped>

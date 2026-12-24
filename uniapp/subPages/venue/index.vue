@@ -173,8 +173,10 @@
 
 <script setup>
 import { computed, ref, onMounted } from 'vue'
+import { onShareAppMessage } from '@dcloudio/uni-app'
 import { getVenueList, getNearbyVenues } from '@/api/venue.js'
 import { usePageTheme } from '@/utils/page-theme.js'
+import { buildPageShareCard } from '@/utils/share-card.js'
 import { getCurrentLocation, isLocationAuthorized } from '@/utils/permission-helper.js'
 import { buildVenueDetailUrl } from '@/utils/venue-detail.js'
 import {
@@ -441,6 +443,8 @@ const goSubmit = () => {
 onMounted(() => {
 	fetchList(true)
 })
+
+onShareAppMessage(() => buildPageShareCard('台球馆', '/subPages/venue/index'))
 </script>
 
 <style lang="scss" scoped>

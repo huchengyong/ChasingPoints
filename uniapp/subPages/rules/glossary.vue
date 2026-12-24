@@ -45,11 +45,12 @@
 
 <script setup>
 import { ref, computed } from 'vue'
-import { onLoad } from '@dcloudio/uni-app'
+import { onLoad, onShareAppMessage } from '@dcloudio/uni-app'
 import { getGlossary } from '@/api/rules.js'
 import { usePublicReadStore } from '@/store/publicRead.js'
 import { getRuleCategoryLabel } from '@/utils/game-types.js'
 import { usePageTheme } from '@/utils/page-theme.js'
+import { buildPageShareCard } from '@/utils/share-card.js'
 import {
 	ASYNC_PAGE_STATUS,
 	beginAsyncPageLoad,
@@ -116,6 +117,8 @@ const handleGlossaryErrorAction = () => {
 onLoad(() => {
 	loadGlossary()
 })
+
+onShareAppMessage(() => buildPageShareCard('台球术语词典', '/subPages/rules/glossary'))
 </script>
 
 <style lang="scss" scoped>

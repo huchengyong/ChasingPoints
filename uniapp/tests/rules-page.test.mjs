@@ -16,6 +16,7 @@ const indexHarness = createPageHarness({
   pageFile: 'subPages/rules/index.vue',
   globalKey: INDEX_GLOBAL_KEY,
   stubSources: {
+    '@dcloudio/uni-app': `export const onShareAppMessage = () => {}`,
     '@/api/rules.js': `export const searchRules = (...args) => globalThis.${INDEX_GLOBAL_KEY}.api.searchRules(...args)`,
     '@/utils/page-theme.js': `
 import { ref } from 'vue'
@@ -23,6 +24,7 @@ export const usePageTheme = () => ({ isDarkMode: ref(false) })
 `
   },
   realModules: [
+    '@/utils/share-card.js',
     '@/utils/async-page-state.js',
     '@/utils/request-errors.js'
   ]
@@ -32,7 +34,7 @@ const detailHarness = createPageHarness({
   pageFile: 'subPages/rules/detail.vue',
   globalKey: DETAIL_GLOBAL_KEY,
   stubSources: {
-    '@dcloudio/uni-app': `export const onLoad = (cb) => globalThis.${DETAIL_GLOBAL_KEY}.onLoad.push(cb)`,
+    '@dcloudio/uni-app': `export const onLoad = (cb) => globalThis.${DETAIL_GLOBAL_KEY}.onLoad.push(cb); export const onShareAppMessage = () => {}`,
     '@/api/rules.js': `export const getRuleContent = (...args) => globalThis.${DETAIL_GLOBAL_KEY}.api.getRuleContent(...args)`,
     '@/store/publicRead.js': `export const usePublicReadStore = () => ({ loadStatic: (_key, fetcher) => fetcher() })`,
     '@/utils/page-theme.js': `
@@ -41,6 +43,7 @@ export const usePageTheme = () => ({ isDarkMode: ref(false) })
 `
   },
   realModules: [
+    '@/utils/share-card.js',
     '@/utils/game-types.js',
     '@/utils/async-page-state.js',
     '@/utils/request-errors.js'

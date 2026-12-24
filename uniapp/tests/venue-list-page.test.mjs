@@ -50,6 +50,9 @@ after(() => {
 })
 
 const stubSources = {
+  '@dcloudio/uni-app': `
+export const onShareAppMessage = () => {}
+`,
   '@/api/venue.js': `
 export const getVenueList = (...args) => globalThis.__VENUE_LIST_TEST__.getVenueList(...args)
 export const getNearbyVenues = (...args) => globalThis.__VENUE_LIST_TEST__.getNearbyVenues(...args)
@@ -66,6 +69,7 @@ export const isLocationAuthorized = (authSetting) => authSetting?.['scope.userFu
 
 const realModules = [
   '@/utils/venue-detail.js',
+  '@/utils/share-card.js',
   '@/utils/async-page-state.js',
   '@/utils/request-errors.js'
 ]

@@ -158,12 +158,13 @@
 
 <script setup>
 import { ref, computed } from 'vue'
-import { onLoad, onShow } from '@dcloudio/uni-app'
+import { onLoad, onShow, onShareAppMessage } from '@dcloudio/uni-app'
 import { useUserStore } from '@/store/user.js'
 import { usePublicReadStore } from '@/store/publicRead.js'
 import { usePageTheme } from '@/utils/page-theme.js'
+import { buildPageShareCard } from '@/utils/share-card.js'
 import memberAvatar from '@/components/memberAvatar.vue'
-import { GAME_TYPE_TABS } from '@/utils/game-types.js'
+import { GAME_TYPE_TABS, getGameTypeLabel } from '@/utils/game-types.js'
 import { buildLeaderboardPodiumSlots } from '@/utils/ranking-podium.js'
 import { startQuickScan } from '@/utils/quick-scan-entry.js'
 import {
@@ -362,6 +363,11 @@ const handleUserClick = (user) => {
 const handleStartMatch = () => {
 	startQuickScan()
 }
+
+onShareAppMessage(() => buildPageShareCard(
+	`${getGameTypeLabel(currentGameType.value)}排行榜`,
+	`/pages/ranking/index?game_type=${currentGameType.value}`
+))
 </script>
 
 <style lang="scss" scoped>

@@ -40,6 +40,7 @@ const mountSeasonPageSetup = ({ getSeasonOverview }) => {
     'resolveSeasonQualification', 'usePageTheme', 'resolveAvatarUrl',
     'ASYNC_PAGE_STATUS', 'beginAsyncPageLoad', 'createAsyncPageState', 'getAsyncPageRequest',
     'rejectAsyncPageLoad', 'resolveAsyncPageErrorFeedback', 'resolveAsyncPageLoad', 'createRequestError',
+    'onShareAppMessage', 'buildHomeShareCard',
     `${setup}\nreturn { loading, hasLoadedOnce, loadSeasonOverview, seasonPageError, season, myRecord, leaderboard, leaderboardRows, hasMore, recordUnavailable, leaderboardUnavailable, myRank, myRankAvailable, qualification, netChangeText }`
   )(
     ref,
@@ -66,7 +67,9 @@ const mountSeasonPageSetup = ({ getSeasonOverview }) => {
     rejectAsyncPageLoad,
     resolveAsyncPageErrorFeedback,
     resolveAsyncPageLoad,
-    createRequestError
+    createRequestError,
+    () => {},
+    () => ({})
   )
   return { component, mounted, shown }
 }

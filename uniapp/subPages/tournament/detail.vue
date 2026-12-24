@@ -166,10 +166,11 @@
 
 <script setup>
 import { computed, ref } from 'vue'
-import { onHide, onLoad, onPullDownRefresh, onReachBottom, onShow, onUnload } from '@dcloudio/uni-app'
+import { onHide, onLoad, onPullDownRefresh, onReachBottom, onShareAppMessage, onShow, onUnload } from '@dcloudio/uni-app'
 import { usePublicReadStore } from '@/store/publicRead.js'
 import { pickEventNewsViewPayload } from '@/utils/event-news-response.js'
 import { usePageTheme } from '@/utils/page-theme.js'
+import { buildEventShareCard } from '@/utils/share-card.js'
 import {
 	SAIXUN_SCHEDULE_PAGE_SIZE,
 	buildEventLocationText,
@@ -398,6 +399,8 @@ onPullDownRefresh(async () => {
 	await fetchDetail({ force: true })
 	uni.stopPullDownRefresh()
 })
+
+onShareAppMessage(() => buildEventShareCard(eventView.value))
 </script>
 
 <style lang="scss" scoped>

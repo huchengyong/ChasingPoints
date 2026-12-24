@@ -267,11 +267,12 @@
 
 <script setup>
 import { ref, reactive, computed, nextTick, onUnmounted, watch } from 'vue'
-import { onShow, onPullDownRefresh } from '@dcloudio/uni-app'
+import { onShow, onPullDownRefresh, onShareAppMessage } from '@dcloudio/uni-app'
 import { useActivityStore } from '@/store/activity.js'
 import { useUserOverviewStore } from '@/store/userOverview.js'
 import { useUserStore } from '@/store/user.js'
 import { usePageTheme } from '@/utils/page-theme.js'
+import { buildHomeShareCard } from '@/utils/share-card.js'
 import { useMainTabBar, setMainTabBarVisible } from '@/utils/use-main-tab-bar.js'
 import { useRankStore } from '@/store/rank.js'
 import {
@@ -800,6 +801,9 @@ const handleOpenMemberCenter = () => {
 const handleOpenReputation = () => {
 	uni.navigateTo({ url: '/subPages/user/reputation' })
 }
+
+// 个人中心是个人内容，卡片只指向首页。
+onShareAppMessage(() => buildHomeShareCard())
 </script>
 
 <style lang="scss" scoped>

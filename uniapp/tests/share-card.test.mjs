@@ -1,7 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { buildHomeShareCard, buildMatchShareCard } from '../utils/share-card.js'
+import {
+  buildEventShareCard,
+  buildHomeShareCard,
+  buildMatchShareCard,
+  buildPageShareCard
+} from '../utils/share-card.js'
 
 const finishedMatch = (overrides = {}) => ({
   id: 501,
@@ -93,7 +98,18 @@ test('every page that registers a share callback imports the card builder it cal
     'pages/index/index.vue',
     'subPages/match/matchResult.vue',
     'subPages/match/matchDetail.vue',
-    'subPages/venue/detail.vue'
+    'subPages/venue/detail.vue',
+    'pages/tournament/index.vue',
+    'pages/message/index.vue',
+    'pages/user/index.vue',
+    'pages/match/index.vue',
+    'pages/ranking/index.vue',
+    'subPages/tournament/detail.vue',
+    'subPages/venue/index.vue',
+    'subPages/rules/index.vue',
+    'subPages/rules/detail.vue',
+    'subPages/rules/glossary.vue',
+    'subPages/season/index.vue'
   ]
   for (const page of pages) {
     const source = await readFile(new URL(`../${page}`, import.meta.url), 'utf8')
@@ -123,5 +139,29 @@ test('venue share card falls back when venue id or name is missing and includes 
       title: '星轨二店 · 追分球馆',
       path: '/subPages/venue/detail?id=10'
     }
+  )
+})
+
+test('public page cards keep the page path', () => {
+  assert.deepEqual(buildPageShareCard('台球赛讯', '/pages/tournament/index'), {
+    title: '台球赛讯 · 追分',
+    path: '/pages/tournament/index'
+  })
+})
+
+test('event share card links to the event and falls back before the event is loaded', () => {
+  assert.deepEqual(buildEventShareCard(null), buildHomeShareCard())
+  assert.deepEqual(buildEventShareCard({ id: 12 }), buildHomeShareCard())
+  assert.deepEqual(
+    buildEventShareCard({ id: 12, title: '世锦赛', hasCustomCover: true, coverImage: 'https://cdn.example.com/e.jpg' }),
+    {
+      title: '世锦赛 · 追分',
+      path: '/subPages/tournament/detail?id=12',
+      imageUrl: 'https://cdn.example.com/e.jpg'
+    }
+  )
+  assert.equal(
+    'imageUrl' in buildEventShareCard({ id: 12, title: '世锦赛', hasCustomCover: false, coverImage: 'https://cdn.example.com/default.jpg' }),
+    false
   )
 })
