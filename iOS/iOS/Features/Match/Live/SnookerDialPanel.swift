@@ -16,7 +16,15 @@ struct SnookerDialPanel: View {
 
     /// 手势被系统打断时会自动回到 idle，据此收起彩边且不记分。
     @GestureState private var hubTouch = HubTouch.idle
-    @GestureState private var foulTouch = HubTouch.idle
+    /// 能选彩球时由 `pressAndSlide` 接管整次触摸。
+    @GestureState private var isHubPressed = false
+    /// 本次按住已触发长按或拖动：松手不再算轻点，彩边被局面推进收起后也不再展开。
+    @State private var hubPressHandled = false
+    @State private var hubLongPress: Task<Void, Never>?
+    @GestureState private var isFoulPressed = false
+    /// 本次按住已展开过罚分：松手不再提示，扇面被局面推进收起后也不再展开。
+    @State private var foulPressHandled = false
+    @State private var foulLongPress: Task<Void, Never>?
     /// 每次在拨盘上记分加一，用来触发轻震。
     @State private var scoreTaps = 0
 
@@ -157,6 +165,13 @@ struct SnookerDialPanel: View {
         .onChange(of: hubTouch) { _, touch in
             if touch == .idle { model.closeSnookerDialColors() }
         }
+        .onChange(of: isHubPressed) { _, pressed in
+            guard !pressed else { return }
+            hubLongPress?.cancel()
+            hubLongPress = nil
+            hubPressHandled = false
+            model.closeSnookerDialColors()
+        }
         // 记分轻震，长按展开稍重，滑到每段彩边再轻震一下。
         .sensoryFeedback(.impact(weight: .light), trigger: scoreTaps)
         .sensoryFeedback(trigger: model.isSnookerDialColorsOpen) { _, open in
@@ -197,15 +212,56 @@ struct SnookerDialPanel: View {
                 }
                 model.slideSnookerDial(x: drag.location.x, y: drag.location.y)
             }
+            .onEnded { _ in releaseSlide() }
+    }
+
+    /// 能选彩球时一拖就展开，不用等长按。手指一碰到就接管，否则竖向拖动会被页面滚动抢走。
+    private var pressAndSlide: some Gesture {
+        DragGesture(minimumDistance: 0, coordinateSpace: .named(Self.stageSpace))
+            .updating($isHubPressed) { _, pressed, _ in pressed = true }
+            .onChanged { drag in
+                if hubLongPress == nil {
+                    hubLongPress = Task {
+                        try? await Task.sleep(for: .seconds(0.35))
+                        if !Task.isCancelled { openHubColors() }
+                    }
+                }
+                if Self.isDrag(drag) { openHubColors() }
+                model.slideSnookerDial(x: drag.location.x, y: drag.location.y)
+            }
             .onEnded { _ in
-                let value = model.releaseSnookerDial()
-                guard value != 0, let ball = SnookerV2.balls.first(where: { $0.value == value }) else { return }
-                countScoreTap()
-                Task { await model.potSnookerV2Ball(ball) }
+                hubLongPress?.cancel()
+                if hubPressHandled { releaseSlide() } else { tapHub() }
             }
     }
 
-    private var hubPressed: Bool { hubTouch == .pressing && !view.hub.disabled }
+    /// 移动不超过 10pt 视为轻点时的抖动。
+    private static func isDrag(_ drag: DragGesture.Value) -> Bool {
+        hypot(drag.translation.width, drag.translation.height) > 10
+    }
+
+    /// 每次按住只展开一次。
+    private func openHubColors() {
+        guard !hubPressHandled else { return }
+        hubPressHandled = true
+        model.openSnookerDialColors()
+    }
+
+    private func releaseSlide() {
+        let value = model.releaseSnookerDial()
+        guard value != 0, let ball = SnookerV2.balls.first(where: { $0.value == value }) else { return }
+        countScoreTap()
+        Task { await model.potSnookerV2Ball(ball) }
+    }
+
+    /// 是否由 `pressAndSlide` 接管；按住期间保持不变，否则会打断正在进行的触摸。
+    private var ownsHubTouch: Bool {
+        isHubPressed || (view.canOpenColors && hubTouch == .idle)
+    }
+
+    private var hubPressed: Bool {
+        (hubTouch == .pressing || (isHubPressed && !hubPressHandled)) && !view.hub.disabled
+    }
 
     private func segmentButton(_ ball: SnookerDial.Ball) -> some View {
         let shape = SnookerRingSegment(
@@ -258,10 +314,10 @@ struct SnookerDialPanel: View {
         .modifier(SnookerHubFace(hub: hub, palette: palette))
         // 彩边收起时按在彩边上等同按中心按钮。
         .contentShape(Circle().inset(by: view.canOpenColors ? -SnookerDial.ringIdle : 0))
-        .onTapGesture {
-            tapHub()
-        }
-        .gesture(holdAndSlide)
+        // 两套手势同一时刻只启用一套：iOS 18 上只靠外层手势屏蔽内层时，拖动后松手仍会多算一次轻点。
+        .gesture(TapGesture().onEnded { tapHub() }, including: ownsHubTouch ? .subviews : .all)
+        .gesture(holdAndSlide, including: ownsHubTouch ? .subviews : .all)
+        .gesture(pressAndSlide, including: ownsHubTouch ? .all : .subviews)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(hub.accessibilityLabel)
         .accessibilityAddTraits(hub.disabled ? [] : .isButton)
@@ -286,11 +342,11 @@ struct SnookerDialPanel: View {
             sideFace("犯规", color: palette.danger, fill: AppTheme.danger.opacity(0.10), border: palette.danger.opacity(0.35))
                 .background(palette.card, in: Circle())
                 .contentShape(Circle())
-                .onTapGesture { model.hintSnookerFoul() }
-                .gesture(holdAndSlideFoul)
+                .gesture(pressAndSlideFoul)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("犯规")
                 .accessibilityAddTraits(.isButton)
+                .accessibilityAction { model.hintSnookerFoul() }
                 .accessibilityActions {
                     ForEach(SnookerDial.foulPenalties.filter { $0 >= model.snookerPlayerFoulMinimum }, id: \.self) { value in
                         Button("犯规 \(String(value)) 分") { recordFoul(value) }
@@ -299,8 +355,12 @@ struct SnookerDialPanel: View {
         }
         .frame(width: SnookerDial.foulButtonSize, height: SnookerDial.foulButtonSize)
         .coordinateSpace(name: Self.foulSpace)
-        .onChange(of: foulTouch) { _, touch in
-            if touch == .idle { model.closeSnookerFoulFan() }
+        .onChange(of: isFoulPressed) { _, pressed in
+            guard !pressed else { return }
+            foulLongPress?.cancel()
+            foulLongPress = nil
+            foulPressHandled = false
+            model.closeSnookerFoulFan()
         }
         .sensoryFeedback(trigger: model.isSnookerFoulFanOpen) { _, open in
             open ? .impact(weight: .medium) : nil
@@ -311,28 +371,35 @@ struct SnookerDialPanel: View {
         .animation(.easeOut(duration: 0.15), value: model.snookerFoulFanPenalty)
     }
 
-    private var holdAndSlideFoul: some Gesture {
-        LongPressGesture(minimumDuration: 0.35)
-            .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .named(Self.foulSpace)))
-            .updating($foulTouch) { value, touch, _ in
-                switch value {
-                case .first: touch = .pressing
-                case .second: touch = .held
+    /// 同红球：一拖就展开罚分，按住不动稍后也展开；轻点只提示用法。
+    private var pressAndSlideFoul: some Gesture {
+        DragGesture(minimumDistance: 0, coordinateSpace: .named(Self.foulSpace))
+            .updating($isFoulPressed) { _, pressed, _ in pressed = true }
+            .onChanged { drag in
+                if foulLongPress == nil {
+                    foulLongPress = Task {
+                        try? await Task.sleep(for: .seconds(0.35))
+                        if !Task.isCancelled { openFoulFan() }
+                    }
                 }
-            }
-            .onChanged { value in
-                guard case let .second(_, drag) = value else { return }
-                guard let drag else {
-                    model.openSnookerFoulFan()
-                    return
-                }
+                if Self.isDrag(drag) { openFoulFan() }
                 let center = SnookerDial.foulButtonSize / 2
                 model.slideSnookerFoul(dx: drag.location.x - center, dy: drag.location.y - center)
             }
-            .onEnded { _ in
-                let penalty = model.releaseSnookerFoul()
-                if penalty > 0 { recordFoul(penalty) }
+            .onEnded { drag in
+                foulLongPress?.cancel()
+                if foulPressHandled {
+                    let penalty = model.releaseSnookerFoul()
+                    if penalty > 0 { recordFoul(penalty) }
+                } else if !Self.isDrag(drag) {
+                    model.hintSnookerFoul()
+                }
             }
+    }
+
+    /// 每次按住只展开一次；上一笔还在提交时先不展开，继续拖动会再试。
+    private func openFoulFan() {
+        if !foulPressHandled { foulPressHandled = model.openSnookerFoulFan() }
     }
 
     private func recordFoul(_ penalty: Int) {

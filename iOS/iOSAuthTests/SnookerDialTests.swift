@@ -117,7 +117,7 @@ final class SnookerDialTests: XCTestCase {
         XCTAssertEqual(closed.status, "")
         XCTAssertEqual(closed.hub.value, 1)
         XCTAssertTrue(closed.canOpenColors)
-        XCTAssertEqual(closed.tip, "轻点红球 +1，长按选彩球")
+        XCTAssertEqual(closed.tip, "轻点红球 +1，按住滑选彩球")
         XCTAssertTrue(closed.balls.allSatisfy(\.disabled))
 
         let open = SnookerDial.view(state: state, strikerLabel: "对手", oneWay: true, colorsOpen: true)

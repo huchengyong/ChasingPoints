@@ -1733,9 +1733,11 @@ final class LiveMatchModel: ObservableObject {
     }
 
     /// 按住犯规按钮展开罚分扇面。
-    func openSnookerFoulFan() {
-        guard canRecordSnookerStroke, !isReferee, !isSyncing else { return }
+    @discardableResult
+    func openSnookerFoulFan() -> Bool {
+        guard canRecordSnookerStroke, !isReferee, !isSyncing else { return false }
         isSnookerFoulFanOpen = true
+        return true
     }
 
     /// 按住滑动：坐标以犯规按钮圆心为原点。
@@ -1758,7 +1760,7 @@ final class LiveMatchModel: ObservableObject {
     }
 
     func hintSnookerFoul() {
-        toast("长按犯规，滑选罚分")
+        toast("按住犯规，滑选罚分")
     }
 
     /// 选手记录自己的犯规，罚分加给对方。

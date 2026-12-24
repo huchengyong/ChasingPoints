@@ -239,7 +239,7 @@ enum SnookerDial {
         } else if sliding {
             tip = "滑到彩边上松手记分"
         } else if redStaysOn && !needsRed {
-            tip = "轻点红球 +1，长按选彩球"
+            tip = "轻点红球 +1，按住滑选彩球"
         } else if target == 1 {
             tip = "轻点红球 +1"
         } else if colourChoice {

@@ -1291,7 +1291,7 @@ final class LiveMatchModelTests: XCTestCase {
         server.stub("POST", "/api/match/snooker/stroke", .json(["success": true, "server_revision": 6]))
         let (model, _) = await makeSnookerV2Model(server, viewerRole: "player2", isPlayer1: false, extra: snookerV2Extra(ballOn: "color_choice", phase: "color_after_red"))
 
-        XCTAssertEqual(model.snookerDialView.tip, "轻点红球 +1，长按选彩球")
+        XCTAssertEqual(model.snookerDialView.tip, "轻点红球 +1，按住滑选彩球")
         XCTAssertTrue(model.openSnookerDialColors())
         XCTAssertTrue(model.isSnookerDialColorsOpen)
         XCTAssertEqual(server.requestCount("/api/match/snooker/stroke"), 0, "长按本身不记分")
