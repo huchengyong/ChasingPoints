@@ -226,8 +226,14 @@ func handleFinishAction(ctx context.Context, svcCtx *svc.ServiceContext, req *ty
 	if err != nil {
 		return &types.FinishMatchActionResp{Success: false, Accepted: false, Message: "获取用户信息失败"}, nil
 	}
-	if current, findErr := svcCtx.MatchModel.FindById(req.MatchId); findErr == nil && current != nil && isSnookerV2Match(current) && actionType == "request" && !snookerNormalFinishEligible(current) {
-		return buildFinishActionFailureResponse(svcCtx, userId, current, req.ClientActionId, "当前斯诺克赛制尚未满足正常结束条件"), nil
+	if current, findErr := svcCtx.MatchModel.FindById(req.MatchId); findErr == nil && current != nil && isSnookerV2Match(current) && actionType == "request" {
+		finishBasis, _, basisErr := snookerBetweenFramesView(svcCtx, nil, current)
+		if basisErr != nil {
+			return &types.FinishMatchActionResp{Success: false, Accepted: false, Message: "加载对局状态失败"}, nil
+		}
+		if !snookerNormalFinishEligible(finishBasis) {
+			return buildFinishActionFailureResponse(svcCtx, userId, current, req.ClientActionId, "当前斯诺克赛制尚未满足正常结束条件"), nil
+		}
 	}
 	if current, findErr := svcCtx.MatchModel.FindById(req.MatchId); findErr == nil && current != nil && model.IsFlexiblePoolMatch(current) && actionType == "request" && !poolNormalFinishEligible(current) {
 		return buildFinishActionFailureResponse(svcCtx, userId, current, req.ClientActionId, "当前赛制尚未满足正常结束条件"), nil
@@ -249,7 +255,10 @@ func handleFinishAction(ctx context.Context, svcCtx *svc.ServiceContext, req *ty
 			return gorm.ErrRecordNotFound
 		}
 		match = locked
-		capabilities := resolveMatchViewerCapabilities(locked, userId)
+		capabilities, capabilitiesErr := resolveLiveMatchViewerCapabilities(svcCtx, tx, locked, userId)
+		if capabilitiesErr != nil {
+			return capabilitiesErr
+		}
 		if capabilities.ViewerRole == matchViewerRoleUnknown {
 			return errFinishActionNotParticipant
 		}

@@ -49,5 +49,6 @@ func (l *SnookerFrameActionLogic) SnookerFrameAction(req *types.SnookerFrameActi
 		BaseRevision:   req.BaseRevision,
 		Event:          event,
 		ActionType:     model.MatchActionTypeSnookerFrameAction,
+		StartNextFrame: req.StartNextFrame && req.Action == model.SnookerFrameActionConcedeFrame,
 	})
 }

@@ -3782,6 +3782,7 @@ type SnookerFrameActionReq struct {
 	Scope          string `json:"scope,optional"`
 	Winner         int    `json:"winner,optional"`
 	Reason         string `json:"reason,optional"`
+	StartNextFrame bool   `json:"start_next_frame,optional"` // 仅用于 concede_frame：认输后比赛未结束时直接开始下一局
 	ClientActionId string `json:"client_action_id"`
 	BaseRevision   int64  `json:"base_revision"`
 }

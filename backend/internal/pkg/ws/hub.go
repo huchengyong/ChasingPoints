@@ -111,6 +111,7 @@ type ScoreUpdateData struct {
 	SnookerPendingConcessionScope string `json:"snooker_pending_concession_scope,omitempty"`
 	SnookerFrameEndReason         string                 `json:"snooker_frame_end_reason,omitempty"`
 	LastAction                    *types.MatchLastAction `json:"last_action"`
+	CanUndo                       *bool                  `json:"can_undo,omitempty"`
 	CanFinish                     *bool                  `json:"can_finish,omitempty"`
 	CanRequestFinish              *bool                  `json:"can_request_finish,omitempty"`
 	Status                        int                    `json:"status"`
@@ -691,6 +692,23 @@ func hydrateMatchSyncRefereeProfile(svcCtx *svc.ServiceContext, data *MatchSyncD
 	}
 }
 
+// applySnookerAutoFrameCapabilities 与 logic/match 的 resolveLiveMatchViewerCapabilities 保持一致：
+// 认输后自动开始的一局还没有记录时按局间判断能否结束，且不提供普通撤销。
+func applySnookerAutoFrameCapabilities(svcCtx *svc.ServiceContext, match *model.Match, userId int64, data *MatchSyncData) {
+	untouched, err := svcCtx.MatchModel.IsSnookerAutoFrameUntouchedWithTx(nil, match)
+	if err != nil {
+		logx.Errorf("获取斯诺克自动开局状态失败: matchId=%d, err=%v", match.Id, err)
+		return
+	}
+	if !untouched {
+		return
+	}
+	betweenFrames := *match
+	betweenFrames.CurrentFrameStarted = false
+	_, _, _, _, _, data.CanFinish, data.CanRequestFinish, _, _, _ = resolveMatchSyncCapabilities(&betweenFrames, userId)
+	data.CanUndo = false
+}
+
 func resolveMatchSyncCapabilities(match *model.Match, userId int64) (string, bool, int64, bool, bool, bool, bool, bool, bool, bool) {
 	if match == nil || userId <= 0 {
 		return "", false, 0, false, false, false, false, false, false, false
@@ -927,6 +945,7 @@ func (c *Client) sendMatchSync() {
 		Type: "sync",
 		Data: func() MatchSyncData {
 			data := buildMatchSyncDataForViewer(match, c.UserId, roundCount, snookerState, rounds)
+			applySnookerAutoFrameCapabilities(c.SvcCtx, match, c.UserId, &data)
 			actionCount, _ := c.SvcCtx.MatchModel.CountActiveActionsWithTx(nil, match.Id)
 			data.CanChangeSnookerFormat = match.GameType == 1 && match.SnookerRulesVersion == model.SnookerRulesVersionWPBSA &&
 				match.UserId == c.UserId && match.Status == 1 && model.NormalizeFinishState(match.FinishState) == model.FinishStateNone &&

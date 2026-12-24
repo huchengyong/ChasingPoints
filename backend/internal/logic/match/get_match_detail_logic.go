@@ -47,7 +47,11 @@ func (l *GetMatchDetailLogic) GetMatchDetail(req *types.GetMatchDetailReq) (resp
 	}
 
 	// 验证用户权限（对局双方和裁判都可以查看）
-	capabilities := resolveMatchViewerCapabilities(match, userId)
+	capabilities, err := resolveLiveMatchViewerCapabilities(l.svcCtx, nil, match, userId)
+	if err != nil {
+		l.Logger.Errorf("加载对局权限失败: matchId=%d, userId=%d, err=%v", match.Id, userId, err)
+		return &types.GetMatchDetailResp{Success: false}, nil
+	}
 	if capabilities.ViewerRole == matchViewerRoleUnknown {
 		l.Logger.Errorf("用户不是对局参与者: matchUserId=%d, matchOpponentId=%v, refereeUserId=%v, currentUserId=%d",
 			match.UserId, match.OpponentId, match.RefereeUserId, userId)

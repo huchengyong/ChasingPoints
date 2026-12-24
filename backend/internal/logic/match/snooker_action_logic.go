@@ -23,6 +23,8 @@ type snookerActionWriteInput struct {
 	BaseRevision   int64
 	Event          model.SnookerEvent
 	ActionType     string
+	// StartNextFrame 表示本局结束后比赛还要继续时，在同一事务内开始下一局。
+	StartNextFrame bool
 }
 
 func isSnookerV2Match(match *model.Match) bool {
@@ -289,6 +291,22 @@ func executeSnookerAction(ctx context.Context, svcCtx *svc.ServiceContext, userI
 				result.Result = settlement.Result
 				result.CompetitiveRevisions = settlement.CompetitiveRevisions
 				result.SeasonID = settlement.SeasonID
+			} else if input.StartNextFrame {
+				locked.CurrentFrameStarted = true
+				baseRevision := locked.SyncRevision
+				revision, err := svcCtx.MatchModel.BumpMatchRevisionWithTx(tx, locked)
+				if err != nil {
+					return err
+				}
+				if err := svcCtx.MatchModel.CreateActionWithRevisionWithTx(tx, &model.MatchAction{
+					MatchId:        locked.Id,
+					RoundNo:        roundNo + 1,
+					ActionType:     "round_start",
+					ClientActionId: stringPointer(model.SnookerAutoFrameActionID(input.ClientActionID)),
+					BaseRevision:   baseRevision,
+				}, revision); err != nil {
+					return err
+				}
 			}
 		}
 		result.Match = locked
@@ -336,7 +354,11 @@ func executeSnookerAction(ctx context.Context, svcCtx *svc.ServiceContext, userI
 		return &types.SnookerActionResp{Success: false, Message: "加载对局快照失败"}, nil
 	}
 	if !result.Replayed {
-		broadcastSnookerAction(svcCtx, fresh, view.SnookerState, input.ActionType, result.RoundEnded)
+		var endedFrame *model.SnookerRoundState
+		if result.RoundEnded {
+			endedFrame = &result.State
+		}
+		broadcastSnookerAction(svcCtx, fresh, view.SnookerState, input.ActionType, endedFrame)
 	}
 	if result.FinishRequested {
 		broadcastFinishActionState(svcCtx, fresh, "match_finish_request")
@@ -371,7 +393,8 @@ func sameSnookerActionRequest(existing *model.MatchAction, input snookerActionWr
 		expected.Scope = stored.Scope
 		expected.FrameEndReason = stored.FrameEndReason
 	}
-	if expected.Kind == model.SnookerEventKindFrameAction && expected.FrameAction == model.SnookerFrameActionAwardFrame {
+	if expected.Kind == model.SnookerEventKindFrameAction &&
+		(expected.FrameAction == model.SnookerFrameActionAwardFrame || expected.FrameAction == model.SnookerFrameActionConcedeFrame) {
 		expected.FrameEndReason = stored.FrameEndReason
 	}
 	raw, err := model.EncodeSnookerEvent(expected)
@@ -430,18 +453,21 @@ func autoSnookerFinishRequestActionID(clientActionID string) string {
 	return clientActionID + suffix
 }
 
-func broadcastSnookerAction(svcCtx *svc.ServiceContext, match *model.Match, state model.SnookerRoundState, actionType string, roundEnded bool) {
+// broadcastSnookerAction 广播当前局状态；endedFrame 非空表示本次动作结束了一局，局号、局分和胜方取自这一局。
+func broadcastSnookerAction(svcCtx *svc.ServiceContext, match *model.Match, state model.SnookerRoundState, actionType string, endedFrame *model.SnookerRoundState) {
 	if ws.GlobalHub == nil || match == nil {
 		return
 	}
 	messageType := "score_update"
 	actor := state.Striker
 	currentRound := state.RoundNo
-	if roundEnded {
+	round := state
+	if endedFrame != nil {
 		messageType = "round_end"
-		actor = state.FrameWinner
+		round = *endedFrame
+		actor = round.FrameWinner
 		if match.Status == 1 {
-			currentRound++
+			currentRound = round.RoundNo + 1
 		}
 	}
 	broadcastMatchScoreUpdate(svcCtx, match, messageType, ws.ScoreUpdateData{
@@ -456,10 +482,10 @@ func broadcastSnookerAction(svcCtx *svc.ServiceContext, match *model.Match, stat
 		CurrentFrameStarted:           match.CurrentFrameStarted,
 		CurrentRound:                  currentRound,
 		TotalRounds:                   match.MyScore + match.OpponentScore,
-		RoundNumber:                   state.RoundNo,
-		RoundPlayer1Score:             state.Player1Score,
-		RoundPlayer2Score:             state.Player2Score,
-		Winner:                        state.FrameWinner,
+		RoundNumber:                   round.RoundNo,
+		RoundPlayer1Score:             round.Player1Score,
+		RoundPlayer2Score:             round.Player2Score,
+		Winner:                        round.FrameWinner,
 		ActionType:                    actionType,
 		Actor:                         fmt.Sprintf("player%d", actor),
 		RedBallCount:                  state.RedBallCount,

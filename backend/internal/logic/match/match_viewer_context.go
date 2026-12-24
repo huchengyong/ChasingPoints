@@ -4,6 +4,9 @@ import (
 	"time"
 
 	"chasing_points/internal/model"
+	"chasing_points/internal/svc"
+
+	"gorm.io/gorm"
 )
 
 const (
@@ -24,6 +27,17 @@ type matchViewerCapabilities struct {
 	CanConfirmFinish  bool
 	CanDisputeFinish  bool
 	CanWithdrawFinish bool
+}
+
+// resolveLiveMatchViewerCapabilities 在通用权限上补充认输后自动开局的情况：
+// 新局还没有记录时按局间处理，可以直接结束整场；撤销认输只由认输方在倒计时内发起，不再作为普通撤销提供。
+func resolveLiveMatchViewerCapabilities(svcCtx *svc.ServiceContext, tx *gorm.DB, match *model.Match, userId int64) (matchViewerCapabilities, error) {
+	effective, untouched, err := snookerBetweenFramesView(svcCtx, tx, match)
+	capabilities := resolveMatchViewerCapabilities(effective, userId)
+	if untouched {
+		capabilities.CanUndo = false
+	}
+	return capabilities, err
 }
 
 func resolveMatchViewerCapabilities(match *model.Match, userId int64) matchViewerCapabilities {

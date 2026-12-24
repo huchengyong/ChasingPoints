@@ -307,7 +307,7 @@ func (l *MatchUndoLogic) MatchUndo(req *types.MatchUndoReq) (resp *types.MatchUn
 
 	// 推送 WebSocket 消息通知双方
 	if isSnookerV2Match(match) {
-		broadcastSnookerAction(l.svcCtx, match, snookerState, "undo", false)
+		broadcastSnookerAction(l.svcCtx, match, snookerState, "undo", nil)
 	} else if ws.GlobalHub != nil {
 		l.Logger.Infof("广播撤销结果: matchId=%d, action=%s, player1=%d, player2=%d, currentRound=%d",
 			match.Id, lastAction.ActionType, match.MyScore, match.OpponentScore, int(roundCount)+1)
