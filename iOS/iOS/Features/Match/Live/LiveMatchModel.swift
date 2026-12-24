@@ -26,7 +26,6 @@ struct LiveMatchMenuOption: Identifiable, Equatable {
         case finishMatch
         case inviteReferee
         case snookerFormat
-        case concedeFrame
         case awardFramePlayer1
         case awardFramePlayer2
         case recordConcession
@@ -174,6 +173,17 @@ final class LiveMatchModel: ObservableObject {
     @Published private(set) var snookerFreeBallAwarded = false
     @Published private(set) var snookerFoulCueBallInHand = false
     @Published private(set) var choice: LiveMatchChoice?
+
+    /// 认输后直接进入下一局，只在这段时间内可以撤销；局面一有新变化就不再提供。
+    struct ConcedeUndo: Equatable {
+        let revision: Int64
+        let startedAt: Date
+        var isPending = false
+    }
+
+    static let concedeUndoSeconds: TimeInterval = 5
+    @Published private(set) var concedeUndo: ConcedeUndo?
+    private var concedeUndoTask: Task<Void, Never>?
 
     // 结束确认
     @Published private(set) var nowValue: Date
@@ -516,6 +526,17 @@ final class LiveMatchModel: ObservableObject {
             || SnookerV2.isOverScored(snookerV2State, score: currentFrameOpponentScore, opponentScore: currentFrameMyScore)
     }
     var canConcedeSnookerFrame: Bool { !isReferee && canRecordSnookerStroke && isOverScoredByOpponent }
+    /// 认输这一局后对方即达到赛制终点，整场比赛随之结束。
+    var isConcedingMatchPoint: Bool {
+        !SnookerMatchFormat.canStartNextSnookerFrame(
+            format: snookerFormat,
+            targetWins: snookerTargetWins,
+            myScore: myScore,
+            opponentScore: opponentScore + 1
+        )
+    }
+    var concedeSliderLabel: String { isConcedingMatchPoint ? "右滑认输，结束比赛" : "右滑认输本局" }
+    var showConcedeUndo: Bool { concedeUndo?.revision == serverRevision }
 
     var canRespondToSnookerConcession: Bool {
         let pendingActor = snookerV2State.pendingConcessionActor
@@ -621,9 +642,6 @@ final class LiveMatchModel: ObservableObject {
                 options.append(LiveMatchMenuOption(kind: .recordConcession, title: "记录双方已接受的认输"))
             }
         } else if !isSpectator {
-            if canDecideSnookerFrame && viewerUi.showActionPanel {
-                options.append(LiveMatchMenuOption(kind: .concedeFrame, title: "认输本局"))
-            }
             options.append(LiveMatchMenuOption(kind: .concedeMatch, title: "认输整场比赛"))
         }
         return options
@@ -1171,7 +1189,15 @@ final class LiveMatchModel: ObservableObject {
         )
 
         if isSnookerV2 {
-            toast("本局已判给\(snookerActorLabel(snapshot.winner ?? 0))")
+            guard currentFrameStarted else {
+                toast("本局已判给\(snookerActorLabel(snapshot.winner ?? 0))")
+                return
+            }
+            // 一局结束时新局已经开始，只会是认输；认输方自己有撤销倒计时，不再提示。
+            let loser = snapshot.winner == 1 ? 2 : 1
+            if loser != viewerFixedActor {
+                toast("\(snookerActorLabel(loser))认输，第\(currentRound)局开始")
+            }
             return
         }
         let isMyWin = isPlayer1 ? snapshot.actor == "me" : snapshot.actor == "opponent"
@@ -1494,7 +1520,7 @@ final class LiveMatchModel: ObservableObject {
     }
 
     @discardableResult
-    private func submitSnookerV2FrameAction(_ fields: [String: MatchActionValue], successMessage: String) async -> Bool {
+    private func submitSnookerV2FrameAction(_ fields: [String: MatchActionValue], successMessage: String?) async -> Bool {
         guard ensure(canScore, "当前只有裁判可以处理局动作") else { return false }
         guard isSnookerV2 else { return false }
         let response = await send(
@@ -1828,20 +1854,43 @@ final class LiveMatchModel: ObservableObject {
         )
     }
 
-    /// 对方超分后直接认输本局，不需要对方同意。
-    func concedeSnookerFrame() {
-        guard viewerFixedActor != 0 else { return }
-        guard isOverScoredByOpponent else {
-            toast("对方还没有超分，不能认输本局")
-            return
-        }
-        confirm = LiveMatchConfirm(
-            kind: .concedeSnookerFrame,
-            title: "认输本局",
-            message: "本局立即结束，判对方赢。",
-            confirmTitle: "认输",
-            cancelTitle: "取消"
+    /// 对方超分后直接认输本局，不需要对方同意；没分出整场胜负时紧接着开始下一局。
+    func concedeSnookerFrame() async {
+        guard canConcedeSnookerFrame else { return }
+        let conceded = await submitSnookerV2FrameAction(
+            [
+                "actor": .int(viewerFixedActor),
+                "action": .string("concede_frame"),
+                "start_next_frame": .bool(true),
+            ],
+            successMessage: nil
         )
+        if conceded && currentFrameStarted { startConcedeUndo() }
+    }
+
+    func undoConcession() async {
+        guard showConcedeUndo, concedeUndo?.isPending == false else { return }
+        concedeUndoTask?.cancel()
+        concedeUndo?.isPending = true
+        await submitUndo()
+        // 仍停在原版本说明没有撤销成功，重新给出完整的撤销时间。
+        if showConcedeUndo { startConcedeUndo() } else { clearConcedeUndo() }
+    }
+
+    private func startConcedeUndo() {
+        clearConcedeUndo()
+        concedeUndo = ConcedeUndo(revision: serverRevision, startedAt: now())
+        concedeUndoTask = Task { [weak self, sleep] in
+            try? await sleep(Self.concedeUndoSeconds)
+            guard !Task.isCancelled else { return }
+            self?.clearConcedeUndo()
+        }
+    }
+
+    private func clearConcedeUndo() {
+        concedeUndoTask?.cancel()
+        concedeUndoTask = nil
+        concedeUndo = nil
     }
 
     func respondToSnookerConcession(accept: Bool) async {
@@ -1924,6 +1973,10 @@ final class LiveMatchModel: ObservableObject {
 
     func undo() async {
         guard ensure(canUndo, "当前只有裁判可以撤销操作") else { return }
+        await submitUndo()
+    }
+
+    private func submitUndo() async {
         await send(
             "/api/match/undo",
             payload: actionPayload(),
@@ -2238,7 +2291,6 @@ final class LiveMatchModel: ObservableObject {
         if isSnookerV2, snookerFormat == SnookerMatchFormat.free,
            !SnookerMatchFormat.canFinishFreeSnookerMatch(
                format: snookerFormat,
-               currentFrameStarted: currentFrameStarted,
                myScore: myScore,
                opponentScore: opponentScore
            ) {
@@ -2507,8 +2559,6 @@ final class LiveMatchModel: ObservableObject {
             finishMatch()
         case .concedeMatch:
             offerSnookerMatchConcession()
-        case .concedeFrame:
-            concedeSnookerFrame()
         case .snookerFormat:
             toggleSnookerFormatEditor()
         case .awardFramePlayer1:
@@ -2546,15 +2596,6 @@ final class LiveMatchModel: ObservableObject {
                         "scope": .string("match"),
                     ],
                     successMessage: "认输提议已发送"
-                )
-            }
-        case .concedeSnookerFrame:
-            let actor = viewerFixedActor
-            guard actor != 0 else { return }
-            Task {
-                await submitSnookerV2FrameAction(
-                    ["actor": .int(actor), "action": .string("concede_frame")],
-                    successMessage: "本局已认输"
                 )
             }
         case .awardSnookerFrame:
@@ -2605,6 +2646,7 @@ final class LiveMatchModel: ObservableObject {
     /// 页面被关闭：停止通道与倒计时，迟到响应由身份 / 令牌校验丢弃。
     func stop() {
         isLeaving = true
+        clearConcedeUndo()
         settleTask?.cancel()
         settleTask = nil
         channel.setLiveActive(false)
@@ -2640,6 +2682,7 @@ final class LiveMatchModel: ObservableObject {
     }
 
     private func resetForReload() {
+        clearConcedeUndo()
         phase = .loading
         myScore = 0
         opponentScore = 0

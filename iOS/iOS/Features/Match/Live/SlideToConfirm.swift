@@ -22,38 +22,47 @@ enum SlideToConfirm {
 
 /// 滑动确认控件；VoiceOver 下整块作为按钮，双击即完成确认。
 struct SlideToConfirmView: View {
+    /// 认输不是主操作，用中性色与金色的结束滑块区分：轨道是凹槽，滑块像一颗有高光的球嵌在里面；滑到底时震动提示松手即生效。
+    enum Style {
+        case finish, concede
+    }
+
     let label: String
     let accessibilityLabelText: String
     var isEnabled = true
+    var style = Style.finish
     let onCommit: () -> Void
 
     @Environment(\.colorScheme) private var colorScheme
     @State private var dragOffset: CGFloat = 0
 
-    private let thumbSize: CGFloat = 52
+    private var trackHeight: CGFloat { style == .concede ? 56 : 52 }
+    private var thumbInset: CGFloat { style == .concede ? 4 : 0 }
+    private var thumbSize: CGFloat { trackHeight - thumbInset * 2 }
 
     var body: some View {
         let palette = AppTheme.palette(for: colorScheme)
 
         GeometryReader { proxy in
-            let maxTrack = max(0, proxy.size.width - thumbSize)
+            let maxTrack = max(0, proxy.size.width - thumbSize - thumbInset * 2)
+            let progress = SlideToConfirm.progress(deltaX: dragOffset, maxTrack: maxTrack)
             ZStack(alignment: .leading) {
-                Capsule().fill(palette.subtle)
+                track
                 Capsule().stroke(palette.border)
                 Text(label)
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(palette.textSecondary)
                     .frame(maxWidth: .infinity)
                     .padding(.leading, thumbSize)
-                Circle()
-                    .fill(AppTheme.primary)
+                    .opacity(style == .concede ? 1 - progress : 1)
+                thumb
                     .frame(width: thumbSize, height: thumbSize)
                     .overlay {
                         Image(systemName: "arrow.right")
                             .font(.system(size: 16, weight: .bold))
-                            .foregroundStyle(AppTheme.onPrimary)
+                            .foregroundStyle(style == .concede && colorScheme == .light ? Color.white : AppTheme.onPrimary)
                     }
-                    .offset(x: min(max(dragOffset, 0), maxTrack))
+                    .offset(x: thumbInset + min(max(dragOffset, 0), maxTrack))
                     .gesture(
                         DragGesture(minimumDistance: 1)
                             .onChanged { value in
@@ -69,8 +78,11 @@ struct SlideToConfirmView: View {
                             }
                     )
             }
+            .sensoryFeedback(trigger: progress >= SlideToConfirm.completeRatio) { _, atEnd in
+                style == .concede && atEnd ? .impact(weight: .medium) : nil
+            }
         }
-        .frame(height: thumbSize)
+        .frame(height: trackHeight)
         .opacity(isEnabled ? 1 : 0.5)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityLabelText)
@@ -78,6 +90,48 @@ struct SlideToConfirmView: View {
         .accessibilityAction {
             guard isEnabled else { return }
             onCommit()
+        }
+    }
+
+    @ViewBuilder
+    private var track: some View {
+        if style == .concede {
+            let dark = colorScheme == .dark
+            Capsule()
+                .fill(
+                    LinearGradient(
+                        colors: dark ? [Color(hex: 0x0B0804), Color(hex: 0x221B0E)] : [Color(hex: 0xE8DFC8), Color(hex: 0xF8F4EA)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                    .shadow(.inner(color: dark ? .black.opacity(0.6) : Color(hex: 0x231C0B, opacity: 0.16), radius: 3, y: 3))
+                    .shadow(.drop(color: dark ? Color(hex: 0xFFF7E1, opacity: 0.08) : .white.opacity(0.9), radius: 0, y: 1))
+                )
+        } else {
+            Capsule().fill(AppTheme.palette(for: colorScheme).subtle)
+        }
+    }
+
+    @ViewBuilder
+    private var thumb: some View {
+        if style == .concede {
+            let dark = colorScheme == .dark
+            Circle()
+                .fill(
+                    RadialGradient(
+                        stops: dark
+                            ? [.init(color: .white, location: 0), .init(color: Color(hex: 0xF6EBCB), location: 0.46), .init(color: Color(hex: 0xCDB982), location: 1)]
+                            : [.init(color: Color(hex: 0x75633B), location: 0), .init(color: Color(hex: 0x3A2E14), location: 0.44), .init(color: Color(hex: 0x171106), location: 1)],
+                        center: UnitPoint(x: 0.36, y: 0.22),
+                        startRadius: 0,
+                        endRadius: thumbSize
+                    )
+                    .shadow(.inner(color: dark ? .white.opacity(0.9) : Color(hex: 0xFFF7E1, opacity: 0.42), radius: 1, y: 1.5))
+                    .shadow(.inner(color: dark ? Color(hex: 0x6E561C, opacity: 0.38) : .black.opacity(0.42), radius: 2.5, y: -3))
+                    .shadow(.drop(color: dark ? .black.opacity(0.6) : Color(hex: 0x231C0B, opacity: 0.36), radius: 2.5, y: 2))
+                )
+        } else {
+            Circle().fill(AppTheme.primary)
         }
     }
 }

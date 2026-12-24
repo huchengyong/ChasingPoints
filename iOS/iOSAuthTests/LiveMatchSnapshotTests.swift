@@ -87,6 +87,41 @@ final class LiveMatchSnapshotTests: XCTestCase {
         try await render(name: "live-snooker-v2-foul-fan", session: session, model: model)
     }
 
+    func testSnookerV2ConcedeFrameSnapshot() async throws {
+        var detail = detailJSON(gameType: 1, myScore: 0, opponentScore: 0, canFinish: false, extra: snookerV2Extra(ballOn: "pink", phase: "colors", striker: 2, redsRemaining: 0))
+        detail["snooker_format"] = "free"
+        detail["current_round"] = 1
+        detail["current_frame_my_score"] = 12
+        detail["current_frame_opponent_score"] = 64
+        let server = MockHTTPServer()
+        stubDetail(server, detail)
+        let sliding = try await render("live-snooker-v2-concede-slider", server: server)
+        XCTAssertTrue(sliding.canConcedeSnookerFrame)
+
+        var next = detailJSON(gameType: 1, myScore: 0, opponentScore: 1, canUndo: false, extra: snookerV2Extra(redsRemaining: 15))
+        next["snooker_format"] = "free"
+        next["server_revision"] = 1000
+        next["current_round"] = 2
+        next["current_frame_my_score"] = 0
+        next["current_frame_opponent_score"] = 0
+        next["snooker_break_balls"] = [[String: Any]]()
+        server.stub("POST", "/api/match/snooker/frame-action", .json(["success": true, "server_revision": 1000, "snapshot": next]))
+        // 页面关闭会清掉倒计时，亮、暗各用一个模型；倒计时停在 1.5 秒处、渲染期间不结束。
+        for scheme in [ColorScheme.light, .dark] {
+            let session = await makeRestoredAccountSession(server)
+            let model = LiveMatchModel(
+                session: session,
+                matchId: 88,
+                now: { Date().addingTimeInterval(-1.5) },
+                sleep: { _ in try await Task.sleep(for: .seconds(60)) }
+            )
+            await model.start()
+            await model.concedeSnookerFrame()
+            XCTAssertTrue(model.showConcedeUndo)
+            try await render(name: "live-snooker-v2-concede-undo", session: session, model: model, schemes: [scheme])
+        }
+    }
+
     func testSnookerV2ColorsSnapshot() async throws {
         let server = MockHTTPServer()
         stubDetail(server, detailJSON(gameType: 1, extra: snookerV2Extra(
@@ -206,11 +241,16 @@ final class LiveMatchSnapshotTests: XCTestCase {
         return model
     }
 
-    private func render(name: String, session: SessionStore, model: LiveMatchModel) async throws {
+    private func render(
+        name: String,
+        session: SessionStore,
+        model: LiveMatchModel,
+        schemes: [ColorScheme] = [.light, .dark]
+    ) async throws {
         let navigator = AppNavigator()
         let toast = ToastCenter()
         let activity = ActivityStore(session: session)
-        for scheme in [ColorScheme.light, .dark] {
+        for scheme in schemes {
             let image = try renderSnapshot(name, colorScheme: scheme, size: size) {
                 NavigationStack {
                     LiveMatchView(session: session, matchId: 88, model: model)

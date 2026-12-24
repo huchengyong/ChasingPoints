@@ -35,14 +35,13 @@ enum SnookerMatchFormat {
         return "先达到\(target)胜，最多可能进行\(target * 2 - 1)局"
     }
 
-    /// 自由局数必须打完当前局才能结束整场。
+    /// 自由局数至少打完一局才能结束整场；当前局是否允许结束由服务端 `can_finish` 决定。
     static func canFinishFreeSnookerMatch(
         format: String,
-        currentFrameStarted: Bool = false,
         myScore: Int?,
         opponentScore: Int?
     ) -> Bool {
-        format == free && !currentFrameStarted && (myScore ?? 0) + (opponentScore ?? 0) >= 1
+        format == free && (myScore ?? 0) + (opponentScore ?? 0) >= 1
     }
 
     static func canStartNextSnookerFrame(
