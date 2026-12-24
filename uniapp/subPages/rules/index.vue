@@ -107,8 +107,10 @@
 
 <script setup>
 import { computed, ref } from 'vue'
+import { onShareAppMessage } from '@dcloudio/uni-app'
 import { searchRules } from '@/api/rules.js'
 import { usePageTheme } from '@/utils/page-theme.js'
+import { buildPageShareCard } from '@/utils/share-card.js'
 import {
 	ASYNC_PAGE_STATUS,
 	beginAsyncPageLoad,
@@ -195,6 +197,8 @@ const goToDetail = (category) => {
 const goToGlossary = () => {
 	uni.navigateTo({ url: '/subPages/rules/glossary' })
 }
+
+onShareAppMessage(() => buildPageShareCard('台球规则百科', '/subPages/rules/index'))
 </script>
 
 <style lang="scss" scoped>

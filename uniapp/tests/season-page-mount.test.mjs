@@ -13,6 +13,10 @@ const seasonPagePath = join(appDir, 'subPages/season/index.vue')
 const moduleStubs = {
   '@dcloudio/uni-app': `
 export const onShow = (callback) => globalThis.__SEASON_PAGE_MOUNT__.shown.push(callback)
+export const onShareAppMessage = () => {}
+`,
+  '@/utils/share-card.js': `
+export const buildHomeShareCard = () => ({})
 `,
   '@/api/season.js': `
 export const getSeasonOverview = (...args) => globalThis.__SEASON_PAGE_MOUNT__.getSeasonOverview(...args)

@@ -135,10 +135,11 @@
 
 <script setup>
 import { computed, ref } from 'vue'
-import { onShow } from '@dcloudio/uni-app'
+import { onShow, onShareAppMessage } from '@dcloudio/uni-app'
 
 import { usePublicReadStore } from '@/store/publicRead.js'
 import { usePageTheme } from '@/utils/page-theme.js'
+import { buildPageShareCard } from '@/utils/share-card.js'
 import { useMainTabBar } from '@/utils/use-main-tab-bar.js'
 import {
   buildSaiXunListCardMeta,
@@ -356,6 +357,8 @@ const openGameTypeSheet = () => {
 onShow(() => {
   if (!hasLoadedOnce.value) refreshData()
 })
+
+onShareAppMessage(() => buildPageShareCard('台球赛讯', '/pages/tournament/index'))
 </script>
 
 <style lang="scss" scoped>

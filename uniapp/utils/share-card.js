@@ -18,6 +18,25 @@ export const buildHomeShareCard = () => ({
   path: HOME_PATH
 })
 
+// 公开页面的固定卡片：path 必须是未登录也能打开的页面。
+export const buildPageShareCard = (title, path) => ({
+  title: `${title} · 追分`,
+  path
+})
+
+export const buildEventShareCard = (event) => {
+  const eventId = Number(event?.id || 0)
+  const title = String(event?.title || '').trim()
+  if (!eventId || !title) {
+    return buildHomeShareCard()
+  }
+  const card = buildPageShareCard(title, `/subPages/tournament/detail?id=${eventId}`)
+  if (event.hasCustomCover && /^https?:\/\//.test(event.coverImage)) {
+    card.imageUrl = event.coverImage
+  }
+  return card
+}
+
 export const buildMatchShareCard = (detail = {}) => {
   const matchId = Number(detail.match_id || detail.id || 0)
   if (!matchId || detail.visibility !== 'public' || Number(detail.status) === 3) {

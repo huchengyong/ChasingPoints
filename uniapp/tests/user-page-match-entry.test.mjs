@@ -16,6 +16,7 @@ const stubSources = {
   '@dcloudio/uni-app': `
 export const onShow = () => {}
 export const onPullDownRefresh = () => {}
+export const onShareAppMessage = () => {}
 `,
   '@/store/user.js': `
 export const useUserStore = () => globalThis.__USER_MATCH_ENTRY__.user
@@ -65,6 +66,7 @@ export const waitForQRCodeCanvasReady = async (nextTickFn) => {
 
 // 纯逻辑工具直接复用真实实现。
 const realModules = [
+  '@/utils/share-card.js',
   '@/utils/entry-link.js',
   '@/utils/match-qr-lock.js',
   '@/utils/ongoing-match-guard.js',

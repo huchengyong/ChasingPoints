@@ -108,9 +108,10 @@
 <script setup>
 import { ref, computed } from 'vue'
 
-import { onShow, onPullDownRefresh, onReachBottom } from '@dcloudio/uni-app'
+import { onShow, onPullDownRefresh, onReachBottom, onShareAppMessage } from '@dcloudio/uni-app'
 import { useUserStore } from '@/store/user.js'
 import { usePageTheme } from '@/utils/page-theme.js'
+import { buildHomeShareCard } from '@/utils/share-card.js'
 import { getPublicMatches } from '@/api/match.js'
 import { buildPlayingRoute } from '@/utils/ongoing-match-guard.js'
 import { resolveAvatarUrl } from '@/utils/user-profile.js'
@@ -433,6 +434,9 @@ const handleWatchMatch = (match) => {
 		url: `/subPages/match/matchDetail?match_id=${match.id}&mode=spectate`
 	})
 }
+
+// 观赛大厅只能从首页进入，卡片指向首页。
+onShareAppMessage(() => buildHomeShareCard())
 </script>
 
 <style lang="scss" scoped>

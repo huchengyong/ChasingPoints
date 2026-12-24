@@ -9,6 +9,7 @@ const stubSources = {
   '@dcloudio/uni-app': `
 export const onShow = (callback) => globalThis.${GLOBAL_KEY}.onShow.push(callback)
 export const onHide = (callback) => globalThis.${GLOBAL_KEY}.onHide.push(callback)
+export const onShareAppMessage = () => {}
 export const onPullDownRefresh = (callback) => globalThis.${GLOBAL_KEY}.onPullDown.push(callback)
 `,
   '@/api/notification.js': `
@@ -37,6 +38,7 @@ export const useMessageCounts = () => ({
 }
 
 const realModules = [
+  '@/utils/share-card.js',
   '@/utils/message-center.js',
   '@/utils/friend-swipe.js',
   '@/utils/async-page-state.js',

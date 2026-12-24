@@ -110,7 +110,7 @@
 
 <script setup>
 import { computed, onUnmounted, ref, watch } from 'vue'
-import { onHide, onPullDownRefresh, onShow } from '@dcloudio/uni-app'
+import { onHide, onPullDownRefresh, onShow, onShareAppMessage } from '@dcloudio/uni-app'
 import { getNotificationList, markAsRead, markAllAsRead, deleteNotification } from '@/api/notification.js'
 import { useActivityStore } from '@/store/activity.js'
 import { useFriendRequestStore } from '@/store/friendRequest.js'
@@ -118,6 +118,7 @@ import { useNotificationStore } from '@/store/notification.js'
 import { useUserDataInvalidationStore } from '@/store/userDataInvalidation.js'
 import { useUserStore } from '@/store/user.js'
 import { usePageTheme } from '@/utils/page-theme.js'
+import { buildHomeShareCard } from '@/utils/share-card.js'
 import { useMainTabBar } from '@/utils/use-main-tab-bar.js'
 import { useMessageCounts } from '@/utils/use-message-counts.js'
 import {
@@ -609,6 +610,9 @@ onPullDownRefresh(async () => {
 		uni.stopPullDownRefresh()
 	}
 })
+
+// 消息是个人内容，卡片只指向首页。
+onShareAppMessage(() => buildHomeShareCard())
 </script>
 
 <style lang="scss" scoped>

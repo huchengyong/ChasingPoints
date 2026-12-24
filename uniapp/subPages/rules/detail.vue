@@ -60,11 +60,12 @@
 
 <script setup>
 import { computed, ref } from 'vue'
-import { onLoad } from '@dcloudio/uni-app'
+import { onLoad, onShareAppMessage } from '@dcloudio/uni-app'
 import { getRuleContent } from '@/api/rules.js'
 import { usePublicReadStore } from '@/store/publicRead.js'
 import { getRuleCategoryLabel } from '@/utils/game-types.js'
 import { usePageTheme } from '@/utils/page-theme.js'
+import { buildPageShareCard } from '@/utils/share-card.js'
 import {
 	ASYNC_PAGE_STATUS,
 	beginAsyncPageLoad,
@@ -170,6 +171,11 @@ onLoad((options) => {
 	uni.setNavigationBarTitle({ title: getCategoryLabel() })
 	loadContent()
 })
+
+onShareAppMessage(() => buildPageShareCard(
+	getCategoryLabel(),
+	`/subPages/rules/detail?category=${category.value}`
+))
 </script>
 
 <style lang="scss" scoped>
