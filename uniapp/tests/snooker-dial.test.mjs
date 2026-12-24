@@ -140,11 +140,12 @@ test('sliding picks the nearest colour past the hub and nothing elsewhere', () =
   const { balls } = buildSnookerDialView({ state: stateOf(), strikerLabel: '对手', oneWay: true })
   for (const ball of balls) {
     assert.equal(pickSnookerDialBall({ clientX: 88 + ball.x / 2, clientY: 228 + ball.y / 2 }, rect), ball.value, ball.label)
+    // 只看方向：沿同一方向拖到 6 倍远仍是这颗球。
+    assert.equal(pickSnookerDialBall({ clientX: 200 + (ball.x - 224) * 3, clientY: 340 + (ball.y - 224) * 3 }, rect), ball.value, `${ball.label} from far away`)
   }
   assert.equal(pickSnookerDialBall({ clientX: 199, clientY: 270 }, rect), 7, 'just left of the top is black')
   assert.equal(pickSnookerDialBall({ clientX: 200, clientY: 340 }, rect), 0, 'on the hub')
   assert.equal(pickSnookerDialBall({ clientX: 200, clientY: 285 }, rect), 0, 'still on the hub edge')
-  assert.equal(pickSnookerDialBall({ clientX: 200, clientY: 160 }, rect), 0, 'far away')
   assert.equal(pickSnookerDialBall({ clientX: 164, clientY: 403 }, null), 0, 'not measured yet')
 })
 

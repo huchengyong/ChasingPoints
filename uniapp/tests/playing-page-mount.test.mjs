@@ -376,6 +376,14 @@ test('dragging the red opens the colours at once, without waiting for the long-p
 		await page.flushPromises()
 		assert.deepEqual(page.context.strokes.map((item) => item.ball_on_value), [5])
 
+		// 拖过头：方向不变就仍是这颗球。
+		await hub.trigger('touchstart', { touches: [ON_RED] })
+		await hub.trigger('touchmove', { touches: [ON_BLUE] })
+		await hub.trigger('touchmove', { touches: [{ clientX: 60, clientY: 585 }] })
+		await hub.trigger('touchend', { changedTouches: [{ clientX: 60, clientY: 585 }] })
+		await page.flushPromises()
+		assert.deepEqual(page.context.strokes.splice(1).map((item) => item.ball_on_value), [5])
+
 		// 快速一划：没有中间的移动事件，按松手位置记分。
 		await hub.trigger('touchstart', { touches: [ON_RED] })
 		await hub.trigger('touchend', { changedTouches: [ON_BLUE] })
@@ -684,6 +692,12 @@ test('dragging the foul button opens the penalties at once, without waiting for 
 		await foul.trigger('touchend', { changedTouches: [FOUL_POINTS[4]] })
 		await page.flushPromises()
 		assert.deepEqual(penalties(), [['foul', 6], ['foul', 4]])
+
+		// 拖过头：方向不变就仍是这档罚分。
+		await foul.trigger('touchstart', { touches: [ON_FOUL] })
+		await foul.trigger('touchend', { changedTouches: [{ clientX: 50, clientY: 465 }] })
+		await page.flushPromises()
+		assert.deepEqual(page.context.strokes.splice(2).map((item) => item.penalty), [6])
 
 		// 拖出去又回到按钮上松手：不记录。
 		await foul.trigger('touchstart', { touches: [ON_FOUL] })

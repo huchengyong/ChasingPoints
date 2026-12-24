@@ -23,11 +23,9 @@ const RING_PRESSED = 26
 const RING_OPEN = 92
 const RING_ACTIVE = 108
 const BLACK = '#1A1A1A'
-// 滑选时手指越过中心按钮边缘即选中，滑过头也算，太远视为取消。
-const PICK_MAX_DISTANCE = 340
 
 /**
- * 滑选：手指位置对应的彩球分值，在中心按钮上或离得太远时返回 0。
+ * 滑选：手指越过中心按钮边缘后只看方向，拖多远都算选中；在中心按钮上返回 0，松手即取消。
  * @param {{ clientX: number, clientY: number }} touch
  * @param {{ left: number, top: number, width: number }} rect 拨盘舞台的屏幕位置
  */
@@ -37,7 +35,7 @@ export const pickSnookerDialBall = (touch, rect) => {
   const dx = (touch.clientX - rect.left) * scale - CENTER
   const dy = CENTER - (touch.clientY - rect.top) * scale
   const distance = Math.hypot(dx, dy)
-  if (!(distance > HUB_RADIUS && distance <= PICK_MAX_DISTANCE)) return 0
+  if (!(distance > HUB_RADIUS)) return 0
   const angle = (Math.atan2(dx, dy) * 180 / Math.PI + 360) % 360
   return Math.floor(angle / SEGMENT_ANGLE) + 2
 }
@@ -50,7 +48,7 @@ const FOUL_OPEN_RADIUS = 172
 const FOUL_ACTIVE_RADIUS = 190
 
 /**
- * 犯规滑选：手指位置对应的罚分；在按钮上、按钮右侧、离得太远或低于最低罚分时返回 0。
+ * 犯规滑选：同样只看方向，不限距离；在按钮上、按钮右侧或低于最低罚分时返回 0。
  * @param {{ clientX: number, clientY: number }} touch
  * @param {{ left: number, top: number, width: number }} rect 犯规按钮的屏幕位置
  * @param {number} minimum 当前目标球的最低罚分
@@ -61,7 +59,7 @@ export const pickSnookerFoulPenalty = (touch, rect, minimum = 4) => {
   const dx = (touch.clientX - rect.left) * scale - FOUL_BUTTON_SIZE / 2
   const dy = FOUL_BUTTON_SIZE / 2 - (touch.clientY - rect.top) * scale
   const distance = Math.hypot(dx, dy)
-  if (!(distance > FOUL_BUTTON_SIZE / 2 && distance <= PICK_MAX_DISTANCE)) return 0
+  if (!(distance > FOUL_BUTTON_SIZE / 2)) return 0
   const angle = Math.atan2(-dx, dy) * 180 / Math.PI
   if (angle < 0) return 0
   const value = FOUL_PENALTIES[Math.min(3, Math.floor(angle / FOUL_SEGMENT_ANGLE))]
