@@ -311,6 +311,13 @@ final class LiveMatchSnapshotTests: XCTestCase {
         ]
     }
 
+    /// 清彩时给出每种球都有的一杆，检查最宽的一行放得下。
+    private static func breakBalls(clearing: Bool) -> [[String: Any]] {
+        guard clearing else { return [["value": 1, "count": 5], ["value": 7, "count": 1]] }
+        return [(1, 15), (2, 1), (3, 1), (4, 2), (5, 3), (6, 4), (7, 4)].map { ["value": $0.0, "count": $0.1] }
+            + [2, 3, 4].map { ["value": $0, "count": 1, "clearance": true] }
+    }
+
     private func snookerV2Extra(
         ballOn: String = "red",
         phase: String = "reds",
@@ -335,6 +342,7 @@ final class LiveMatchSnapshotTests: XCTestCase {
             "snooker_striker": striker,
             "snooker_visit_no": 3,
             "snooker_current_break": 12,
+            "snooker_break_balls": Self.breakBalls(clearing: phase == "colors"),
             "snooker_reds_remaining": redsRemaining,
             "snooker_free_ball_available": freeBallAvailable,
             "snooker_cue_ball_in_hand": cueBallInHand,
@@ -347,6 +355,10 @@ final class LiveMatchSnapshotTests: XCTestCase {
             "snooker_cleared_colors": phase == "colors" ? [2, 3, 4] : [],
             "snooker_expected_clearance_score": phase == "colors" ? 5 : 0,
             "snooker_clearance_completed": false,
+            // 一方有段位头像框，一方只有会员标识，两种头像尺寸都要能看清。
+            "my_vip_level": 2,
+            "my_rank_level": 5,
+            "opponent_vip_level": 1,
         ]
     }
 

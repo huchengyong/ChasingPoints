@@ -170,10 +170,12 @@ enum ProfileFixtures {
 
     static func matchQRCode(
         qrcodeData: String = "https://zhuifen.cn/invite?code=ABC123",
-        expiresInSeconds: Int64? = 300
+        expiresInSeconds: Int64? = 300,
+        inviteId: String = "invite-1"
     ) -> [String: Any] {
         var payload: [String: Any] = [
             "success": true,
+            "invite_id": inviteId,
             "qrcode_data": qrcodeData,
             "invite_token": "fixture-invite-token",
         ]

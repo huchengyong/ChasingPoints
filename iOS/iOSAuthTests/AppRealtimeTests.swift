@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import XCTest
 @testable import iOS
@@ -218,6 +219,23 @@ final class AppRealtimeTests: XCTestCase {
         harness.realtime.startNetworkMonitoring(monitor)
 
         XCTAssertEqual(monitor.startCount, 1, "根视图重建不得重复启动监听")
+    }
+
+    func testMatchInviteStatePushesReachTheQRCodeSheet() async {
+        let server = MockHTTPServer()
+        server.stub("GET", "/api/user/bootstrap", .json(bootstrap()))
+        let harness = await makeHarness(server)
+        await harness.realtime.handleIdentityChange()
+        var states: [MatchInviteState] = []
+        let subscription = harness.activity.matchInviteStates.sink { states.append($0) }
+        defer { subscription.cancel() }
+
+        emit("match_invite_state", ["invite_id": "a", "state": "locked", "expires_in_seconds": 60], to: harness.socket!)
+        emit("match_invite_state", ["invite_id": "a", "state": "released"], to: harness.socket!)
+
+        await waitUntil { states.count == 2 }
+        XCTAssertEqual(states.first, MatchInviteState(inviteId: "a", state: "locked", expiresInSeconds: 60))
+        XCTAssertEqual(states.last?.state, "released")
     }
 
     func testNetworkStatusChangePausesAndResumesConnection() async {

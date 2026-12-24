@@ -8,8 +8,11 @@ struct ScanConfirmView: View {
     @EnvironmentObject private var toast: ToastCenter
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
     @StateObject private var model: ScanConfirmModel
     @State private var isRescanPresented = false
+    /// 本页所在的 Tab 与导航深度，用来区分「出栈」和「被其他页面盖住」。
+    @State private var pagePosition: (tab: MainTab, depth: Int)?
 
     /// 注入的模型（测试 / 快照）已经带好交接，首次出现时不再从流程里取。
     private let usesInjectedModel: Bool
@@ -31,11 +34,28 @@ struct ScanConfirmView: View {
         .navigationTitle(model.navigationTitle)
         .navigationBarTitleDisplayMode(.inline)
         .task {
+            model.onReleaseInvite = { [weak quickScan] in quickScan?.releaseInvite($0) }
             if !usesInjectedModel,
                let handoff = model.takeInitialHandoff(from: quickScan, identity: session.identity) {
                 model.apply(handoff: handoff)
             }
             await model.loadIfNeeded()
+        }
+        .task(id: scenePhase) {
+            guard scenePhase == .active else { return }
+            await model.keepInviteHold()
+        }
+        .onAppear {
+            guard pagePosition == nil else { return }
+            let tab = navigator.selectedTab
+            pagePosition = (tab, navigator.path(for: tab).count)
+        }
+        .onDisappear {
+            // 等导航栈更新完再判断；被其他页面盖住时只暂停续期，出栈才交还占用。
+            DispatchQueue.main.async {
+                guard let pagePosition, navigator.path(for: pagePosition.tab).count < pagePosition.depth else { return }
+                model.leaveInvite()
+            }
         }
         .onChange(of: session.identity) { _, _ in
             model.handleIdentityChange()
@@ -43,6 +63,7 @@ struct ScanConfirmView: View {
         .onChange(of: model.liveMatchId) { _, matchId in
             guard let matchId else { return }
             model.consumeNavigation()
+            model.leaveInvite()
             navigator.replaceTop(with: .liveMatch(matchId: matchId))
         }
         .onChange(of: model.toastMessage) { _, message in
@@ -364,6 +385,7 @@ struct ScanConfirmView: View {
         case .mismatch:
             toast.show("请扫描指定对手的匹配码")
         case .spectate(let matchId):
+            model.leaveInvite()
             navigator.replaceTop(with: .liveMatch(matchId: matchId))
         case .busy, .cancelled, .stale:
             break

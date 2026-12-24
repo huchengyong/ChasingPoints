@@ -33,12 +33,14 @@ struct SnookerDialPanel: View {
                     .opacity(model.isSnookerFoulFanOpen ? 0.3 : 1)
                     .frame(maxWidth: .infinity)
                     .overlay(alignment: .leading) {
-                        if model.canConcedeSnookerFrame { concedeButton }
+                        if model.canConcedeSnookerFrame { concedeButton.offset(y: SnookerDial.sideButtonOffset) }
                     }
                     .overlay(alignment: .trailing) {
-                        if !model.isReferee { foulControl }
+                        if !model.isReferee { foulControl.offset(y: SnookerDial.sideButtonOffset) }
                     }
                     .animation(.easeOut(duration: 0.15), value: model.isSnookerFoulFanOpen)
+                    // 罚分扇面会略微越过舞台底边，盖在提示文字上面。
+                    .zIndex(1)
             }
             Text(model.snookerDialTip)
                 .font(.system(size: 13))

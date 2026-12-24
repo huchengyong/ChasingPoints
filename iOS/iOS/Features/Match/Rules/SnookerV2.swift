@@ -20,6 +20,7 @@ struct SnookerV2State: Equatable {
     var striker: Int = 0
     var visitNo: Int = 0
     var currentBreak: Int = 0
+    var breakBalls: [SnookerBreakBall] = []
     var redsRemaining: Int = 0
     var freeBallAvailable: Bool = false
     var cueBallInHand: Bool = false
@@ -123,6 +124,7 @@ enum SnookerV2 {
             striker: payload.snookerStriker ?? 0,
             visitNo: payload.snookerVisitNo ?? 0,
             currentBreak: payload.snookerCurrentBreak ?? 0,
+            breakBalls: payload.snookerBreakBalls ?? [],
             redsRemaining: max(0, payload.snookerRedsRemaining ?? 0),
             freeBallAvailable: payload.snookerFreeBallAvailable == true,
             cueBallInHand: payload.snookerCueBallInHand == true,
@@ -148,6 +150,7 @@ enum SnookerV2 {
         }
         next.striker = actor
         next.currentBreak = 0
+        next.breakBalls = []
         next.freeBallAvailable = false
         next.cueBallInHand = false
         next.missWarningActive = false

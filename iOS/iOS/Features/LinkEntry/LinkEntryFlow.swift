@@ -121,6 +121,9 @@ final class LinkEntryFlow {
             let response = try await resolveInvite(inviteCode)
             // 迟到响应：登录期间换了账号或登出，直接丢弃，不交接凭证。
             guard isCurrent(identity) else { return .ignore }
+            if !response.success, let busy = Self.busyMessage(response) {
+                return .error(message: busy)
+            }
             guard response.success,
                   let token = response.inviteToken, !token.isEmpty,
                   let preview = response.preview, preview.opponentId != 0 else {
@@ -142,6 +145,10 @@ final class LinkEntryFlow {
             return .confirm
         } catch {
             guard isCurrent(identity) else { return .ignore }
+            if let response = (error as? APIError)?.decodeBody(MatchInviteResolveResponse.self),
+               let busy = Self.busyMessage(response) {
+                return .error(message: busy)
+            }
             if let message = Self.businessMessage(error) {
                 settled = true
                 return .expired(message: message)
@@ -152,6 +159,12 @@ final class LinkEntryFlow {
 
     private func isCurrent(_ identity: SessionIdentity) -> Bool {
         currentIdentity() == identity
+    }
+
+    /// 码还有效，只是正被别人占用：不结束流程，页面可以重试。
+    private static func busyMessage(_ response: MatchInviteResolveResponse) -> String? {
+        guard response.blockReason == "invite_busy" else { return nil }
+        return response.message ?? unavailableMessage
     }
 
     private static func failureMessage(_ message: String?) -> String {

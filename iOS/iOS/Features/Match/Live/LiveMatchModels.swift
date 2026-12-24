@@ -182,6 +182,7 @@ struct LiveMatchSnapshot: Decodable, Equatable {
     var snookerStriker: Int?
     var snookerVisitNo: Int?
     var snookerCurrentBreak: Int?
+    var snookerBreakBalls: [SnookerBreakBall]?
     var snookerRedsRemaining: Int?
     var snookerFreeBallAvailable: Bool?
     var snookerCueBallInHand: Bool?

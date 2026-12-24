@@ -976,6 +976,7 @@ final class LiveMatchModel: ObservableObject {
             snookerStriker: snapshot.snookerStriker,
             snookerVisitNo: snapshot.snookerVisitNo,
             snookerCurrentBreak: snapshot.snookerCurrentBreak,
+            snookerBreakBalls: snapshot.snookerBreakBalls,
             snookerRedsRemaining: snapshot.snookerRedsRemaining,
             snookerFreeBallAvailable: snapshot.snookerFreeBallAvailable,
             snookerCueBallInHand: snapshot.snookerCueBallInHand,
@@ -1389,7 +1390,7 @@ final class LiveMatchModel: ObservableObject {
                 "win_type": .string(winType),
                 "score": .int(score),
             ]),
-            successMessage: MatchScoringTarget.resolveWinFeedback(viewerRole: viewerRole, uiActor: winnerActor),
+            successMessage: nil,
             failureMessage: "操作失败"
         )
     }
@@ -1404,11 +1405,7 @@ final class LiveMatchModel: ObservableObject {
         await send(
             "/api/match/foul",
             payload: actionPayload(["actor": .int(apiActor)]),
-            successMessage: MatchScoringTarget.resolveFoulFeedback(
-                viewerRole: viewerRole,
-                foulingActor: actor,
-                score: 1
-            ),
+            successMessage: nil,
             failureMessage: "操作失败",
             businessFailureMessage: "比分已更新，请重试"
         )
@@ -1451,11 +1448,7 @@ final class LiveMatchModel: ObservableObject {
                 )),
                 "score": .int(score),
             ]),
-            successMessage: MatchScoringTarget.resolveScoreFeedback(
-                viewerRole: viewerRole,
-                uiActor: uiActor,
-                score: score
-            ),
+            successMessage: nil,
             failureMessage: "操作失败",
             businessFailureMessage: "比分已更新，请重试"
         )
@@ -1474,11 +1467,7 @@ final class LiveMatchModel: ObservableObject {
                 )),
                 "score": .int(score),
             ]),
-            successMessage: MatchScoringTarget.resolveFoulFeedback(
-                viewerRole: viewerRole,
-                foulingActor: uiActor,
-                score: score
-            ),
+            successMessage: nil,
             failureMessage: "操作失败",
             businessFailureMessage: "比分已更新，请重试"
         )
@@ -1486,8 +1475,9 @@ final class LiveMatchModel: ObservableObject {
 
     // MARK: - 斯诺克 V2
 
+    /// 得分和犯规由记分牌上的数字反馈，只有不改变分数的操作才传 successMessage。
     @discardableResult
-    private func submitSnookerV2Stroke(_ fields: [String: MatchActionValue], successMessage: String) async -> Bool {
+    private func submitSnookerV2Stroke(_ fields: [String: MatchActionValue], successMessage: String? = nil) async -> Bool {
         guard ensure(canScore, "当前只有裁判可以记分") else { return false }
         let actor = (fields["outcome"] == .string("foul") ? snookerFoulState : snookerShotState).striker
         guard canRecordSnookerStroke, fields["actor"] == .int(actor) else { return false }
@@ -1568,8 +1558,7 @@ final class LiveMatchModel: ObservableObject {
             // 红球后又进红球：上一颗彩球没进，目标球已回到红球。
             state.ballOn = "red"
             await submitSnookerV2Stroke(
-                potFields(SnookerV2.potPayload(state: state, actor: actor, pottedReds: 1)),
-                successMessage: "已记录1颗红球"
+                potFields(SnookerV2.potPayload(state: state, actor: actor, pottedReds: 1))
             )
             return
         }
@@ -1579,8 +1568,7 @@ final class LiveMatchModel: ObservableObject {
                 actor: actor,
                 ballOnValue: ball.value,
                 ballOnPotted: true
-            )),
-            successMessage: "已记录\(ball.label) \(String(ball.value))分"
+            ))
         )
     }
 
@@ -1702,8 +1690,7 @@ final class LiveMatchModel: ObservableObject {
                         freeBallValue: freeBallValue,
                         freeBallPotted: index != 1,
                         ballOnPotted: !redOn && index != 0
-                    )),
-                    successMessage: "自由球结果已记录"
+                    ))
                 )
             }
         }
@@ -1756,8 +1743,7 @@ final class LiveMatchModel: ObservableObject {
                 actor: snookerFoulState.striker,
                 penalty: penalty,
                 ballOnValue: 2
-            )),
-            successMessage: "已记录犯规\(String(penalty))分"
+            ))
         )
     }
 
@@ -1813,8 +1799,7 @@ final class LiveMatchModel: ObservableObject {
                 foulAndMiss: snookerFoulAndMiss,
                 missSequenceEligible: snookerMissSequenceEligible,
                 cueBallInHand: snookerFoulCueBallInHand
-            )),
-            successMessage: "已记录犯规\(String(snookerFoulPenalty))分"
+            ))
         )
         guard submitted else { return }
         isSnookerFoulEditorShown = false

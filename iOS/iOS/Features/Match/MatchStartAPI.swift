@@ -6,6 +6,10 @@ struct PreviewMatchInviteRequest: Encodable, Equatable {
     let inviteToken: String
 }
 
+struct ReleaseMatchInviteResponse: Decodable, Equatable {
+    let success: Bool
+}
+
 struct ResolveMatchInviteCodeRequest: Encodable, Equatable {
     let inviteCode: String
 }
@@ -115,6 +119,14 @@ struct MatchStartAPI {
             body: ResolveMatchInviteCodeRequest(
                 inviteCode: inviteCode.trimmingCharacters(in: .whitespacesAndNewlines)
             )
+        )
+    }
+
+    /// 交还匹配码的占用，只会释放自己的占用。
+    func releaseMatchInvite(_ inviteToken: String) async throws {
+        let _: ReleaseMatchInviteResponse = try await session.authorizedPost(
+            "/api/match/invite/release",
+            body: PreviewMatchInviteRequest(inviteToken: inviteToken)
         )
     }
 

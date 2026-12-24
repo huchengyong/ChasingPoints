@@ -353,4 +353,65 @@ final class QuickScanFlowTests: XCTestCase {
         ))
         XCTAssertNil(flow.takeHandoff(identity: session.identity))
     }
+
+    // MARK: - 匹配码占用
+
+    private func stubInvite(_ server: MockHTTPServer) {
+        server.stub("POST", "/api/match/invite/preview", .json([
+            "success": true,
+            "preview": ["opponent_id": 9, "opponent_name": "对手乙", "opponent_avatar": ""],
+        ]))
+        server.stub("POST", "/api/match/invite/release", .json(["success": true]))
+    }
+
+    func testLeavingReleasesTheCodeOnceButRescanningTheSameCodeKeepsIt() async throws {
+        let server = MockHTTPServer()
+        let session = await makeRestoredAccountSession(server)
+        stubInvite(server)
+        let flow = makeFlow(session)
+        for _ in 0..<2 {
+            _ = try await flow.start(scan: { .scanned(MatchStartFixtures.inviteToken) })
+            XCTAssertNotNil(flow.takeHandoff(identity: session.identity))
+        }
+
+        flow.releaseInvite(MatchStartFixtures.inviteToken)
+        flow.releaseInvite(MatchStartFixtures.inviteToken)
+        flow.releaseInvite(MatchStartFixtures.inviteToken)
+        await waitUntil { server.requestCount("/api/match/invite/release") > 0 }
+
+        XCTAssertEqual(server.requestCount("/api/match/invite/release"), 1)
+        let body = try XCTUnwrap(server.requests("/api/match/invite/release").first).bodyJSON
+        XCTAssertEqual(body["invite_token"] as? String, MatchStartFixtures.inviteToken)
+    }
+
+    func testCodeThatNeverReachesTheConfirmPageIsReleased() async throws {
+        let server = MockHTTPServer()
+        let session = await makeRestoredAccountSession(server)
+        stubInvite(server)
+        let flow = makeFlow(session)
+
+        let result = try await flow.start(
+            rematch: ScanRematch(opponentId: 5, gameType: 1, matchMode: nil, visibility: nil),
+            scan: { .scanned(MatchStartFixtures.inviteToken) }
+        )
+
+        XCTAssertEqual(result, .mismatch)
+        await waitUntil { server.requestCount("/api/match/invite/release") == 1 }
+    }
+
+    func testAnotherAccountNeverReleasesACodeHeldByThePreviousOne() async throws {
+        let server = MockHTTPServer()
+        let session = await makeRestoredAccountSession(server)
+        stubInvite(server)
+        let box = IdentityBox(session.identity)
+        let flow = makeFlow(session, identity: box)
+        _ = try await flow.start(scan: { .scanned(MatchStartFixtures.inviteToken) })
+        XCTAssertNotNil(flow.takeHandoff(identity: session.identity))
+
+        box.value = SessionIdentity(userId: 8, generation: 1)
+        flow.releaseInvite(MatchStartFixtures.inviteToken)
+        for _ in 0..<20 { await Task.yield() }
+
+        XCTAssertEqual(server.requestCount("/api/match/invite/release"), 0)
+    }
 }

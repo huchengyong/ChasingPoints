@@ -98,6 +98,59 @@ final class MatchQRCodeModelTests: XCTestCase {
         }
     }
 
+    // MARK: - 占用状态（对应 `uniapp/tests/match-qr-lock.test.mjs`）
+
+    func testScannedCodeIsHiddenAndReleaseShowsANewOne() async {
+        let server = MockHTTPServer()
+        let session = makeQRCodeSession(server)
+        let counter = LockedCounter()
+        server.stub("GET", "/api/match/qrcode") { _ in
+            .json(ProfileFixtures.matchQRCode(inviteId: "invite-\(counter.next())"))
+        }
+        let clock = TestRealtimeClock()
+        let model = MatchQRCodeModel(session: session, sleep: { try await clock.sleep($0) })
+        await model.load()
+        let firstId = "invite-\(counter.current)"
+
+        model.handleInviteState(MatchInviteState(inviteId: "old", state: "locked", expiresInSeconds: 60))
+        XCTAssertNotEqual(model.phase, .scanned, "旧码的推送不能影响当前这张")
+
+        model.handleInviteState(MatchInviteState(inviteId: firstId, state: "locked", expiresInSeconds: 60))
+        XCTAssertEqual(model.phase, .scanned)
+
+        model.handleInviteState(MatchInviteState(inviteId: firstId, state: "released", expiresInSeconds: nil))
+        await waitUntil { if case .ready = model.phase { return true } else { return false } }
+        XCTAssertEqual(server.requestCount("/api/match/qrcode"), 2)
+    }
+
+    func testMissingRenewalsReplaceTheCodeAndClosingStopsWatching() async {
+        let server = MockHTTPServer()
+        let session = makeQRCodeSession(server)
+        server.stub("GET", "/api/match/qrcode", .json(ProfileFixtures.matchQRCode()))
+        let clock = TestRealtimeClock()
+        let model = MatchQRCodeModel(session: session, sleep: { try await clock.sleep($0) })
+        let locked = MatchInviteState(inviteId: "invite-1", state: "locked", expiresInSeconds: 60)
+        await model.load()
+
+        model.handleInviteState(locked)
+        await waitUntil { clock.requestedDelays.count == 1 }
+        model.handleInviteState(locked)
+        await waitUntil { clock.requestedDelays.count == 2 && clock.pendingCount == 1 }
+        XCTAssertEqual(clock.requestedDelays, [65, 65], "续期推送重新计时，并多等 5 秒")
+
+        clock.releaseAll()
+        await waitUntil { if case .ready = model.phase { return true } else { return false } }
+        XCTAssertEqual(server.requestCount("/api/match/qrcode"), 2, "对手失联后换一张新码")
+
+        model.handleInviteState(locked)
+        await waitUntil { clock.pendingCount == 1 }
+        model.reset()
+        await waitUntil { clock.pendingCount == 0 }
+        model.handleInviteState(locked)
+        XCTAssertEqual(model.phase, .loading)
+        XCTAssertEqual(server.requestCount("/api/match/qrcode"), 2)
+    }
+
     private func makeQRCodeSession(_ server: MockHTTPServer) -> SessionStore {
         makeSessionStore(
             server,
