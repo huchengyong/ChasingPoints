@@ -199,11 +199,13 @@ class SnookerDialTest {
         (2..7).forEach { value ->
             val (x, y) = SnookerDial.ballCenter(value)
             assertEquals(value, SnookerDial.pickBall(x, y))
+            val farX = SnookerDial.CENTER_X + (x - SnookerDial.CENTER_X) * 6
+            val farY = SnookerDial.CENTER_Y + (y - SnookerDial.CENTER_Y) * 6
+            assertEquals("只看方向，拖远了仍是这颗球", value, SnookerDial.pickBall(farX, farY))
         }
         assertEquals("正上方偏左是黑球", 7, SnookerDial.pickBall(SnookerDial.CENTER_X - 1, SnookerDial.CENTER_Y - 70))
         assertEquals("中心按钮上", 0, SnookerDial.pickBall(SnookerDial.CENTER_X, SnookerDial.CENTER_Y))
         assertEquals("仍在中心按钮边缘内", 0, SnookerDial.pickBall(SnookerDial.CENTER_X, SnookerDial.CENTER_Y - 55))
-        assertEquals("太远", 0, SnookerDial.pickBall(SnookerDial.CENTER_X, SnookerDial.CENTER_Y - 181))
 
         val view = SnookerDial.view(state(phase = "color_after_red", ballOn = "color_choice"), strikerLabel = "对手", oneWay = true, colorsOpen = true, activeBall = 5)
         assertEquals("+5", view.hub.sub)
@@ -217,10 +219,10 @@ class SnookerDialTest {
             val (x, y) = SnookerDial.foulLabelOffset(value)
             assertTrue("扇面在按钮左侧", x < 0)
             assertEquals(value, SnookerDial.pickFoulPenalty(x, y))
+            assertEquals("只看方向，拖远了仍是这档罚分", value, SnookerDial.pickFoulPenalty(x * 6, y * 6))
         }
         assertEquals("按钮上", 0, SnookerDial.pickFoulPenalty(0.0, 0.0))
         assertEquals("按钮右侧", 0, SnookerDial.pickFoulPenalty(40.0, 0.0))
-        assertEquals("太远", 0, SnookerDial.pickFoulPenalty(-171.0, 0.0))
         assertEquals("低于最低罚分", 0, SnookerDial.pickFoulPenalty(-60.0, -20.0, minimum = 6))
     }
 

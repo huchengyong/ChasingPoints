@@ -128,10 +128,10 @@ enum SnookerDial {
     static let foulOpenRadius: Double = 86
     static let foulActiveRadius: Double = 95
 
-    /// 滑选罚分：坐标以犯规按钮圆心为原点。在按钮上、按钮右侧、离得太远或低于最低罚分时返回 0。
+    /// 滑选罚分：坐标以犯规按钮圆心为原点，只看方向，不限距离。在按钮上、按钮右侧或低于最低罚分时返回 0。
     static func pickFoulPenalty(dx: Double, dy: Double, minimum: Int = 4) -> Int {
         let distance = hypot(dx, dy)
-        guard distance > foulButtonSize / 2, distance <= pickMaxDistance else { return 0 }
+        guard distance > foulButtonSize / 2 else { return 0 }
         let angle = atan2(-dx, -dy) * 180 / .pi
         guard angle >= 0 else { return 0 }
         let value = foulPenalties[min(3, Int(angle / foulSegmentAngle))]
@@ -145,15 +145,12 @@ enum SnookerDial {
         return (-radius * sin(angle), -radius * cos(angle))
     }
 
-    /// 滑选时手指越过中心按钮边缘即选中，滑过头也算，太远视为取消。
-    private static let pickMaxDistance: Double = 170
-
-    /// 滑选：手指位置（舞台坐标）对应的彩球分值，在中心按钮上或离得太远时返回 0。
+    /// 滑选（舞台坐标）：手指越过中心按钮边缘后只看方向，拖多远都算选中；在中心按钮上返回 0，松手即取消。
     static func pickBall(x: Double, y: Double) -> Int {
         let dx = x - center.x
         let dy = center.y - y
         let distance = hypot(dx, dy)
-        guard distance > hubSize / 2, distance <= pickMaxDistance else { return 0 }
+        guard distance > hubSize / 2 else { return 0 }
         let angle = (atan2(dx, dy) * 180 / .pi + 360).truncatingRemainder(dividingBy: 360)
         return Int(angle / segmentAngle) + 2
     }

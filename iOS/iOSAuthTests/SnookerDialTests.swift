@@ -178,11 +178,11 @@ final class SnookerDialTests: XCTestCase {
         for value in 2...7 {
             let point = SnookerDial.ballCenter(value)
             XCTAssertEqual(SnookerDial.pickBall(x: point.x, y: point.y), value)
+            XCTAssertEqual(SnookerDial.pickBall(x: center.x + (point.x - center.x) * 6, y: center.y + (point.y - center.y) * 6), value, "只看方向，拖远了仍是这颗球")
         }
         XCTAssertEqual(SnookerDial.pickBall(x: center.x - 1, y: center.y - 70), 7, "正上方偏左是黑球")
         XCTAssertEqual(SnookerDial.pickBall(x: center.x, y: center.y), 0, "中心按钮上")
         XCTAssertEqual(SnookerDial.pickBall(x: center.x, y: center.y - 55), 0, "仍在中心按钮边缘内")
-        XCTAssertEqual(SnookerDial.pickBall(x: center.x, y: center.y - 181), 0, "太远")
 
         let view = SnookerDial.view(state: state(phase: "color_after_red", ballOn: "color_choice"), strikerLabel: "对手", oneWay: true, colorsOpen: true, activeBall: 5)
         XCTAssertEqual(view.hub.sub, "+5")
@@ -195,10 +195,10 @@ final class SnookerDialTests: XCTestCase {
             let label = SnookerDial.foulLabelOffset(value)
             XCTAssertLessThan(label.x, 0, "扇面在按钮左侧")
             XCTAssertEqual(SnookerDial.pickFoulPenalty(dx: label.x, dy: label.y), value)
+            XCTAssertEqual(SnookerDial.pickFoulPenalty(dx: label.x * 6, dy: label.y * 6), value, "只看方向，拖远了仍是这档罚分")
         }
         XCTAssertEqual(SnookerDial.pickFoulPenalty(dx: 0, dy: 0), 0, "按钮上")
         XCTAssertEqual(SnookerDial.pickFoulPenalty(dx: 40, dy: 0), 0, "按钮右侧")
-        XCTAssertEqual(SnookerDial.pickFoulPenalty(dx: -171, dy: 0), 0, "太远")
         XCTAssertEqual(SnookerDial.pickFoulPenalty(dx: -60, dy: -20, minimum: 6), 0, "低于最低罚分")
     }
 
