@@ -46,6 +46,13 @@ export const settleSnookerTurn = (state = {}, actor = 0) => {
   return { ...state, ...afterColor, striker: actor, currentBreak: 0, breakBalls: [], freeBallAvailable: false, cueBallInHand: false, missWarningActive: false }
 }
 
+/**
+ * 最后一颗红球后的自选彩球还没有结果，且轮 actor 击球。这颗彩球由对手的手机记录，
+ * 记完或记「没进」之前，actor 自己的手机不能提前跳到黄球，否则误点会让这颗彩球无法补记。
+ */
+export const isSnookerLastColorPending = (state = {}, actor = 0) => [1, 2].includes(actor) &&
+  state.striker === actor && state.phase === 'color_after_red' && state.redsRemaining === 0
+
 export const snookerBallOnValue = (state = {}, selectedColor = 0) => {
   if (state.ballOn === 'red') return 1
   if (state.ballOn === 'color_choice') {

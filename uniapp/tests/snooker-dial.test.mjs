@@ -108,6 +108,16 @@ test('one-way scoring after the last red opens the colours and offers a missed-c
   assert.ok(view.balls.every((ball) => ball.open))
 })
 
+test('waiting for the last colour shows a disabled hub without the yellow ball or the ring', () => {
+  const state = stateOf({ snooker_phase: 'colors', snooker_ball_on: 'yellow', snooker_reds_remaining: 0 })
+  const view = buildSnookerDialView({ state, strikerLabel: '对手', oneWay: true, waiting: true })
+  assert.deepEqual([view.hub.value, view.hub.title, view.hub.sub, view.hub.neutral, view.hub.disabled], [0, '等待中', '', true, true])
+  assert.equal(view.tip, '等对手记完彩球')
+  assert.equal(view.status, '')
+  assert.ok(view.balls.every((ball) => ball.hidden && ball.disabled))
+  assert.match(view.background, /transparent, transparent 70%/)
+})
+
 test('the colour ring shows only while a colour can be chosen', () => {
   const afterRed = { snooker_phase: 'color_after_red', snooker_ball_on: 'color_choice' }
   const clearance = { snooker_phase: 'colors', snooker_ball_on: 'yellow', snooker_reds_remaining: 0 }

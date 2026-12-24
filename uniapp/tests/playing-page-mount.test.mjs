@@ -461,6 +461,36 @@ test('after the last red the hub records a missed colour in one tap, without ask
 	}
 })
 
+test('my phone waits for the colour after my last red and shows yellow only once it is settled', async () => {
+	const lastColour = { snooker_striker: 1, snooker_phase: 'color_after_red', snooker_ball_on: 'color_choice', snooker_reds_remaining: 0 }
+	// 对手记了彩球（仍轮我方）或记了没进（换对手），都会进入清彩。
+	for (const striker of [1, 2]) {
+		const page = await mountPlaying(buildMatch(lastColour))
+		try {
+			const hub = page.wrapper.find('[data-snooker-dial-hub]')
+			assert.equal(hub.text(), '等待中')
+			assert.equal(hub.attributes('disabled'), '')
+			assert.equal(page.wrapper.find('.snooker-dial__tip').text(), '等对手记完彩球')
+			await hub.trigger('touchstart')
+			await hub.trigger('longpress')
+			await hub.trigger('touchend')
+			await hub.trigger('click')
+			await page.flushPromises()
+			assert.equal(page.context.strokes.length, 0)
+
+			page.context.emitWs('sync', buildMatch({ match_id: 7, server_revision: 6, snooker_striker: striker, snooker_phase: 'colors', snooker_ball_on: 'yellow', snooker_reds_remaining: 0 }))
+			await page.flushPromises()
+			assert.match(hub.text(), /黄球\s*\+2/)
+			await hub.trigger('touchstart')
+			await hub.trigger('click')
+			await page.flushPromises()
+			assert.deepEqual(page.context.strokes.map((item) => [item.actor, item.ball_on_value]), [[2, 2]])
+		} finally {
+			await page.cleanup()
+		}
+	}
+})
+
 test('closed colour dots do not score while a red is on', async () => {
 	const page = await mountPlaying(buildMatch({ snooker_striker: 2 }))
 	try {
@@ -559,6 +589,19 @@ test('a player holds the foul button and slides to 4-7 to give the opponent the 
 		} finally {
 			await page.cleanup()
 		}
+	}
+})
+
+test('my own foul on the colour after the last red can still be recorded while my phone waits', async () => {
+	const page = await mountPlaying(buildMatch({ snooker_striker: 1, ...AFTER_RED, snooker_reds_remaining: 0 }))
+	try {
+		const foul = await holdFoul(page)
+		await foul.trigger('touchmove', { touches: [FOUL_POINTS[4]] })
+		await foul.trigger('touchend')
+		await page.flushPromises()
+		assert.deepEqual(page.context.strokes.map((item) => [item.outcome, item.actor, item.penalty]), [['foul', 1, 4]])
+	} finally {
+		await page.cleanup()
 	}
 })
 

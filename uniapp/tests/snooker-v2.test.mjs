@@ -13,6 +13,7 @@ import {
   getSnookerV2PhaseLabel,
   getSnookerV2PotOptions,
   getSnookerV2RemainingPoints,
+  isSnookerLastColorPending,
   isSnookerRulesV2,
   normalizeSnookerV2State,
   settleSnookerTurn
@@ -160,6 +161,15 @@ test('scan confirm starts new snooker matches with free format without pre-scan 
   assert.doesNotMatch(page, /chooseSnookerFormatThenScan|chooseSnookerStartFormat|snookerBestOfFrames|snookerStartingActor/)
   assert.match(helper, /snooker_format = 'free'/)
   assert.match(helper, /snooker_target_wins = 0/)
+})
+
+test('only the striker waits, and only for the colour after the last red', () => {
+  const state = { striker: 1, phase: 'color_after_red', redsRemaining: 0 }
+  assert.equal(isSnookerLastColorPending(state, 1), true)
+  assert.equal(isSnookerLastColorPending(state, 2), false, 'the other phone records this colour')
+  assert.equal(isSnookerLastColorPending(state, 0), false, 'referees never wait')
+  assert.equal(isSnookerLastColorPending({ ...state, redsRemaining: 1 }, 1), false)
+  assert.equal(isSnookerLastColorPending({ ...state, phase: 'colors' }, 1), false)
 })
 
 test('settling the turn gives the other side a fresh visit on the right ball', () => {
