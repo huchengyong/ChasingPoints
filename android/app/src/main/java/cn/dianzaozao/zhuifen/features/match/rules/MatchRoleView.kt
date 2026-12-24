@@ -117,7 +117,7 @@ object MatchRoleView {
 
     /**
      * 对应小程序 `utils/match-role-view.js` 与 iOS `MatchRoleView.swift` 的 `canCancelUnscoredMatch`：
-     * 九球追分 0:0 尚未记分且无裁判接管时，仅向发起方开放「取消对局」入口。
+     * 九球追分、中式八球与美式九球 0:0 尚未记分且无裁判接管时，仅向发起方开放「取消对局」入口。
      */
     fun canCancelUnscoredMatch(
         viewerRole: String,
@@ -132,7 +132,7 @@ object MatchRoleView {
     ): Boolean {
         if (matchStatus == 2 || matchStatus == 3) return false
         if (viewerRole != "player1" || refereeBound || finishState == "pending_confirmation") return false
-        if (gameType != 2 || myScore != 0 || opponentScore != 0) return false
+        if (gameType !in 2..4 || myScore != 0 || opponentScore != 0) return false
         return !canFinish && !canRequestFinish
     }
 }

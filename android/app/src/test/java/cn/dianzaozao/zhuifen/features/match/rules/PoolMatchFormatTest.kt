@@ -32,7 +32,7 @@ class PoolMatchFormatTest {
     @Test
     fun poolMatchFormatCopyDescribesFreeDrawAndRaceToLimits() {
         assertEquals("自由局数", PoolMatchFormat.label("free"))
-        assertEquals("抢65局制", PoolMatchFormat.label("race_to", targetWins = 65))
+        assertEquals("抢 65", PoolMatchFormat.label("race_to", targetWins = 65))
         assertEquals("不预设胜局，最多进行129局，允许平局", PoolMatchFormat.hint("free"))
         assertEquals("先达到65胜，最多可能进行129局", PoolMatchFormat.hint("race_to", targetWins = 65))
     }
@@ -60,6 +60,42 @@ class PoolMatchFormatTest {
                 opponentScore = 64,
             ),
         )
+    }
+
+    @Test
+    fun aWinSettlesTheMatchAtOnceOnlyWhenItReachesTheEndAndNobodyHasToConfirm() {
+        fun settles(
+            format: String = "race_to",
+            targetWins: Int = 7,
+            my: Int = 6,
+            opponent: Int = 6,
+            uiActor: Int = 2,
+            matchMode: String = "practice",
+            viewerRole: String = "player1",
+        ): Boolean = PoolMatchFormat.willPoolWinSettleMatch(
+            format = format,
+            targetWins = targetWins,
+            myScore = my,
+            opponentScore = opponent,
+            uiActor = uiActor,
+            matchMode = matchMode,
+            viewerRole = viewerRole,
+        )
+        assertTrue(settles())
+        assertFalse(settles(opponent = 5))
+        assertTrue(settles(opponent = 5, uiActor = 1))
+        assertFalse("对手还有 30 秒可以提出异议", settles(matchMode = "ranked"))
+        assertTrue(settles(matchMode = "ranked", viewerRole = "referee"))
+        assertTrue("第 129 局是最后一局", settles(format = "free", targetWins = 0, my = 64, opponent = 64))
+        assertFalse(settles(format = "free", targetWins = 0, my = 63, opponent = 64))
+        assertFalse(settles(format = "legacy"))
+    }
+
+    @Test
+    fun givingUpKeepsTheFramesAlreadyWonAndFillsTheOtherSideToTheTarget() {
+        assertEquals(3 to 7, PoolMatchFormat.concededScore(targetWins = 7, myScore = 3, opponentScore = 4, uiActor = 1))
+        assertEquals(7 to 4, PoolMatchFormat.concededScore(targetWins = 7, myScore = 3, opponentScore = 4, uiActor = 2))
+        assertEquals(0 to 5, PoolMatchFormat.concededScore(targetWins = 5, myScore = 0, opponentScore = 0, uiActor = 1))
     }
 
     @Test

@@ -2,6 +2,7 @@ package cn.dianzaozao.zhuifen.features.match.live
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,7 +20,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -29,6 +33,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
@@ -62,6 +67,13 @@ private val BREAK_COUNT_STYLE = TextStyle(
     platformStyle = PlatformTextStyle(includeFontPadding = false),
 )
 
+/** 顶部居中的局分或赛制。 */
+private val TOP_TITLE_STYLE = TextStyle(
+    fontSize = 13.sp,
+    fontWeight = FontWeight.SemiBold,
+    fontFeatureSettings = "tnum",
+)
+
 /** 斜体窄体大比分，对应设计稿 `font: 900 64px 'Helvetica Neue'; skew(-10deg) scaleX(.82)`。Android 的 skewX 负值才是向右斜。 */
 private val SCORE_STYLE = TextStyle(
     fontFamily = FontFamily.SansSerif,
@@ -76,12 +88,14 @@ private val SCORE_STYLE = TextStyle(
  * 斯诺克 V2 选手视角记分牌：顶部局数 / 局分 / 同步状态，头像和昵称在上，本局大比分居中；
  * 当前击球方用金色短条标出，本杆进的球画在其下方，底部是台面剩余分数与剩余红球。
  * 九球追分共用同一张记分牌：左上角是分差，大比分是整场总分，下方是最近一次得分。
+ * 中式八球与美式九球也用它：左上角是第几局，中间是赛制，大比分是赢下的局数，下方是上一局的胜法。
  * 对应小程序 `playing.vue` 的 `snooker-board` 与 iOS `SnookerV2Scoreboard`。
  */
 @Composable
 internal fun SnookerV2Scoreboard(
     uiState: LiveMatchUiState,
     onWithdrawFinish: () -> Unit,
+    onEditFormat: () -> Unit,
 ) {
     val palette = LocalAppPalette.current
     val strikerSide = uiState.snookerV2StrikerSide
@@ -92,7 +106,7 @@ internal fun SnookerV2Scoreboard(
         contentPadding = PaddingValues(start = 16.dp, top = 14.dp, end = 16.dp, bottom = 14.dp),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
-            BoardTopRow(uiState = uiState, palette = palette)
+            BoardTopRow(uiState = uiState, palette = palette, onEditFormat = onEditFormat)
 
             Spacer(modifier = Modifier.height(14.dp))
             Row(modifier = Modifier.fillMaxWidth()) {
@@ -125,6 +139,7 @@ internal fun SnookerV2Scoreboard(
                 BigScore(
                     score = if (isSnooker) uiState.currentFrameMyScore else uiState.myScore,
                     label = uiState.viewerUi.leftIdentity + if (isSnooker) " 本局" else "",
+                    unit = if (uiState.isPoolLayout) "局" else "分",
                     active = !isSnooker || strikerSide == 0,
                     palette = palette,
                     modifier = Modifier.weight(1f),
@@ -143,6 +158,7 @@ internal fun SnookerV2Scoreboard(
                 BigScore(
                     score = if (isSnooker) uiState.currentFrameOpponentScore else uiState.opponentScore,
                     label = uiState.viewerUi.rightIdentity + if (isSnooker) " 本局" else "",
+                    unit = if (uiState.isPoolLayout) "局" else "分",
                     active = !isSnooker || strikerSide == 1,
                     palette = palette,
                     modifier = Modifier.weight(1f),
@@ -241,10 +257,10 @@ private fun ColumnScope.SnookerDetail(uiState: LiveMatchUiState, palette: AppPal
     }
 }
 
-/** 九球追分最近一次得分放在得分方比分下方；固定留出一行高度，记分后下面的按钮不跳动。 */
+/** 最近一次得分或上一局胜法放在得分方比分下方；固定留出一行高度，记分后下面的按钮不跳动。 */
 @Composable
 private fun LastScoreRow(uiState: LiveMatchUiState, palette: AppPalette) {
-    val last = uiState.jiuqiuLastScore
+    val last = uiState.boardLastScore
     Box(
         modifier = Modifier
             .padding(top = 8.dp)
@@ -280,7 +296,7 @@ private fun LastScoreRow(uiState: LiveMatchUiState, palette: AppPalette) {
                                 modifier = Modifier
                                     .wrapContentWidth(unbounded = true)
                                     .clip(CircleShape)
-                                    .background(if (last.isFoul) palette.danger.copy(alpha = 0.14f) else jiuqiuPaint("normal"))
+                                    .background(if (last.isFoul) palette.danger.copy(alpha = 0.14f) else winPaint("normal"))
                                     .padding(horizontal = 10.dp)
                                     .semantics { contentDescription = "$identity ${last.text}" },
                             )
@@ -293,32 +309,31 @@ private fun LastScoreRow(uiState: LiveMatchUiState, palette: AppPalette) {
 }
 
 @Composable
-private fun BoardTopRow(uiState: LiveMatchUiState, palette: AppPalette) {
+private fun BoardTopRow(uiState: LiveMatchUiState, palette: AppPalette, onEditFormat: () -> Unit) {
     val isSnooker = uiState.isSnookerV2Layout
-    // 左右两栏等宽，局分始终居中。
+    // 左右两栏等宽，局分或赛制始终居中。
     Layout(
         content = {
-            if (isSnooker) {
+            if (isSnooker || uiState.isPoolLayout) {
                 Text(
                     text = uiState.currentRoundText,
                     fontSize = 13.sp,
                     color = palette.textSecondary,
                     maxLines = 1,
                 )
-                Text(
+            } else {
+                BoardStat(label = "分差", value = abs(uiState.myScore - uiState.opponentScore), palette = palette)
+            }
+            when {
+                isSnooker -> Text(
                     text = "局分 ${uiState.myScore} : ${uiState.opponentScore}",
-                    style = TextStyle(
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        fontFeatureSettings = "tnum",
-                    ),
+                    style = TOP_TITLE_STYLE,
                     color = palette.textPrimary,
                     maxLines = 1,
                 )
-            } else {
-                BoardStat(label = "分差", value = abs(uiState.myScore - uiState.opponentScore), palette = palette)
+                uiState.isPoolFormatVisible -> FormatTitle(uiState = uiState, palette = palette, onEdit = onEditFormat)
                 // 中间没有内容，留空占住布局里的位置。
-                Spacer(modifier = Modifier)
+                else -> Spacer(modifier = Modifier)
             }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -355,12 +370,43 @@ private fun BoardTopRow(uiState: LiveMatchUiState, palette: AppPalette) {
         val side = ((constraints.maxWidth - center.width) / 2).coerceAtLeast(0)
         val left = measurables[0].measure(loose.copy(maxWidth = side))
         val right = measurables[2].measure(loose.copy(maxWidth = side))
-        val height = maxOf(left.height, center.height, right.height)
+        // 赛制胶囊比一行文字高，不计入行高，与只读时的卡片等高。
+        val height = maxOf(left.height, right.height)
         layout(constraints.maxWidth, height) {
             left.placeRelative(0, (height - left.height) / 2)
             center.placeRelative((constraints.maxWidth - center.width) / 2, (height - center.height) / 2)
             right.placeRelative(constraints.maxWidth - right.width, (height - right.height) / 2)
         }
+    }
+}
+
+/** 中式八球与美式九球的赛制：首局开始前由发起方点按修改，之后只读。 */
+@Composable
+private fun FormatTitle(uiState: LiveMatchUiState, palette: AppPalette, onEdit: () -> Unit) {
+    val label = uiState.matchFormatLabel
+    if (!uiState.canChangeMatchFormat) {
+        Text(text = label, style = TOP_TITLE_STYLE, color = palette.textPrimary, maxLines = 1)
+        return
+    }
+    Row(
+        modifier = Modifier
+            .heightIn(min = 26.dp)
+            .clip(CircleShape)
+            .background(palette.subtle)
+            .border(1.dp, palette.border, CircleShape)
+            .clickable(role = Role.Button, onClick = onEdit)
+            .semantics { contentDescription = "对局赛制：$label，修改" }
+            .padding(start = 12.dp, end = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(text = label, style = TOP_TITLE_STYLE, color = palette.textPrimary, maxLines = 1)
+        Icon(
+            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+            contentDescription = null,
+            tint = palette.textSecondary,
+            modifier = Modifier.size(14.dp),
+        )
     }
 }
 
@@ -422,12 +468,13 @@ private fun PlayerName(
 private fun BigScore(
     score: Int,
     label: String,
+    unit: String,
     active: Boolean,
     palette: AppPalette,
     modifier: Modifier = Modifier,
 ) {
     Box(
-        modifier = modifier.clearAndSetSemantics { contentDescription = "$label $score 分" },
+        modifier = modifier.clearAndSetSemantics { contentDescription = "$label $score $unit" },
         contentAlignment = Alignment.Center,
     ) {
         Text(

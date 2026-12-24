@@ -31,6 +31,7 @@ enum class LiveMatchConfirmKind {
     CANCEL_UNSCORED_MATCH,
     NEXT_ROUND,
     OFFER_SNOOKER_CONCESSION,
+    CONCEDE_POOL_MATCH,
     AWARD_SNOOKER_FRAME,
     BACK,
 }
@@ -78,15 +79,14 @@ data class LiveMatchPlayerInfo(
     val maxScore: Int = 0,
 )
 
-data class LiveMatchRoundWinGroup(
+/** 记下就会立即结算整场的一局先不提交，等滑动确认；局面一有新变化就作废。 */
+data class LastFrameWin(
+    val option: ScoringActionOption,
     val actor: Int,
-    val label: String,
-    val options: List<ScoringActionOption>,
-) {
-    val id: Int get() = actor
-}
+    val revision: Long,
+)
 
-data class LiveMatchJiuqiuGroup(
+data class LiveMatchWinGroup(
     val actor: Int,
     val label: String,
     val foulScoringLabel: String,
@@ -100,8 +100,9 @@ data class LiveMatchMenuOption(
     val title: String,
 ) {
     enum class Kind {
-        SETTINGS,
         CONCEDE_MATCH,
+        CONCEDE_MATCH_PLAYER1,
+        CONCEDE_MATCH_PLAYER2,
         FINISH_MATCH,
         INVITE_REFEREE,
         SNOOKER_FORMAT,
@@ -113,7 +114,7 @@ data class LiveMatchMenuOption(
     /** 认输、判局等会改变比赛走向的菜单项用危险色提示。 */
     val isDestructive: Boolean
         get() = when (kind) {
-            Kind.SETTINGS, Kind.INVITE_REFEREE, Kind.SNOOKER_FORMAT -> false
+            Kind.INVITE_REFEREE, Kind.SNOOKER_FORMAT -> false
             else -> true
         }
 
@@ -221,32 +222,6 @@ object LiveMatchText {
         else -> "未知"
     }
 
-    fun gameSubtitle(
-        gameType: Int,
-        isSnookerV2: Boolean,
-        isReferee: Boolean,
-        isSpectator: Boolean = false,
-    ): String {
-        if (gameType == 1 && isSnookerV2) {
-            return "后端权威维护击球方、目标球与上手"
-        }
-        if (isSpectator) {
-            return if (gameType == 1) "上方为整场 frame，下方同步当前局得分" else "实时同步选手1与选手2比分"
-        }
-        if (isReferee) {
-            return when (gameType) {
-                1 -> "上方为整场 frame，下方记录当前局得分"
-                3, 4 -> "明确判定双方的本局胜法"
-                else -> ""
-            }
-        }
-        return when (gameType) {
-            1 -> "上方为整场 frame，下方记录当前局得分"
-            3, 4 -> "明确判定对手的本局胜法"
-            else -> ""
-        }
-    }
-
     fun roundText(
         gameType: Int,
         currentFrameStarted: Boolean,
@@ -274,13 +249,11 @@ object LiveMatchText {
         if (isReferee) {
             return when (gameType) {
                 1 -> "分别选择得分方和犯规方，再记录对应球值"
-                3, 4 -> "以下按钮会判给对应选手本局胜"
                 else -> "请按选手1 / 选手2 的实际结果记分"
             }
         }
         return when (gameType) {
             1 -> "对手每进一个球，都在下方点击对应的球进行记分"
-            3, 4 -> "以下按钮都会判给对手本局胜"
             else -> "请确认分数归属后再点击"
         }
     }

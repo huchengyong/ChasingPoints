@@ -326,6 +326,29 @@ class MemberReplayViewTest {
     }
 
     @Test
+    fun aFrameLostByGivingUpTheMatchUsesTheNameTheServerSends() {
+        val view = MemberReplayView.resolveReplayView(
+            MatchReplayResponse(
+                gameType = 4,
+                frameCount = 2,
+                summary = ReplaySummary(
+                    myFrameWins = 1,
+                    opponentFrameWins = 1,
+                    winTypeStats = listOf(
+                        ReplayWinTypeStat(winType = "normal", label = "普胜", myCount = 1, opponentCount = 0),
+                        ReplayWinTypeStat(winType = "match_concession", label = "整场认输", myCount = 0, opponentCount = 1),
+                    ),
+                ),
+                frames = listOf(
+                    ReplayFrame(frameNo = 1, winner = 1, myScore = 1, winType = "normal"),
+                    ReplayFrame(frameNo = 2, winner = 2, opponentScore = 1, winType = "match_concession"),
+                ),
+            ),
+        )
+        assertEquals(listOf("普胜", "整场认输"), view.frames.orEmpty().map { it.winTypeText })
+    }
+
+    @Test
     fun frameOnlyAndTruncatedReplaysSayWhyThereIsNoPerFrameDetail() {
         val frameOnly = MemberReplayView.resolveReplayView(
             MatchReplayResponse(
