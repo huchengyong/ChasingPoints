@@ -21,6 +21,10 @@ $me-text-dark: #60A5FA;
 $opponent-text-dark: #FF9B7D;
 $gold: #f7c948;
 $brand: #E0AE12;
+// 九球追分的三种赢法：9 号球的黄、小金浅金、大金深金；亮暗主题同色，文字固定用深色。
+$nine-normal: #F2C230;
+$nine-small-gold: #F8E6A8;
+$nine-big-gold: $brand;
 $success: #18B05B;
 $danger: #EF4444;
 
@@ -552,12 +556,6 @@ $danger: #EF4444;
 	}
 }
 
-.jiuqiu-layout {
-	display: grid;
-	grid-template-columns: 1fr 1fr;
-	gap: 20rpx;
-}
-
 .referee-action-groups {
 	display: flex;
 	flex-direction: column;
@@ -832,12 +830,6 @@ $danger: #EF4444;
 	gap: 18rpx;
 }
 
-.action-row-two {
-	display: grid;
-	grid-template-columns: repeat(2, minmax(0, 1fr));
-	gap: 18rpx;
-}
-
 .action-column__title {
 	display: inline-flex;
 	align-items: center;
@@ -896,19 +888,6 @@ $danger: #EF4444;
 
 		.action-btn__title {
 			color: $opponent-text-light;
-		}
-	}
-
-	&--compact {
-		min-height: 108rpx;
-		padding: 20rpx 16rpx;
-
-		.action-btn__title {
-			font-size: 24rpx;
-		}
-
-		.action-btn__desc {
-			font-size: 20rpx;
 		}
 	}
 }
@@ -1794,8 +1773,7 @@ $dial-side-center: 336rpx - 52rpx;
 		flex-wrap: wrap;
 	}
 
-	.action-grid.is-three,
-	.jiuqiu-layout {
+	.action-grid.is-three {
 		grid-template-columns: 1fr;
 	}
 }
@@ -2189,6 +2167,37 @@ $dial-side-center: 336rpx - 52rpx;
 	box-shadow: 0 0 0 1rpx rgba(255, 255, 255, 0.24);
 }
 
+/* 九球追分最近一次得分放在得分方比分下方；固定留出一行高度，记分后下面的按钮不跳动 */
+.snooker-board__row.is-last-score {
+	margin-top: 16rpx;
+	height: 48rpx;
+	gap: 56rpx;
+}
+
+.snooker-board__last-score {
+	padding: 0 20rpx;
+	border-radius: 999rpx;
+	line-height: 48rpx;
+	font-size: 26rpx;
+	font-weight: 700;
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
+	color: var(--ui-brand-on-primary);
+	background: $nine-normal;
+
+	&.is-foul {
+		color: var(--ui-danger);
+		background: rgba(185, 28, 28, 0.14);
+	}
+}
+
+.snooker-board__note {
+	flex: 1;
+	text-align: center;
+	font-size: 26rpx;
+	color: var(--ui-text-secondary);
+}
+
 .snooker-board__divider {
 	height: 2rpx;
 	margin: 16rpx 0 28rpx;
@@ -2230,8 +2239,8 @@ $dial-side-center: 336rpx - 52rpx;
 	margin-top: 20rpx;
 }
 
-/* V2 的拨盘卡片本身就是操作区，不再套一层「记分操作」卡片 */
-.action-panel.is-snooker-v2 {
+/* 拨盘卡片本身就是操作区，不再套一层「记分操作」卡片 */
+.action-panel.is-dial {
 	padding: 0;
 	background: transparent;
 	border: none;
@@ -2276,4 +2285,172 @@ $dial-side-center: 336rpx - 52rpx;
 	&::after {
 		border: none;
 	}
+}
+
+.snooker-v2-section.nine-panel {
+	background: var(--ui-surface-card);
+}
+
+/* 九球追分选手视角：中心是 9 号球（普胜），左右半环是小金和大金，都记到对手；右下角的犯规记到我方 */
+.nine-dial__owner {
+	position: absolute;
+	left: 0;
+	top: 0;
+	font-size: 26rpx;
+	line-height: 36rpx;
+	color: var(--ui-text-secondary);
+}
+
+.nine-dial__stage {
+	position: relative;
+	width: 432rpx;
+	height: 432rpx;
+}
+
+.nine-dial__win,
+.nine-dial__foul,
+.nine-panel__btn {
+	margin: 0;
+	padding: 0;
+	border: 0;
+	box-sizing: border-box;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	line-height: 1.25;
+	font-weight: 700;
+	color: var(--ui-brand-on-primary);
+
+	&::after {
+		display: none;
+	}
+
+	&:active {
+		opacity: 0.8;
+	}
+}
+
+.nine-dial__win {
+	position: absolute;
+	font-size: 32rpx;
+
+	/* 文字落在半环露出的部分，其余被中心球盖住 */
+	&.is-small_gold,
+	&.is-big_gold {
+		top: 0;
+		width: 212rpx;
+		height: 432rpx;
+	}
+
+	&.is-small_gold {
+		left: 0;
+		padding-right: 123rpx;
+		border-radius: 216rpx 0 0 216rpx;
+	}
+
+	&.is-big_gold {
+		right: 0;
+		padding-left: 123rpx;
+		border-radius: 0 216rpx 216rpx 0;
+	}
+
+	&.is-normal {
+		z-index: 1;
+		left: 99rpx;
+		top: 99rpx;
+		width: 234rpx;
+		height: 234rpx;
+		border: 2rpx solid #E0C878;
+		border-radius: 50%;
+		overflow: hidden;
+		font-size: 44rpx;
+		background: #FFFDF6;
+		box-shadow: 0 0 0 10rpx var(--ui-surface-card);
+	}
+}
+
+.nine-dial__label {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+}
+
+/* 9 号球中间的黄色环带 */
+.nine-dial__win.is-normal .nine-dial__label {
+	width: 100%;
+	padding: 16rpx 0;
+	background: $nine-normal;
+}
+
+.nine-dial__foul {
+	position: absolute;
+	right: 0;
+	bottom: 0;
+	width: 132rpx;
+	height: 132rpx;
+	border-radius: 50%;
+	font-size: 24rpx;
+}
+
+/* 裁判视角：两位选手并排，各自一列 */
+.nine-panel__columns {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 20rpx;
+}
+
+.nine-panel__column {
+	display: flex;
+	flex-direction: column;
+	gap: 16rpx;
+}
+
+.nine-panel__title {
+	text-align: center;
+	font-size: 30rpx;
+	font-weight: 700;
+	color: var(--ui-text-primary);
+}
+
+.nine-panel__wins {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 16rpx;
+}
+
+.nine-panel__btn {
+	width: 100%;
+	height: 116rpx;
+	border-radius: 18rpx;
+	font-size: 30rpx;
+
+	&.is-normal {
+		grid-column: 1 / -1;
+		flex-direction: row;
+		gap: 12rpx;
+		background: $nine-normal;
+	}
+}
+
+.nine-dial__win.is-small_gold,
+.nine-panel__btn.is-small_gold {
+	background: $nine-small-gold;
+}
+
+.nine-dial__win.is-big_gold,
+.nine-panel__btn.is-big_gold {
+	background: $nine-big-gold;
+}
+
+.nine-dial__foul,
+.nine-panel__btn.is-foul {
+	color: var(--ui-danger);
+	background: linear-gradient(rgba(185, 28, 28, 0.1), rgba(185, 28, 28, 0.1)), var(--ui-surface-card);
+	border: 2rpx solid rgba(185, 28, 28, 0.35);
+}
+
+/* 还没有记分时占住位置，记分后卡片高度不变 */
+.snooker-dial__undo.is-hidden {
+	visibility: hidden;
 }

@@ -3,20 +3,20 @@
 		<view class="header" :style="{ paddingTop: statusBarHeight + 'px' }">
 			<view class="header-content">
 				<view class="header-left">
-					<!-- 小程序右上角是系统胶囊，V2 的「···」菜单放在左侧 -->
+					<!-- 小程序右上角是系统胶囊，「···」菜单放在左侧 -->
 					<button
-						v-if="isPageReady && isSnookerV2Layout && snookerV2MenuOptions.length"
+						v-if="isPageReady && matchMenuOptions.length"
 						class="header-menu-btn"
 						aria-label="对局菜单"
-						data-snooker-v2-menu
-						@click="openSnookerV2Menu"
+						data-match-menu
+						@click="openMatchMenu"
 					>
 						<uni-icons type="more-filled" size="22" :color="isDarkMode ? '#FFF7E1' : '#231C0B'"></uni-icons>
 					</button>
 				</view>
 				<view class="header-center">
 					<text class="game-title">{{ isPageReady ? gameTypeName : '' }}</text>
-					<text v-if="isPageReady && !isSnookerV2Layout" class="game-subtitle">{{ scoreboardSubtitle }}</text>
+					<text v-if="isPageReady && !isBoardLayout" class="game-subtitle">{{ scoreboardSubtitle }}</text>
 				</view>
 				<view class="header-right"></view>
 			</view>
@@ -33,10 +33,14 @@
 		</view>
 
 		<view v-if="isPageReady" class="main-content">
-			<view v-if="isSnookerV2Layout" class="snooker-board" data-snooker-board>
+			<!-- 斯诺克 V2 与九球追分共用的大比分记分牌 -->
+			<view v-if="isBoardLayout" class="snooker-board" data-snooker-board>
 				<view class="snooker-board__top">
-					<text class="snooker-board__round">{{ currentRoundText }}</text>
-					<text class="snooker-board__frames">局分 {{ myScore }} : {{ opponentScore }}</text>
+					<template v-if="isSnookerV2Layout">
+						<text class="snooker-board__round">{{ currentRoundText }}</text>
+						<text class="snooker-board__frames">局分 {{ myScore }} : {{ opponentScore }}</text>
+					</template>
+					<text v-else>分差 <text class="snooker-board__stat">{{ Math.abs(myScore - opponentScore) }}</text></text>
 					<view class="snooker-board__sync" @click="handleRetryRealtimeSync">
 						<text :class="['snooker-board__sync-dot', { 'is-syncing': isSyncing, 'is-offline': syncStatusView.canRetry }]"></text>
 						<text>{{ isSyncing ? '同步中' : syncStatusView.canRetry ? '未连接' : '已同步' }}</text>
@@ -48,7 +52,7 @@
 							<memberAvatar :avatar="myInfo.avatar" :user-id="myInfo.userId" :vip-level="myInfo.vipLevel" :rank-level="myInfo.rankLevel" :size="96" fit-frame badge-below />
 						</view>
 						<view class="snooker-board__identity">
-							<text :class="['snooker-board__nickname', { 'is-active': snookerStrikerSide === 0 }]">{{ myInfo.nickname || '我' }}</text>
+							<text :class="['snooker-board__nickname', { 'is-active': isBoardSideActive(0) }]">{{ myInfo.nickname || '我' }}</text>
 							<text :class="['snooker-board__tag', { 'is-mine': !isReferee && !isSpectatorViewer }]">{{ viewerUi.leftIdentity }}</text>
 						</view>
 					</view>
@@ -58,51 +62,66 @@
 							<memberAvatar :avatar="opponentInfo.avatar" :user-id="opponentInfo.userId" :vip-level="opponentInfo.vipLevel" :rank-level="opponentInfo.rankLevel" :size="96" fit-frame badge-below />
 						</view>
 						<view class="snooker-board__identity">
-							<text :class="['snooker-board__nickname', { 'is-active': snookerStrikerSide === 1 }]">{{ opponentInfo.nickname || '对手' }}</text>
+							<text :class="['snooker-board__nickname', { 'is-active': isBoardSideActive(1) }]">{{ opponentInfo.nickname || '对手' }}</text>
 							<text class="snooker-board__tag">{{ viewerUi.rightIdentity }}</text>
 						</view>
 					</view>
 				</view>
 				<view class="snooker-board__row is-scores">
-					<view class="snooker-board__cell" :aria-label="`${viewerUi.leftIdentity} 本局 ${currentFrameMyScore} 分`">
-						<text :class="['snooker-board__score', { 'is-active': snookerStrikerSide === 0 }]">{{ currentFrameMyScore }}</text>
+					<view class="snooker-board__cell" :aria-label="`${viewerUi.leftIdentity}${isSnookerV2Layout ? ' 本局' : ''} ${boardScores[0]} 分`">
+						<text :class="['snooker-board__score', { 'is-active': isBoardSideActive(0) }]">{{ boardScores[0] }}</text>
 					</view>
 					<text class="snooker-board__colon" aria-hidden="true">:</text>
-					<view class="snooker-board__cell" :aria-label="`${viewerUi.rightIdentity} 本局 ${currentFrameOpponentScore} 分`">
-						<text :class="['snooker-board__score', { 'is-active': snookerStrikerSide === 1 }]">{{ currentFrameOpponentScore }}</text>
+					<view class="snooker-board__cell" :aria-label="`${viewerUi.rightIdentity}${isSnookerV2Layout ? ' 本局' : ''} ${boardScores[1]} 分`">
+						<text :class="['snooker-board__score', { 'is-active': isBoardSideActive(1) }]">{{ boardScores[1] }}</text>
 					</view>
 				</view>
-				<view class="snooker-board__row is-turn">
-					<view class="snooker-board__cell"><view v-if="snookerStrikerSide === 0" class="snooker-board__turn"></view></view>
-					<view class="snooker-board__gap"></view>
-					<view class="snooker-board__cell"><view v-if="snookerStrikerSide === 1" class="snooker-board__turn"></view></view>
-				</view>
-				<view class="snooker-board__row is-break" data-snooker-break>
-					<view
-						v-for="side in [0, 1]"
-						:key="side"
-						class="snooker-board__break"
-						:aria-label="snookerStrikerSide === side && snookerBreakRows.length ? `单杆 ${snookerV2State.currentBreak} 分` : ''"
-					>
-						<template v-if="snookerStrikerSide === side">
-							<view v-for="(row, index) in snookerBreakRows" :key="index" class="snooker-board__break-row">
-								<text
-									v-for="ball in row"
-									:key="ball.key"
-									class="snooker-board__break-ball"
-									:style="{ background: ball.background, color: ball.color }"
-								>{{ ball.count }}</text>
-							</view>
-						</template>
+				<template v-if="isSnookerV2Layout">
+					<view class="snooker-board__row is-turn">
+						<view class="snooker-board__cell"><view v-if="snookerStrikerSide === 0" class="snooker-board__turn"></view></view>
+						<view class="snooker-board__gap"></view>
+						<view class="snooker-board__cell"><view v-if="snookerStrikerSide === 1" class="snooker-board__turn"></view></view>
 					</view>
-				</view>
-				<view class="snooker-board__divider"></view>
-				<view class="snooker-board__stats">
-					<view v-if="currentFrameStarted" class="snooker-board__remaining" aria-live="polite">
-						<text>剩余分数 <text class="snooker-board__stat">{{ snookerRemainingPoints }}</text></text>
-						<text v-if="isSnookerOverScored" class="snooker-board__over">已超分</text>
+					<view class="snooker-board__row is-break" data-snooker-break>
+						<view
+							v-for="side in [0, 1]"
+							:key="side"
+							class="snooker-board__break"
+							:aria-label="snookerStrikerSide === side && snookerBreakRows.length ? `单杆 ${snookerV2State.currentBreak} 分` : ''"
+						>
+							<template v-if="snookerStrikerSide === side">
+								<view v-for="(row, index) in snookerBreakRows" :key="index" class="snooker-board__break-row">
+									<text
+										v-for="ball in row"
+										:key="ball.key"
+										class="snooker-board__break-ball"
+										:style="{ background: ball.background, color: ball.color }"
+									>{{ ball.count }}</text>
+								</view>
+							</template>
+						</view>
 					</view>
-					<text>剩余红球 <text class="snooker-board__stat">{{ snookerV2State.redsRemaining }}</text></text>
+					<view class="snooker-board__divider"></view>
+					<view class="snooker-board__stats">
+						<view v-if="currentFrameStarted" class="snooker-board__remaining" aria-live="polite">
+							<text>剩余分数 <text class="snooker-board__stat">{{ snookerRemainingPoints }}</text></text>
+							<text v-if="isSnookerOverScored" class="snooker-board__over">已超分</text>
+						</view>
+						<text>剩余红球 <text class="snooker-board__stat">{{ snookerV2State.redsRemaining }}</text></text>
+					</view>
+				</template>
+				<view v-else class="snooker-board__row is-last-score" aria-live="polite" data-last-score>
+					<text v-if="jiuqiuLastScore?.side === -1" class="snooker-board__note">{{ jiuqiuLastScore.text }}</text>
+					<template v-else>
+						<view
+							v-for="side in [0, 1]"
+							:key="side"
+							class="snooker-board__cell"
+							:aria-label="jiuqiuLastScore?.side === side ? `${side ? viewerUi.rightIdentity : viewerUi.leftIdentity} ${jiuqiuLastScore.text}` : ''"
+						>
+							<text v-if="jiuqiuLastScore?.side === side" :class="['snooker-board__last-score', { 'is-foul': jiuqiuLastScore.isFoul }]">{{ jiuqiuLastScore.text }}</text>
+						</view>
+					</template>
 				</view>
 				<view v-if="refereeBound" class="viewer-banner__referee snooker-board__referee">
 					<image :src="resolveAvatarUrl(refereeAvatar, refereeUserId)" mode="aspectFill"></image>
@@ -162,8 +181,8 @@
 					</view>
 				</view>
 				<view class="scoreboard-meta">
-					<text v-if="gameType !== 2" class="scoreboard-meta__text">{{ currentRoundText }}</text>
-					<text v-if="gameType !== 2" class="scoreboard-meta__divider">·</text>
+					<text class="scoreboard-meta__text">{{ currentRoundText }}</text>
+					<text class="scoreboard-meta__divider">·</text>
 					<view
 						class="status-chip"
 						:class="[syncStatusView.tone, { syncing: isSyncing, clickable: syncStatusView.canRetry }]"
@@ -280,8 +299,8 @@
 				</view>
 			</view>
 
-			<view v-if="viewerUi.showActionPanel && !isLegacySnooker" :class="['action-panel', { 'is-snooker-v2': isSnookerV2Layout }]">
-					<view v-if="!isSnookerV2Layout" class="panel-header">
+			<view v-if="viewerUi.showActionPanel && !isLegacySnooker" :class="['action-panel', { 'is-dial': isBoardLayout }]">
+					<view v-if="!isBoardLayout" class="panel-header">
 						<text class="panel-title">记分操作</text>
 						<text class="panel-desc">{{ actionPanelDescription }}</text>
 					</view>
@@ -470,62 +489,50 @@
 					</view>
 				</view>
 
-				<view v-if="gameType === 2 && isReferee" class="jiuqiu-layout referee-jiuqiu-layout">
-					<view v-for="group in refereeJiuqiuGroups" :key="group.actor" class="action-column" :data-referee-actor="group.actor">
-						<text :class="['action-column__title', group.actor === 1 ? 'is-me' : 'is-opponent']">记到{{ group.label }}</text>
-						<button
-							:class="['action-btn', group.actor === 1 ? 'action-btn--me' : 'action-btn--opponent']"
-							@click="handleOpponentWin(group.options[0].type, group.options[0].score, group.actor)"
-						>
-							<text class="action-btn__title">{{ group.options[0].title }}</text>
-							<text class="action-btn__desc">{{ group.options[0].desc }}</text>
-						</button>
-						<view class="action-row-two">
-							<button
-								v-for="item in group.options.slice(1)"
-								:key="item.type"
-								:class="['action-btn', 'action-btn--compact', group.actor === 1 ? 'action-btn--me' : 'action-btn--opponent']"
-								@click="handleOpponentWin(item.type, item.score, group.actor)"
-							>
-								<text class="action-btn__title">{{ item.title }}</text>
-								<text class="action-btn__desc">{{ item.desc }}</text>
-							</button>
-						</view>
-						<button :class="['action-btn', 'action-btn--compact', group.actor === 1 ? 'action-btn--me' : 'action-btn--opponent']" @click="handleFoul(group.actor)">
-							<text class="action-btn__title">{{ group.label }}犯规</text>
-							<text class="action-btn__desc">{{ group.foulScoringLabel }} +1 分</text>
-						</button>
-					</view>
-				</view>
-				<view v-else-if="gameType === 2" class="jiuqiu-layout">
-					<view class="action-column">
-						<text class="action-column__title is-opponent">记到对手</text>
-						<button
-							class="action-btn action-btn--opponent"
-							@click="handleOpponentWin(jiuqiuNormalOption.type, jiuqiuNormalOption.score, 2)"
-						>
-							<text class="action-btn__title">{{ jiuqiuNormalOption.title }}</text>
-							<text class="action-btn__desc">{{ jiuqiuNormalOption.desc }}</text>
-						</button>
-						<view class="action-row-two">
-							<button
-								v-for="item in jiuqiuGoldOptions"
-								:key="item.type"
-								class="action-btn action-btn--opponent action-btn--compact"
-								@click="handleOpponentWin(item.type, item.score, 2)"
-							>
-								<text class="action-btn__title">{{ item.title }}</text>
-								<text class="action-btn__desc">{{ item.desc }}</text>
-							</button>
+				<view v-if="gameType === 2" class="snooker-v2-section snooker-dial nine-panel" data-nine-panel>
+					<view v-if="isReferee" class="nine-panel__columns">
+						<view v-for="group in refereeJiuqiuGroups" :key="group.actor" class="nine-panel__column" :data-referee-actor="group.actor">
+							<text class="nine-panel__title">{{ group.label }}</text>
+							<view class="nine-panel__wins">
+								<button
+									v-for="item in group.options"
+									:key="item.type"
+									:class="['nine-panel__btn', `is-${item.type}`]"
+									:aria-label="item.ariaLabel"
+									@click="handleJiuqiuWin(item, group.actor)"
+								>
+									<text>{{ item.title }}</text>
+									<text>{{ item.desc }}</text>
+								</button>
+							</view>
+							<button class="nine-panel__btn is-foul" :aria-label="`${group.label}犯规，${group.foulScoringLabel}加 1 分`" @click="handleFoul(group.actor)">犯规 · 对方 +1</button>
 						</view>
 					</view>
-					<view class="action-column">
-						<text class="action-column__title is-me">记到我方</text>
-						<button class="action-btn action-btn--me" @click="handleFoul(2)">
-							<text class="action-btn__title">对手犯规</text>
-							<text class="action-btn__desc">我方 +1 分</text>
+					<view v-else class="snooker-dial__row">
+						<text class="nine-dial__owner">记到对手</text>
+						<view class="nine-dial__stage">
+							<button
+								v-for="item in jiuqiuWinOptions"
+								:key="item.type"
+								:class="['nine-dial__win', `is-${item.type}`]"
+								:aria-label="item.ariaLabel"
+								@click="handleJiuqiuWin(item, 2)"
+							>
+								<view class="nine-dial__label">
+									<text>{{ item.title }}</text>
+									<text>{{ item.desc }}</text>
+								</view>
+							</button>
+						</view>
+						<button class="nine-dial__foul" aria-label="对手犯规，我方加 1 分" @click="handleFoul(2)">
+							<text>对手犯规</text>
+							<text>我方 +1</text>
 						</button>
 					</view>
+					<button v-if="viewerUi.showUndoButton" :class="['snooker-dial__undo', { 'is-hidden': !hasJiuqiuScore }]" @click="handleUndo">
+						<uni-icons type="undo" size="16" :color="isDarkMode ? '#D7C89B' : '#6E6242'"></uni-icons>
+						<text>撤销上一次</text>
+					</button>
 				</view>
 			</view>
 			<view v-else class="readonly-panel">
@@ -583,8 +590,8 @@
 				<button v-if="!isChallengeMatchFinishSlider && viewerUi.showFinishRequestButton" class="footer-btn btn-primary full-width" @click="handleRequestFinish">{{ finishRequestButtonLabel }}</button>
 				<button v-if="!isChallengeMatchFinishSlider && showCancelUnscoredButton" class="footer-btn btn-secondary full-width" @click="handleCancelUnscoredMatch">取消对局</button>
 			</view>
-			<!-- 斯诺克 V2 拨盘卡片底部自带"撤销上一杆"，底部栏不再重复；认输滑块出现时撤销与它并排，省出一行高度 -->
-			<button v-if="!isMatchSettled && viewerUi.showUndoButton && (!isSnookerDialVisible || canConcedeSnookerFrame)" class="undo-btn" @click="handleUndo">撤销</button>
+			<!-- 斯诺克 V2 与九球追分的记分卡片底部自带撤销，底部栏不再重复；认输滑块出现时撤销与它并排，省出一行高度 -->
+			<button v-if="!isMatchSettled && viewerUi.showUndoButton && !isJiuqiuPanelVisible && (!isSnookerDialVisible || canConcedeSnookerFrame)" class="undo-btn" @click="handleUndo">撤销</button>
 			<text v-if="!isMatchSettled && showUnscoredNineBallWaitHint" class="footer-unscored-hint">尚未记分，开始记分后可结束，或由发起方取消对局</text>
 		</view>
 
@@ -680,6 +687,7 @@ import { canCancelUnscoredMatch, resolvePlayingViewerUi } from '@/utils/match-ro
 import {
 	buildJiuqiuWinOptions,
 	buildRoundWinActionOptions,
+	resolveJiuqiuLastScore,
 	resolveMatchApiActor,
 	resolveScoringParticipantLabel
 } from '@/utils/match-scoring-target.js'
@@ -880,7 +888,6 @@ const gameSubtitle = computed(() => {
 	if (viewerRole.value === 'referee') {
 		switch (gameType.value) {
 			case 1: return '上方为整场 frame，下方记录当前局得分'
-			case 2: return '分别记录选手1与选手2得分'
 			case 3:
 			case 4: return '明确判定双方的本局胜法'
 			default: return ''
@@ -888,7 +895,6 @@ const gameSubtitle = computed(() => {
 	}
 	switch (gameType.value) {
 		case 1: return '上方为整场 frame，下方记录当前局得分'
-		case 2: return '区分我方得分与对手得分'
 		case 3: return '明确判定对手的本局胜法'
 		case 4: return '明确判定对手的本局胜法'
 		default: return ''
@@ -1018,8 +1024,6 @@ const actionPanelDescription = computed(() => {
 	if (gameType.value === 1 && isSnookerV2.value) return '按当前击球方和目标球记录一次真实击球结果'
 	if (viewerRole.value === 'referee') {
 		switch (gameType.value) {
-			case 2:
-				return '为选手1或选手2记录得分与犯规'
 			case 3:
 			case 4:
 				return '以下按钮会判给对应选手本局胜'
@@ -1028,8 +1032,6 @@ const actionPanelDescription = computed(() => {
 		}
 	}
 	switch (gameType.value) {
-		case 2:
-			return '对手普胜/大小金记到对手，对手犯规记到我方'
 		case 3:
 		case 4:
 			return '以下按钮都会判给对手本局胜'
@@ -1111,6 +1113,12 @@ const canRespondToSnookerConcession = computed(() => {
 })
 // 斯诺克 V2 使用选手视角布局：大比分记分牌 + 彩球拨盘，次要操作收进「···」菜单。
 const isSnookerV2Layout = computed(() => isSnookerV2.value)
+// 九球追分沿用同一套记分牌；它没有局的概念，比分就是整场总分，也不标击球方。
+const isBoardLayout = computed(() => isSnookerV2Layout.value || gameType.value === 2)
+const boardScores = computed(() => isSnookerV2Layout.value
+	? [currentFrameMyScore.value, currentFrameOpponentScore.value]
+	: [myScore.value, opponentScore.value])
+const isBoardSideActive = (side) => !isSnookerV2Layout.value || snookerStrikerSide.value === side
 const snookerStrikerSide = computed(() => resolveSnookerStrikerSide({
 	striker: snookerV2State.value.striker,
 	isPlayer1: isPlayer1.value
@@ -1124,15 +1132,20 @@ const isSnookerDialVisible = computed(() => isSnookerV2Layout.value &&
 const canRecordSnookerStroke = computed(() => isSnookerDialVisible.value && [1, 2].includes(snookerV2State.value.striker))
 const isOpponentAtTable = computed(() => snookerV2State.value.striker !== viewerFixedActor.value)
 const snookerV2Alerts = computed(() => buildSnookerV2Alerts(snookerV2State.value))
-const snookerV2MenuOptions = computed(() => buildSnookerV2MenuOptions({
-	viewerRole: viewerRole.value,
-	showInviteReferee: showInviteRefereeAction.value,
-	canChangeFormat: canChangeSnookerFormat.value,
-	canScore: viewerUi.value.showActionPanel,
-	currentFrameStarted: currentFrameStarted.value,
-	respottedBlackPending: snookerV2State.value.respottedBlackPending,
-	pendingConcessionActor: snookerV2State.value.pendingConcessionActor
-}))
+// 中式八球与美式九球的次要操作仍在页面内，没有「···」菜单。
+const matchMenuOptions = computed(() => {
+	if (gameType.value === 2) return showInviteRefereeAction.value ? [{ key: 'invite_referee', title: '邀请裁判' }] : []
+	if (!isSnookerV2Layout.value) return []
+	return buildSnookerV2MenuOptions({
+		viewerRole: viewerRole.value,
+		showInviteReferee: showInviteRefereeAction.value,
+		canChangeFormat: canChangeSnookerFormat.value,
+		canScore: viewerUi.value.showActionPanel,
+		currentFrameStarted: currentFrameStarted.value,
+		respottedBlackPending: snookerV2State.value.respottedBlackPending,
+		pendingConcessionActor: snookerV2State.value.pendingConcessionActor
+	})
+})
 const canOfferCurrentFrameConcession = computed(() => canOfferSnookerFrameConcession(
 	snookerV2State.value,
 	viewerFixedActor.value,
@@ -1174,8 +1187,14 @@ const jiuqiuWinOptions = computed(() => buildJiuqiuWinOptions({
 	uiActor: 2
 }))
 
-const jiuqiuNormalOption = computed(() => jiuqiuWinOptions.value[0])
-const jiuqiuGoldOptions = computed(() => jiuqiuWinOptions.value.slice(1))
+const isJiuqiuPanelVisible = computed(() => gameType.value === 2 && viewerUi.value.showActionPanel)
+// 每次记分都会加分，0:0 时没有可撤销的操作。
+const hasJiuqiuScore = computed(() => myScore.value + opponentScore.value > 0)
+const jiuqiuLastScore = computed(() => resolveJiuqiuLastScore({
+	lastAction: lastAction.value,
+	isPlayer1: isPlayer1.value,
+	labels: [viewerUi.value.leftIdentity, viewerUi.value.rightIdentity]
+}))
 const refereeJiuqiuGroups = computed(() => refereeActors.map(actor => ({
 	actor,
 	label: resolveScoringParticipantLabel({ viewerRole: 'referee', uiActor: actor }),
@@ -2888,8 +2907,8 @@ const handleUndoConcession = async () => {
 	else clearConcedeUndo()
 }
 
-const openSnookerV2Menu = async () => {
-	const options = snookerV2MenuOptions.value
+const openMatchMenu = async () => {
+	const options = matchMenuOptions.value
 	const index = await selectActionSheetIndex(options.map((item) => item.title))
 	const option = options[index]
 	if (!option) return
@@ -2964,6 +2983,7 @@ const handleRefereeAcceptedConcession = async () => {
 const handleFoul = async (actor) => {
 	if (!ensureViewerCapability(canScore.value, '当前只有裁判可以记分')) return
 	if (!matchId.value || isSyncing.value) return
+	vibrateSnookerDial('light')
 	
 		try {
 			showSyncLoading()
@@ -2987,6 +3007,12 @@ const handleFoul = async (actor) => {
 		hideSyncLoading()
 		uni.showToast({ title: '操作失败', icon: 'none' })
 	}
+}
+
+const handleJiuqiuWin = (item, actor) => {
+	if (isSyncing.value) return
+	vibrateSnookerDial('light')
+	handleOpponentWin(item.type, item.score, actor)
 }
 
 /**
