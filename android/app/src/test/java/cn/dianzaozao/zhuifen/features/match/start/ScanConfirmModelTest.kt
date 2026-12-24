@@ -11,8 +11,13 @@ import cn.dianzaozao.zhuifen.features.vitalitychase.VitalityGatePrompt
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -26,6 +31,7 @@ import org.junit.Test
 /**
  * 逐条对应小程序 `uniapp/tests/scan-confirm-page.test.mjs` 与 `iOS/iOSAuthTests/ScanConfirmModelTests.swift`。
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class ScanConfirmModelTest {
     private lateinit var preferences: InMemoryGameTypePreferenceStore
 
@@ -719,6 +725,71 @@ class ScanConfirmModelTest {
             val expiredModel = ScanConfirmModel.preloadedExpired(session = session, message = "自定义失效")
             assertEquals(ScanConfirmModel.Stage.EXPIRED, expiredModel.stage)
             assertEquals("自定义失效", expiredModel.errorMessage)
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test
+    fun inviteHoldRenewsWhileVisibleAndSurvivesOutages() = runTest {
+        val server = StubHttpServer()
+        try {
+            val session = MatchStartFixtures.makeRestoredSession(server)
+            val path = "/api/match/invite/preview"
+            server.stub("POST", path, StubHttpServer.raw("service down", 503))
+            val released = mutableListOf<String>()
+            val model = ScanConfirmModel(
+                session = session,
+                handoff = MatchStartFixtures.startHandoff(identity = session.currentIdentity!!),
+                api = MatchStartApi(session),
+                preferences = preferences,
+                nowMs = { currentTime },
+            )
+            model.onReleaseInvite = { released += it }
+            val hold = launch { model.keepInviteHold() }
+
+            advanceTimeBy(19_000)
+            assertEquals("间隔内不续期", 0, server.requestCount(path))
+            advanceTimeBy(2_000)
+            waitUntil { server.requestCount(path) == 1 }
+            assertEquals("服务异常不代表失去占用", ScanConfirmModel.Stage.READY, model.stage)
+
+            // 切到后台后停止；回来时已超过间隔，立刻续期。
+            hold.cancelAndJoin()
+            advanceTimeBy(60_000)
+            server.stub(
+                "POST",
+                path,
+                StubHttpServer.json(
+                    """{"success":false,"message":"对方正在与其他球友确认对局，请稍后再试","block_reason":"invite_busy"}""",
+                ),
+            )
+            val resumed = launch { model.keepInviteHold() }
+            model.state.first { it.stage == ScanConfirmModel.Stage.EXPIRED }
+            assertEquals("对方正在与其他球友确认对局，请稍后再试", model.errorMessage)
+            assertEquals(listOf(MatchStartFixtures.INVITE_TOKEN), released)
+
+            advanceTimeBy(60_000)
+            assertEquals("失效后不再续期", 2, server.requestCount(path))
+            resumed.cancelAndJoin()
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test
+    fun leavingReleasesTheInviteOnce() = runTest {
+        val server = StubHttpServer()
+        try {
+            val session = MatchStartFixtures.makeRestoredSession(server)
+            val model = makeModel(session, MatchStartFixtures.startHandoff(identity = session.currentIdentity!!))
+            val released = mutableListOf<String>()
+            model.onReleaseInvite = { released += it }
+
+            model.leaveInvite()
+            model.leaveInvite()
+
+            assertEquals(listOf(MatchStartFixtures.INVITE_TOKEN), released)
         } finally {
             server.shutdown()
         }

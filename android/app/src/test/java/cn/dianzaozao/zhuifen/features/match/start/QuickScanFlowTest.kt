@@ -14,6 +14,7 @@ import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -520,6 +521,88 @@ class QuickScanFlowTest {
             assertFalse(flow.stageHandoff(handoff))
             flow.clear()
             assertNull(flow.currentHandoff)
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    private fun stubInvite(server: StubHttpServer) {
+        server.stub(
+            "POST",
+            "/api/match/invite/preview",
+            StubHttpServer.json(
+                """{"success":true,"preview":{"opponent_id":9,"opponent_name":"对手乙","opponent_avatar":""}}""",
+            ),
+        )
+        server.stub("POST", "/api/match/invite/release", StubHttpServer.json("""{"success":true,"message":""}"""))
+    }
+
+    @Test
+    fun rescanningTheSameCodeKeepsTheHoldUntilTheLastOwnerLeaves() = runBlocking(Dispatchers.Default) {
+        val server = StubHttpServer()
+        try {
+            val session = MatchStartFixtures.makeRestoredSession(server)
+            stubInvite(server)
+            val flow = makeFlow(session)
+            repeat(2) {
+                flow.start { ScanOutcome.Scanned("signed.token") }
+                assertNotNull(flow.takeHandoff(session.currentIdentity))
+            }
+
+            flow.releaseInvite("signed.token")
+            delay(100)
+            assertEquals("新页面还占用着", 0, server.requestCount("/api/match/invite/release"))
+
+            flow.releaseInvite("signed.token")
+            waitUntil { server.requestCount("/api/match/invite/release") == 1 }
+            assertEquals(
+                "signed.token",
+                server.requests("/api/match/invite/release").first().bodyJson.getString("invite_token"),
+            )
+
+            flow.releaseInvite("signed.token")
+            delay(100)
+            assertEquals("没有占用时不重复释放", 1, server.requestCount("/api/match/invite/release"))
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test
+    fun mismatchedRematchAndDroppedHandoffReleaseTheHold() = runBlocking(Dispatchers.Default) {
+        val server = StubHttpServer()
+        try {
+            val session = MatchStartFixtures.makeRestoredSession(server)
+            stubInvite(server)
+            val flow = makeFlow(session)
+
+            val rematch = ScanRematch(opponentId = 3L, gameType = 3, matchMode = "practice", visibility = null)
+            assertEquals(QuickScanResult.Mismatch, flow.start(rematch = rematch) { ScanOutcome.Scanned("signed.token") })
+            waitUntil { server.requestCount("/api/match/invite/release") == 1 }
+
+            flow.start { ScanOutcome.Scanned("signed.token") }
+            flow.clear()
+            waitUntil { server.requestCount("/api/match/invite/release") == 2 }
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test
+    fun switchedAccountNeverReleasesThePreviousAccountsHold() = runBlocking(Dispatchers.Default) {
+        val server = StubHttpServer()
+        try {
+            val session = MatchStartFixtures.makeRestoredSession(server)
+            stubInvite(server)
+            val identity = AtomicReference(session.currentIdentity)
+            val flow = makeFlow(session, identity)
+            flow.start { ScanOutcome.Scanned("signed.token") }
+            assertNotNull(flow.takeHandoff(session.currentIdentity))
+
+            identity.set(SessionIdentity(userId = 999L, generation = 9))
+            flow.releaseInvite("signed.token")
+            delay(100)
+            assertEquals(0, server.requestCount("/api/match/invite/release"))
         } finally {
             server.shutdown()
         }

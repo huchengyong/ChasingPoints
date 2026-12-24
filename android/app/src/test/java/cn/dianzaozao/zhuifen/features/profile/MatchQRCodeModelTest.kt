@@ -8,8 +8,16 @@ import cn.dianzaozao.zhuifen.core.waitUntil
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -17,6 +25,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class MatchQRCodeModelTest {
     private lateinit var server: StubHttpServer
 
@@ -160,6 +169,66 @@ class MatchQRCodeModelTest {
         tracker.onDismissed()
 
         assertNull(tracker.onCurrentMatchChanged(99L))
+    }
+
+    @Test
+    fun scannedCodeIsHiddenUntilTheOpponentLeaves() = runBlocking(Dispatchers.Default) {
+        val session = makeQrCodeSession()
+        server.stub("GET", "/api/match/qrcode", StubHttpServer.json(ProfileFixtures.matchQrCodeJson()))
+        val model = MatchQRCodeModel(session = session)
+        val states = MutableSharedFlow<MatchInviteState>()
+        val watch = launch { model.watchInviteStates(states) }
+        states.subscriptionCount.first { it > 0 }
+        model.load()
+
+        states.emit(MatchInviteState(inviteId = "old-invite", state = "locked", expiresInSeconds = 60))
+        assertTrue("旧码的消息不影响当前码", model.phase is MatchQRCodeModel.Phase.Ready)
+
+        states.emit(MatchInviteState(inviteId = "invite-1", state = "locked", expiresInSeconds = 60))
+        waitUntil { model.phase == MatchQRCodeModel.Phase.Scanned }
+
+        server.stub(
+            "GET",
+            "/api/match/qrcode",
+            StubHttpServer.json(ProfileFixtures.matchQrCodeJson(inviteId = "invite-2")),
+        )
+        states.emit(MatchInviteState(inviteId = "invite-1", state = "released"))
+        waitUntil { model.phase is MatchQRCodeModel.Phase.Ready }
+        assertEquals(2, server.requestCount("/api/match/qrcode"))
+
+        states.emit(MatchInviteState(inviteId = "invite-1", state = "locked", expiresInSeconds = 60))
+        delay(50)
+        assertTrue("换码后旧码的消息作废", model.phase is MatchQRCodeModel.Phase.Ready)
+        watch.cancel()
+    }
+
+    @Test
+    fun silentOpponentTimesOutAndClosedSheetStopsTracking() = runTest {
+        val session = makeQrCodeSession()
+        server.stub("GET", "/api/match/qrcode", StubHttpServer.json(ProfileFixtures.matchQrCodeJson()))
+        val model = MatchQRCodeModel(session = session)
+        val states = MutableSharedFlow<MatchInviteState>()
+        val watch = launch { model.watchInviteStates(states) }
+        states.subscriptionCount.first { it > 0 }
+        model.load()
+
+        states.emit(MatchInviteState(inviteId = "invite-1", state = "locked", expiresInSeconds = 60))
+        advanceTimeBy(40_000)
+        // 续期推送重新计时。
+        states.emit(MatchInviteState(inviteId = "invite-1", state = "locked", expiresInSeconds = 60))
+        advanceTimeBy(64_000)
+        assertEquals(MatchQRCodeModel.Phase.Scanned, model.phase)
+        assertEquals(1, server.requestCount("/api/match/qrcode"))
+
+        advanceTimeBy(2_000)
+        model.state.first { it.phase is MatchQRCodeModel.Phase.Ready }
+        assertEquals("对手失联后自动换码", 2, server.requestCount("/api/match/qrcode"))
+
+        model.reset()
+        states.emit(MatchInviteState(inviteId = "invite-1", state = "locked", expiresInSeconds = 60))
+        runCurrent()
+        assertEquals("弹层关闭后不再跟踪", MatchQRCodeModel.Phase.Loading, model.phase)
+        watch.cancel()
     }
 
     private fun makeQrCodeSession(): SessionStore =

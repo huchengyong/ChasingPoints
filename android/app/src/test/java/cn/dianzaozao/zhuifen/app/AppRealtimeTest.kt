@@ -10,9 +10,14 @@ import cn.dianzaozao.zhuifen.core.realtime.UserRealtime
 import cn.dianzaozao.zhuifen.core.realtime.awaitCondition
 import cn.dianzaozao.zhuifen.core.session.InMemoryCredentialStore
 import cn.dianzaozao.zhuifen.core.session.SessionStore
+import cn.dianzaozao.zhuifen.features.profile.MatchInviteState
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -366,6 +371,32 @@ class AppRealtimeTest {
 
             monitor.emit(true)
             awaitCondition { harness.transport.sockets.size == 2 && harness.user.isConnected }
+        } finally {
+            harness.realtime.stop()
+            server.shutdown()
+        }
+    }
+
+    @Test
+    fun matchInviteStateReachesTheOpenQrCodeSheet() = runBlocking(Dispatchers.Default) {
+        val server = StubHttpServer()
+        server.stub("GET", "/api/user/bootstrap", StubHttpServer.json(bootstrapJson()))
+        val harness = makeHarness(server)
+        try {
+            harness.realtime.handleIdentityChange()
+            awaitCondition { harness.socket != null }
+            val received = async(start = CoroutineStart.UNDISPATCHED) { harness.activity.matchInviteStates.first() }
+
+            emit(
+                type = "match_invite_state",
+                dataJson = """{"invite_id":"invite-1","state":"locked","expires_in_seconds":60}""",
+                socket = harness.socket!!,
+            )
+
+            assertEquals(
+                MatchInviteState(inviteId = "invite-1", state = "locked", expiresInSeconds = 60L),
+                withTimeout(5_000) { received.await() },
+            )
         } finally {
             harness.realtime.stop()
             server.shutdown()

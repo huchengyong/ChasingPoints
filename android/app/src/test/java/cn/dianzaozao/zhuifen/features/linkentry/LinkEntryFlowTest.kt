@@ -165,6 +165,28 @@ class LinkEntryFlowTest {
     }
 
     @Test
+    fun busyInviteCanBeRetriedInsteadOfExpiring() = runBlocking {
+        val message = "对方正在与其他球友确认对局，请稍后再试"
+        val (flow, calls) = makeFlow(
+            session = LinkSession(loggedIn = true),
+            exchange = { calls ->
+                if (calls.exchange == 1) {
+                    MatchInviteResolveResponse(success = false, message = message, blockReason = "invite_busy")
+                } else {
+                    MatchInviteResolveResponse(
+                        success = true,
+                        inviteToken = "signed.token",
+                        preview = MatchInvitePreviewInfo(opponentId = 9L, opponentName = "邀请人"),
+                    )
+                }
+            },
+        )
+
+        assertEquals(LinkEntryAction.Error(message = message), flow.begin(code))
+        assertEquals(LinkEntryAction.Confirm, flow.retry())
+    }
+
+    @Test
     fun businessApiErrorReportsExpiredAndCannotRetry() = runBlocking {
         val (flow, calls) = makeFlow(
             session = LinkSession(loggedIn = false),

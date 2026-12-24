@@ -502,6 +502,7 @@ fun HomeScreen(
     if (isQRCodePresented) {
         MatchQRCodeSheet(
             session = session,
+            inviteStates = activity.matchInviteStates,
             onDismiss = { isQRCodePresented = false },
             currentMatchId = activityState.currentMatch?.id,
             onMatchStarted = { matchId ->

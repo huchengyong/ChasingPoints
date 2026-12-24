@@ -7,6 +7,7 @@ import cn.dianzaozao.zhuifen.core.network.ApiError
 import cn.dianzaozao.zhuifen.core.session.SessionIdentity
 import cn.dianzaozao.zhuifen.core.session.SessionStore
 import cn.dianzaozao.zhuifen.features.match.rules.GuardedMatch
+import cn.dianzaozao.zhuifen.features.match.rules.MatchInvitePreviewResponse
 import cn.dianzaozao.zhuifen.features.match.rules.MatchScanOpponent
 import cn.dianzaozao.zhuifen.features.match.rules.OngoingMatchGuard
 import cn.dianzaozao.zhuifen.features.match.rules.RefereeJoin
@@ -17,6 +18,7 @@ import cn.dianzaozao.zhuifen.features.match.rules.StartMatchResponse
 import cn.dianzaozao.zhuifen.features.vitalitychase.VitalityGatePrompt
 import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -31,6 +33,7 @@ class ScanConfirmModel(
     handoff: ScanHandoff?,
     private val api: MatchStartApi = MatchStartApi(session),
     private val preferences: GameTypePreferenceStore = InMemoryGameTypePreferenceStore(),
+    private val nowMs: () -> Long = System::currentTimeMillis,
 ) {
     enum class Stage {
         LOADING,
@@ -93,6 +96,10 @@ class ScanConfirmModel(
 
     private var pageIdentity: SessionIdentity? = null
     private var inviteToken: String = ""
+    /** 由页面接到扫码流程：离开、失效或换码时交还匹配码的占用。 */
+    @Volatile
+    var onReleaseInvite: (String) -> Unit = {}
+    private var inviteRenewedAtMs: Long = 0L
     private var refereeJoin: RefereeJoin? = null
     private var didLoadRefereePreview: Boolean = false
     /** 页面每次重新出现都会触发副作用，但交接只能取一次；否则第二次的 null 会把已填好的表单清空。 */
@@ -176,6 +183,46 @@ class ScanConfirmModel(
         synchronized(stateLock) {
             if (pageIdentity == null || isCurrentIdentityLocked() || _state.value.stage == Stage.EXPIRED) return
             showExpiredLocked("登录状态已变更，请重新扫码")
+        }
+    }
+
+    /** 页面可见期间持续续期；从后台回来时，超过间隔会马上确认一次。 */
+    suspend fun keepInviteHold() {
+        while (true) {
+            val wait = synchronized(stateLock) { inviteRenewedAtMs + INVITE_RENEW_INTERVAL_MS - nowMs() }
+            if (wait > 0) delay(wait) else renewInvite()
+        }
+    }
+
+    /** 离开页面：交还占用，在途续期的结果不再生效。 */
+    fun leaveInvite() {
+        synchronized(stateLock) { leaveInviteLocked() }
+    }
+
+    private fun leaveInviteLocked() {
+        val token = inviteToken
+        inviteToken = ""
+        if (token.isNotEmpty()) onReleaseInvite(token)
+    }
+
+    private suspend fun renewInvite() {
+        val token = synchronized(stateLock) {
+            inviteRenewedAtMs = nowMs()
+            // 开局请求本身会确认占用，期间不再续期。
+            if (inviteToken.isEmpty() || _state.value.submitting || !isCurrentIdentityLocked()) return
+            inviteToken
+        }
+        val response = try {
+            api.previewMatchInvite(token)
+        } catch (error: Throwable) {
+            if (error is CancellationException && !coroutineContext.isActive) throw error
+            // 网络抖动不代表失去占用，等下一次续期。
+            (error as? ApiError)?.decodeBody<MatchInvitePreviewResponse>(session.api.json) ?: return
+        }
+        synchronized(stateLock) {
+            if (token != inviteToken || _state.value.submitting || !isCurrentIdentityLocked()) return
+            if (response.success || response.blockReason.isNullOrEmpty()) return
+            showExpiredLocked(firstNonEmpty(response.message, "匹配二维码已失效，请让对方刷新二维码"))
         }
     }
 
@@ -364,6 +411,7 @@ class ScanConfirmModel(
     /** 重新扫码拿到新的交接后就地重载，避免重复压栈。 */
     fun apply(handoff: ScanHandoff?) {
         synchronized(stateLock) {
+            leaveInviteLocked()
             if (handoff == null) {
                 showExpiredLocked("扫码信息已失效，请重新扫码")
                 return
@@ -386,6 +434,7 @@ class ScanConfirmModel(
 
             refereeJoin = null
             inviteToken = handoff.inviteToken.orEmpty()
+            inviteRenewedAtMs = nowMs()
             val resolvedOpponent = handoff.opponent ?: MatchScanOpponent(id = 0L, nickname = "对手", avatar = "")
             val defaultType = preferences.read(userId = handoff.identity.userId)
             val resolvedGameType = handoff.preset?.gameType ?: defaultType
@@ -408,7 +457,7 @@ class ScanConfirmModel(
     }
 
     private fun showExpiredLocked(message: String) {
-        inviteToken = ""
+        leaveInviteLocked()
         refereeJoin = null
         _state.value = _state.value.copy(
             stage = Stage.EXPIRED,
@@ -497,6 +546,9 @@ class ScanConfirmModel(
     )
 
     companion object {
+        /** 占用 60 秒无续期会自动释放；20 秒一次，丢一两次请求也不会掉。 */
+        const val INVITE_RENEW_INTERVAL_MS: Long = 20_000L
+
         private fun resolveModeIndex(preset: ScanRematchPreset?): Int {
             if (preset == null) return 0
             val index = StartMatch.modeOptions.indexOfFirst {

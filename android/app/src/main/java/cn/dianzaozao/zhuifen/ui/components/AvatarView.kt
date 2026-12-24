@@ -96,6 +96,8 @@ fun AvatarView(
 /**
  * 会员身份头像：头像 + 允许溢出的段位头像框 + VIP 档位徽章（standard / advanced / premium），
  * 完整复刻 iOS `MemberAvatarView.swift`。
+ *
+ * `badgeBelow`：标识贴着含头像框的布局盒底边，不压住头像；用于头像较小的位置。
  */
 @Composable
 fun MemberAvatarView(
@@ -108,6 +110,7 @@ fun MemberAvatarView(
     reserveFrame: Boolean = false,
     fitFrame: Boolean = false,
     showBadge: Boolean = true,
+    badgeBelow: Boolean = false,
 ) {
     val palette = LocalAppPalette.current
     val identity = MemberIdentity.resolve(vipLevel = vipLevel, rankLevel = rankLevel)
@@ -118,6 +121,7 @@ fun MemberAvatarView(
         hasFrame = identity.frameUrl != null,
     )
     val shouldShowBadge = showBadge && identity.showBadge
+    val badgeInset = if (badgeBelow) (metrics.boxSize - metrics.avatarSize) / 2 else 0f
 
     Box(
         modifier = modifier
@@ -160,7 +164,7 @@ fun MemberAvatarView(
                     palette = palette,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .offset(y = (metrics.badgeHeight * 0.35f).dp),
+                        .offset(y = (metrics.badgeHeight * 0.35f + badgeInset).dp),
                 )
             }
         }

@@ -77,6 +77,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import cn.dianzaozao.zhuifen.features.match.rules.SnookerDial
 import cn.dianzaozao.zhuifen.features.match.rules.SnookerV2
 import cn.dianzaozao.zhuifen.features.match.rules.SnookerV2State
@@ -142,7 +143,8 @@ internal fun SnookerDialPanel(
         DialAlerts(state = uiState.snookerV2State, palette = palette)
         if (uiState.canRecordSnookerStroke) {
             val foulOpen = uiState.isSnookerFoulFanOpen
-            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            // 罚分扇面会略微越过舞台底边，盖在提示文字上面。
+            Box(modifier = Modifier.fillMaxWidth().zIndex(1f), contentAlignment = Alignment.Center) {
                 Box(modifier = Modifier.alpha(if (foulOpen) 0.3f else 1f)) {
                     DialStage(view = view, model = model, scope = scope, palette = palette)
                 }
@@ -155,6 +157,7 @@ internal fun SnookerDialPanel(
                         border = palette.border,
                         modifier = Modifier
                             .align(Alignment.CenterStart)
+                            .offset(y = SnookerDial.SIDE_BUTTON_OFFSET.dp)
                             .clip(CircleShape)
                             .clickable(role = Role.Button, onClick = model::concedeSnookerFrame)
                             .semantics { contentDescription = "认输本局" },
@@ -166,7 +169,9 @@ internal fun SnookerDialPanel(
                         model = model,
                         scope = scope,
                         palette = palette,
-                        modifier = Modifier.align(Alignment.CenterEnd),
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .offset(y = SnookerDial.SIDE_BUTTON_OFFSET.dp),
                     )
                 }
             }

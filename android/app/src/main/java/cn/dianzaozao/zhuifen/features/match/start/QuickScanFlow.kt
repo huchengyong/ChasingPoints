@@ -8,6 +8,10 @@ import cn.dianzaozao.zhuifen.features.match.rules.MatchScanOpponent
 import cn.dianzaozao.zhuifen.features.match.rules.MatchScanResult
 import cn.dianzaozao.zhuifen.features.match.rules.RefereeJoin
 import cn.dianzaozao.zhuifen.features.match.rules.StartMatch
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 /** 赛果页「再来一局」归一化后的确认页预填选项。 */
 data class ScanRematchPreset(
@@ -54,6 +58,8 @@ sealed interface QuickScanResult {
 class QuickScanFlow(
     private val currentIdentity: () -> SessionIdentity? = { null },
     private val api: MatchStartApi? = null,
+    /** 页面已经离开后仍要把释放请求发完，所以不用页面的协程作用域。 */
+    private val releaseScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
 ) {
     /** 生产入口：实例直接绑定会话，交接不会串到别的会话。 */
     constructor(
@@ -68,6 +74,10 @@ class QuickScanFlow(
     private var scanning: Boolean = false
     // 凭据只在内存里交给确认页使用一次。
     private var handoff: ScanHandoff? = null
+    // 匹配码在服务端被本机占用；同一张码可能被重复扫到，最后一个持有方离开时才释放。
+    private val inviteHolds = mutableMapOf<String, InviteHold>()
+
+    private data class InviteHold(val identity: SessionIdentity, val count: Int)
 
     /** 只读查看当前暂存交接（不消费）。 */
     val currentHandoff: ScanHandoff?
@@ -108,15 +118,48 @@ class QuickScanFlow(
         }
     }
 
-    /** 只交给扫码时的身份；取走或身份不符都会立即清掉，凭据不会滞留。 */
+    /** 只交给扫码时的身份；取走或身份不符都会立即清掉，凭据不会滞留。取走后由确认页负责调用 [releaseInvite]。 */
     fun takeHandoff(identity: SessionIdentity?): ScanHandoff? {
         val pending = synchronized(stateLock) {
             val existing = handoff
             handoff = null
             existing
         }
-        if (pending == null || identity == null) return null
-        return if (pending.identity == identity) pending else null
+        if (pending == null) return null
+        if (pending.identity == identity) return pending
+        pending.inviteToken?.let(::releaseInvite)
+        return null
+    }
+
+    fun releaseInvite(inviteToken: String) {
+        val holder = synchronized(stateLock) {
+            val held = inviteHolds[inviteToken] ?: return
+            if (held.count > 1) {
+                inviteHolds[inviteToken] = held.copy(count = held.count - 1)
+                return
+            }
+            inviteHolds.remove(inviteToken)
+            held.identity
+        }
+        // 换了账号就不能替旧账号释放，交给服务端超时。
+        val startApi = api
+        if (currentIdentity() != holder || startApi == null) return
+        releaseScope.launch { runCatching { startApi.releaseMatchInvite(inviteToken) } }
+    }
+
+    private fun holdInvite(inviteToken: String, identity: SessionIdentity) {
+        synchronized(stateLock) {
+            inviteHolds[inviteToken] = InviteHold(identity, (inviteHolds[inviteToken]?.count ?: 0) + 1)
+        }
+    }
+
+    /** 先占新、再放旧：重复扫到同一张码时不会中途释放。 */
+    private fun replaceHandoff(next: ScanHandoff?) {
+        val previous = synchronized(stateLock) {
+            next?.inviteToken?.let { holdInvite(it, next.identity) }
+            handoff.also { handoff = next }
+        }
+        previous?.inviteToken?.let(::releaseInvite)
     }
 
     /** [takeHandoff] 别名，便于按消费语义调用。 */
@@ -141,37 +184,27 @@ class QuickScanFlow(
             preset = null,
             rematch = null,
         )
-        synchronized(stateLock) {
-            handoff = staged
-        }
+        replaceHandoff(staged)
         return true
     }
 
     /** 直接暂存完整交接对象；身份已变化时拒绝写入。 */
     fun stageHandoff(handoff: ScanHandoff): Boolean {
         if (currentIdentity() != handoff.identity) return false
-        synchronized(stateLock) {
-            this.handoff = handoff
-        }
+        replaceHandoff(handoff)
         return true
     }
 
     /** 身份变化或退出登录时调用，立即丢弃不属于当前身份的暂存交接。 */
     fun syncIdentity() {
         val active = currentIdentity()
-        synchronized(stateLock) {
-            val pending = handoff
-            if (pending != null && pending.identity != active) {
-                handoff = null
-            }
-        }
+        val pending = synchronized(stateLock) { handoff }
+        if (pending != null && pending.identity != active) replaceHandoff(null)
     }
 
     /** 立即清空当前暂存交接。 */
     fun clear() {
-        synchronized(stateLock) {
-            handoff = null
-        }
+        replaceHandoff(null)
     }
 
     private suspend fun resolve(
@@ -192,8 +225,8 @@ class QuickScanFlow(
             is MatchScanResult.Error -> QuickScanResult.Error(message = result.message)
             is MatchScanResult.OpenMatch -> QuickScanResult.Spectate(matchId = result.matchId)
             is MatchScanResult.JoinReferee -> {
-                synchronized(stateLock) {
-                    handoff = ScanHandoff(
+                replaceHandoff(
+                    ScanHandoff(
                         identity = identity,
                         mode = ScanConfirmMode.REFEREE,
                         inviteToken = null,
@@ -202,17 +235,19 @@ class QuickScanFlow(
                         vitalityGateEnabled = false,
                         preset = null,
                         rematch = null,
-                    )
-                }
+                    ),
+                )
                 QuickScanResult.Confirm(mode = ScanConfirmMode.REFEREE)
             }
             is MatchScanResult.StartMatch -> {
                 val expectedOpponentId = rematch?.opponentId ?: 0L
                 if (expectedOpponentId > 0L && result.opponent.id > 0L && result.opponent.id != expectedOpponentId) {
+                    holdInvite(result.inviteToken, identity)
+                    releaseInvite(result.inviteToken)
                     return QuickScanResult.Mismatch
                 }
-                synchronized(stateLock) {
-                    handoff = ScanHandoff(
+                replaceHandoff(
+                    ScanHandoff(
                         identity = identity,
                         mode = ScanConfirmMode.START,
                         inviteToken = result.inviteToken,
@@ -221,8 +256,8 @@ class QuickScanFlow(
                         vitalityGateEnabled = result.vitalityGateEnabled,
                         preset = rematch?.let(::buildRematchPreset),
                         rematch = rematch,
-                    )
-                }
+                    ),
+                )
                 QuickScanResult.Confirm(mode = ScanConfirmMode.START)
             }
             is MatchScanResult.ResolveInviteCode,

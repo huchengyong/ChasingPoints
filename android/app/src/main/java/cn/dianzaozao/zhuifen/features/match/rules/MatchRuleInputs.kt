@@ -28,6 +28,8 @@ data class MatchInvitePreviewInfo(
 data class MatchInviteResolveResponse(
     val success: Boolean = false,
     val message: String? = null,
+    /** `invite_busy` 可稍后重试，`invite_expired` 需重新扫码；服务异常时为空。 */
+    val blockReason: String? = null,
     val inviteToken: String? = null,
     val preview: MatchInvitePreviewInfo? = null,
 )
@@ -37,6 +39,8 @@ data class MatchInviteResolveResponse(
 data class MatchInvitePreviewResponse(
     val success: Boolean = false,
     val message: String? = null,
+    /** 含义同 [MatchInviteResolveResponse.blockReason]。 */
+    val blockReason: String? = null,
     val preview: MatchInvitePreviewInfo? = null,
 )
 
@@ -89,6 +93,14 @@ data class SnookerMatchFormatInput(
 
 // 斯诺克 V2 局面（SnookerV2）
 
+/** 本杆某种球的入袋数；`value` 为计分值 1～7，清彩阶段单列。 */
+@Serializable
+data class SnookerBreakBall(
+    val value: Int = 0,
+    val count: Int = 0,
+    val clearance: Boolean = false,
+)
+
 /** `MatchSyncSnapshot` 里斯诺克 V2 规则用到的字段。 */
 @Serializable
 data class SnookerV2SnapshotInput(
@@ -100,6 +112,7 @@ data class SnookerV2SnapshotInput(
     val snookerStriker: Int? = null,
     val snookerVisitNo: Int? = null,
     val snookerCurrentBreak: Int? = null,
+    val snookerBreakBalls: List<SnookerBreakBall>? = null,
     val snookerRedsRemaining: Int? = null,
     val snookerFreeBallAvailable: Boolean? = null,
     val snookerCueBallInHand: Boolean? = null,
@@ -458,6 +471,7 @@ data class LiveMatchSnapshot(
     val snookerStriker: Int? = null,
     val snookerVisitNo: Int? = null,
     val snookerCurrentBreak: Int? = null,
+    val snookerBreakBalls: List<SnookerBreakBall>? = null,
     val snookerRedsRemaining: Int? = null,
     val snookerFreeBallAvailable: Boolean? = null,
     val snookerCueBallInHand: Boolean? = null,

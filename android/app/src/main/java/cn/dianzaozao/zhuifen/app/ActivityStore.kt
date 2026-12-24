@@ -3,12 +3,16 @@ package cn.dianzaozao.zhuifen.app
 import cn.dianzaozao.zhuifen.core.domain.ServerClock
 import cn.dianzaozao.zhuifen.core.session.SessionIdentity
 import cn.dianzaozao.zhuifen.core.session.SessionStore
+import cn.dianzaozao.zhuifen.features.profile.MatchInviteState
 import kotlin.coroutines.coroutineContext
 import kotlin.math.max
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 
@@ -39,6 +43,15 @@ class ActivityStore(
 
     private val _state = MutableStateFlow(ActivityState())
     val state: StateFlow<ActivityState> = _state.asStateFlow()
+
+    private val _matchInviteStates = MutableSharedFlow<MatchInviteState>(extraBufferCapacity = 8)
+
+    /** 出示的匹配码被扫 / 被放开的推送；续期会重复下发，所以用事件而不是状态。 */
+    val matchInviteStates: SharedFlow<MatchInviteState> = _matchInviteStates.asSharedFlow()
+
+    fun publishMatchInviteState(state: MatchInviteState) {
+        _matchInviteStates.tryEmit(state)
+    }
 
     private var owner: SessionIdentity? = null
     private var loadedAtMs: Long? = null
