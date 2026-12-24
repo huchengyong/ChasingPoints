@@ -473,6 +473,7 @@ data class LiveMatchUiState(
                 state = state,
                 strikerLabel = snookerActorLabel(state.striker),
                 oneWay = !isReferee,
+                waiting = SnookerV2.isLastColorPending(snookerV2State, actor = viewerFixedActor),
                 colorsOpen = isSnookerDialColorsOpen,
                 activeBall = snookerDialActiveBall,
             )
