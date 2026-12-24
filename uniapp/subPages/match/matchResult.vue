@@ -10,9 +10,12 @@
 				<text class="header-title">{{ refereeViewConfig.pageTitle }}</text>
 			</view>
 			<view class="header-side header-side-right">
+				<!-- 小程序右上角是系统胶囊，不放关闭按钮；返回按钮去向相同 -->
+				<!-- #ifndef MP-WEIXIN -->
 				<button v-if="!fromHistory" class="header-icon-btn" aria-label="关闭" @click="handleClose">
 					<uni-icons type="closeempty" size="22" :color="headerIconColor"></uni-icons>
 				</button>
+				<!-- #endif -->
 			</view>
 		</view>
 
