@@ -930,6 +930,22 @@ $danger: #EF4444;
 	flex-direction: column;
 	gap: 18rpx;
 
+	/* 认输滑块与撤销倒计时固定在屏幕底部，不用翻页就能操作 */
+	&.is-pinned {
+		position: sticky;
+		bottom: 0;
+		z-index: 10;
+		padding-top: 12rpx;
+		padding-bottom: calc(12rpx + env(safe-area-inset-bottom));
+		background: var(--ui-surface-page);
+
+		.undo-btn {
+			height: 112rpx;
+			line-height: 112rpx;
+			border-radius: 999rpx;
+		}
+	}
+
 	&.is-inline-actions {
 		flex-direction: row-reverse;
 		align-items: center;
@@ -1037,7 +1053,7 @@ $danger: #EF4444;
 /* 两侧圆按钮的圆心高度：与中心球底部（舞台 336rpx 处）对齐，犯规扇面跟随同一圆心 */
 $dial-side-center: 336rpx - 52rpx;
 
-/* 拨盘两侧的圆按钮：左侧认输（对方超分才出现），右侧犯规 */
+/* 拨盘右侧的犯规圆按钮 */
 .snooker-dial__side {
 	position: absolute;
 	top: $dial-side-center;
@@ -1054,13 +1070,6 @@ $dial-side-center: 336rpx - 52rpx;
 
 	&::after {
 		display: none;
-	}
-
-	&.is-concede {
-		left: 0;
-		color: var(--ui-text-primary);
-		background: var(--ui-surface-subtle);
-		border: 2rpx solid var(--ui-border-default);
 	}
 
 	&.is-foul {
@@ -1835,9 +1844,122 @@ $dial-side-center: 336rpx - 52rpx;
 		font-weight: 600;
 		pointer-events: none;
 	}
+
+	/* 认输不是主操作，用中性色和金色的结束滑块区分；轨道是凹槽，滑块像一颗有高光的球嵌在里面 */
+	&.is-concede {
+		height: 112rpx;
+		background: linear-gradient(180deg, #E8DFC8 0%, #F8F4EA 100%);
+		box-shadow:
+			inset 0 0 0 2rpx var(--ui-border-default),
+			inset 0 6rpx 12rpx rgba(35, 28, 11, 0.16),
+			0 2rpx 0 rgba(255, 255, 255, 0.9);
+
+		.finish-slider-thumb {
+			left: 8rpx;
+			top: 8rpx;
+			background: radial-gradient(circle at 36% 22%, #75633B 0%, #3A2E14 44%, #171106 100%);
+			box-shadow:
+				inset 0 3rpx 4rpx rgba(255, 247, 225, 0.42),
+				inset 0 -6rpx 10rpx rgba(0, 0, 0, 0.42),
+				0 8rpx 16rpx rgba(35, 28, 11, 0.34),
+				0 2rpx 4rpx rgba(35, 28, 11, 0.3);
+
+			text {
+				color: #FFFFFF;
+			}
+
+			&.dragging {
+				opacity: 1;
+			}
+		}
+
+		.finish-slider-track-label {
+			height: 112rpx;
+			line-height: 112rpx;
+			padding-left: 104rpx;
+			box-sizing: border-box;
+			color: var(--ui-text-secondary);
+		}
+	}
+}
+
+/* 认输后的撤销倒计时：与认输滑块同位同高，底色随剩余时间缩短 */
+.concede-undo {
+	position: relative;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	height: 112rpx;
+	padding: 0 16rpx 0 40rpx;
+	box-sizing: border-box;
+	border-radius: 999rpx;
+	overflow: hidden;
+	background: var(--ui-surface-subtle);
+	box-shadow: inset 0 0 0 2rpx var(--ui-border-default);
+
+	&__bar {
+		position: absolute;
+		inset: 0;
+		background: rgba(224, 174, 18, 0.28);
+		transform-origin: 0 50%;
+		animation: concede-undo-countdown linear forwards;
+	}
+
+	&__text {
+		position: relative;
+		font-size: 28rpx;
+		font-weight: 600;
+		color: var(--ui-text-primary);
+	}
+
+	&__btn {
+		position: relative;
+		margin: 0;
+		padding: 0 36rpx;
+		height: 80rpx;
+		line-height: 80rpx;
+		border-radius: 999rpx;
+		font-size: 28rpx;
+		font-weight: 700;
+		color: var(--ui-surface-card);
+		background: var(--ui-text-primary);
+
+		&::after {
+			display: none;
+		}
+	}
+
+	&.is-pending .concede-undo__bar {
+		animation-play-state: paused;
+	}
+}
+
+@keyframes concede-undo-countdown {
+	from { transform: scaleX(1); }
+	to { transform: scaleX(0); }
 }
 
 .dark-mode {
+	.finish-slider.is-concede {
+		background: linear-gradient(180deg, #0B0804 0%, #221B0E 100%);
+		box-shadow:
+			inset 0 0 0 2rpx var(--ui-border-default),
+			inset 0 6rpx 14rpx rgba(0, 0, 0, 0.6),
+			0 2rpx 0 rgba(255, 247, 225, 0.08);
+
+		.finish-slider-thumb {
+			background: radial-gradient(circle at 36% 22%, #FFFFFF 0%, #F6EBCB 46%, #CDB982 100%);
+			box-shadow:
+				inset 0 3rpx 4rpx rgba(255, 255, 255, 0.9),
+				inset 0 -6rpx 10rpx rgba(110, 86, 28, 0.38),
+				0 8rpx 18rpx rgba(0, 0, 0, 0.6);
+
+			text {
+				color: #231C0B;
+			}
+		}
+	}
+
 	.snooker-dial__dot {
 		box-shadow: 0 0 0 2rpx rgba(255, 247, 225, 0.35);
 	}

@@ -127,7 +127,11 @@ func (l *FinishMatchLogic) finishMatchImmediately(req *types.FinishMatchReq, for
 			OpponentScore:  scoreView.OpponentScore,
 		}, nil
 	}
-	if isSnookerV2Match(match) && !snookerNormalFinishEligible(match) {
+	finishBasis, _, err := snookerBetweenFramesView(l.svcCtx, nil, match)
+	if err != nil {
+		return &types.FinishMatchResp{Success: false, Accepted: false, Message: "加载对局状态失败"}, nil
+	}
+	if isSnookerV2Match(match) && !snookerNormalFinishEligible(finishBasis) {
 		view, stateErr := loadMatchWriteState(l.svcCtx, userId, match)
 		if stateErr != nil {
 			return &types.FinishMatchResp{Success: false, Accepted: false, Message: "加载对局快照失败"}, nil

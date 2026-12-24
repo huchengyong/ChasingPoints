@@ -21,7 +21,18 @@ func undoSnookerV2ActionWithTx(svcCtx *svc.ServiceContext, tx *gorm.DB, match *m
 		match.CurrentFrameStarted = false
 		match.CurrentFrameMyScore = 0
 		match.CurrentFrameOpponentScore = 0
-		return nil
+		if !model.IsSnookerAutoFrameStart(lastAction) {
+			return nil
+		}
+		// 自动开局是认输动作的一部分，一次撤销直接回到认输前。
+		conceded, err := svcCtx.MatchModel.GetLastUndoableActionWithTx(tx, match.Id)
+		if err != nil {
+			return err
+		}
+		if conceded == nil || conceded.ActionType != model.MatchActionTypeSnookerFrameAction || conceded.RoundNo != lastAction.RoundNo-1 {
+			return errors.New("找不到需要回退的认输记录")
+		}
+		lastAction = conceded
 	case model.MatchActionTypeSnookerStroke, model.MatchActionTypeSnookerFrameAction:
 	default:
 		return errors.New("当前操作不可撤销")

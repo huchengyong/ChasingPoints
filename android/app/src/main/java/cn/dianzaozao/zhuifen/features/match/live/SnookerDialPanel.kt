@@ -148,21 +148,6 @@ internal fun SnookerDialPanel(
                 Box(modifier = Modifier.alpha(if (foulOpen) 0.3f else 1f)) {
                     DialStage(view = view, model = model, scope = scope, palette = palette)
                 }
-                if (uiState.canConcedeSnookerFrame) {
-                    // 对方超分后才出现在红球左侧。
-                    SideButtonFace(
-                        title = "认输",
-                        color = palette.textPrimary,
-                        fill = palette.subtle,
-                        border = palette.border,
-                        modifier = Modifier
-                            .align(Alignment.CenterStart)
-                            .offset(y = SnookerDial.SIDE_BUTTON_OFFSET.dp)
-                            .clip(CircleShape)
-                            .clickable(role = Role.Button, onClick = model::concedeSnookerFrame)
-                            .semantics { contentDescription = "认输本局" },
-                    )
-                }
                 if (!uiState.isReferee) {
                     FoulControl(
                         uiState = uiState,
@@ -206,7 +191,8 @@ internal fun SnookerDialPanel(
                 )
             }
         }
-        if (uiState.viewerUi.showUndoButton) {
+        // 认输滑块出现时，撤销移到底部与它并排。
+        if (uiState.viewerUi.showUndoButton && !uiState.canConcedeSnookerFrame) {
             Row(
                 modifier = Modifier
                     .heightIn(min = 44.dp)

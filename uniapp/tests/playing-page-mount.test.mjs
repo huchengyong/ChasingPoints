@@ -62,7 +62,7 @@ export const withdrawFinishMatch = noop
 export const getMatchRefereeQRCode = noop
 export const snookerFrameAction = async (payload) => {
 	globalThis.${GLOBAL_KEY}.frameActions.push(payload)
-	return { success: true }
+	return globalThis.${GLOBAL_KEY}.frameActionResponse?.(payload) || { success: true }
 }
 export const updateSnookerFormat = noop
 export const updateMatchFormat = noop
@@ -148,8 +148,8 @@ const buildMatch = (overrides = {}) => ({
 const mountPlaying = async (match, uniOverrides = {}, contextOverrides = {}) => {
 	const recorder = createUniRecorder({
 		getSystemInfoSync: () => ({ statusBarHeight: 20 }),
-		// 拨盘舞台 224×224px，中心按钮圆心在 (200, 340)；犯规按钮 52×52px，圆心在 (350, 340)。
-		createSelectorQuery: () => ({ select: (selector) => ({ boundingClientRect: (callback) => ({ exec: () => callback?.(selector.includes('is-foul') ? { left: 324, top: 314, width: 52, height: 52 } : { left: 88, top: 228, width: 224, height: 224 }) }) }) }),
+		// 拨盘舞台 224×224px，中心按钮圆心在 (200, 340)；犯规按钮 52×52px，圆心在 (350, 340)；滑块轨道 356px、滑块 48px，四周留边 4px。
+		createSelectorQuery: () => ({ select: (selector) => ({ boundingClientRect: (callback) => ({ exec: () => callback?.(selector.includes('is-foul') ? { left: 324, top: 314, width: 52, height: 52 } : { left: 88, top: 228, width: 224, height: 224 }) }) }), exec: (callback) => callback?.([{ width: 356, top: 0 }, { width: 48, top: 4 }]) }),
 		...uniOverrides
 	})
 	const wsHandlers = new Map()
@@ -165,6 +165,7 @@ const mountPlaying = async (match, uniOverrides = {}, contextOverrides = {}) => 
 		fouls: [],
 		endRound: contextOverrides.endRound,
 		matchUndo: contextOverrides.matchUndo,
+		frameActionResponse: contextOverrides.frameActionResponse,
 		cancelMatch: contextOverrides.cancelMatch,
 		emitWs(type, data) {
 			;(wsHandlers.get(type) || []).forEach((fn) => fn(data))
@@ -634,7 +635,7 @@ test('the board shows points left on the table and says when a lead can no longe
 			const board = page.wrapper.find('[data-snooker-board]').text()
 			assert.match(board, /剩余分数\s*13/)
 			assert.equal(board.includes('已超分'), over, `${mine}:${theirs}`)
-			assert.equal(page.wrapper.find('[data-snooker-concede]').exists(), concede, `${mine}:${theirs}`)
+			assert.equal(page.wrapper.find('.finish-slider.is-concede').exists(), concede, `${mine}:${theirs}`)
 		} finally {
 			await page.cleanup()
 		}
@@ -642,30 +643,135 @@ test('the board shows points left on the table and says when a lead can no longe
 	const referee = await mountPlaying(buildMatch({ ...clearance, viewer_role: 'referee', referee_bound: true, can_score: true, current_frame_my_score: 0, current_frame_opponent_score: 40 }))
 	try {
 		assert.match(referee.wrapper.find('[data-snooker-board]').text(), /已超分/)
-		assert.equal(referee.wrapper.find('[data-snooker-concede]').exists(), false, 'only a player can concede')
+		assert.equal(referee.wrapper.find('.finish-slider.is-concede').exists(), false, 'only a player can concede')
 	} finally {
 		await referee.cleanup()
 	}
 })
 
-test('conceding ends the frame straight away once confirmed, without asking the opponent', async () => {
-	const answers = [false, true]
-	const modals = []
-	const page = await mountPlaying(buildMatch({ snooker_phase: 'colors', snooker_ball_on: 'pink', snooker_reds_remaining: 0, current_frame_my_score: 0, current_frame_opponent_score: 40 }), {
-		showModal: (options) => {
-			modals.push(options)
-			options.success({ confirm: answers.shift() })
+const OVER_SCORED = { can_finish: false, snooker_phase: 'colors', snooker_ball_on: 'pink', snooker_reds_remaining: 0, current_frame_my_score: 0, current_frame_opponent_score: 40, my_score: 0, opponent_score: 0, snooker_format: 'free' }
+const NEXT_FRAME = {
+	match_id: 7, status: 1, server_revision: 7, viewer_role: 'player1', can_score: true, can_undo: false, can_finish: true,
+	my_score: 0, opponent_score: 1, current_frame_started: true, current_frame_my_score: 0, current_frame_opponent_score: 0,
+	current_round: 2, total_rounds: 1, snooker_rules_version: 2, snooker_format: 'free', snooker_phase: 'reds', snooker_ball_on: 'red',
+	snooker_striker: 2, snooker_visit_no: 1, snooker_reds_remaining: 15
+}
+const BEFORE_CONCESSION = { ...NEXT_FRAME, ...OVER_SCORED, server_revision: 8, current_round: 1, total_rounds: 0, can_undo: true, can_finish: false, snooker_striker: 1 }
+
+// 滑块轨道可拖动 300px。
+const slideFinishThumb = async (page, distance) => {
+	const thumb = page.wrapper.find('.finish-slider-thumb')
+	await thumb.trigger('touchstart', { touches: [{ clientX: 20 }] })
+	await thumb.trigger('touchmove', { touches: [{ clientX: 20 + distance / 2 }] })
+	await thumb.trigger('touchmove', { touches: [{ clientX: 20 + distance }] })
+	await thumb.trigger('touchend')
+	await page.flushPromises()
+}
+
+test('sliding to the end concedes the frame, buzzes once and goes straight to the next one with an undo', async () => {
+	const undone = []
+	const page = await mountPlaying(buildMatch(OVER_SCORED), {}, {
+		frameActionResponse: () => ({ success: true, accepted: true, server_revision: 7, snapshot: NEXT_FRAME }),
+		matchUndo: async (payload) => {
+			undone.push(payload)
+			return { success: true, accepted: true, server_revision: 8, snapshot: BEFORE_CONCESSION }
 		}
 	})
+	const buzzes = () => page.recorder.callsOf('vibrateShort').length
 	try {
-		await page.wrapper.find('[data-snooker-concede]').trigger('click')
+		const slider = page.wrapper.find('.finish-slider.is-concede')
+		assert.match(slider.text(), /右滑认输本局/)
+		assert.equal(findButton(page, '认输'), undefined)
+		assert.deepEqual(page.wrapper.findAll('button').filter((button) => button.text().includes('撤销')).map((button) => button.text()), ['撤销'], 'undo moves next to the slider')
+
+		await slideFinishThumb(page, 200)
+		assert.equal(page.context.frameActions.length, 0, 'letting go halfway does nothing')
+		assert.equal(buzzes(), 0)
+
+		await slideFinishThumb(page, 300)
+		assert.equal(buzzes(), 1)
+		assert.equal(page.recorder.callsOf('showModal').length, 0)
+		const [action] = page.context.frameActions
+		assert.deepEqual([action.actor, action.action, action.start_next_frame], [1, 'concede_frame', true])
+		assert.equal(page.wrapper.find('.finish-slider').exists(), false)
+		assert.match(page.wrapper.find('[data-concede-undo]').text(), /已认输，第 2 局开始/)
+		assert.equal(findButton(page, '撤销上一杆'), undefined)
+		assert.equal(findButton(page, '结束整场对局'), undefined, 'one control at a time while the undo is counting down')
+
+		await page.wrapper.find('.concede-undo__btn').trigger('click')
 		await page.flushPromises()
-		assert.equal(page.context.frameActions.length, 0)
-		await page.wrapper.find('[data-snooker-concede]').trigger('click')
+		assert.equal(undone[0].base_revision, 7)
+		assert.equal(page.wrapper.find('[data-concede-undo]').exists(), false)
+		assert.ok(page.wrapper.find('.finish-slider.is-concede').exists(), 'back to where the frame was')
+	} finally {
+		await page.cleanup()
+	}
+})
+
+test('the concession undo goes away when its time is up or the opponent plays on', async (t) => {
+	for (const ending of ['timeout', 'opponent']) {
+		const page = await mountPlaying(buildMatch(OVER_SCORED), {}, {
+			frameActionResponse: () => ({ success: true, accepted: true, server_revision: 7, snapshot: NEXT_FRAME })
+		})
+		try {
+			t.mock.timers.enable({ apis: ['setTimeout'] })
+			await slideFinishThumb(page, 300)
+			t.mock.timers.tick(4900)
+			await page.flushPromises()
+			assert.ok(page.wrapper.find('[data-concede-undo]').exists())
+			if (ending === 'timeout') t.mock.timers.tick(100)
+			else {
+				page.context.emitWs('score_update', {
+					...NEXT_FRAME, server_revision: 8, player1_score: 0, player2_score: 1, current_frame_player1_score: 1, current_frame_player2_score: 0,
+					can_undo: true, can_finish: false
+				})
+			}
+			await page.flushPromises()
+			assert.equal(page.wrapper.find('[data-concede-undo]').exists(), false, ending)
+			assert.equal(!!findButton(page, '撤销上一杆'), ending === 'opponent')
+			assert.equal(!!findButton(page, '结束整场对局'), ending === 'timeout', 'an unplayed frame does not lock the match open')
+		} finally {
+			t.mock.timers.reset()
+			await page.cleanup()
+		}
+	}
+})
+
+test('a failed concession undo can be tried again', async () => {
+	const page = await mountPlaying(buildMatch(OVER_SCORED), {}, {
+		frameActionResponse: () => ({ success: true, accepted: true, server_revision: 7, snapshot: NEXT_FRAME }),
+		matchUndo: async () => { throw new Error('offline') }
+	})
+	try {
+		await slideFinishThumb(page, 300)
+		await page.wrapper.find('.concede-undo__btn').trigger('click')
 		await page.flushPromises()
-		assert.match(modals[1].content, /判对方赢/)
-		assert.equal(page.context.frameActions.length, 1)
-		assert.deepEqual([page.context.frameActions[0].actor, page.context.frameActions[0].action], [1, 'concede_frame'])
+		const button = page.wrapper.find('.concede-undo__btn')
+		assert.ok(button.exists())
+		assert.equal(button.attributes('disabled'), undefined)
+	} finally {
+		await page.cleanup()
+	}
+})
+
+test('on the deciding frame the slider says the match will end', async () => {
+	const page = await mountPlaying(buildMatch({ ...OVER_SCORED, snooker_format: 'race_to', snooker_target_wins: 2, opponent_score: 1 }))
+	try {
+		assert.match(page.wrapper.find('.finish-slider.is-concede').text(), /认输，结束比赛/)
+	} finally {
+		await page.cleanup()
+	}
+})
+
+test('the opponent is told about the concession and lands in the new frame', async () => {
+	const page = await mountPlaying(buildMatch({ my_score: 0, opponent_score: 0, snooker_format: 'free' }))
+	try {
+		page.context.emitWs('round_end', { ...NEXT_FRAME, player1_score: 1, player2_score: 0, winner: 1, round_number: 1, current_frame_player1_score: 0, current_frame_player2_score: 0 })
+		await page.flushPromises()
+		assert.ok(page.recorder.callsOf('showToast').some((item) => item.options?.title === '对手认输，第2局开始'))
+		assert.equal(page.recorder.callsOf('showLoading').length, 0)
+		assert.ok(page.wrapper.find('[data-snooker-dial-hub]').exists())
+		assert.equal(page.wrapper.find('[data-concede-undo]').exists(), false)
 	} finally {
 		await page.cleanup()
 	}

@@ -1,4 +1,4 @@
-// 斯诺克 V2 选手视角布局：大比分记分牌 + 彩球拨盘，邀请裁判、赛制、认输与判局收进「···」菜单。
+// 斯诺克 V2 选手视角布局：大比分记分牌 + 彩球拨盘，邀请裁判、赛制、整场认输与判局收进「···」菜单。
 // 与原生 iOS / Android 的 `snookerV2MenuOptions`、`snookerV2StrikerSide` 对应。
 
 /**
@@ -33,7 +33,6 @@ export const buildSnookerV2MenuOptions = ({
 			options.push({ key: 'record_concession', title: '记录双方已接受的认输', danger: true })
 		}
 	} else if (viewerRole !== 'spectator') {
-		if (canDecideFrame) options.push({ key: 'concede_frame', title: '认输本局', danger: true })
 		options.push({ key: 'concede_match', title: '认输整场比赛', danger: true })
 	}
 	return options

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"sort"
+	"strings"
 	"time"
 
 	"gorm.io/gorm"
@@ -1291,6 +1292,34 @@ func (m *MatchModel) GetLastUndoableActionWithTx(tx *gorm.DB, matchId int64) (*M
 		return nil, nil
 	}
 	return &action, err
+}
+
+// snookerAutoFrameSuffix 标记随认输动作自动写入的开局记录，沿用认输动作的操作编号。
+const snookerAutoFrameSuffix = ":next"
+
+// SnookerAutoFrameActionID 返回认输后自动开局记录的操作编号，长度不超过字段上限。
+func SnookerAutoFrameActionID(clientActionID string) string {
+	if maxPrefix := 64 - len(snookerAutoFrameSuffix); len(clientActionID) > maxPrefix {
+		clientActionID = clientActionID[:maxPrefix]
+	}
+	return clientActionID + snookerAutoFrameSuffix
+}
+
+// IsSnookerAutoFrameStart 表示该记录是认输后自动开始的下一局。
+func IsSnookerAutoFrameStart(action *MatchAction) bool {
+	return action != nil && action.ActionType == "round_start" && action.ClientActionId != nil &&
+		strings.HasSuffix(*action.ClientActionId, snookerAutoFrameSuffix)
+}
+
+// IsSnookerAutoFrameUntouchedWithTx 表示当前局由认输自动开始，且还没有任何记录。
+// 此时这一局不算已开打：可以直接结束整场，也不再提供普通撤销。
+func (m *MatchModel) IsSnookerAutoFrameUntouchedWithTx(tx *gorm.DB, match *Match) (bool, error) {
+	if match == nil || match.GameType != 1 || match.SnookerRulesVersion != SnookerRulesVersionWPBSA || match.Status != 1 ||
+		!match.CurrentFrameStarted || match.CurrentFrameMyScore != 0 || match.CurrentFrameOpponentScore != 0 || match.MyScore+match.OpponentScore == 0 {
+		return false, nil
+	}
+	action, err := m.GetLastUndoableActionWithTx(tx, match.Id)
+	return err == nil && IsSnookerAutoFrameStart(action), err
 }
 
 // CountScoreActions 统计指定局内未撤销的加分操作次数

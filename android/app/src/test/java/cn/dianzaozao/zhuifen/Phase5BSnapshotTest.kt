@@ -13,6 +13,7 @@ import cn.dianzaozao.zhuifen.features.gear.GearStore
 import cn.dianzaozao.zhuifen.features.match.detail.MatchDetailModel
 import cn.dianzaozao.zhuifen.features.match.detail.MatchDetailScreen
 import cn.dianzaozao.zhuifen.features.match.gear.MatchGearCardModel
+import cn.dianzaozao.zhuifen.features.match.live.ConcedeUndo
 import cn.dianzaozao.zhuifen.features.match.live.LiveMatchEntry
 import cn.dianzaozao.zhuifen.features.match.live.LiveMatchModel
 import cn.dianzaozao.zhuifen.features.match.live.LiveMatchScreen
@@ -174,7 +175,10 @@ class Phase5BSnapshotTest {
     @Test
     fun liveMatchSnookerFoulFanSnapshots() = captureSnooker("LiveMatch_SnookerFoulFan", foulFan = true)
 
-    private fun captureSnooker(name: String, foulFan: Boolean) {
+    @Test
+    fun liveMatchSnookerConcedeUndoSnapshots() = captureSnooker("LiveMatch_SnookerConcedeUndo", foulFan = false, conceded = true)
+
+    private fun captureSnooker(name: String, foulFan: Boolean, conceded: Boolean = false) {
         val server = StubHttpServer()
         val toastScope = newToastScope()
         try {
@@ -241,9 +245,24 @@ class Phase5BSnapshotTest {
             val model = LiveMatchModel.preloaded(
                 session = session,
                 matchId = 6002L,
-                snapshot = snapshot,
+                snapshot = if (conceded) {
+                    snapshot.copy(
+                        opponentScore = 2,
+                        currentFrameMyScore = 0,
+                        currentFrameOpponentScore = 0,
+                        currentRound = 5,
+                        canUndo = false,
+                        snookerBallOn = "red",
+                        snookerBreakBalls = emptyList(),
+                        snookerRedsRemaining = 15,
+                    )
+                } else {
+                    snapshot
+                },
                 entry = LiveMatchEntry.PARTICIPANT,
                 now = { fixedNow },
+                // 提交中的倒计时停在原处，截图才能看到进度底色。
+                concedeUndo = if (conceded) ConcedeUndo(revision = 28L, isPending = true) else null,
             )
 
             if (foulFan) {

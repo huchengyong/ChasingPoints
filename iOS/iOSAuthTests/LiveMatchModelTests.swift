@@ -1501,21 +1501,179 @@ final class LiveMatchModelTests: XCTestCase {
             XCTAssertEqual(model.isSnookerOverScored, over)
             XCTAssertEqual(model.canConcedeSnookerFrame, concede)
 
-            model.concedeSnookerFrame()
+            await model.concedeSnookerFrame()
+            XCTAssertNil(model.confirm, "滑动本身就是确认，不再弹窗")
             guard concede else {
-                XCTAssertNil(model.confirm)
-                XCTAssertEqual(model.toastMessage, "对方还没有超分，不能认输本局")
+                XCTAssertEqual(server.requestCount("/api/match/snooker/frame-action"), 0)
                 continue
             }
-            XCTAssertEqual(model.confirm?.message, "本局立即结束，判对方赢。")
-            model.cancelConfirm()
-            XCTAssertEqual(server.requestCount("/api/match/snooker/frame-action"), 0)
-            model.concedeSnookerFrame()
-            model.acceptConfirm()
-            await waitUntil { server.requestCount("/api/match/snooker/frame-action") == 1 }
             let body = try? XCTUnwrap(server.requests("/api/match/snooker/frame-action").first).bodyJSON
             XCTAssertEqual(body?["action"] as? String, "concede_frame")
             XCTAssertEqual((body?["actor"] as? NSNumber)?.intValue, 1)
+            XCTAssertEqual(body?["start_next_frame"] as? Bool, true)
+        }
+    }
+
+    private static let undoAfterConcession = "/api/match/undo"
+
+    /// 我方被超分：粉、黑还剩 13 分，落后 14 分。
+    private func overScoredDetail(opponentScore: Int = 0, format: String = "free") -> [String: Any] {
+        var extra = snookerV2Extra(ballOn: "pink", phase: "colors", redsRemaining: 0)
+        extra["snooker_format"] = format
+        return detailJSON(
+            gameType: 1,
+            canFinish: false,
+            opponentScore: opponentScore,
+            frameMy: 20,
+            frameOpponent: 34,
+            extra: extra
+        )
+    }
+
+    /// 认输后服务端直接开好第 2 局：不再给常规撤销，自由局数仍可结束整场。
+    private func nextFrameResponse(revision: Int64 = 7, frameStarted: Bool = true) -> [String: Any] {
+        var extra = snookerV2Extra(redsRemaining: 15)
+        extra["snooker_format"] = "free"
+        return [
+            "success": true,
+            "server_revision": revision,
+            "snapshot": detailJSON(
+                gameType: 1,
+                revision: revision,
+                canUndo: !frameStarted,
+                opponentScore: 1,
+                frameStarted: frameStarted,
+                currentRound: frameStarted ? 2 : 1,
+                extra: extra
+            ),
+        ]
+    }
+
+    private func concededModel(
+        _ server: MockHTTPServer,
+        channel: FakeLiveChannel,
+        sleep: @escaping (TimeInterval) async throws -> Void
+    ) async -> LiveMatchModel {
+        stubDetail(server, overScoredDetail())
+        server.stub("POST", "/api/match/snooker/frame-action", .json(nextFrameResponse()))
+        let (model, _) = await makeModel(server: server, channel: channel, sleep: sleep)
+        await model.start()
+        XCTAssertEqual(model.concedeSliderLabel, "右滑认输本局")
+        XCTAssertFalse(model.showConcedeUndo)
+        await model.concedeSnookerFrame()
+        return model
+    }
+
+    func testSnookerConcessionGoesStraightToNextFrameAndHidesUndoAfterCountdown() async {
+        let server = MockHTTPServer()
+        var slept: [TimeInterval] = []
+        var expired = false
+        let model = await concededModel(server, channel: FakeLiveChannel()) { seconds in
+            slept.append(seconds)
+            while !expired { try await Task.sleep(nanoseconds: 1_000_000) }
+        }
+
+        XCTAssertTrue(model.currentFrameStarted)
+        XCTAssertEqual(model.currentRound, 2)
+        XCTAssertTrue(model.showConcedeUndo)
+        XCTAssertFalse(model.canConcedeSnookerFrame)
+        XCTAssertNil(model.toastMessage, "倒计时条已经说明结果")
+        await waitUntil { slept == [5] }
+
+        expired = true
+        await waitUntil { !model.showConcedeUndo }
+        XCTAssertFalse(model.viewerUi.showUndoButton, "倒计时结束后不再能撤销认输")
+        XCTAssertTrue(model.viewerUi.showFinishButton, "新局还没记分时自由局数仍可结束整场")
+        model.finishMatch()
+        XCTAssertEqual(model.confirm?.kind, .finishMatch)
+    }
+
+    func testSnookerConcessionUndoReturnsToConcededFrame() async {
+        let server = MockHTTPServer()
+        let model = await concededModel(server, channel: FakeLiveChannel()) { _ in
+            try await Task.sleep(for: .seconds(60))
+        }
+
+        // 撤销失败：仍在新局，重新给出撤销时间。
+        server.stub("POST", Self.undoAfterConcession, .json(["success": false, "message": "网络繁忙"], status: 500))
+        await model.undoConcession()
+        XCTAssertTrue(model.showConcedeUndo)
+        XCTAssertEqual(model.concedeUndo?.isPending, false)
+
+        var restored = overScoredDetail()
+        restored["server_revision"] = 8
+        server.stub("POST", Self.undoAfterConcession, .json(["success": true, "server_revision": 8, "snapshot": restored]))
+        await model.undoConcession()
+        XCTAssertEqual(server.requestCount(Self.undoAfterConcession), 2)
+        XCTAssertNil(model.concedeUndo)
+        XCTAssertEqual(model.currentRound, 1)
+        XCTAssertEqual(model.currentFrameOpponentScore, 34)
+        XCTAssertTrue(model.canConcedeSnookerFrame)
+
+        await model.undoConcession()
+        XCTAssertEqual(server.requestCount(Self.undoAfterConcession), 2, "倒计时外不能再撤销认输")
+    }
+
+    func testSnookerConcessionUndoDisappearsOnceNextFrameMovesOn() async {
+        let server = MockHTTPServer()
+        let channel = FakeLiveChannel()
+        let model = await concededModel(server, channel: channel) { _ in
+            try await Task.sleep(for: .seconds(60))
+        }
+        XCTAssertTrue(model.showConcedeUndo)
+
+        channel.send(WSMessageType.scoreUpdate, ["server_revision": 8, "player1_score": 0, "player2_score": 1, "can_undo": true])
+        XCTAssertFalse(model.showConcedeUndo)
+        XCTAssertTrue(model.canUndo, "第一杆后恢复常规撤销")
+    }
+
+    func testSnookerConcessionWithoutNextFrameHasNoCountdown() async {
+        // 旧服务端忽略 start_next_frame，停在局间页面。
+        let server = MockHTTPServer()
+        stubDetail(server, overScoredDetail())
+        server.stub("POST", "/api/match/snooker/frame-action", .json(nextFrameResponse(revision: 6, frameStarted: false)))
+        let (model, _) = await makeModel(server: server)
+        await model.start()
+        await model.concedeSnookerFrame()
+        XCTAssertFalse(model.currentFrameStarted)
+        XCTAssertNil(model.concedeUndo)
+
+        // 抢 3 局、对方已有 2 胜：认输即结束整场。
+        let decider = MockHTTPServer()
+        stubDetail(decider, overScoredDetail(opponentScore: 2, format: "race_to"))
+        let (deciding, _) = await makeModel(server: decider)
+        await deciding.start()
+        XCTAssertEqual(deciding.concedeSliderLabel, "右滑认输，结束比赛")
+    }
+
+    func testSnookerOpponentConcessionAnnouncesNextFrame() async {
+        for (isPlayer1, expected) in [(false, "对手认输，第2局开始"), (true, nil)] as [(Bool, String?)] {
+            let server = MockHTTPServer()
+            let channel = FakeLiveChannel()
+            stubDetail(server, detailJSON(
+                viewerRole: isPlayer1 ? "player1" : "player2",
+                isPlayer1: isPlayer1,
+                gameType: 1,
+                extra: snookerV2Extra()
+            ))
+            let (model, _) = await makeModel(server: server, channel: channel)
+            await model.start()
+
+            channel.send(WSMessageType.roundEnd, [
+                "match_id": 88,
+                "server_revision": 7,
+                "player1_score": 0,
+                "player2_score": 1,
+                "winner": 2,
+                "actor": "opponent",
+                "round_no": 1,
+                "current_round": 2,
+                "current_frame_started": true,
+                "current_frame_player1_score": 0,
+                "current_frame_player2_score": 0,
+            ])
+            XCTAssertEqual(model.toastMessage, expected)
+            XCTAssertEqual(model.currentRound, 2)
         }
     }
 
@@ -1849,18 +2007,14 @@ final class LiveMatchModelTests: XCTestCase {
         let (model, _) = await makeSnookerV2Model(server)
 
         XCTAssertTrue(model.isSnookerV2Layout)
-        XCTAssertEqual(model.menuOptions.map(\.title), ["邀请裁判", "对局赛制", "认输本局", "认输整场比赛"])
-        XCTAssertEqual(model.menuOptions.map(\.isDestructive), [false, false, true, true])
+        XCTAssertEqual(model.menuOptions.map(\.title), ["邀请裁判", "对局赛制", "认输整场比赛"])
+        XCTAssertEqual(model.menuOptions.map(\.isDestructive), [false, false, true])
 
         model.selectMenu(model.menuOptions.first { $0.kind == .snookerFormat }!)
         XCTAssertTrue(model.isSnookerFormatEditorShown)
-
-        model.selectMenu(model.menuOptions.first { $0.kind == .concedeFrame }!)
-        XCTAssertNil(model.confirm)
-        XCTAssertEqual(model.toastMessage, "对方还没有超分，不能认输本局")
     }
 
-    func testSnookerV2MenuDropsFrameConcessionWhileRequestPending() async {
+    func testSnookerV2MenuAndDialWhileConcessionPending() async {
         let server = MockHTTPServer()
         let (model, _) = await makeSnookerV2Model(
             server,

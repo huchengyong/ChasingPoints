@@ -32,9 +32,6 @@ struct SnookerDialPanel: View {
                 stage
                     .opacity(model.isSnookerFoulFanOpen ? 0.3 : 1)
                     .frame(maxWidth: .infinity)
-                    .overlay(alignment: .leading) {
-                        if model.canConcedeSnookerFrame { concedeButton.offset(y: SnookerDial.sideButtonOffset) }
-                    }
                     .overlay(alignment: .trailing) {
                         if !model.isReferee { foulControl.offset(y: SnookerDial.sideButtonOffset) }
                     }
@@ -69,7 +66,8 @@ struct SnookerDialPanel: View {
                     visitButton("记录犯规", danger: true) { model.toggleSnookerFoulEditor() }
                 }
             }
-            if model.viewerUi.showUndoButton {
+            // 认输滑块出现时，撤销移到底部与它并排。
+            if model.viewerUi.showUndoButton && !model.canConcedeSnookerFrame {
                 Button {
                     Task { await model.undo() }
                 } label: {
@@ -277,18 +275,7 @@ struct SnookerDialPanel: View {
         }
     }
 
-    // MARK: - 认输与犯规
-
-    /// 对方超分后才出现在红球左侧。
-    private var concedeButton: some View {
-        Button {
-            model.concedeSnookerFrame()
-        } label: {
-            sideFace("认输", color: palette.textPrimary, fill: palette.subtle, border: palette.border)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("认输本局")
-    }
+    // MARK: - 犯规
 
     /// 红球右侧的犯规按钮：按住向左展开 4～7 分，滑到罚分上松手记录，在别处松手取消。
     private var foulControl: some View {

@@ -52,6 +52,20 @@ func snookerNormalFinishEligible(match *model.Match) bool {
 	}
 }
 
+// snookerBetweenFramesView 把认输后自动开始、还没有记录的一局视为未开打，返回按局间判断用的副本；其他情况原样返回。
+func snookerBetweenFramesView(svcCtx *svc.ServiceContext, tx *gorm.DB, match *model.Match) (*model.Match, bool, error) {
+	if svcCtx == nil || svcCtx.MatchModel == nil {
+		return match, false, nil
+	}
+	untouched, err := svcCtx.MatchModel.IsSnookerAutoFrameUntouchedWithTx(tx, match)
+	if err != nil || !untouched {
+		return match, false, err
+	}
+	view := *match
+	view.CurrentFrameStarted = false
+	return &view, true, nil
+}
+
 func snookerFormatLimitReached(match *model.Match) bool {
 	if !isSnookerV2Match(match) {
 		return false

@@ -28,15 +28,12 @@ final class SnookerMatchFormatTests: XCTestCase {
         XCTAssertEqual(SnookerMatchFormat.hint("race_to", targetWins: 10), "先达到10胜，最多可能进行19局")
     }
 
-    func testFreeFormatCanEndOnlyAfterACompletedFrameAndStopsAt49Frames() {
+    func testFreeFormatCanEndAfterACompletedFrameAndStopsAt49Frames() {
         XCTAssertTrue(SnookerMatchFormat.canFinishFreeSnookerMatch(
-            format: "free", currentFrameStarted: false, myScore: 1, opponentScore: 1
+            format: "free", myScore: 1, opponentScore: 1
         ))
         XCTAssertFalse(SnookerMatchFormat.canFinishFreeSnookerMatch(
-            format: "free", currentFrameStarted: true, myScore: 1, opponentScore: 0
-        ))
-        XCTAssertFalse(SnookerMatchFormat.canFinishFreeSnookerMatch(
-            format: "free", currentFrameStarted: false, myScore: 0, opponentScore: 0
+            format: "free", myScore: 0, opponentScore: 0
         ))
         XCTAssertTrue(SnookerMatchFormat.canStartNextSnookerFrame(
             format: "free", myScore: 24, opponentScore: 24

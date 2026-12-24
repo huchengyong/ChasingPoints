@@ -28,9 +28,8 @@ test('snooker format copy describes free and race-to limits', () => {
 })
 
 test('free format can end only after a completed frame and stops at 49 frames', () => {
-  assert.equal(canFinishFreeSnookerMatch({ format: 'free', currentFrameStarted: false, myScore: 1, opponentScore: 1 }), true)
-  assert.equal(canFinishFreeSnookerMatch({ format: 'free', currentFrameStarted: true, myScore: 1, opponentScore: 0 }), false)
-  assert.equal(canFinishFreeSnookerMatch({ format: 'free', currentFrameStarted: false, myScore: 0, opponentScore: 0 }), false)
+  assert.equal(canFinishFreeSnookerMatch({ format: 'free', myScore: 1, opponentScore: 1 }), true)
+  assert.equal(canFinishFreeSnookerMatch({ format: 'free', myScore: 0, opponentScore: 0 }), false)
   assert.equal(canStartNextSnookerFrame({ format: 'free', myScore: 24, opponentScore: 24 }), true)
   assert.equal(canStartNextSnookerFrame({ format: 'free', myScore: 25, opponentScore: 24 }), false)
 })

@@ -1,6 +1,9 @@
 package cn.dianzaozao.zhuifen.features.match.live
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -11,6 +14,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -57,6 +61,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -341,15 +346,32 @@ fun LiveMatchScreen(
             }
 
             if (uiState.phase == LiveMatchModel.Phase.Ready) {
-                LiveMatchFooter(
-                    uiState = uiState,
-                    onNextRound = activeModel::requestNextRound,
-                    onCommitSlide = { scope.launch { activeModel.commitSlide() } },
-                    onFinishMatch = activeModel::finishMatch,
-                    onRequestFinish = activeModel::requestFinish,
-                    onCancelUnscored = activeModel::cancelUnscoredMatch,
-                    onUndo = { scope.launch { activeModel.undo() } },
-                )
+                val concedeUndo = uiState.concedeUndo
+                when {
+                    uiState.showConcedeUndo && concedeUndo != null -> FooterSurface {
+                        ConcedeUndoBar(
+                            undo = concedeUndo,
+                            round = uiState.currentRound,
+                            onUndo = { scope.launch { activeModel.undoConcession() } },
+                        )
+                    }
+                    uiState.canConcedeSnookerFrame -> FooterSurface {
+                        ConcedeSlider(
+                            uiState = uiState,
+                            onUndo = { scope.launch { activeModel.undo() } },
+                            onConcede = { scope.launch { activeModel.concedeSnookerFrame() } },
+                        )
+                    }
+                    else -> LiveMatchFooter(
+                        uiState = uiState,
+                        onNextRound = activeModel::requestNextRound,
+                        onCommitSlide = { scope.launch { activeModel.commitSlide() } },
+                        onFinishMatch = activeModel::finishMatch,
+                        onRequestFinish = activeModel::requestFinish,
+                        onCancelUnscored = activeModel::cancelUnscoredMatch,
+                        onUndo = { scope.launch { activeModel.undo() } },
+                    )
+                }
             }
         }
 
@@ -1918,6 +1940,101 @@ private fun StepperIconButton(
 // MARK: - 底部操作区
 
 @Composable
+private fun FooterSurface(content: @Composable ColumnScope.() -> Unit) {
+    val palette = LocalAppPalette.current
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(palette.card)
+            .navigationBarsPadding(),
+    ) {
+        HorizontalDivider(thickness = 1.dp, color = palette.border)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            content = content,
+        )
+    }
+}
+
+/** 对方超分后才出现；拨盘里的"撤销上一杆"移到滑块左侧。 */
+@Composable
+private fun ConcedeSlider(uiState: LiveMatchUiState, onUndo: () -> Unit, onConcede: () -> Unit) {
+    val palette = LocalAppPalette.current
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (uiState.viewerUi.showUndoButton) {
+            Box(
+                modifier = Modifier
+                    .size(width = 88.dp, height = 56.dp)
+                    .clip(CircleShape)
+                    .background(palette.border.copy(alpha = 0.6f))
+                    .clickable(role = Role.Button, onClick = onUndo),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(text = "撤销", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
+            }
+        }
+        SlideToConfirm(
+            label = "${uiState.concedeSliderLabel} ››",
+            accessibilityLabel = uiState.concedeSliderLabel,
+            style = SlideToConfirmStyle.CONCEDE,
+            onConfirm = onConcede,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+/** 认输后的撤销倒计时：与认输滑块同位同高，底色随剩余时间缩短。 */
+@Composable
+private fun ConcedeUndoBar(undo: ConcedeUndo, round: Int, onUndo: () -> Unit) {
+    val palette = LocalAppPalette.current
+    val remaining = remember(undo.id) { Animatable(1f) }
+    LaunchedEffect(undo) {
+        if (!undo.isPending) {
+            remaining.animateTo(0f, tween(durationMillis = ConcedeUndo.DURATION_MS.toInt(), easing = LinearEasing))
+        }
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(56.dp)
+            .clip(CircleShape)
+            .background(palette.subtle)
+            .drawBehind {
+                drawRect(
+                    color = AppTheme.primary.copy(alpha = 0.28f),
+                    size = Size(size.width * remaining.value, size.height),
+                )
+            }
+            .border(1.dp, palette.border, CircleShape)
+            .padding(start = 18.dp, end = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = "已认输，第 ${round.toString()} 局开始",
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = palette.textPrimary,
+            modifier = Modifier.weight(1f),
+        )
+        Box(
+            modifier = Modifier
+                .size(width = 68.dp, height = 40.dp)
+                .clip(CircleShape)
+                .background(palette.textPrimary)
+                .clickable(enabled = !undo.isPending, role = Role.Button, onClick = onUndo)
+                .semantics { contentDescription = "撤销认输" },
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(text = "撤销", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = palette.card)
+        }
+    }
+}
+
+@Composable
 private fun LiveMatchFooter(
     uiState: LiveMatchUiState,
     onNextRound: () -> Unit,
@@ -1956,115 +2073,101 @@ private fun LiveMatchFooter(
 
     if (!hasFooterContent) return
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(palette.card)
-            .navigationBarsPadding(),
-    ) {
-        HorizontalDivider(thickness = 1.dp, color = palette.border)
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            if (isInlineFooterActions) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    AppSecondaryButton(
-                        text = "撤销",
-                        onClick = onUndo,
-                        modifier = Modifier.width(104.dp),
+    FooterSurface {
+        if (isInlineFooterActions) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                AppSecondaryButton(
+                    text = "撤销",
+                    onClick = onUndo,
+                    modifier = Modifier.width(104.dp),
+                )
+                when {
+                    showFinishButton -> AppPrimaryButton(
+                        text = uiState.finishButtonLabel,
+                        onClick = onFinishMatch,
+                        modifier = Modifier.weight(1f),
                     )
-                    when {
-                        showFinishButton -> AppPrimaryButton(
-                            text = uiState.finishButtonLabel,
-                            onClick = onFinishMatch,
-                            modifier = Modifier.weight(1f),
-                        )
-                        showFinishRequestButton -> AppPrimaryButton(
-                            text = uiState.finishRequestButtonLabel,
-                            onClick = onRequestFinish,
-                            modifier = Modifier.weight(1f),
-                        )
-                        showCancelUnscoredButton -> AppSecondaryButton(
-                            text = "取消对局",
-                            onClick = onCancelUnscored,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                }
-            } else {
-                if (showNextSnookerFrame) {
-                    AppSecondaryButton(
-                        text = "开始下一局",
-                        onClick = onNextRound,
+                    showFinishRequestButton -> AppPrimaryButton(
+                        text = uiState.finishRequestButtonLabel,
+                        onClick = onRequestFinish,
+                        modifier = Modifier.weight(1f),
                     )
-                }
-
-                if (uiState.isChallengeMatchFinishSlider) {
-                    SlideToConfirm(
-                        label = if (uiState.canRequestFinish) "向右滑动发起结束 ››" else "向右滑动结束对局 ››",
-                        accessibilityLabel = if (uiState.canRequestFinish) "向右滑动发起结束" else "向右滑动结束对局",
-                        onConfirm = onCommitSlide,
-                    )
-                    if (uiState.finishSlideNote.isNotEmpty()) {
-                        Text(
-                            text = uiState.finishSlideNote,
-                            fontSize = 11.sp,
-                            color = palette.textMuted,
-                            textAlign = TextAlign.Center,
-                        )
-                    }
-                } else {
-                    if (showFinishButton) {
-                        AppPrimaryButton(
-                            text = uiState.finishButtonLabel,
-                            onClick = onFinishMatch,
-                        )
-                    }
-                    if (showFinishRequestButton) {
-                        AppPrimaryButton(
-                            text = uiState.finishRequestButtonLabel,
-                            onClick = onRequestFinish,
-                        )
-                    }
-                    if (showCancelUnscoredButton) {
-                        AppSecondaryButton(
-                            text = "取消对局",
-                            onClick = onCancelUnscored,
-                        )
-                    }
-                }
-
-                if (showFooterUndo) {
-                    Text(
-                        text = "撤销",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = palette.textSecondary,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable(role = Role.Button, onClick = onUndo)
-                            .padding(horizontal = 16.dp, vertical = 6.dp),
+                    showCancelUnscoredButton -> AppSecondaryButton(
+                        text = "取消对局",
+                        onClick = onCancelUnscored,
+                        modifier = Modifier.weight(1f),
                     )
                 }
             }
-
-            if (uiState.showUnscoredNineBallWaitHint) {
-                Text(
-                    text = "尚未记分，开始记分后可结束，或由发起方取消对局",
-                    fontSize = 11.sp,
-                    color = palette.textMuted,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth(),
+        } else {
+            if (showNextSnookerFrame) {
+                AppSecondaryButton(
+                    text = "开始下一局",
+                    onClick = onNextRound,
                 )
             }
+
+            if (uiState.isChallengeMatchFinishSlider) {
+                SlideToConfirm(
+                    label = if (uiState.canRequestFinish) "向右滑动发起结束 ››" else "向右滑动结束对局 ››",
+                    accessibilityLabel = if (uiState.canRequestFinish) "向右滑动发起结束" else "向右滑动结束对局",
+                    onConfirm = onCommitSlide,
+                )
+                if (uiState.finishSlideNote.isNotEmpty()) {
+                    Text(
+                        text = uiState.finishSlideNote,
+                        fontSize = 11.sp,
+                        color = palette.textMuted,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            } else {
+                if (showFinishButton) {
+                    AppPrimaryButton(
+                        text = uiState.finishButtonLabel,
+                        onClick = onFinishMatch,
+                    )
+                }
+                if (showFinishRequestButton) {
+                    AppPrimaryButton(
+                        text = uiState.finishRequestButtonLabel,
+                        onClick = onRequestFinish,
+                    )
+                }
+                if (showCancelUnscoredButton) {
+                    AppSecondaryButton(
+                        text = "取消对局",
+                        onClick = onCancelUnscored,
+                    )
+                }
+            }
+
+            if (showFooterUndo) {
+                Text(
+                    text = "撤销",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = palette.textSecondary,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(role = Role.Button, onClick = onUndo)
+                        .padding(horizontal = 16.dp, vertical = 6.dp),
+                )
+            }
+        }
+
+        if (uiState.showUnscoredNineBallWaitHint) {
+            Text(
+                text = "尚未记分，开始记分后可结束，或由发起方取消对局",
+                fontSize = 11.sp,
+                color = palette.textMuted,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 }

@@ -21,7 +21,8 @@ const ALLOWED_SURFACE_FILES = new Set([
 const listFiles = (dir) => {
   const results = []
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    if (entry.name === 'node_modules' || entry.name === 'unpackage') continue
+    // 其他测试并行运行时会在根目录建立并删除以点开头的临时目录。
+    if (entry.name === 'node_modules' || entry.name === 'unpackage' || entry.name.startsWith('.')) continue
     const full = join(dir, entry.name)
     if (entry.isDirectory()) {
       results.push(...listFiles(full))

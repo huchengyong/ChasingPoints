@@ -113,9 +113,11 @@ func broadcastMatchScoreUpdate(svcCtx *svc.ServiceContext, match *model.Match, m
 	messages := make(map[int64]*ws.Message, len(viewerIDs))
 	for _, viewerID := range viewerIDs {
 		data := base
-		capabilities := resolveMatchViewerCapabilities(match, viewerID)
+		capabilities, _ := resolveLiveMatchViewerCapabilities(svcCtx, nil, match, viewerID)
+		canUndo := capabilities.CanUndo
 		canFinish := capabilities.CanFinish
 		canRequestFinish := capabilities.CanRequestFinish
+		data.CanUndo = &canUndo
 		data.CanFinish = &canFinish
 		data.CanRequestFinish = &canRequestFinish
 		data.CanChangeMatchFormat = canChangeMatchFormat(svcCtx, viewerID, match)

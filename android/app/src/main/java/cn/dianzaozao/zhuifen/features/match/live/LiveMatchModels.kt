@@ -31,7 +31,6 @@ enum class LiveMatchConfirmKind {
     CANCEL_UNSCORED_MATCH,
     NEXT_ROUND,
     OFFER_SNOOKER_CONCESSION,
-    CONCEDE_SNOOKER_FRAME,
     AWARD_SNOOKER_FRAME,
     BACK,
 }
@@ -56,6 +55,17 @@ data class LiveMatchConfirm(
     val cancelTitle: String,
 ) {
     val id: String get() = "$kind-$title-$message"
+}
+
+/** 认输后直接进入下一局，只在这段时间内可以撤销；局面一有新变化就不再提供。 */
+data class ConcedeUndo(
+    val id: UUID = UUID.randomUUID(),
+    val revision: Long,
+    val isPending: Boolean = false,
+) {
+    companion object {
+        const val DURATION_MS = 5_000L
+    }
 }
 
 data class LiveMatchPlayerInfo(
@@ -95,7 +105,6 @@ data class LiveMatchMenuOption(
         FINISH_MATCH,
         INVITE_REFEREE,
         SNOOKER_FORMAT,
-        CONCEDE_FRAME,
         AWARD_FRAME_PLAYER1,
         AWARD_FRAME_PLAYER2,
         RECORD_CONCESSION,

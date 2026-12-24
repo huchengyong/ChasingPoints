@@ -15,13 +15,13 @@ const playerInFrame = {
   currentFrameStarted: true
 }
 
-test('player menu holds invite, format and both concessions while a frame is in play', () => {
+test('player menu holds invite, format and conceding the match; the frame is conceded with the slider', () => {
   const options = buildSnookerV2MenuOptions(playerInFrame)
-  assert.deepEqual(options.map((item) => item.title), ['邀请裁判', '对局赛制', '认输本局', '认输整场比赛'])
-  assert.deepEqual(options.map((item) => item.danger), [false, false, true, true])
+  assert.deepEqual(options.map((item) => item.title), ['邀请裁判', '对局赛制', '认输整场比赛'])
+  assert.deepEqual(options.map((item) => item.danger), [false, false, true])
 })
 
-test('a pending concession request drops the frame concession but keeps conceding the match', () => {
+test('a pending concession request keeps conceding the match', () => {
   const options = buildSnookerV2MenuOptions({ ...playerInFrame, canChangeFormat: false, pendingConcessionActor: 2 })
   assert.deepEqual(options.map((item) => item.title), ['邀请裁判', '认输整场比赛'])
 })

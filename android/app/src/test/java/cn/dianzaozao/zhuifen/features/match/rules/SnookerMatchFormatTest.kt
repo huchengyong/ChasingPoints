@@ -34,11 +34,10 @@ class SnookerMatchFormatTest {
     }
 
     @Test
-    fun freeFormatCanEndOnlyAfterCompletedFrameAndStopsAt49Frames() {
+    fun freeFormatCanEndAfterCompletedFrameAndStopsAt49Frames() {
         assertTrue(
             SnookerMatchFormat.canFinishFreeSnookerMatch(
                 format = "free",
-                currentFrameStarted = false,
                 myScore = 1,
                 opponentScore = 1,
             ),
@@ -46,15 +45,6 @@ class SnookerMatchFormatTest {
         assertFalse(
             SnookerMatchFormat.canFinishFreeSnookerMatch(
                 format = "free",
-                currentFrameStarted = true,
-                myScore = 1,
-                opponentScore = 0,
-            ),
-        )
-        assertFalse(
-            SnookerMatchFormat.canFinishFreeSnookerMatch(
-                format = "free",
-                currentFrameStarted = false,
                 myScore = 0,
                 opponentScore = 0,
             ),

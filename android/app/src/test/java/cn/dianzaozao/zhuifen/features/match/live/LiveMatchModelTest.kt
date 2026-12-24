@@ -10,8 +10,8 @@ import cn.dianzaozao.zhuifen.core.session.SessionStore
 import cn.dianzaozao.zhuifen.core.waitUntil
 import cn.dianzaozao.zhuifen.features.match.rules.LiveMatchSnapshot
 import cn.dianzaozao.zhuifen.features.match.rules.PoolMatchFormat
-import cn.dianzaozao.zhuifen.features.match.rules.SnookerMatchFormat
 import cn.dianzaozao.zhuifen.features.match.rules.SnookerDial
+import cn.dianzaozao.zhuifen.features.match.rules.SnookerMatchFormat
 import cn.dianzaozao.zhuifen.features.match.rules.SnookerV2
 import java.time.Instant
 import java.util.UUID
@@ -20,9 +20,11 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
@@ -1844,8 +1846,7 @@ class LiveMatchModelTest {
             assertFalse(model.isSnookerOverScored)
             assertFalse(model.canConcedeSnookerFrame)
             model.concedeSnookerFrame()
-            assertNull(model.confirm)
-            assertEquals("对方还没有超分，不能认输本局", model.toastMessage)
+            assertEquals(0, server.requestCount("/api/match/snooker/frame-action"))
         } finally {
             model.stop()
         }
@@ -1862,26 +1863,192 @@ class LiveMatchModelTest {
         }
     }
 
-    @Test
-    fun testSnookerConcedeFrameEndsItWithoutAskingTheOpponent() = withServer { server ->
-        stubJson(server, "POST", "/api/match/snooker/frame-action", jsonObj("success" to true, "server_revision" to 6))
-        val (model, _) = makeSnookerV2Model(server, extra = snookerV2Extra(ballOn = "pink", phase = "colors", redsRemaining = 0) + mapOf("current_frame_my_score" to 20, "current_frame_opponent_score" to 34))
-        try {
-            assertTrue(model.isSnookerOverScored)
-            assertTrue(model.canConcedeSnookerFrame)
-            model.concedeSnookerFrame()
-            assertEquals("本局立即结束，判对方赢。", model.confirm?.message)
-            model.cancelConfirm()
-            assertEquals(0, server.requestCount("/api/match/snooker/frame-action"))
+    /** 我方被超分：粉、黑还剩 13 分，落后 14 分。 */
+    private fun overScoredDetail(opponentScore: Int = 0, format: String = "free", revision: Long = 5L): JSONObject =
+        detailJson(
+            gameType = 1,
+            revision = revision,
+            canFinish = false,
+            opponentScore = opponentScore,
+            frameMy = 20,
+            frameOpponent = 34,
+            extra = snookerV2Extra(ballOn = "pink", phase = "colors", redsRemaining = 0) + mapOf("snooker_format" to format),
+        )
 
-            model.concedeSnookerFrame()
-            model.acceptConfirm()
-            waitUntil { server.requestCount("/api/match/snooker/frame-action") == 1 }
+    /** 认输后服务端直接开好第 2 局：不再给常规撤销，自由局数仍可结束整场。 */
+    private fun nextFrameResponse(revision: Long = 7L, frameStarted: Boolean = true): JSONObject = jsonObj(
+        "success" to true,
+        "server_revision" to revision,
+        "snapshot" to detailJson(
+            gameType = 1,
+            revision = revision,
+            canUndo = !frameStarted,
+            opponentScore = 1,
+            frameStarted = frameStarted,
+            currentRound = if (frameStarted) 2 else 1,
+            extra = snookerV2Extra(redsRemaining = 15) + mapOf("snooker_format" to "free"),
+        ),
+    )
+
+    private suspend fun concededModel(
+        server: StubHttpServer,
+        channel: FakeLiveChannel = FakeLiveChannel(),
+        sleepMs: suspend (Long) -> Unit = { awaitCancellation() },
+    ): LiveMatchModel {
+        stubDetail(server, overScoredDetail())
+        stubJson(server, "POST", "/api/match/snooker/frame-action", nextFrameResponse())
+        val (model, _) = makeModel(server, channel = channel, sleepMs = sleepMs)
+        model.start()
+        assertTrue(model.canConcedeSnookerFrame)
+        assertEquals("右滑认输本局", model.concedeSliderLabel)
+        assertFalse(model.showConcedeUndo)
+        model.concedeSnookerFrame()
+        return model
+    }
+
+    @Test
+    fun testSnookerConcessionGoesStraightToNextFrameAndHidesUndoAfterCountdown() = withServer { server ->
+        val slept = CopyOnWriteArrayList<Long>()
+        val expired = CompletableDeferred<Unit>()
+        val model = concededModel(server) { ms ->
+            slept.add(ms)
+            expired.await()
+        }
+        try {
+            assertNull("滑动本身就是确认，不再弹窗", model.confirm)
             val body = server.requests("/api/match/snooker/frame-action").first().bodyJson
             assertEquals("concede_frame", body.getString("action"))
             assertEquals(1, body.getInt("actor"))
+            assertTrue(body.getBoolean("start_next_frame"))
+
+            assertTrue(model.currentFrameStarted)
+            assertEquals(2, model.currentRound)
+            assertTrue(model.showConcedeUndo)
+            assertFalse(model.canConcedeSnookerFrame)
+            assertNull("倒计时条已经说明结果", model.toastMessage)
+            waitUntil { slept.toList() == listOf(5_000L) }
+
+            expired.complete(Unit)
+            waitUntil { !model.showConcedeUndo }
+            assertFalse("倒计时结束后不再能撤销认输", model.state.value.viewerUi.showUndoButton)
+            assertTrue("新局还没记分时自由局数仍可结束整场", model.state.value.viewerUi.showFinishButton)
+            model.finishMatch()
+            assertEquals(LiveMatchConfirmKind.FINISH_MATCH, model.confirm?.kind)
         } finally {
             model.stop()
+        }
+    }
+
+    @Test
+    fun testSnookerConcessionUndoReturnsToConcededFrame() = withServer { server ->
+        val model = concededModel(server)
+        try {
+            // 撤销失败：仍在新局，重新给出撤销时间。
+            stubJson(server, "POST", "/api/match/undo", jsonObj("success" to false, "message" to "网络繁忙"), status = 500)
+            model.undoConcession()
+            assertTrue(model.showConcedeUndo)
+            assertEquals(false, model.state.value.concedeUndo?.isPending)
+
+            stubJson(
+                server,
+                "POST",
+                "/api/match/undo",
+                jsonObj("success" to true, "server_revision" to 8, "snapshot" to overScoredDetail(revision = 8L)),
+            )
+            model.undoConcession()
+            assertEquals(2, server.requestCount("/api/match/undo"))
+            assertNull(model.state.value.concedeUndo)
+            assertEquals(1, model.currentRound)
+            assertEquals(34, model.currentFrameOpponentScore)
+            assertTrue(model.canConcedeSnookerFrame)
+
+            model.undoConcession()
+            assertEquals("倒计时外不能再撤销认输", 2, server.requestCount("/api/match/undo"))
+        } finally {
+            model.stop()
+        }
+    }
+
+    @Test
+    fun testSnookerConcessionUndoDisappearsOnceNextFrameMovesOn() = withServer { server ->
+        val channel = FakeLiveChannel()
+        val model = concededModel(server, channel = channel)
+        try {
+            assertTrue(model.showConcedeUndo)
+            channel.send(
+                WSMessageType.scoreUpdate,
+                jsonObj("match_id" to 88, "server_revision" to 8, "player1_score" to 0, "player2_score" to 1, "can_undo" to true),
+            )
+            assertFalse(model.showConcedeUndo)
+            assertTrue("第一杆后恢复常规撤销", model.state.value.viewerUi.showUndoButton)
+        } finally {
+            model.stop()
+        }
+    }
+
+    @Test
+    fun testSnookerConcessionWithoutNextFrameHasNoCountdown() = withServer { server ->
+        // 旧服务端忽略 start_next_frame，停在局间页面。
+        stubDetail(server, overScoredDetail())
+        stubJson(server, "POST", "/api/match/snooker/frame-action", nextFrameResponse(revision = 6L, frameStarted = false))
+        val (model, _) = makeModel(server)
+        try {
+            model.start()
+            model.concedeSnookerFrame()
+            assertFalse(model.currentFrameStarted)
+            assertNull(model.state.value.concedeUndo)
+        } finally {
+            model.stop()
+        }
+
+        // 抢 3 局、对方已有 2 胜：认输即结束整场。
+        stubDetail(server, overScoredDetail(opponentScore = 2, format = "race_to"))
+        val (deciding, _) = makeModel(server)
+        try {
+            deciding.start()
+            assertEquals("右滑认输，结束比赛", deciding.concedeSliderLabel)
+        } finally {
+            deciding.stop()
+        }
+    }
+
+    @Test
+    fun testSnookerOpponentConcessionAnnouncesNextFrame() = withServer { server ->
+        listOf(false to "对手认输，第2局开始", true to null).forEach { (isPlayer1, expected) ->
+            val channel = FakeLiveChannel()
+            stubDetail(
+                server,
+                detailJson(
+                    viewerRole = if (isPlayer1) "player1" else "player2",
+                    isPlayer1 = isPlayer1,
+                    gameType = 1,
+                    extra = snookerV2Extra(),
+                ),
+            )
+            val (model, _) = makeModel(server, channel = channel)
+            try {
+                model.start()
+                channel.send(
+                    WSMessageType.roundEnd,
+                    jsonObj(
+                        "match_id" to 88,
+                        "server_revision" to 7,
+                        "player1_score" to 0,
+                        "player2_score" to 1,
+                        "winner" to 2,
+                        "actor" to "opponent",
+                        "round_no" to 1,
+                        "current_round" to 2,
+                        "current_frame_started" to true,
+                        "current_frame_player1_score" to 0,
+                        "current_frame_player2_score" to 0,
+                    ),
+                )
+                assertEquals(expected, model.toastMessage)
+                assertEquals(2, model.currentRound)
+            } finally {
+                model.stop()
+            }
         }
     }
 
@@ -2370,27 +2537,23 @@ class LiveMatchModelTest {
         try {
             assertTrue(model.isSnookerV2Layout)
             assertEquals(
-                listOf("邀请裁判", "对局赛制", "认输本局", "认输整场比赛"),
+                listOf("邀请裁判", "对局赛制", "认输整场比赛"),
                 model.menuOptions.map { it.title },
             )
             assertEquals(
-                listOf(false, false, true, true),
+                listOf(false, false, true),
                 model.menuOptions.map { it.isDestructive },
             )
 
             model.selectMenu(model.menuOptions.first { it.kind == LiveMatchMenuOption.Kind.SNOOKER_FORMAT })
             assertTrue(model.isSnookerFormatEditorShown)
-
-            model.selectMenu(model.menuOptions.first { it.kind == LiveMatchMenuOption.Kind.CONCEDE_FRAME })
-            assertNull(model.confirm)
-            assertEquals("对方还没有超分，不能认输本局", model.toastMessage)
         } finally {
             model.stop()
         }
     }
 
     @Test
-    fun testSnookerV2MenuDropsFrameConcessionWhileRequestPending() = withServer { server ->
+    fun testSnookerV2MenuAndDialWhileConcessionPending() = withServer { server ->
         val (model, _) = makeSnookerV2Model(
             server,
             extra = snookerV2Extra(pendingConcessionActor = 2, pendingConcessionScope = "frame", canChangeFormat = false),

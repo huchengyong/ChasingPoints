@@ -38,7 +38,7 @@ func buildCurrentMatchInfoWithKnownUser(svcCtx *svc.ServiceContext, userId int64
 		}
 	}
 
-	capabilities := resolveMatchViewerCapabilities(match, userId)
+	capabilities, _ := resolveLiveMatchViewerCapabilities(svcCtx, nil, match, userId)
 	isPlayer1 := !shouldUsePlayer2Perspective(capabilities.ViewerRole)
 	myScore := match.MyScore
 	opponentScore := match.OpponentScore

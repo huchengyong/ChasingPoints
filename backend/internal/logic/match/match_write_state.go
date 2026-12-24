@@ -44,12 +44,19 @@ func loadMatchWriteState(svcCtx *svc.ServiceContext, userId int64, match *model.
 	state.CompletedRoundCount = roundCount
 	state.SnookerState = snookerState
 	state.Snapshot = buildMatchSyncSnapshotForUser(userId, match, roundCount, snookerState)
+	capabilities, err := resolveLiveMatchViewerCapabilities(svcCtx, nil, match, userId)
+	if err != nil {
+		return state, err
+	}
+	state.Snapshot.CanUndo = capabilities.CanUndo
+	state.Snapshot.CanFinish = capabilities.CanFinish
+	state.Snapshot.CanRequestFinish = capabilities.CanRequestFinish
 	state.Snapshot.CanChangeSnookerFormat = canChangeSnookerFormat(svcCtx, userId, match)
 	state.Snapshot.CanChangeMatchFormat = canChangeMatchFormat(svcCtx, userId, match)
 	state.Snapshot.LastAction = buildMatchLastAction(svcCtx, userId, match)
 
 	// 填充裁判资料
-	if capabilities := resolveMatchViewerCapabilities(match, userId); capabilities.RefereeBound && capabilities.RefereeUserId > 0 {
+	if capabilities.RefereeBound && capabilities.RefereeUserId > 0 {
 		if referee, err := svcCtx.UserModel.FindById(capabilities.RefereeUserId); err == nil && referee != nil {
 			state.Snapshot.RefereeName = referee.Nickname
 			state.Snapshot.RefereeAvatar = referee.Avatar

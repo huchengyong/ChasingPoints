@@ -366,7 +366,6 @@
 									<text v-if="snookerDialView.hub.sub" class="snooker-dial__hub-sub">{{ snookerDialView.hub.sub }}</text>
 								</button>
 							</view>
-							<button v-if="canConcedeSnookerFrame" class="snooker-dial__side is-concede" data-snooker-concede @click="handleConcedeSnookerFrame">认输</button>
 							<template v-if="!isReferee">
 								<view
 									v-for="item in snookerFoulFan"
@@ -401,7 +400,7 @@
 							<button class="snooker-v2-action snooker-dial__action" @click="handleSnookerV2NoScore">上手结束</button>
 							<button class="snooker-v2-action snooker-dial__action is-danger" @click="showSnookerFoulEditor = true">记录犯规</button>
 						</view>
-						<button v-if="viewerUi.showUndoButton" class="snooker-dial__undo" @click="handleUndo">
+						<button v-if="viewerUi.showUndoButton && !canConcedeSnookerFrame" class="snooker-dial__undo" @click="handleUndo">
 							<uni-icons type="undo" size="16" :color="isDarkMode ? '#D7C89B' : '#6E6242'"></uni-icons>
 							<text>撤销上一杆</text>
 						</button>
@@ -534,10 +533,15 @@
 			</view>
 		</view>
 
-		<view v-if="isPageReady" :class="['footer', { 'is-inline-actions': isInlineFooterActions }]">
+		<view v-if="isPageReady" :class="['footer', { 'is-inline-actions': isInlineFooterActions, 'is-pinned': canConcedeSnookerFrame || showConcedeUndo }]">
 			<view v-if="isMatchSettled" class="footer-buttons">
 				<button class="footer-btn btn-primary full-width" @click="openMatchResult">查看本场战报</button>
 				<button class="footer-btn btn-secondary full-width" @click="handleExitSettledMatch">返回首页</button>
+			</view>
+			<view v-else-if="showConcedeUndo" :key="concedeUndo.startedAt" :class="['concede-undo', { 'is-pending': concedeUndo.pending }]" data-concede-undo>
+				<view class="concede-undo__bar" :style="{ animationDuration: `${CONCEDE_UNDO_MS}ms` }" aria-hidden="true"></view>
+				<text class="concede-undo__text">已认输，第 {{ currentRound }} 局开始</text>
+				<button class="concede-undo__btn" aria-label="撤销认输" :disabled="concedeUndo.pending" @click="handleUndoConcession">撤销</button>
 			</view>
 			<view v-else class="footer-buttons">
 				<button
@@ -549,9 +553,9 @@
 				</button>
 				<button v-if="canSettleLegacyFrame" class="footer-btn btn-secondary full-width" @click="handleSettleLegacyFrame">结算本局</button>
 				<view
-					v-if="isChallengeMatchFinishSlider"
+					v-if="isChallengeMatchFinishSlider || canConcedeSnookerFrame"
 					class="finish-slider"
-					:class="{ committed: slideCommitted }"
+					:class="{ committed: slideCommitted, 'is-concede': canConcedeSnookerFrame }"
 				>
 					<view
 						class="finish-slider-thumb"
@@ -569,15 +573,15 @@
 					>
 						<text>→</text>
 					</view>
-					<text class="finish-slider-track-label">{{ finishSliderLabel }}</text>
+					<text class="finish-slider-track-label" :style="canConcedeSnookerFrame ? { opacity: 1 - slideProgressRatio } : {}">{{ finishSliderLabel }}</text>
 				</view>
 				<text v-if="isChallengeMatchFinishSlider" class="finish-slider-note">{{ finishSlideNote }}</text>
 				<button v-if="!isChallengeMatchFinishSlider && viewerUi.showFinishButton" class="footer-btn btn-primary full-width" @click="handleFinishMatch">{{ finishButtonLabel }}</button>
 				<button v-if="!isChallengeMatchFinishSlider && viewerUi.showFinishRequestButton" class="footer-btn btn-primary full-width" @click="handleRequestFinish">{{ finishRequestButtonLabel }}</button>
 				<button v-if="!isChallengeMatchFinishSlider && showCancelUnscoredButton" class="footer-btn btn-secondary full-width" @click="handleCancelUnscoredMatch">取消对局</button>
 			</view>
-			<!-- 斯诺克 V2 拨盘卡片底部自带"撤销上一杆"，底部栏不再重复 -->
-			<button v-if="!isMatchSettled && viewerUi.showUndoButton && !isSnookerDialVisible" class="undo-btn" @click="handleUndo">撤销</button>
+			<!-- 斯诺克 V2 拨盘卡片底部自带"撤销上一杆"，底部栏不再重复；认输滑块出现时撤销与它并排，省出一行高度 -->
+			<button v-if="!isMatchSettled && viewerUi.showUndoButton && (!isSnookerDialVisible || canConcedeSnookerFrame)" class="undo-btn" @click="handleUndo">撤销</button>
 			<text v-if="!isMatchSettled && showUnscoredNineBallWaitHint" class="footer-unscored-hint">尚未记分，开始记分后可结束，或由发起方取消对局</text>
 		</view>
 
@@ -652,7 +656,7 @@ import { useActivityStore } from '@/store/activity.js'
 import { matchWS, WS_MESSAGE_TYPES } from '@/utils/websocket.js'
 import { resolveMatchSyncStatus } from '@/utils/match-sync-status.js'
 import { endRound, startNextRound, matchFoul, matchUndo, cancelMatch, finishMatch, requestFinishMatch, confirmFinishMatch, disputeFinishMatch, withdrawFinishMatch, getMatchDetail, getCurrentMatch, getMatchRefereeQRCode, snookerStroke, snookerFrameAction, updateSnookerFormat, updateMatchFormat } from '@/api/match.js'
-import { isSlideFinishKey, isSlideResetKey, shouldCommitOnRelease, slideProgress } from '@/utils/slide-to-confirm.js'
+import { isSlideComplete, isSlideFinishKey, isSlideResetKey, shouldCommitOnRelease, slideProgress } from '@/utils/slide-to-confirm.js'
 import {
 	FINISH_SETTLE_GRACE_MS,
 	buildFinishSlideNote,
@@ -927,6 +931,7 @@ const showUnscoredNineBallWaitHint = computed(() => (
 
 const isInlineFooterActions = computed(() => {
 	if (isMatchSettled.value || isChallengeMatchFinishSlider.value || !viewerUi.value.showUndoButton) return false
+	if (canConcedeSnookerFrame.value) return true
 	const hasNextRoundBtn = isSnookerV2.value && viewerUi.value.showActionPanel && !currentFrameStarted.value && canStartNextSnookerFrameValue.value
 	if (hasNextRoundBtn || canSettleLegacyFrame.value) return false
 	const primaryActionCount = [
@@ -974,7 +979,6 @@ const canStartNextSnookerFrameValue = computed(() => canStartNextSnookerFrame({
 }))
 const canFinishCurrentFreeMatch = computed(() => canFinishFreeSnookerMatch({
 	format: snookerFormat.value,
-	currentFrameStarted: currentFrameStarted.value,
 	myScore: myScore.value,
 	opponentScore: opponentScore.value
 }))
@@ -1127,6 +1131,13 @@ const canOfferCurrentFrameConcession = computed(() => canOfferSnookerFrameConces
 	currentFrameOpponentScore.value
 ))
 const canConcedeSnookerFrame = computed(() => !isReferee.value && canRecordSnookerStroke.value && canOfferCurrentFrameConcession.value)
+// 认输这一局后对方即达到赛制终点，整场比赛随之结束。
+const isConcedingMatchPoint = computed(() => !canStartNextSnookerFrame({
+	format: snookerFormat.value,
+	targetWins: snookerTargetWins.value,
+	myScore: myScore.value,
+	opponentScore: opponentScore.value + 1
+}))
 const snookerRemainingPoints = computed(() => getSnookerV2RemainingPoints(snookerV2State.value))
 const isSnookerOverScored = computed(() => [1, 2].some((actor) => canOfferSnookerFrameConcession(
 	snookerV2State.value,
@@ -1274,6 +1285,7 @@ onUnmounted(() => {
 	matchWS.off(WS_MESSAGE_TYPES.MATCH_FINISH_EXPIRED, handleFinishStateUpdate)
 	matchWS.off(WS_MESSAGE_TYPES.MATCH_FINISH_TIMEOUT, handleFinishStateUpdate)
 	clearFinishCountdownTimers()
+	clearConcedeUndo()
 	matchWS.off(WS_MESSAGE_TYPES.SYNC, handleSync)
 	// 断开WebSocket
 	matchWS.disconnect()
@@ -1784,8 +1796,11 @@ const saveMatchFormat = async () => {
 const isChallengeMatchFinishSlider = computed(() => challengeId.value > 0 &&
 	finishState.value !== 'pending_confirmation' &&
 	(viewerUi.value.showFinishButton || viewerUi.value.showFinishRequestButton))
-const finishSliderLabel = computed(() => (canRequestFinish.value ? '向右滑动发起结束 ››' : '向右滑动结束对局 ››'))
-const finishSliderAriaLabel = computed(() => (canRequestFinish.value ? '向右滑动发起结束' : '向右滑动结束对局'))
+const finishSliderAriaLabel = computed(() => {
+	if (canConcedeSnookerFrame.value) return isConcedingMatchPoint.value ? '右滑认输，结束比赛' : '右滑认输本局'
+	return canRequestFinish.value ? '向右滑动发起结束' : '向右滑动结束对局'
+})
+const finishSliderLabel = computed(() => `${finishSliderAriaLabel.value} ››`)
 const finishSlideNote = computed(() => buildFinishSlideNote({
 	ranked: canRequestFinish.value,
 	opponentName: opponentInfo.value?.nickname,
@@ -1827,6 +1842,11 @@ watch(() => [snookerV2State.value.striker, snookerV2State.value.ballOn, snookerV
 	closeSnookerDialColors()
 	closeSnookerFoulFan()
 	showSnookerFoulEditor.value = false
+})
+
+// 拖动途中局面变化让滑块消失时，下一次出现仍从起点开始。
+watch(canConcedeSnookerFrame, (visible) => {
+	if (!visible) resetSlide()
 })
 
 watch(finishState, (state) => {
@@ -1874,7 +1894,9 @@ const measureSlideTrack = () => {
 	query.exec((results) => {
 		const [trackRect, thumbRect] = results || []
 		if (!trackRect || !thumbRect || !trackRect.width || !thumbRect.width) return
-		slideTrackMaxPx.value = Math.max(trackRect.width - thumbRect.width, 1)
+		// 滑块嵌在轨道里时四周留有等宽的边，可拖动距离要减去左右两边。
+		const inset = thumbRect.top - trackRect.top
+		slideTrackMaxPx.value = Math.max(trackRect.width - thumbRect.width - inset * 2, 1)
 	})
 }
 
@@ -1884,7 +1906,12 @@ const updateSlideFromX = (clientX) => {
 		return
 	}
 	// 进度 = 手指自起点位移 / 可拖动距离；只有从滑块起点开始拖动才可能到达终点。
-	slideProgressRatio.value = slideProgress(clientX - slideDragStartX.value, slideTrackMaxPx.value)
+	const progress = slideProgress(clientX - slideDragStartX.value, slideTrackMaxPx.value)
+	// 认输滑到底时震动一次，提示松手即生效。
+	if (canConcedeSnookerFrame.value && isSlideComplete(progress, 1) && !isSlideComplete(slideProgressRatio.value, 1)) {
+		vibrateSnookerDial('medium')
+	}
+	slideProgressRatio.value = progress
 }
 
 const slideDragStartX = ref(0)
@@ -1949,10 +1976,14 @@ const handleSlideKeydown = (event) => {
 	}
 }
 
-// 同一时刻只有一个滑块：确认弹窗里的滑块确认结束；底部滑块对排位发起确认、对练习直接结束。
+// 同一时刻只有一个滑块：确认弹窗里的滑块确认结束；底部滑块在对方超分时认输本局，局间对排位发起确认、对练习直接结束。
 const executeSlideCommit = async () => {
 	if (showFinishConfirmDialog.value && finishConfirmView.value.showConfirm) {
 		await handleConfirmFinish()
+		return
+	}
+	if (canConcedeSnookerFrame.value) {
+		await concedeSnookerFrame()
 		return
 	}
 	if (canRequestFinish.value) {
@@ -2212,12 +2243,13 @@ const handleRoundEnd = (data) => {
 	}
 	updateServerRevision(data?.server_revision)
 	// 如果当前没有在同步，说明是对方发起的操作，显示短暂loading
-	if (!isSyncing.value) {
-		uni.showLoading({ title: '正在同步比分...', mask: false })
-		setTimeout(() => uni.hideLoading(), 300)
-	} else {
+	// 斯诺克随后有结果提示，收起 loading 会把提示一起关掉，因此不显示。
+	if (isSyncing.value) {
 		// 收到局结束消息，关闭同步loading
 		hideSyncLoading()
+	} else if (gameType.value !== 1) {
+		uni.showLoading({ title: '正在同步比分...', mask: false })
+		setTimeout(() => uni.hideLoading(), 300)
 	}
 	applyServerScores(data.player1_score ?? data.my_score, data.player2_score ?? data.opponent_score)
 	applyServerCurrentFrameScores(data.current_frame_player1_score, data.current_frame_player2_score)
@@ -2237,8 +2269,15 @@ const handleRoundEnd = (data) => {
 	}
 	
 	// 其余球种一局就是一次加分，比分变化已是反馈；斯诺克要说明这一局判给了谁。
-	if (gameType.value === 1) {
+	if (gameType.value !== 1) return
+	if (!currentFrameStarted.value) {
 		uni.showToast({ title: `本局已判给${snookerActorLabel(data.winner)}`, icon: 'none' })
+		return
+	}
+	// 一局结束时新局已经开始，只会是认输；认输方自己有撤销倒计时，不再提示。
+	const loser = Number(data.winner) === 1 ? 2 : 1
+	if (loser !== viewerFixedActor.value) {
+		uni.showToast({ title: `${snookerActorLabel(loser)}认输，第${data.current_round}局开始`, icon: 'none' })
 	}
 }
 
@@ -2408,7 +2447,7 @@ const submitSnookerV2Stroke = async (stroke, successMessage) => {
 	}
 }
 
-const submitSnookerV2FrameAction = async (payload, successMessage) => {
+const submitSnookerV2FrameAction = async (payload, successMessage = '裁判决定已记录') => {
 	if (!ensureViewerCapability(canScore.value, '当前只有裁判可以处理局动作')) return false
 	if (!matchId.value || isSyncing.value || !isSnookerV2.value) return false
 	showSyncLoading()
@@ -2421,7 +2460,7 @@ const submitSnookerV2FrameAction = async (payload, successMessage) => {
 			uni.showToast({ title: res?.message || '局面已更新，请重试', icon: 'none' })
 			return false
 		}
-		uni.showToast({ title: successMessage || '裁判决定已记录', icon: 'none' })
+		if (successMessage) uni.showToast({ title: successMessage, icon: 'none' })
 		handleSettledIfNeeded(res)
 		return true
 	} catch (error) {
@@ -2705,23 +2744,41 @@ const handleOfferSnookerMatchConcession = () => {
 	})
 }
 
+// 认输后直接进入下一局，只在这段时间内可以撤销；局面一有新变化就不再提供。
+const CONCEDE_UNDO_MS = 5000
+const concedeUndo = ref(null)
+let concedeUndoTimer = null
+const showConcedeUndo = computed(() => !!concedeUndo.value && concedeUndo.value.revision === serverRevision.value)
+
+const clearConcedeUndo = () => {
+	clearTimeout(concedeUndoTimer)
+	concedeUndo.value = null
+}
+
+const startConcedeUndo = () => {
+	clearConcedeUndo()
+	concedeUndo.value = { revision: serverRevision.value, startedAt: Date.now(), pending: false }
+	concedeUndoTimer = setTimeout(clearConcedeUndo, CONCEDE_UNDO_MS)
+}
+
 // 对方超分后直接认输本局，不需要对方同意。
-const handleConcedeSnookerFrame = () => {
-	const actor = viewerFixedActor.value
-	if (!actor) return
-	if (!canOfferCurrentFrameConcession.value) {
-		uni.showToast({ title: '对方还没有超分，不能认输本局', icon: 'none' })
-		return
-	}
-	uni.showModal({
-		title: '认输本局',
-		content: '本局立即结束，判对方赢。',
-		confirmText: '认输',
-		success: async ({ confirm }) => {
-			if (!confirm) return
-			await submitSnookerV2FrameAction({ actor, action: 'concede_frame' }, '本局已认输')
-		}
-	})
+const concedeSnookerFrame = async () => {
+	const conceded = await submitSnookerV2FrameAction({
+		actor: viewerFixedActor.value,
+		action: 'concede_frame',
+		start_next_frame: true
+	}, '')
+	if (conceded && currentFrameStarted.value) startConcedeUndo()
+}
+
+const handleUndoConcession = async () => {
+	if (!showConcedeUndo.value || concedeUndo.value.pending) return
+	clearTimeout(concedeUndoTimer)
+	concedeUndo.value = { ...concedeUndo.value, pending: true }
+	await submitUndo()
+	// 仍停在原版本说明没有撤销成功，重新给出完整的撤销时间。
+	if (showConcedeUndo.value) startConcedeUndo()
+	else clearConcedeUndo()
 }
 
 const openSnookerV2Menu = async () => {
@@ -2735,9 +2792,6 @@ const openSnookerV2Menu = async () => {
 			break
 		case 'snooker_format':
 			toggleSnookerFormatEditor()
-			break
-		case 'concede_frame':
-			handleConcedeSnookerFrame()
 			break
 		case 'concede_match':
 			handleOfferSnookerMatchConcession()
@@ -2935,6 +2989,10 @@ const handleSettleLegacyFrame = () => {
  */
 const handleUndo = async () => {
 	if (!ensureViewerCapability(canUndo.value, '当前只有裁判可以撤销操作')) return
+	await submitUndo()
+}
+
+const submitUndo = async () => {
 	if (!matchId.value) return
 	
 	try {

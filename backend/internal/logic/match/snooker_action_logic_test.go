@@ -1,11 +1,13 @@
 package match
 
 import (
+	"encoding/json"
 	"fmt"
 	"testing"
 	"time"
 
 	"chasing_points/internal/model"
+	"chasing_points/internal/pkg/ws"
 	"chasing_points/internal/svc"
 	"chasing_points/internal/types"
 
@@ -465,6 +467,131 @@ func TestSnookerFrameAwardEndsRoundAndAlternatesStarter(t *testing.T) {
 	}
 }
 
+// overScoreSnookerFrame 由选手1 记录对手打进 15 红 15 黑，共 120 分，台面只剩 27 分。
+func overScoreSnookerFrame(t *testing.T, svcCtx *svc.ServiceContext, matchID, revision int64) int64 {
+	t.Helper()
+	for i := 0; i < 30; i++ {
+		req := &types.SnookerStrokeReq{MatchId: matchID, Actor: 2, Outcome: model.SnookerOutcomePot, BallOnValue: 1, PottedReds: 1}
+		if i%2 == 1 {
+			req.BallOnValue, req.PottedReds, req.BallOnPotted = 7, 0, true
+		}
+		req.ClientActionId, req.BaseRevision = fmt.Sprintf("pot-%d-%d", revision, i), revision
+		resp, err := NewSnookerStrokeLogic(matchLogicCtx(101), svcCtx).SnookerStroke(req)
+		if err != nil || !resp.Success {
+			t.Fatalf("pot %d: resp=%+v err=%v", i, resp, err)
+		}
+		revision = resp.ServerRevision
+	}
+	return revision
+}
+
+func concedeAndStartNextFrame(t *testing.T, svcCtx *svc.ServiceContext, matchID, revision int64) *types.SnookerActionResp {
+	t.Helper()
+	resp, err := NewSnookerFrameActionLogic(matchLogicCtx(101), svcCtx).SnookerFrameAction(&types.SnookerFrameActionReq{
+		MatchId: matchID, Actor: 1, Action: model.SnookerFrameActionConcedeFrame, StartNextFrame: true, ClientActionId: "concede-next", BaseRevision: revision,
+	})
+	if err != nil || !resp.Success {
+		t.Fatalf("concede frame: resp=%+v err=%v", resp, err)
+	}
+	return resp
+}
+
+func seedOverScoredFreeSnookerMatch(t *testing.T, id int64, mode string) (*svc.ServiceContext, int64) {
+	t.Helper()
+	match, logic := seedFlexibleSnookerMatch(t, id, model.SnookerFormatFree, 0, mode)
+	return logic.svcCtx, overScoreSnookerFrame(t, logic.svcCtx, match.Id, match.SyncRevision)
+}
+
+func TestSnookerConcessionStartsNextFrameAndUndoesInOneStep(t *testing.T) {
+	svcCtx, revision := seedOverScoredFreeSnookerMatch(t, 1100, model.MatchModePractice)
+	prevHub, hub := ws.GlobalHub, ws.NewHub()
+	ws.GlobalHub = hub
+	defer func() { ws.GlobalHub = prevHub }()
+
+	resp := concedeAndStartNextFrame(t, svcCtx, 1100, revision)
+	snapshot := resp.Snapshot
+	if !snapshot.CurrentFrameStarted || snapshot.CurrentRound != 2 || snapshot.OpponentScore != 1 || snapshot.CurrentFrameOpponentScore != 0 || snapshot.SnookerRedsRemaining != 15 || snapshot.SnookerStriker != 2 {
+		t.Fatalf("认输后应直接进入第2局: %+v", snapshot)
+	}
+	if snapshot.CanUndo || !snapshot.CanFinish || !snapshot.CanScore {
+		t.Fatalf("新局没有记录时应能结束整场，且不提供普通撤销: %+v", snapshot)
+	}
+
+	var message struct {
+		Type string             `json:"type"`
+		Data ws.ScoreUpdateData `json:"data"`
+	}
+	if err := json.Unmarshal((<-hub.Broadcast).ViewerMessages[202], &message); err != nil {
+		t.Fatalf("decode broadcast: %v", err)
+	}
+	data := message.Data
+	if message.Type != "round_end" || data.RoundNumber != 1 || data.Winner != 2 || data.RoundPlayer2Score != 120 || data.CurrentRound != 2 || !data.CurrentFrameStarted || data.CurrentFramePlayer2Score != 0 ||
+		data.CanUndo == nil || *data.CanUndo || data.CanFinish == nil || !*data.CanFinish {
+		t.Fatalf("广播应同时说明上一局结果和新局状态: %+v", message)
+	}
+
+	replay := concedeAndStartNextFrame(t, svcCtx, 1100, revision)
+	if replay.ServerRevision != resp.ServerRevision {
+		t.Fatalf("重发同一次认输不能重复开局: first=%d replay=%d", resp.ServerRevision, replay.ServerRevision)
+	}
+
+	undo, err := NewMatchUndoLogic(matchLogicCtx(101), svcCtx).MatchUndo(&types.MatchUndoReq{MatchId: 1100, ClientActionId: "undo-concede", BaseRevision: resp.ServerRevision})
+	if err != nil || !undo.Success || !undo.CurrentFrameStarted || undo.OpponentScore != 0 || undo.CurrentFrameOpponentScore != 120 || undo.Snapshot.CurrentRound != 1 || !undo.Snapshot.CanUndo {
+		t.Fatalf("一次撤销应回到认输前: resp=%+v err=%v", undo, err)
+	}
+	if rounds, _ := svcCtx.MatchModel.ListCompletedRounds(1100); len(rounds) != 0 {
+		t.Fatalf("撤销后不应保留局记录: %+v", rounds)
+	}
+}
+
+func TestSnookerUndoStaysInsideAutoStartedFrame(t *testing.T) {
+	svcCtx, revision := seedOverScoredFreeSnookerMatch(t, 1101, model.MatchModePractice)
+	revision = concedeAndStartNextFrame(t, svcCtx, 1101, revision).ServerRevision
+	stroke, err := NewSnookerStrokeLogic(matchLogicCtx(101), svcCtx).SnookerStroke(&types.SnookerStrokeReq{
+		MatchId: 1101, Actor: 2, Outcome: model.SnookerOutcomePot, BallOnValue: 1, PottedReds: 1, ClientActionId: "next-red", BaseRevision: revision,
+	})
+	if err != nil || !stroke.Success || !stroke.Snapshot.CanUndo || stroke.Snapshot.CanFinish {
+		t.Fatalf("新局开始记分后恢复普通撤销，且不能再结束整场: resp=%+v err=%v", stroke, err)
+	}
+	undo, err := NewMatchUndoLogic(matchLogicCtx(101), svcCtx).MatchUndo(&types.MatchUndoReq{MatchId: 1101, ClientActionId: "undo-red", BaseRevision: stroke.ServerRevision})
+	if err != nil || !undo.Success || !undo.CurrentFrameStarted || undo.Snapshot.CurrentRound != 2 || undo.OpponentScore != 1 || undo.Snapshot.CanUndo {
+		t.Fatalf("撤销新局第一杆应停在新局开头: resp=%+v err=%v", undo, err)
+	}
+}
+
+func TestSnookerFinishIgnoresUntouchedAutoFrame(t *testing.T) {
+	svcCtx, revision := seedOverScoredFreeSnookerMatch(t, 1102, model.MatchModePractice)
+	revision = concedeAndStartNextFrame(t, svcCtx, 1102, revision).ServerRevision
+	finish, err := NewFinishMatchLogic(matchLogicCtx(202), svcCtx).FinishMatch(&types.FinishMatchReq{MatchId: 1102, ClientActionId: "finish", BaseRevision: revision})
+	if err != nil || !finish.Success || finish.Snapshot.Status != 2 || finish.Snapshot.MyScore != 1 || finish.Snapshot.TotalRounds != 1 || finish.Snapshot.CurrentRound != 1 {
+		t.Fatalf("没开打的一局不应计入结果: resp=%+v err=%v", finish, err)
+	}
+
+	rankedCtx, rankedRevision := seedOverScoredFreeSnookerMatch(t, 1103, model.MatchModeRanked)
+	conceded := concedeAndStartNextFrame(t, rankedCtx, 1103, rankedRevision)
+	if !conceded.Snapshot.CanRequestFinish {
+		t.Fatalf("排位赛应能发起结束确认: %+v", conceded.Snapshot)
+	}
+	request, err := NewRequestFinishMatchLogic(matchLogicCtx(101), rankedCtx).RequestFinishMatch(&types.FinishMatchActionReq{MatchId: 1103, ClientActionId: "ranked-finish", BaseRevision: conceded.ServerRevision})
+	if err != nil || !request.Success || request.FinishState != model.FinishStatePendingConfirmation {
+		t.Fatalf("排位赛结束确认失败: resp=%+v err=%v", request, err)
+	}
+}
+
+func TestSnookerConcessionOnDecidingFrameFinishesMatch(t *testing.T) {
+	match, logic := seedFlexibleSnookerMatch(t, 1104, model.SnookerFormatRaceTo, 1, model.MatchModePractice)
+	revision := overScoreSnookerFrame(t, logic.svcCtx, match.Id, match.SyncRevision)
+	resp := concedeAndStartNextFrame(t, logic.svcCtx, match.Id, revision)
+	if resp.Snapshot.Status != 2 || resp.Snapshot.CurrentFrameStarted || resp.Snapshot.OpponentScore != 1 {
+		t.Fatalf("决胜局认输应结束比赛: %+v", resp.Snapshot)
+	}
+	var started int64
+	logic.svcCtx.DB.Model(&model.MatchAction{}).Where("match_id = ? AND action_type = ?", match.Id, "round_start").Count(&started)
+	if started != 0 {
+		t.Fatalf("决胜局之后不应再开局: %d", started)
+	}
+}
+
 func TestSnookerPlayerConcedesFrameDirectlyOnceOverScored(t *testing.T) {
 	svcCtx := newSnookerActionTestSvc(t)
 	seedSnookerActionMatch(t, svcCtx, 31, 3, 0)
@@ -481,19 +608,7 @@ func TestSnookerPlayerConcedesFrameDirectlyOnceOverScored(t *testing.T) {
 	if early := concede(101, 1, "too-early"); early.Success {
 		t.Fatal("还没有超分时不能认输本局")
 	}
-	// 选手1 记录对手打进 15 红 15 黑，共 120 分，台面只剩 27 分。
-	for i := 0; i < 30; i++ {
-		req := &types.SnookerStrokeReq{MatchId: 31, Actor: 2, Outcome: model.SnookerOutcomePot, BallOnValue: 1, PottedReds: 1}
-		if i%2 == 1 {
-			req.BallOnValue, req.PottedReds, req.BallOnPotted = 7, 0, true
-		}
-		req.ClientActionId, req.BaseRevision = fmt.Sprintf("pot-%d", i), revision
-		resp, err := NewSnookerStrokeLogic(matchLogicCtx(101), svcCtx).SnookerStroke(req)
-		if err != nil || !resp.Success {
-			t.Fatalf("pot %d: resp=%+v err=%v", i, resp, err)
-		}
-		revision = resp.ServerRevision
-	}
+	revision = overScoreSnookerFrame(t, svcCtx, 31, revision)
 	if forged := concede(202, 1, "forged"); forged.Success {
 		t.Fatal("不能替对方认输")
 	}

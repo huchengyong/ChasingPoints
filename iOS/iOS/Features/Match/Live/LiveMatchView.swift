@@ -969,7 +969,86 @@ struct LiveMatchView: View {
 
     // MARK: - 底部
 
+    @ViewBuilder
     private var footer: some View {
+        if model.showConcedeUndo, let undo = model.concedeUndo {
+            concedeUndoBar(undo)
+        } else if model.canConcedeSnookerFrame {
+            concedeSlider
+        } else {
+            defaultFooter
+        }
+    }
+
+    /// 对方超分后才出现；拨盘里的"撤销上一杆"移到滑块左侧。
+    private var concedeSlider: some View {
+        HStack(spacing: 8) {
+            if model.viewerUi.showUndoButton {
+                Button {
+                    Task { await model.undo() }
+                } label: {
+                    Text("撤销")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(palette.textPrimary)
+                        .frame(width: 88, height: 56)
+                        .background(palette.border.opacity(0.6), in: Capsule())
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+            SlideToConfirmView(
+                label: "\(model.concedeSliderLabel) ››",
+                accessibilityLabelText: model.concedeSliderLabel,
+                style: .concede
+            ) {
+                Task { await model.concedeSnookerFrame() }
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+    }
+
+    /// 认输后的撤销倒计时：与认输滑块同位同高，底色随剩余时间缩短。
+    private func concedeUndoBar(_ undo: LiveMatchModel.ConcedeUndo) -> some View {
+        HStack {
+            Text("已认输，第 \(model.currentRound) 局开始")
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(palette.textPrimary)
+            Spacer(minLength: 8)
+            Button {
+                Task { await model.undoConcession() }
+            } label: {
+                Text("撤销")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(palette.card)
+                    .frame(width: 68, height: 40)
+                    .background(palette.textPrimary, in: Capsule())
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .disabled(undo.isPending)
+            .accessibilityLabel("撤销认输")
+        }
+        .padding(.leading, 18)
+        .padding(.trailing, 8)
+        .frame(height: 56)
+        .background {
+            TimelineView(.animation(paused: undo.isPending)) { context in
+                let elapsed = context.date.timeIntervalSince(undo.startedAt) / LiveMatchModel.concedeUndoSeconds
+                Rectangle()
+                    .fill(AppTheme.primary.opacity(0.28))
+                    .scaleEffect(x: min(max(1 - elapsed, 0), 1), anchor: .leading)
+            }
+            .accessibilityHidden(true)
+        }
+        .background(palette.subtle)
+        .clipShape(Capsule())
+        .overlay { Capsule().stroke(palette.border) }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+    }
+
+    private var defaultFooter: some View {
         VStack(spacing: 8) {
             if model.gameType == 1 && model.viewerUi.showActionPanel
                 && (!model.isSnookerV2 || (!model.currentFrameStarted && model.canStartNextSnookerFrameValue)) {
