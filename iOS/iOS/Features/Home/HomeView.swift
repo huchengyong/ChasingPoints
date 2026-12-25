@@ -298,7 +298,7 @@ struct HomeView: View {
     private func playButtonLabel(_ title: String, ghost: Bool) -> some View {
         Text(title)
             .font(.system(size: 14, weight: .semibold))
-            .foregroundStyle(ghost ? palette.brandStrong : .white)
+            .foregroundStyle(ghost ? palette.brandStrong : AppTheme.onPrimary)
             .frame(maxWidth: .infinity)
             .frame(height: 44)
             .background(ghost ? palette.subtle : AppTheme.primary, in: RoundedRectangle(cornerRadius: 12))

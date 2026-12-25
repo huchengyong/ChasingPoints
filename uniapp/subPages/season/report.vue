@@ -252,7 +252,7 @@ onLoad((options) => {
 .report-page {
 	min-height: 100vh;
 	background: linear-gradient(180deg, #FAF8F2 0%, #E9E2CF 100%);
-	padding: 80rpx 24rpx 40rpx;
+	padding: 20rpx 24rpx 40rpx;
 
 	&.dark-mode {
 		background: linear-gradient(180deg, #241d10 0%, #141109 100%);
@@ -266,10 +266,11 @@ onLoad((options) => {
 			}
 
 			&.active {
+				background: var(--ui-brand-primary);
 				border-color: transparent;
 
 				text {
-					color: #231c0b;
+					color: var(--ui-brand-on-primary);
 				}
 			}
 		}

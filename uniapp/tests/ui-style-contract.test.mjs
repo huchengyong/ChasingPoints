@@ -169,6 +169,45 @@ test('brand gold buttons and active tabs use the brand-on-primary token instead 
   assert.deepEqual(offenders, [], 'brand gold background without brand-on-primary text found:\n' + offenders.join('\n'))
 })
 
+const findStyleRule = (relative, selector) => {
+  const file = join(appRoot, relative)
+  const rule = extractStyleBlocks(file, readFileSync(file, 'utf8'))
+    .flatMap((css) => parseFlatRules(css))
+    .find(({ sel }) => sel === selector)
+  assert.ok(rule, `${relative} should define ${selector}`)
+  return rule.decl
+}
+
+// 首页给品牌金起了别名，签到按钮的文字颜色写在子元素上，上面的同规则扫描都看不到。
+test('home and venue check-in buttons use the brand-on-primary token on brand gold', () => {
+  for (const [relative, selector] of [
+    ['pages/index/index.scss', '.play-btn'],
+    ['subPages/venue/detail.scss', '.checkin-primary-text']
+  ]) {
+    assert.match(findStyleRule(relative, selector), /(?:^|[;\s])color\s*:\s*var\(--ui-brand-on-primary\)/, `${relative} ${selector}`)
+  }
+})
+
+test('season report keeps the selected game tab gold in dark mode', () => {
+  // 暗色块给普通标签设了半透明底色，选中态不重写背景就会变成深底深字。
+  const activeTab = '.report-page > &.dark-mode > .game-type-tab > &.active'
+  assert.match(findStyleRule('subPages/season/report.vue', activeTab), /background\s*:\s*var\(--ui-brand-primary\)/)
+  assert.match(findStyleRule('subPages/season/report.vue', `${activeTab} > text`), /color\s*:\s*var\(--ui-brand-on-primary\)/)
+})
+
+test('stats page numbers and small text follow the theme tokens', () => {
+  // 这些选择器嵌套深，写死浅色文字会压过页面顶部的暗色规则，变成黑底黑字。
+  for (const [selector, token] of [
+    ['.stats-grid > .stat-item > .stat-value', '--ui-text-primary'],
+    ['.rank-summary > .rank-meta > .meta-item > .meta-value', '--ui-text-primary'],
+    ['.duration-grid > .duration-item > .duration-value', '--ui-text-primary'],
+    ['.opponent-list > .opponent-item > .tier-name', '--ui-text-secondary'],
+    ['.stats-calendar > .calendar-cell > .calendar-result-row', '--ui-text-secondary']
+  ]) {
+    assert.match(findStyleRule('subPages/user/statsDetail.vue', selector), new RegExp(`(?:^|[;\\s])color\\s*:\\s*var\\(${token}\\)`), selector)
+  }
+})
+
 test('off-token blue CTAs, cool slate glass bars, and off-token gold button gradients do not reappear', () => {
   const forbiddenPatterns = [
     { label: 'blue primary button/accent #2563eb/#1d4ed8', re: /#(?:2563eb|1d4ed8)\b/i },

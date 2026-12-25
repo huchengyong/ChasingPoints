@@ -558,9 +558,6 @@ const goLogin = () => {
 		}
 
 		.section-title,
-		.stat-value,
-		.meta-value,
-		.duration-value,
 		.performance-entry-title {
 			color: #fff7e1;
 		}
@@ -577,7 +574,6 @@ const goLogin = () => {
 		.meta-label,
 		.score-label,
 		.duration-label,
-		.tier-name,
 		.empty-hint {
 			color: #d7c89b;
 		}
@@ -811,7 +807,7 @@ const goLogin = () => {
 		.stat-value {
 			font-size: 40rpx;
 			font-weight: 700;
-			color: #231C0B;
+			color: var(--ui-text-primary);
 
 			&.highlight { color: var(--ui-brand-strong); }
 			&.green { color: #22c55e; }
@@ -899,7 +895,7 @@ const goLogin = () => {
 			gap: 3rpx;
 			font-size: 18rpx;
 			line-height: 20rpx;
-			color: #6E6242;
+			color: var(--ui-text-secondary);
 		}
 
 		.calendar-dot {
@@ -971,7 +967,7 @@ const goLogin = () => {
 			.meta-value {
 				font-size: 32rpx;
 				font-weight: 600;
-				color: #231C0B;
+				color: var(--ui-text-primary);
 
 				&.up { color: #22c55e; }
 				&.down { color: var(--ui-danger); }
@@ -1092,7 +1088,7 @@ const goLogin = () => {
 		.duration-value {
 			font-size: 36rpx;
 			font-weight: 700;
-			color: #231C0B;
+			color: var(--ui-text-primary);
 
 			&.green { color: #22c55e; }
 			&.amber { color: #f59e0b; }
@@ -1115,7 +1111,7 @@ const goLogin = () => {
 		.tier-name {
 			width: 120rpx;
 			font-size: 24rpx;
-			color: #6E6242;
+			color: var(--ui-text-secondary);
 			flex-shrink: 0;
 		}
 

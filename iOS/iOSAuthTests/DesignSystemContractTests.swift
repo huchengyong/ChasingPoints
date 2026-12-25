@@ -96,6 +96,18 @@ final class DesignSystemContractTests: XCTestCase {
         XCTAssertEqual(violations, [], "品牌金按钮应使用 AppTheme.onPrimary 文字:\n" + violations.joined(separator: "\n"))
     }
 
+    /// 首页「发起对局」的文字色写在条件表达式里，上面按 `.foregroundStyle(.white)` 的扫描看不到。
+    func testHomePlayButtonUsesOnPrimaryText() throws {
+        let homeView = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("iOS/Features/Home/HomeView.swift")
+        let source = try String(contentsOf: homeView, encoding: .utf8)
+        let start = try XCTUnwrap(source.range(of: "func playButtonLabel("), "应找到首页按钮样式")
+        let body = source[start.lowerBound...].prefix(while: { $0 != "}" })
+        XCTAssertTrue(body.contains(".foregroundStyle(ghost ? palette.brandStrong : AppTheme.onPrimary)"))
+    }
+
     private func contrast(_ first: Color, _ second: Color) -> Double {
         let a = relativeLuminance(first)
         let b = relativeLuminance(second)

@@ -203,7 +203,12 @@ const matchData = ref({
 	referee_joined_at: '',
 	referee_duration_seconds: 0,
 	completed_by_user_id: 0,
-	completion_source: 'unknown'
+	completion_source: 'unknown',
+	is_player1: false,
+	opponent_id: 0,
+	opponent_name: '',
+	opponent_avatar: '',
+	match_mode: ''
 })
 // 原始详情只用于分享卡片：卡片要选手 1/选手 2 的稳定顺序，不用展示用的归一化视角。
 const shareSource = ref({})

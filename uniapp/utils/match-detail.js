@@ -79,7 +79,13 @@ export const normalizeMatchDetailPayload = (match = {}, { perspectiveUserId = 0 
       referee_joined_at: match.referee_joined_at || '',
       referee_duration_seconds: pickNumber(match.referee_duration_seconds),
       completed_by_user_id: pickNumber(match.completed_by_user_id),
-      completion_source: match.completion_source || 'unknown'
+      completion_source: match.completion_source || 'unknown',
+      // 「再约一场」的显示条件与预填；公开详情没有对手字段，保持为空即不显示。
+      is_player1: match.is_player1 === true,
+      opponent_id: pickNumber(match.opponent_id),
+      opponent_name: match.opponent_name || '',
+      opponent_avatar: match.opponent_avatar || '',
+      match_mode: match.match_mode || ''
     },
     player1Info: {
       name: shouldSwapPerspective

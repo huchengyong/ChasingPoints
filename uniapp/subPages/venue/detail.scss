@@ -530,7 +530,7 @@
 .checkin-primary-text {
 	font-size: 28rpx;
 	font-weight: 600;
-	color: #FFFFFF;
+	color: var(--ui-brand-on-primary);
 
 	&.checked {
 		color: #18B05B;
