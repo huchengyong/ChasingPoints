@@ -38,6 +38,7 @@ class AppRealtime(
         user.sessionInvalidHandler = {
             scope.launch { activity.refresh() }
         }
+        user.reconnectedHandler = { refreshActivity() }
         user.on(WSMessageType.notificationUpdate) { message ->
             handleNotificationUpdate(message)
         }
@@ -47,8 +48,8 @@ class AppRealtime(
         user.on(WSMessageType.rankInfoUpdated) { message ->
             handleRankInfoUpdated(message)
         }
-        user.on(WSMessageType.matchStart) { message ->
-            handleMatchStart(message)
+        user.on(WSMessageType.matchStart) {
+            refreshActivity()
         }
         user.on(WSMessageType.matchInviteState) { message ->
             handleMatchInviteState(message)
@@ -90,6 +91,8 @@ class AppRealtime(
         } else {
             // 小程序进入后台时同时断开，回到前台再重新连接。
             user.disconnect()
+            // 后台收不到推送：回到前台时重新读一次，不沿用 30 秒内的旧状态。
+            activity.markDirty()
         }
     }
 
@@ -173,7 +176,8 @@ class AppRealtime(
         activity.markDirty()
     }
 
-    private fun handleMatchStart(@Suppress("UNUSED_PARAMETER") message: RealtimeMessage) {
+    /** 收到开局推送时读一次；重连后也读一次，补上断线时漏掉的推送，正在出示的二维码页据此自动进入对局。 */
+    private fun refreshActivity() {
         if (session.currentIdentity == null) return
         activity.markDirty()
         scope.launch { activity.refreshIfDirty() }

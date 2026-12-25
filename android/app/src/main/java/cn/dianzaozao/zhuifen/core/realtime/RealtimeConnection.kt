@@ -77,6 +77,7 @@ open class RealtimeConnection(
 
     private var _ticketIssuer: RealtimeTicketIssuer? = null
     private var _sessionInvalidHandler: ((ByteArray?) -> Unit)? = null
+    private var _reconnectedHandler: (() -> Unit)? = null
 
     private var socket: RealtimeSocket? = null
     private var pendingConnect: Deferred<Unit>? = null
@@ -105,6 +106,11 @@ open class RealtimeConnection(
     var sessionInvalidHandler: ((ByteArray?) -> Unit)?
         get() = synchronized(lock) { _sessionInvalidHandler }
         set(value) = synchronized(lock) { _sessionInvalidHandler = value }
+
+    /** 同一通道断开后重新连上时触发：断线期间的推送不会补发，由上层补读。 */
+    var reconnectedHandler: (() -> Unit)?
+        get() = synchronized(lock) { _reconnectedHandler }
+        set(value) = synchronized(lock) { _reconnectedHandler = value }
 
     val isConnected: Boolean
         get() = synchronized(lock) { _state == State.OPEN && socket != null }
@@ -160,7 +166,13 @@ open class RealtimeConnection(
             val generation = _connectionGeneration
 
             val deferred = scope.async {
-                openConnection(target = target, generation = generation, issuer = options.ticketIssuer)
+                // 主动断开会清空 target，所以目标没变就说明是同一通道的重连（含首次连接失败后的重试）。
+                openConnection(
+                    target = target,
+                    generation = generation,
+                    issuer = options.ticketIssuer,
+                    reconnected = sameTarget,
+                )
             }
             pendingConnect = deferred
             newConnect = deferred
@@ -183,6 +195,7 @@ open class RealtimeConnection(
         target: RealtimeTarget,
         generation: Int,
         issuer: RealtimeTicketIssuer?,
+        reconnected: Boolean,
     ) {
         try {
             val ticket = resolveTicket(target = target, issuer = issuer)
@@ -210,14 +223,18 @@ open class RealtimeConnection(
             }
 
             onConnected()
-            synchronized(lock) {
+            val reconnectedCallback = synchronized(lock) {
                 if (isCurrentSocketLocked(newSocket, generation)) {
                     startReceiveLoopLocked(newSocket, generation)
                 }
                 if (isCurrentGenerationLocked(generation)) {
                     pendingConnect = null
+                    _reconnectedHandler.takeIf { reconnected }
+                } else {
+                    null
                 }
             }
+            reconnectedCallback?.invoke()
         } catch (error: Throwable) {
             val callback = synchronized(lock) {
                 if (isCurrentGenerationLocked(generation)) {

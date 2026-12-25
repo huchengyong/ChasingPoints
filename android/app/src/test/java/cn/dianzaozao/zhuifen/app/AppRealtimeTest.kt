@@ -5,6 +5,7 @@ import cn.dianzaozao.zhuifen.core.StubHttpServer
 import cn.dianzaozao.zhuifen.core.platform.NetworkStatusMonitor
 import cn.dianzaozao.zhuifen.core.realtime.FakeRealtimeSocket
 import cn.dianzaozao.zhuifen.core.realtime.FakeRealtimeTransport
+import cn.dianzaozao.zhuifen.core.realtime.RealtimeConnection
 import cn.dianzaozao.zhuifen.core.realtime.TestRealtimeClock
 import cn.dianzaozao.zhuifen.core.realtime.UserRealtime
 import cn.dianzaozao.zhuifen.core.realtime.awaitCondition
@@ -305,6 +306,57 @@ class AppRealtimeTest {
             }
             assertEquals(99L, harness.activity.state.value.currentMatch?.id)
             assertEquals(1, harness.activity.state.value.dirtySeq)
+        } finally {
+            harness.realtime.stop()
+            server.shutdown()
+        }
+    }
+
+    @Test
+    fun reconnectRereadsActivityToRecoverMissedMatchStart() = runBlocking(Dispatchers.Default) {
+        val server = StubHttpServer()
+        server.stub(
+            "GET",
+            "/api/user/bootstrap",
+            StubHttpServer.json(bootstrapJson(currentMatchJson = currentMatchJson(id = 99L))),
+        )
+        val harness = makeHarness(server)
+        try {
+            harness.realtime.handleIdentityChange()
+            assertEquals("首次连接由启动流程读取，不重复读", 0, server.requestCount("/api/user/bootstrap"))
+
+            // 开局推送正好落在断线期间：没有 match_start，只有重连。
+            harness.socket!!.emitClose()
+            awaitCondition {
+                harness.user.state == RealtimeConnection.State.RECONNECTING && harness.clock.pendingCount > 0
+            }
+            harness.clock.releaseAll()
+
+            awaitCondition { harness.activity.state.value.currentMatch?.id == 99L }
+            assertEquals("一次重连只补读一次", 1, server.requestCount("/api/user/bootstrap"))
+        } finally {
+            harness.realtime.stop()
+            server.shutdown()
+        }
+    }
+
+    @Test
+    fun returningFromBackgroundRereadsActivityWithinFreshness() = runBlocking(Dispatchers.Default) {
+        val server = StubHttpServer()
+        server.stub("GET", "/api/user/bootstrap", StubHttpServer.json(bootstrapJson()))
+        val harness = makeHarness(server)
+        try {
+            harness.realtime.handleIdentityChange()
+            harness.activity.refreshIfNeeded()
+            harness.activity.refreshIfNeeded()
+            assertEquals("30 秒内沿用已读状态", 1, server.requestCount("/api/user/bootstrap"))
+
+            harness.realtime.setForeground(false)
+            harness.realtime.setForeground(true)
+            awaitCondition { harness.user.isConnected }
+            harness.activity.refreshIfNeeded()
+
+            assertEquals("后台期间可能漏掉开局推送，回来要重新读一次", 2, server.requestCount("/api/user/bootstrap"))
         } finally {
             harness.realtime.stop()
             server.shutdown()

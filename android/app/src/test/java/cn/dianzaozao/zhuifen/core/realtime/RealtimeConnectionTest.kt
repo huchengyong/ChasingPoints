@@ -335,6 +335,41 @@ class RealtimeConnectionTest {
     }
 
     @Test
+    fun reconnectedHandlerFiresOnlyWhenTheSameTargetReopens() = runBlocking(Dispatchers.Default) {
+        val transport = FakeRealtimeTransport()
+        val clock = TestRealtimeClock()
+        val connection = makeConnection(transport, clock)
+        val reconnected = AtomicInteger(0)
+        val firedWhileClosed = AtomicInteger(0)
+        connection.reconnectedHandler = {
+            if (!connection.isConnected) firedWhileClosed.incrementAndGet()
+            reconnected.incrementAndGet()
+        }
+        try {
+            connect(connection)
+            assertEquals("首次连接不算重连", 0, reconnected.get())
+
+            transport.sockets[0].emitClose()
+            awaitCondition { connection.state == RealtimeConnection.State.RECONNECTING && clock.pendingCount > 0 }
+            clock.releaseAll()
+            awaitCondition { reconnected.get() == 1 }
+            assertEquals(2, transport.sockets.size)
+
+            connection.setNetworkOnline(false)
+            connection.setNetworkOnline(true)
+            awaitCondition { reconnected.get() == 2 }
+
+            connection.disconnect()
+            connect(connection)
+            assertEquals(4, transport.sockets.size)
+            assertEquals("主动断开后重新连接按首次连接处理", 2, reconnected.get())
+            assertEquals("必须先连上再补读，否则两者之间的推送仍会漏掉", 0, firedWhileClosed.get())
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    @Test
     fun disconnectStopsReconnectAndDispatch() = runBlocking(Dispatchers.Default) {
         val transport = FakeRealtimeTransport()
         val clock = TestRealtimeClock()
