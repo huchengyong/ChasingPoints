@@ -231,12 +231,13 @@ class ManagedWebSocket {
       state: this.state
     })
 
-    const promise = this.openConnection(target, generation, options)
+    // 主动断开会清空 target，所以目标没变就说明是同一通道的重连（含首次连接失败后的重试）。
+    const promise = this.openConnection(target, generation, options, sameTarget)
     this.connectPromise = promise
     return promise
   }
 
-  openConnection(target, generation, options) {
+  openConnection(target, generation, options, reconnected) {
     let settled = false
     let resolveOnce
     let rejectOnce
@@ -284,7 +285,7 @@ class ManagedWebSocket {
           this.setState(SOCKET_STATES.OPEN)
           this.reconnectAttempts = 0
           this.startHeartbeat()
-          this.onConnected()
+          this.onConnected(reconnected)
           this.log('连接成功', {
             ...this.describeTarget(target),
             state: this.state
@@ -603,7 +604,7 @@ class ManagedWebSocket {
     return {}
   }
 
-  onConnected() {}
+  onConnected(_reconnected) {}
 
   onReuse() {}
 }
@@ -672,6 +673,16 @@ class UserWebSocket extends ManagedWebSocket {
   constructor() {
     super({ log: logUserWS, errorLog: errorUserWS })
     this.authGeneration = null
+    this.reconnectedHandler = null
+  }
+
+  // 断线期间的推送不会补发，重连成功后由应用补读一次。
+  setReconnectedHandler(handler) {
+    this.reconnectedHandler = typeof handler === 'function' ? handler : null
+  }
+
+  onConnected(reconnected) {
+    if (reconnected) this.reconnectedHandler?.()
   }
 
   connect(options = {}) {

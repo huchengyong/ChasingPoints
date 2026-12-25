@@ -62,6 +62,7 @@
 			userWS.on(WS_MESSAGE_TYPES.NOTIFICATION_UPDATE, this.handleNotificationUpdate)
 			userWS.on(WS_MESSAGE_TYPES.MATCH_START, this.handleMatchStart)
 			userWS.on(WS_MESSAGE_TYPES.MATCH_INVITE_STATE, this.handleMatchInviteState)
+			userWS.setReconnectedHandler(this.refreshActivity)
 			if (this.userSessionReadyCallback && typeof uni.$off === 'function') {
 				uni.$off('user-session-ready', this.userSessionReadyCallback)
 			}
@@ -382,8 +383,16 @@
 			},
 			handleMatchStart() {
 				const payload = arguments[0]
+				if (!this.refreshActivity()) return
+				if (typeof uni.$emit === 'function') {
+					uni.$emit('match-start', payload)
+				}
+			},
+			// 收到开局推送时读一次；用户通道重连后也读一次，补上断线时漏掉的推送，
+			// 正在出示二维码的页面读到新对局会自动进入。
+			refreshActivity() {
 				const userStore = useUserStore()
-				if (!userStore.isLoggedIn || !userStore.userId) return
+				if (!userStore.isLoggedIn || !userStore.userId) return false
 				const identity = {
 					userId: userStore.userId,
 					authGeneration: userStore.authGeneration
@@ -391,9 +400,7 @@
 				const activityStore = useActivityStore()
 				activityStore.markDirty()
 				activityStore.refreshIfDirty(identity).catch(() => {})
-				if (typeof uni.$emit === 'function') {
-					uni.$emit('match-start', payload)
-				}
+				return true
 			},
 			getSystemThemeInfo() {
 				try {

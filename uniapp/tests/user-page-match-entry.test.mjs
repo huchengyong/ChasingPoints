@@ -22,7 +22,7 @@ export const onShareAppMessage = () => {}
 export const useUserStore = () => globalThis.__USER_MATCH_ENTRY__.user
 `,
   '@/store/activity.js': `
-export const useActivityStore = () => ({ latestSeasonRollover: null })
+export const useActivityStore = () => globalThis.__USER_MATCH_ENTRY__.activity
 `,
   '@/store/userOverview.js': `
 export const useUserOverviewStore = () => ({})
@@ -189,7 +189,7 @@ function createUniStub({ actionSheetIndex = 0 } = {}) {
   }
 }
 
-async function mountPage({ api = {}, uniStub = createUniStub() } = {}) {
+async function mountPage({ api = {}, uniStub = createUniStub(), activity: initialActivity = {} } = {}) {
   const tempDir = await mkdtemp(join(appDir, '.user-match-entry-'))
   const { reactive } = await vueRuntimePromise
   const user = reactive({
@@ -198,11 +198,12 @@ async function mountPage({ api = {}, uniStub = createUniStub() } = {}) {
     authGeneration: 1,
     userInfo: { id: 7, nickname: '测试球友', avatar: '' }
   })
+  const activity = reactive({ latestSeasonRollover: null, currentMatch: null, ...initialActivity })
   const renderedQRCodes = []
   const tabBars = []
   const tabBarVisibility = []
   globalThis.uni = uniStub.uni
-  globalThis.__USER_MATCH_ENTRY__ = { user, api, renderedQRCodes, tabBars, tabBarVisibility }
+  globalThis.__USER_MATCH_ENTRY__ = { user, api, activity, renderedQRCodes, tabBars, tabBarVisibility }
   const cleanupGlobals = () => {
     delete globalThis.__USER_MATCH_ENTRY__
     delete globalThis.uni
@@ -217,6 +218,7 @@ async function mountPage({ api = {}, uniStub = createUniStub() } = {}) {
     return {
       wrapper,
       user,
+      activity,
       renderedQRCodes,
       tabBars,
       tabBarVisibility,
@@ -320,6 +322,42 @@ test('出示二维码等待匹配时收到 match-start 自动关闭弹窗并进�
       uniStub.callsOf('navigateTo').map((item) => item.options.url),
       ['/subPages/match/playing?match_id=99&game_type=4&opponent_name=%E6%B5%8B%E8%AF%95%E5%AF%B9%E6%89%8B&opponent_avatar=']
     )
+  } finally {
+    await page.cleanup()
+  }
+})
+
+test('断线漏掉开局推送时，重连补读到新对局也会自动进入，打开前就有的对局不会误进', async () => {
+  const uniStub = createUniStub()
+  const existing = { id: 88, game_type: 3, opponent_name: '旧对手', opponent_avatar: '' }
+  const page = await mountPage({
+    uniStub,
+    activity: { currentMatch: existing },
+    api: {
+      getMatchQRCode: async () => ({ success: true, qrcode_data: 'https://www.zhuifen.cn/go/?j=Ab3dEf6hIj9k' })
+    }
+  })
+  try {
+    await page.wrapper.find('[aria-label="出示我的二维码"]').trigger('click')
+    await page.flushPromises()
+
+    page.activity.currentMatch = { ...existing }
+    await page.flushPromises()
+    assert.equal(page.wrapper.find('.qr-mask').exists(), true)
+    assert.deepEqual(uniStub.callsOf('navigateTo'), [])
+
+    page.activity.currentMatch = { id: 99, game_type: 4, opponent_name: '测试对手', opponent_avatar: '' }
+    await page.flushPromises()
+    assert.equal(page.wrapper.find('.qr-mask').exists(), false)
+    assert.deepEqual(
+      uniStub.callsOf('navigateTo').map((item) => item.options.url),
+      ['/subPages/match/playing?match_id=99&game_type=4&opponent_name=%E6%B5%8B%E8%AF%95%E5%AF%B9%E6%89%8B&opponent_avatar=']
+    )
+
+    // 重连后迟到的推送不能再进入一次。
+    uniStub.emit('match-start', { match_id: 99, game_type: 4, opponent_name: '测试对手' })
+    await page.flushPromises()
+    assert.equal(uniStub.callsOf('navigateTo').length, 1)
   } finally {
     await page.cleanup()
   }
