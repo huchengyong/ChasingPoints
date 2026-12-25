@@ -70,17 +70,14 @@ struct LiveMatchView: View {
         .onChange(of: model.destination) { _, destination in
             guard let destination else { return }
             model.consumeDestination()
-            dismiss()
-            // 等 dismiss 完成后再压入目的地，避免同一次导航更新互相覆盖。
-            DispatchQueue.main.async {
-                switch destination {
-                case .result(let matchId):
-                    navigator.open(.matchReport(matchId: matchId))
-                case .publicDetail(let matchId):
-                    navigator.open(.publicMatchDetail(matchId: matchId))
-                case .matchHistory:
-                    navigator.open(.matchHistory)
-                }
+            // 一次写入换掉对局页；先 dismiss 再压入是两次导航更新，会互相覆盖，留下旧对局或丢掉目的地。
+            switch destination {
+            case .result(let matchId):
+                navigator.replaceTop(with: .matchReport(matchId: matchId))
+            case .publicDetail(let matchId):
+                navigator.replaceTop(with: .publicMatchDetail(matchId: matchId))
+            case .matchHistory:
+                navigator.replaceTop(with: .matchHistory)
             }
         }
         .alert(
