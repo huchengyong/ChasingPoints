@@ -260,6 +260,35 @@ final class RealtimeConnectionTests: XCTestCase {
         XCTAssertTrue(connection.isConnected)
     }
 
+    func testReconnectedHandlerFiresOnlyWhenTheSameTargetReopens() async throws {
+        let transport = FakeRealtimeTransport()
+        let clock = TestRealtimeClock()
+        let connection = makeConnection(transport, clock)
+        var reconnected = 0
+        connection.reconnectedHandler = {
+            XCTAssertTrue(connection.isConnected, "必须先连上再补读，否则两者之间的推送仍会漏掉")
+            reconnected += 1
+        }
+
+        try await connect(connection)
+        XCTAssertEqual(reconnected, 0, "首次连接不算重连")
+
+        transport.sockets[0].emitClose()
+        await waitUntil { connection.state == .reconnecting }
+        clock.releaseAll()
+        await waitUntil { reconnected == 1 }
+        XCTAssertEqual(transport.sockets.count, 2)
+
+        connection.setNetworkOnline(false)
+        connection.setNetworkOnline(true)
+        await waitUntil { reconnected == 2 }
+
+        connection.disconnect()
+        try await connect(connection)
+        XCTAssertEqual(transport.sockets.count, 4)
+        XCTAssertEqual(reconnected, 2, "主动断开后重新连接按首次连接处理")
+    }
+
     func testDisconnectStopsReconnectAndDispatch() async throws {
         let transport = FakeRealtimeTransport()
         let clock = TestRealtimeClock()

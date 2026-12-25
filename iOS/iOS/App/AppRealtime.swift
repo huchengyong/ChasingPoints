@@ -24,6 +24,9 @@ final class AppRealtime: ObservableObject {
             guard let self else { return }
             Task { await self.activity.refresh() }
         }
+        realtime.reconnectedHandler = { [weak self] in
+            self?.refreshActivity()
+        }
         realtime.on(WSMessageType.notificationUpdate) { [weak self] message in
             self?.handleNotificationUpdate(message)
         }
@@ -33,8 +36,8 @@ final class AppRealtime: ObservableObject {
         realtime.on(WSMessageType.rankInfoUpdated) { [weak self] message in
             self?.handleRankInfoUpdated(message)
         }
-        realtime.on(WSMessageType.matchStart) { [weak self] message in
-            self?.handleMatchStart(message)
+        realtime.on(WSMessageType.matchStart) { [weak self] _ in
+            self?.refreshActivity()
         }
         realtime.on(WSMessageType.matchInviteState) { [weak self] message in
             self?.handleMatchInviteState(message)
@@ -66,6 +69,8 @@ final class AppRealtime: ObservableObject {
             // 小程序进入后台时同时断开，回到前台再重新连接。
             user.disconnect()
             connectedIdentity = nil
+            // 后台收不到推送：回到前台时重新读一次，不沿用 30 秒内的旧状态。
+            activity.markDirty()
         }
     }
 
@@ -136,7 +141,8 @@ final class AppRealtime: ObservableObject {
         activity.markDirty()
     }
 
-    private func handleMatchStart(_ message: RealtimeMessage) {
+    /// 收到开局推送时读一次；重连后也读一次，补上断线时漏掉的推送，正在出示的二维码页据此自动进入对局。
+    private func refreshActivity() {
         guard session.identity != nil else { return }
         activity.markDirty()
         Task { await activity.refreshIfDirty() }
