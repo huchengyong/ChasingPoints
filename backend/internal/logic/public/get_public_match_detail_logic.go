@@ -9,6 +9,7 @@ import (
 	"chasing_points/internal/pkg/matchtext"
 	"chasing_points/internal/svc"
 	"chasing_points/internal/types"
+	"chasing_points/internal/utils"
 
 	"github.com/zeromicro/go-zero/core/logx"
 )
@@ -35,7 +36,8 @@ func (l *GetPublicMatchDetailLogic) GetPublicMatchDetail(req *types.GetPublicMat
 		l.Logger.Errorf("对局不存在: %v", err)
 		return &types.GetPublicMatchDetailResp{Success: false}, nil
 	}
-	if model.NormalizeMatchVisibility(match.Visibility, match.MatchMode) != model.MatchVisibilityPublic {
+	// 交锋记录里的历史详情也走这个接口：私密对局只对本场双方和裁判放行，口径与登录详情一致。
+	if model.NormalizeMatchVisibility(match.Visibility, match.MatchMode) != model.MatchVisibilityPublic && !l.viewerIsParticipant(match) {
 		return &types.GetPublicMatchDetailResp{Success: false}, nil
 	}
 	var completedCore *logicx.CompletedMatchCoreSummary
@@ -67,7 +69,7 @@ func (l *GetPublicMatchDetailLogic) GetPublicMatchDetail(req *types.GetPublicMat
 		}
 	}
 
-	// 裁判信息（仅公开对局可见）
+	// 裁判信息
 	refereeBound := match.RefereeUserId != nil && *match.RefereeUserId > 0
 	refereeUserId := int64(0)
 	refereeName := ""
@@ -243,6 +245,17 @@ func (l *GetPublicMatchDetailLogic) GetPublicMatchDetail(req *types.GetPublicMat
 			CreatedAt:                     logicx.FormatInstant(match.CreatedAt),
 		},
 	}, nil
+}
+
+// viewerIsParticipant 判断当前登录用户是不是本场双方或裁判；游客一律不是。
+func (l *GetPublicMatchDetailLogic) viewerIsParticipant(match *model.Match) bool {
+	viewerID, _ := utils.GetOptionalUserIDFromCtx(l.ctx)
+	if viewerID <= 0 {
+		return false
+	}
+	return match.UserId == viewerID ||
+		(match.OpponentId != nil && *match.OpponentId == viewerID) ||
+		(match.RefereeUserId != nil && *match.RefereeUserId == viewerID)
 }
 
 func resolvePublicCompletionAttribution(match *model.Match) (int64, string) {

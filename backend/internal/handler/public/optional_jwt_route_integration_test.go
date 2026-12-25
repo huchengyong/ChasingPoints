@@ -125,6 +125,26 @@ func TestRegisteredPublicRoutesUseOptionalJWTMiddleware(t *testing.T) {
 		}
 	})
 
+	t.Run("private match detail needs a participant token", func(t *testing.T) {
+		if err := db.Create(&model.Match{Id: 10, UserId: 2, OpponentId: &opponentID, OpponentName: "viewer", GameType: 3, MatchMode: model.MatchModePractice, Visibility: model.MatchVisibilityPrivate, Status: 1, MatchTime: time.Now()}).Error; err != nil {
+			t.Fatalf("seed private match: %v", err)
+		}
+		for _, tc := range []struct {
+			token   string
+			visible bool
+		}{{"", false}, {accessToken, true}} {
+			response := getRegisteredPublicRoute(t, httpServer.URL+"/api/public/match/detail?match_id=10", tc.token)
+			var payload struct {
+				Success bool `json:"success"`
+			}
+			decodeRegisteredPublicResponse(t, response, &payload)
+			response.Body.Close()
+			if response.StatusCode != http.StatusOK || payload.Success != tc.visible {
+				t.Fatalf("private match detail: signed_in=%v status=%d success=%v", tc.token != "", response.StatusCode, payload.Success)
+			}
+		}
+	})
+
 	for name, token := range map[string]string{
 		"malformed":     "not-a-jwt",
 		"refresh token": refreshToken,
