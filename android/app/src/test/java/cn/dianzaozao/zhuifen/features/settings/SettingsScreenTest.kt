@@ -58,6 +58,8 @@ class SettingsScreenTest {
                             onOpenFeedback = {},
                             onOpenUserAgreement = {},
                             onOpenPrivacyPolicy = {},
+                            onOpenCollectedInfo = {},
+                            onOpenThirdPartySharing = {},
                             onOpenLogin = {},
                             onBack = {},
                         )
@@ -67,6 +69,44 @@ class SettingsScreenTest {
 
             composeRule.onNodeWithText("沪ICP备2021037913号-12A").performScrollTo().assertIsDisplayed().performClick()
             assertEquals(listOf("https://beian.miit.gov.cn/"), opened)
+        } finally {
+            scope.cancel()
+            server.shutdown()
+        }
+    }
+
+    /** 应用商店要求两份清单放在二级菜单里，访客也能打开。 */
+    @Test
+    fun guestsCanOpenBothPersonalInfoListsFromSettings() {
+        val server = StubHttpServer()
+        val scope = CoroutineScope(Dispatchers.Unconfined)
+        val opened = mutableListOf<String>()
+        try {
+            val session = server.makeSession(InMemoryCredentialStore())
+            composeRule.setContent {
+                ChasingPointsTheme(themeMode = ThemeMode.LIGHT) {
+                    SettingsScreen(
+                        session = session,
+                        themeMode = ThemeMode.LIGHT,
+                        onThemeModeChange = {},
+                        gameTypePreference = InMemoryGameTypePreferenceStore(),
+                        toast = ToastCenter(scope),
+                        onOpenNotificationSettings = {},
+                        onOpenBlacklist = {},
+                        onOpenFeedback = {},
+                        onOpenUserAgreement = {},
+                        onOpenPrivacyPolicy = {},
+                        onOpenCollectedInfo = { opened += "collected" },
+                        onOpenThirdPartySharing = { opened += "shared" },
+                        onOpenLogin = {},
+                        onBack = {},
+                    )
+                }
+            }
+
+            composeRule.onNodeWithText("已收集个人信息清单").performScrollTo().performClick()
+            composeRule.onNodeWithText("与第三方共享个人信息清单").performScrollTo().performClick()
+            assertEquals(listOf("collected", "shared"), opened)
         } finally {
             scope.cancel()
             server.shutdown()

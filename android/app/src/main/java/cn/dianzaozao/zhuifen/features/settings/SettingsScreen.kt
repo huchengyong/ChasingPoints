@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
+import androidx.compose.material.icons.automirrored.rounded.ListAlt
 import androidx.compose.material.icons.rounded.Contrast
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Description
@@ -30,6 +31,7 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.PersonOff
 import androidx.compose.material.icons.rounded.PrivacyTip
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -97,6 +99,8 @@ fun SettingsScreen(
     onOpenFeedback: () -> Unit,
     onOpenUserAgreement: () -> Unit,
     onOpenPrivacyPolicy: () -> Unit,
+    onOpenCollectedInfo: () -> Unit,
+    onOpenThirdPartySharing: () -> Unit,
     onOpenLogin: () -> Unit,
     onBack: () -> Unit,
     privacyModel: PrivacySettingsModel? = null,
@@ -248,6 +252,18 @@ fun SettingsScreen(
                     title = "用户协议",
                     icon = Icons.Rounded.Description,
                     onClick = onOpenUserAgreement,
+                )
+                SettingsDivider()
+                SettingsNavigationRow(
+                    title = "已收集个人信息清单",
+                    icon = Icons.AutoMirrored.Rounded.ListAlt,
+                    onClick = onOpenCollectedInfo,
+                )
+                SettingsDivider()
+                SettingsNavigationRow(
+                    title = "与第三方共享个人信息清单",
+                    icon = Icons.Rounded.Share,
+                    onClick = onOpenThirdPartySharing,
                 )
                 SettingsDivider()
                 SettingsNavigationRow(

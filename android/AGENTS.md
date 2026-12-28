@@ -15,7 +15,7 @@
 | 会话、Keystore + DataStore 凭据与认证请求 | [core/session/](app/src/main/java/cn/dianzaozao/zhuifen/core/session/)（`SessionStore`、`KeystoreDataStoreCredentialStore`） |
 | 状态加载、分页历史与失败反馈 | [core/state/](app/src/main/java/cn/dianzaozao/zhuifen/core/state/)（`ResourceLoader`、`PagedHistoryList`、`LoadFailure`） |
 | 领域规则、常用球种、时间、CDN 与会员身份 | [core/domain/](app/src/main/java/cn/dianzaozao/zhuifen/core/domain/)（`AppFormat`、`ServerClock`、`CdnAsset`、`GameTypeCatalog`、`GameTypePreference`、`DefaultAvatar`、`MemberIdentity`） |
-| 56/56 全量路由、5-Tab 导航壳、活动角标与全局实时同步 | [app/](app/src/main/java/cn/dianzaozao/zhuifen/app/)（`AppRoute.kt`、`AppNavigator.kt`、`MainTabScaffold.kt`、`ActivityStore.kt`、`AppRealtime.kt`） |
+| 全量路由、5-Tab 导航壳、活动角标与全局实时同步 | [app/](app/src/main/java/cn/dianzaozao/zhuifen/app/)（`AppRoute.kt`、`AppNavigator.kt`、`MainTabScaffold.kt`、`ActivityStore.kt`、`AppRealtime.kt`） |
 | 业务功能模块与用户级缓存 | [features/](app/src/main/java/cn/dianzaozao/zhuifen/features/)（首页/赛讯/消息/个人页、登录设置、战绩/排行/观赛/球馆/规则百科、好友/约球/PK 报表、荣誉/赛季/装备及 [GearStore.kt](app/src/main/java/cn/dianzaozao/zhuifen/features/gear/GearStore.kt)、外链承接 [linkentry/](app/src/main/java/cn/dianzaozao/zhuifen/features/linkentry/)、对局闭环 [match/](app/src/main/java/cn/dianzaozao/zhuifen/features/match/)：`rules`/`start`/`live`/`report`/`detail`/`replay`/`share`/`gear`/`history`） |
 | 主题色板、外观偏好与共享 Compose 组件 | [ui/theme/](app/src/main/java/cn/dianzaozao/zhuifen/ui/theme/)、[ui/components/](app/src/main/java/cn/dianzaozao/zhuifen/ui/components/) |
 | 可控 JVM 单元测试与亮/暗快照支架 | [app/src/test/java/cn/dianzaozao/zhuifen/](app/src/test/java/cn/dianzaozao/zhuifen/)（含 [SnapshotTestSupport.kt](app/src/test/java/cn/dianzaozao/zhuifen/SnapshotTestSupport.kt)、[SharedUiSnapshotTest.kt](app/src/test/java/cn/dianzaozao/zhuifen/SharedUiSnapshotTest.kt)、[Phase1SnapshotTest.kt](app/src/test/java/cn/dianzaozao/zhuifen/Phase1SnapshotTest.kt)、[Phase2ASnapshotTest.kt](app/src/test/java/cn/dianzaozao/zhuifen/Phase2ASnapshotTest.kt)、[Phase2BSnapshotTest.kt](app/src/test/java/cn/dianzaozao/zhuifen/Phase2BSnapshotTest.kt)、[Phase3SnapshotTest.kt](app/src/test/java/cn/dianzaozao/zhuifen/Phase3SnapshotTest.kt)、[Phase4SnapshotTest.kt](app/src/test/java/cn/dianzaozao/zhuifen/Phase4SnapshotTest.kt)、[Phase5ASnapshotTest.kt](app/src/test/java/cn/dianzaozao/zhuifen/Phase5ASnapshotTest.kt)、[Phase5BSnapshotTest.kt](app/src/test/java/cn/dianzaozao/zhuifen/Phase5BSnapshotTest.kt)） |
@@ -32,11 +32,12 @@
 
 ## 页面迁移约定
 - 页面与小程序、原生 iOS 一一对应，业务规则与 `iOS/` 及 `uniapp/utils` 保持 1:1 对齐；合规开关（`AppFlags`）与小程序 `utils/compliance-mode.js` 同值。
-- 页面跳转走 `AppRoute` 与 `AppNavigator`；5 个主 Tab（首页/赛讯/CameraX 扫码/消息/我的）与全部 56 个路由均已接入真实页面，`AppRouteDestination` 的 `when (route)` 保持穷举且禁止 `else` 分支兜底，确保路由增删受编译期约束。
+- 页面跳转走 `AppRoute` 与 `AppNavigator`；5 个主 Tab（首页/赛讯/CameraX 扫码/消息/我的）与全部 58 个路由均已接入真实页面，`AppRouteDestination` 的 `when (route)` 保持穷举且禁止 `else` 分支兜底，确保路由增删受编译期约束。
 - 远程图片统一复用 `ChasingPointsApp` 提供的 Coil 3 `ImageLoader` 与 `RemoteImage`（自动携带 `ChasingPoints-Android/<versionName>` User-Agent），默认头像按 `DefaultAvatar` 映射到 `R.drawable.default_avatar_01..15`。
 - 权限与外链按业务最小声明：定位（零 GMS，`Gcj02` 换算）与相机（CameraX + ZXing 零 GMS，用于扫码开局/执裁），[AndroidManifest.xml](app/src/main/AndroidManifest.xml) 配置 `MainActivity` `singleTop` 及 `https://www.zhuifen.cn/go/` App Links。
 - 申请系统权限统一走 [PermissionRequester.kt](app/src/main/java/cn/dianzaozao/zhuifen/ui/components/PermissionRequester.kt) 的 `rememberPermissionRequester`：先说明用途再弹系统授权框，系统不再弹框时才打开应用设置；页面不直接调用 `RequestPermission`。新增权限时同步核对用途文案与隐私政策。
 - 欢迎页首次打开即弹协议确认（国内安卓商店要求），同意后停在欢迎页；这是安卓独有行为，小程序与 iOS 仍在点登录或浏览时弹，不按对齐规则改回。同意框里的收集与权限摘要也是安卓独有，改隐私政策时同步改 [AgreementConsentSheet.kt](app/src/main/java/cn/dianzaozao/zhuifen/features/entry/AgreementConsentSheet.kt)。
+- 设置页的「已收集个人信息清单」「与第三方共享个人信息清单」是国内安卓商店要求的安卓独有页面（[AgreementDocument.kt](app/src/main/java/cn/dianzaozao/zhuifen/features/agreement/AgreementDocument.kt)）；新增收集项、第三方服务或改隐私政策时一起改。
 - App 的 ICP 备案号展示在设置页底部并链接到工信部备案系统，取自 `AppConfiguration.ICP_RECORD_NUMBER`；它与官网备案号不同，不能混用。
 - JSON 模型统一使用 `kotlinx.serialization`（`JsonNamingStrategy.SnakeCase`、`ignoreUnknownKeys = true`）；Release 构建启用 R8（`isMinifyEnabled = true`），新增反射或动态序列化入口时同步核对 [proguard-rules.pro](app/proguard-rules.pro)。
 

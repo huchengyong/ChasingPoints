@@ -132,6 +132,26 @@ class Phase1SnapshotTest {
     }
 
     @Test
+    fun collectedInfoListSnapshots() {
+        captureLightAndDarkSnapshots(composeRule, "CollectedInfoList") {
+            AgreementScreen(
+                document = AgreementContent.collectedInfoList,
+                onBack = {},
+            )
+        }
+    }
+
+    @Test
+    fun thirdPartySharingListSnapshots() {
+        captureLightAndDarkSnapshots(composeRule, "ThirdPartySharingList") {
+            AgreementScreen(
+                document = AgreementContent.thirdPartySharingList,
+                onBack = {},
+            )
+        }
+    }
+
+    @Test
     fun myPageGuestSnapshots() {
         val server = StubHttpServer()
         val scope = newToastScope()
@@ -354,6 +374,8 @@ class Phase1SnapshotTest {
                     onOpenFeedback = {},
                     onOpenUserAgreement = {},
                     onOpenPrivacyPolicy = {},
+                    onOpenCollectedInfo = {},
+                    onOpenThirdPartySharing = {},
                     onOpenLogin = {},
                     onBack = {},
                     privacyModel = privacyModel,

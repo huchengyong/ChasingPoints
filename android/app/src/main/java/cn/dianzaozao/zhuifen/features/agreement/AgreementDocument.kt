@@ -84,7 +84,7 @@ object AgreementContent {
     val privacyPolicy = AgreementDocument(
         navigationTitle = "隐私政策",
         title = "追分隐私政策",
-        updatedAt = "更新日期：2026年12月22日",
+        updatedAt = "更新日期：2026年12月28日",
         sections = listOf(
             AgreementSection(
                 title = "引言",
@@ -97,7 +97,7 @@ object AgreementContent {
                 paragraphs = listOf(
                     "1. 账号信息：当您注册或登录账号时，我们会收集您的手机号码（用于注册、登录及注销短信验证），以及您设置的昵称、头像。",
                     "2. 比赛与互动数据：您在使用应用时产生的比分、对手、对局时间、段位排行、好友与黑名单关系、约球记录、装备信息、反馈或举报记录，以及您主动提交的球馆信息或线下球馆开台凭证截图。",
-                    "3. 基础应用与网络信息：为保障接口通信、图片加载与实时对局连接稳定，我们仅使用应用版本号（User-Agent）和网络连接状态。我们不进行跨应用跟踪，也不开展个性化广告投放。",
+                    "3. 基础应用与网络信息：为保障接口通信、图片加载与实时对局连接稳定，我们使用 IP 地址、应用版本号（User-Agent）和网络连接状态；IP 地址还用于限制短信发送频率和保障账号安全。我们不进行跨应用跟踪，也不开展个性化广告投放。",
                     "4. 系统权限说明（均为可选授权，拒绝不影响核心计分功能）：\n- 位置权限（仅使用期间）：用于查找附近球馆，以及添加球馆时在地图上定位；我们不申请后台定位权限。\n- 相机权限：用于扫描对手匹配二维码与裁判码；拒绝后仍可手动输入匹配码。\n- 相册权限：通过系统图片选择器读取您选中的图片，用于上传头像、球馆图片或活动凭证；保存战绩海报时仅申请写入相册权限。",
                 ),
             ),
@@ -129,7 +129,7 @@ object AgreementContent {
             AgreementSection(
                 title = "五、您的权利与账号注销",
                 paragraphs = listOf(
-                    "1. 查阅与更正：您可以在应用内随时查看和修改您的昵称、头像、常用球种及装备信息。",
+                    "1. 查阅与更正：您可以在应用内随时查看和修改您的昵称、头像、常用球种及装备信息，并在「设置」中查看已收集个人信息清单和与第三方共享个人信息清单。",
                     "2. 权限管理与隐私设置：您可以在系统设置中随时撤回位置、相机或相册授权，并在「设置」中开启隐藏战绩、仅允许好友约球或管理黑名单。",
                     "3. 账号注销：已绑定手机号的用户可在应用内通过「设置 → 注销账号」，完成短信验证后立即注销。注销完成后，我们将删除您的个人资料、手机号绑定、第三方授权关联、社交关系与当前登录会话；涉及其他玩家的历史对局记录将做匿名化处理，无法再识别到您的个人身份。",
                     "4. 如需协助注销或行使其他个人信息权利，请发送邮件至 service@dianzaozao.com 或访问 https://www.zhuifen.cn/contact。",
@@ -155,5 +155,60 @@ object AgreementContent {
                 ),
             ),
         ),
+    )
+
+    /** 应用商店要求的两份清单（安卓独有）；须与隐私政策一致，改政策时一起改。 */
+    val collectedInfoList = AgreementDocument(
+        navigationTitle = "已收集个人信息清单",
+        title = "已收集个人信息清单",
+        updatedAt = "更新日期：2026年12月28日",
+        sections = listOf(
+            collected("手机号码", "注册、登录和注销账号时验证身份", "登录、注销账号"),
+            collected("昵称、头像", "展示账号身份", "编辑资料时填写，对手、好友和排行榜可见"),
+            collected("对局记录（比分、对手、对局时间、段位）", "记分、战绩统计、段位和排行", "开局和记分时"),
+            collected("好友、黑名单和约球记录", "好友管理和约球", "添加好友、拉黑、发起或接受约球时"),
+            collected("装备信息", "管理装备并关联到对局", "添加和使用装备时"),
+            collected("位置信息（经纬度）", "查找附近球馆，添加球馆时填写位置和地区", "授权定位后使用附近球馆、添加球馆时"),
+            collected("球馆信息和打卡记录", "收录球馆、展示到场打卡", "添加球馆、打卡时；打卡的昵称和时间其他用户可见"),
+            collected("图片（头像、开台凭证截图）", "设置头像、审核开台凭证", "你从系统图片选择器选中并上传时"),
+            collected("反馈内容和联系方式（选填）", "处理反馈、投诉和举报并回复", "提交帮助、投诉与举报时"),
+            collected("IP 地址、应用版本号、网络连接状态", "保障接口通信、限制短信发送频率和账号安全", "使用应用联网时"),
+        ),
+    )
+
+    val thirdPartySharingList = AgreementDocument(
+        navigationTitle = "与第三方共享个人信息清单",
+        title = "与第三方共享个人信息清单",
+        updatedAt = "更新日期：2026年12月28日",
+        sections = listOf(
+            shared(
+                name = "阿里云短信服务（阿里云计算有限公司）",
+                info = "手机号码",
+                purpose = "发送登录、注销验证码",
+                scene = "获取短信验证码时",
+                method = "由我们的服务器通过接口传输",
+            ),
+            shared(
+                name = "七牛云对象存储/CDN（上海七牛信息技术有限公司）",
+                info = "你上传的头像和凭证图片；上传、加载图片时的 IP 地址和应用版本号",
+                purpose = "存储和分发图片",
+                scene = "上传头像或开台凭证、浏览图片时",
+                method = "应用直接上传和访问",
+            ),
+            AgreementSection(
+                title = "第三方 SDK",
+                paragraphs = listOf("应用未嵌入第三方广告、统计、推送、支付或地图 SDK。"),
+            ),
+        ),
+    )
+
+    private fun collected(name: String, purpose: String, scene: String) = AgreementSection(
+        title = name,
+        paragraphs = listOf("使用目的：$purpose", "使用场景：$scene"),
+    )
+
+    private fun shared(name: String, info: String, purpose: String, scene: String, method: String) = AgreementSection(
+        title = name,
+        paragraphs = listOf("共享信息：$info", "使用目的：$purpose", "使用场景：$scene", "共享方式：$method"),
     )
 }
