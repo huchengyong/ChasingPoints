@@ -80,7 +80,7 @@ enum class ChallengeTab {
 }
 
 /**
- * 应用内全部 56 个页面路由，与 `iOS/iOS/App/AppRoute.swift` 与小程序 `pages.json` 一一对应。
+ * 应用内全部 58 个页面路由；其中 56 个与 `iOS/iOS/App/AppRoute.swift` 与小程序 `pages.json` 一一对应，两份个人信息清单为安卓独有。
  */
 sealed interface AppRoute {
     data object Login : AppRoute
@@ -121,6 +121,8 @@ sealed interface AppRoute {
     data class Feedback(val prefill: String? = null) : AppRoute
     data object UserAgreement : AppRoute
     data object PrivacyPolicy : AppRoute
+    data object CollectedInfoList : AppRoute
+    data object ThirdPartySharingList : AppRoute
     data class AchievementWall(val gameType: Int) : AppRoute
     data class AchievementDetail(val achievementId: Long) : AppRoute
     data object FriendList : AppRoute
@@ -181,6 +183,8 @@ sealed interface AppRoute {
             is Feedback -> "帮助、投诉与举报"
             UserAgreement -> "用户协议"
             PrivacyPolicy -> "隐私政策"
+            CollectedInfoList -> "已收集个人信息清单"
+            ThirdPartySharingList -> "与第三方共享个人信息清单"
             is AchievementWall -> "荣誉墙"
             is AchievementDetail -> "成就详情"
             FriendList -> "好友列表"
@@ -213,9 +217,9 @@ sealed interface AppRoute {
 }
 
 /**
- * 路由 → 页面注册表。`when (route)` 严格穷举全部 56 个路由（不写 `else` 分支），
+ * 路由 → 页面注册表。`when (route)` 严格穷举全部 58 个路由（不写 `else` 分支），
  * 新增路由时由编译器强制要求在此登记。
- * 全部 56 / 56 个路由均已接入真实业务页面（Phase 1–5B 全部清零占位页）。
+ * 全部路由均已接入真实业务页面（Phase 1–5B 全部清零占位页）。
  */
 @Composable
 fun AppRouteDestination(
@@ -257,6 +261,8 @@ fun AppRouteDestination(
             onOpenFeedback = { navigator.open(AppRoute.Feedback(prefill = null)) },
             onOpenUserAgreement = { navigator.open(AppRoute.UserAgreement) },
             onOpenPrivacyPolicy = { navigator.open(AppRoute.PrivacyPolicy) },
+            onOpenCollectedInfo = { navigator.open(AppRoute.CollectedInfoList) },
+            onOpenThirdPartySharing = { navigator.open(AppRoute.ThirdPartySharingList) },
             onOpenLogin = { navigator.openLogin() },
             onBack = onBack,
         )
@@ -283,6 +289,14 @@ fun AppRouteDestination(
         )
         AppRoute.PrivacyPolicy -> AgreementScreen(
             document = AgreementContent.privacyPolicy,
+            onBack = onBack,
+        )
+        AppRoute.CollectedInfoList -> AgreementScreen(
+            document = AgreementContent.collectedInfoList,
+            onBack = onBack,
+        )
+        AppRoute.ThirdPartySharingList -> AgreementScreen(
+            document = AgreementContent.thirdPartySharingList,
             onBack = onBack,
         )
         is AppRoute.Feedback -> FeedbackScreen(

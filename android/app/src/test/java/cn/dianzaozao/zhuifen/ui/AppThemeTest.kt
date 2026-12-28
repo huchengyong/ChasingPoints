@@ -141,7 +141,7 @@ class AppThemeTest {
     }
 
     @Test
-    fun all56AppRoutesHaveExpectedTitles() {
+    fun allAppRoutesHaveExpectedTitles() {
         val friendTarget = FriendHomepageTarget(
             userId = 1L,
             name = "球友甲",
@@ -189,6 +189,8 @@ class AppThemeTest {
             AppRoute.Feedback(prefill = null) to "帮助、投诉与举报",
             AppRoute.UserAgreement to "用户协议",
             AppRoute.PrivacyPolicy to "隐私政策",
+            AppRoute.CollectedInfoList to "已收集个人信息清单",
+            AppRoute.ThirdPartySharingList to "与第三方共享个人信息清单",
             AppRoute.AchievementWall(gameType = 3) to "荣誉墙",
             AppRoute.AchievementDetail(achievementId = 1L) to "成就详情",
             AppRoute.FriendList to "好友列表",
@@ -219,9 +221,9 @@ class AppThemeTest {
             AppRoute.VitalityChaseRules to "活力与追分说明",
         )
 
-        // 验证路由总数与不同具体类个数均为 56，且标题全部准确。
-        assertEquals(56, expected.size)
-        assertEquals(56, expected.map { it.first::class }.toSet().size)
+        // 验证路由总数与不同具体类个数均为 58（含两份安卓独有清单），且标题全部准确。
+        assertEquals(58, expected.size)
+        assertEquals(58, expected.map { it.first::class }.toSet().size)
         for ((route, expectedTitle) in expected) {
             assertEquals("Route $route title mismatch", expectedTitle, route.title)
         }
