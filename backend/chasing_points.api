@@ -365,7 +365,7 @@ service chasing_points-api {
 
 	@doc (
 		summary:     "获取公开对局详情"
-		description: "获取对局详情（观战模式），公开接口无需登录，使用第三方视角"
+		description: "获取对局详情（观战模式），公开接口无需登录，使用第三方视角；私密对局仅对已登录的本场双方和裁判返回"
 	)
 	@handler GetPublicMatchDetail
 	get /match/detail (GetPublicMatchDetailReq) returns (GetPublicMatchDetailResp)

@@ -69,6 +69,52 @@ func TestGetPublicMatchDetailShowsRefereeOnlyForPublicMatch(t *testing.T) {
 	}
 }
 
+// 交锋记录里的历史详情走公开接口：私密对局要让本场双方和裁判打得开，其他人仍然看不到。
+func TestGetPublicMatchDetailLetsOnlyParticipantsReadPrivateMatch(t *testing.T) {
+	svcCtx, db := newPublicScoreBreakdownSvc(t)
+	seedPublicMatch(t, db, 607, 3, 2, 1, 3)
+	if err := db.Model(&model.Match{}).Where("id = ?", 607).Updates(map[string]any{
+		"match_mode":      model.MatchModePractice,
+		"visibility":      model.MatchVisibilityPrivate,
+		"referee_user_id": int64(3),
+	}).Error; err != nil {
+		t.Fatalf("make match private: %v", err)
+	}
+
+	for _, tc := range []struct {
+		name     string
+		viewerID int64
+		visible  bool
+	}{
+		{"创建方", 1, true},
+		{"对手", 2, true},
+		{"裁判", 3, true},
+		{"其他用户", 9, false},
+		{"游客", 0, false},
+	} {
+		ctx := context.Background()
+		if tc.viewerID > 0 {
+			ctx = context.WithValue(ctx, "user_id", tc.viewerID)
+		}
+		resp, err := NewGetPublicMatchDetailLogic(ctx, svcCtx).GetPublicMatchDetail(&types.GetPublicMatchDetailReq{MatchId: 607})
+		if err != nil {
+			t.Fatalf("%s: load private match: %v", tc.name, err)
+		}
+		if resp.Success != tc.visible || (resp.Match != nil) != tc.visible {
+			t.Fatalf("%s: visible=%v, want %v (resp=%#v)", tc.name, resp.Success, tc.visible, resp)
+		}
+		if !tc.visible {
+			continue
+		}
+		// 不论谁来看都是同一份第三方视角，左右由客户端按视角用户决定。
+		if resp.Match.Player1Id != 1 || resp.Match.Player2Id != 2 ||
+			resp.Match.Player1Score != 1 || resp.Match.Player2Score != 3 ||
+			resp.Match.ViewerRole != "spectator" || resp.Match.Visibility != model.MatchVisibilityPrivate {
+			t.Fatalf("%s: unexpected private detail: %+v", tc.name, resp.Match)
+		}
+	}
+}
+
 func TestGetPublicMatchDetailCurrentRoundMatchesParticipantDetail(t *testing.T) {
 	svcCtx, db := newPublicScoreBreakdownSvc(t)
 	seedPublicMatch(t, db, 605, 3, 2, 4, 2)

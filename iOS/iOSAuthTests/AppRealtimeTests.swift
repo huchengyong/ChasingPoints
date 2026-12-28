@@ -190,6 +190,41 @@ final class AppRealtimeTests: XCTestCase {
         XCTAssertEqual(harness.activity.dirtySeq, 1)
     }
 
+    func testReconnectRereadsActivityToRecoverMissedMatchStart() async throws {
+        let server = MockHTTPServer()
+        var response = bootstrap()
+        response["current_match"] = ActivityFixtures.currentMatch(id: 99)
+        server.stub("GET", "/api/user/bootstrap", .json(response))
+        let harness = await makeHarness(server)
+        await harness.realtime.handleIdentityChange()
+        XCTAssertEqual(server.requestCount("/api/user/bootstrap"), 0, "首次连接由启动流程读取，不重复读")
+
+        // 开局推送正好落在断线期间：没有 match_start，只有重连。
+        try XCTUnwrap(harness.socket).emitClose()
+        await waitUntil { harness.user.state == .reconnecting }
+        harness.clock.releaseAll()
+
+        await waitUntil { harness.activity.currentMatch?.id == 99 }
+        XCTAssertEqual(server.requestCount("/api/user/bootstrap"), 1, "一次重连只补读一次")
+    }
+
+    func testReturningFromBackgroundRereadsActivityWithinFreshness() async {
+        let server = MockHTTPServer()
+        server.stub("GET", "/api/user/bootstrap", .json(bootstrap()))
+        let harness = await makeHarness(server)
+        await harness.realtime.handleIdentityChange()
+        await harness.activity.refreshIfNeeded()
+        await harness.activity.refreshIfNeeded()
+        XCTAssertEqual(server.requestCount("/api/user/bootstrap"), 1, "30 秒内沿用已读状态")
+
+        harness.realtime.setForeground(false)
+        harness.realtime.setForeground(true)
+        await waitUntil { harness.user.isConnected }
+        await harness.activity.refreshIfNeeded()
+
+        XCTAssertEqual(server.requestCount("/api/user/bootstrap"), 2, "后台期间可能漏掉开局推送，回来要重新读一次")
+    }
+
     func testSessionInvalidRefreshesActivityOnlyOnce() async throws {
         let server = MockHTTPServer()
         server.stub("GET", "/api/user/bootstrap", .json(bootstrap(unread: 2)))

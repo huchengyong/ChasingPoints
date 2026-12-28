@@ -486,8 +486,7 @@
 				{
 					"path": "report",
 					"style": {
-						"navigationBarTitleText": "赛季报告",
-						"navigationStyle": "custom"
+						"navigationBarTitleText": "赛季报告"
 					}
 				},
 				{

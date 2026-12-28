@@ -108,6 +108,7 @@ test('match detail page replaces nine ball round stats with a silently refreshed
 		const requests = []
 		const handlers = {}
 		const toasts = []
+		const navigations = []
 		globalThis.__DETAIL_PAGE__ = {
 			hooks: { onLoad: [], onShow: [], onHide: [], onShareAppMessage: [] },
 			user: { isLoggedIn: true, userId: 1, authGeneration: 1 },
@@ -130,7 +131,7 @@ test('match detail page replaces nine ball round stats with a silently refreshed
 		}
 		globalThis.uni = {
 			setNavigationBarTitle() {},
-			navigateTo() {},
+			navigateTo: ({ url }) => navigations.push(url),
 			navigateBack() {},
 			showToast: (options) => toasts.push(options),
 			showModal() {}
@@ -366,6 +367,45 @@ test('match detail page replaces nine ball round stats with a silently refreshed
 		assert.equal(wrapper.find('.status-finished').exists(), true)
 		assert.equal(wrapper.find('.status-ongoing').exists(), false)
 		assert.doesNotMatch(wrapper.text(), /再约一场/)
+
+		// 已结束且本人是选手：显示「再约一场」，并预填对手、球种和上一场的比赛类型。
+		const finishedWithOpponent = {
+			...buildDetail({ player1Score: 3, player2Score: 1, status: 2 }),
+			game_type: 3,
+			opponent_id: 2,
+			opponent_name: '乙 & 丙',
+			opponent_avatar: 'https://cdn.example.com/b.png?v=1',
+			match_mode: 'practice'
+		}
+		globalThis.__DETAIL_PAGE__.hooks.onLoad.forEach((hook) => hook({ match_id: '9' }))
+		await settle()
+		requests[12].resolve({ success: true, match: finishedWithOpponent })
+		await settle()
+		await wrapper.find('.rematch-button').trigger('tap')
+		const [rematchPath, rematchQuery] = navigations.at(-1).split('?')
+		assert.equal(rematchPath, '/subPages/match/challengeCompose')
+		assert.deepEqual(Object.fromEntries(new URLSearchParams(rematchQuery)), {
+			opponent_id: '2',
+			opponent_name: '乙 & 丙',
+			opponent_avatar: 'https://cdn.example.com/b.png?v=1',
+			game_type: '3',
+			match_mode: 'practice'
+		})
+
+		// 裁判的 is_player1 可能为 true，仍不显示。
+		globalThis.__DETAIL_PAGE__.hooks.onLoad.forEach((hook) => hook({ match_id: '9' }))
+		await settle()
+		requests[13].resolve({ success: true, match: { ...finishedWithOpponent, viewer_role: 'referee' } })
+		await settle()
+		assert.equal(wrapper.find('.rematch-button').exists(), false)
+
+		// 旁观者读公开详情，没有对手字段，不显示。
+		const { is_player1, opponent_id, opponent_name, opponent_avatar, ...publicDetail } = finishedWithOpponent
+		globalThis.__DETAIL_PAGE__.hooks.onLoad.forEach((hook) => hook({ match_id: '9', mode: 'spectate' }))
+		await settle()
+		requests[14].resolve({ success: true, match: { ...publicDetail, viewer_role: '' } })
+		await settle()
+		assert.equal(wrapper.find('.rematch-button').exists(), false)
 	} finally {
 		wrapper?.unmount()
 		delete globalThis.__DETAIL_PAGE__

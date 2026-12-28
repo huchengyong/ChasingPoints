@@ -94,5 +94,10 @@ test('App delegates session invalid navigation to the token-scoped request layer
 test('App subscribes to match_start and refreshes activity store for passive home updates', () => {
   assert.match(appSource, /userWS\.off\(WS_MESSAGE_TYPES\.MATCH_START, this\.handleMatchStart\)/)
   assert.match(appSource, /userWS\.on\(WS_MESSAGE_TYPES\.MATCH_START, this\.handleMatchStart\)/)
-  assert.match(appSource, /handleMatchStart\(\)\s*\{[\s\S]*?activityStore\.markDirty\(\)[\s\S]*?activityStore\.refreshIfDirty\(identity\)/)
+  assert.match(appSource, /handleMatchStart\(\)\s*\{[\s\S]*?if \(!this\.refreshActivity\(\)\) return[\s\S]*?uni\.\$emit\('match-start', payload\)/)
+  assert.match(appSource, /refreshActivity\(\)\s*\{[\s\S]*?activityStore\.markDirty\(\)[\s\S]*?activityStore\.refreshIfDirty\(identity\)/)
+})
+
+test('App rereads activity after the user channel reconnects so a missed match_start is recovered', () => {
+  assert.match(appSource, /userWS\.setReconnectedHandler\(this\.refreshActivity\)/)
 })

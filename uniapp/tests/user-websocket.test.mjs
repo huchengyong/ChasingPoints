@@ -327,6 +327,79 @@ test('foreground, network, account switch, target exit, and manual disconnect in
   assert.equal(matchWS.manualDisconnect, true)
 })
 
+test('user websocket reports only reconnects of the same channel, once per reopened socket', async (t) => {
+  const sockets = []
+  let ticketAttempts = 0
+  let reconnected = 0
+  globalThis.uni = {
+    getStorageSync(key) {
+      return key === 'token' ? 'access-token' : ''
+    },
+    connectSocket() {
+      const socket = createSocketTask()
+      sockets.push(socket)
+      return socket
+    }
+  }
+
+  const { userWS } = await import('../utils/websocket.js')
+  userWS.setTicketIssuer(async () => {
+    ticketAttempts += 1
+    if (ticketAttempts === 4) throw new Error('network unavailable')
+    return { ticket: 'ticket-' + String(ticketAttempts) }
+  })
+  userWS.setReconnectedHandler(() => {
+    assert.equal(userWS.isConnected(), true, '必须先连上再补读，否则两者之间的推送仍会漏掉')
+    reconnected += 1
+  })
+  t.after(() => {
+    userWS.setReconnectedHandler(null)
+    userWS.disconnect()
+    delete globalThis.uni
+  })
+  const openLatest = async () => {
+    await flushMicrotasks()
+    sockets.at(-1).emitOpen()
+    await flushMicrotasks()
+  }
+  // 用真实的重连回调推进，不等 3 秒。
+  const runReconnectTimer = async () => {
+    assert.notEqual(userWS.reconnectTimer, null)
+    userWS.clearReconnectTimer()
+    await userWS.connect({ authGeneration: 1, reconnect: true })
+  }
+
+  const first = userWS.connect({ authGeneration: 1 })
+  await openLatest()
+  await first
+  assert.equal(reconnected, 0, '首次连接前刚读过活动状态，不重复读取')
+
+  sockets.at(-1).emitClose({ code: 1006 })
+  const afterDrop = runReconnectTimer()
+  await openLatest()
+  await afterDrop
+  assert.equal(reconnected, 1, '掉线重连后补读一次')
+
+  userWS.setNetworkOnline(false)
+  userWS.setNetworkOnline(true)
+  await openLatest()
+  assert.equal(reconnected, 2, '断网恢复后补读一次')
+
+  userWS.disconnect()
+  await assert.rejects(userWS.connect({ authGeneration: 1 }), /network unavailable/)
+  assert.equal(reconnected, 2)
+  const afterFailure = runReconnectTimer()
+  await openLatest()
+  await afterFailure
+  assert.equal(reconnected, 3, '首次连接失败后重试成功，期间的推送同样漏掉了')
+
+  userWS.disconnect()
+  const relogin = userWS.connect({ authGeneration: 2 })
+  await openLatest()
+  await relogin
+  assert.equal(reconnected, 3, '主动断开后重新连接按首次连接处理')
+})
+
 test('connectSocket sets Origin only for APP-PLUS and omits header when empty', async () => {
   const { readFileSync } = await import('node:fs')
   const { buildSocketConnectOptions } = await import('../utils/websocket.js')

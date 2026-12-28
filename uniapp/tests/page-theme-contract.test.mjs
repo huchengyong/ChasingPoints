@@ -88,6 +88,21 @@ test('page-specific light navigation backgrounds do not bypass runtime theme', (
   assert.deepEqual(routesWithFixedLightNav, [])
 })
 
+test('only pages that draw their own header hide the system navigation bar', () => {
+  // 隐藏系统导航栏就没有标题和返回键；往这里加页面前，先在页面里自己画出来。
+  const routes = [
+    ...pagesJson.pages.map((page) => ({ path: page.path, style: page.style })),
+    ...pagesJson.subPackages.flatMap((pack) => pack.pages.map((page) => ({ path: `${pack.root}/${page.path}`, style: page.style })))
+  ]
+  assert.deepEqual(routes.filter(({ style }) => style?.navigationStyle === 'custom').map(({ path }) => path).sort(), [
+    'pages/index/index',
+    'pages/login/login',
+    'pages/welcome/index',
+    'subPages/match/matchResult',
+    'subPages/match/playing'
+  ])
+})
+
 test('custom fixed-visual pages expose light defaults and dark overrides', () => {
   const shareResultSource = getRouteSource('subPages/match/shareResult')
   assert.match(shareResultSource, /class="share-page" :class="\{ 'dark-mode': isDarkMode \}"/)

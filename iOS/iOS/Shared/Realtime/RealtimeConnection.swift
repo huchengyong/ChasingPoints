@@ -57,6 +57,8 @@ class RealtimeConnection {
 
     var ticketIssuer: RealtimeTicketIssuer?
     var sessionInvalidHandler: ((Data?) -> Void)?
+    /// 同一通道断开后重新连上时触发：断线期间的推送不会补发，由上层补读。
+    var reconnectedHandler: (() -> Void)?
 
     private let transport: RealtimeTransport
     private let wsBaseURL: URL
@@ -134,7 +136,13 @@ class RealtimeConnection {
 
         let task = Task { [weak self] in
             guard let self else { return }
-            try await self.openConnection(target: target, generation: generation, issuer: options.ticketIssuer)
+            // 主动断开会清空 target，所以目标没变就说明是同一通道的重连（含首次连接失败后的重试）。
+            try await self.openConnection(
+                target: target,
+                generation: generation,
+                issuer: options.ticketIssuer,
+                reconnected: sameTarget
+            )
         }
         pendingConnect = task
         try await task.value
@@ -143,7 +151,8 @@ class RealtimeConnection {
     private func openConnection(
         target: RealtimeTarget,
         generation: Int,
-        issuer: RealtimeTicketIssuer?
+        issuer: RealtimeTicketIssuer?,
+        reconnected: Bool
     ) async throws {
         do {
             let ticket = try await resolveTicket(target: target, issuer: issuer)
@@ -167,6 +176,7 @@ class RealtimeConnection {
             startReceiveLoop(socket: newSocket, generation: generation)
             if isCurrentGeneration(generation) {
                 pendingConnect = nil
+                if reconnected { reconnectedHandler?() }
             }
         } catch {
             if isCurrentGeneration(generation) {

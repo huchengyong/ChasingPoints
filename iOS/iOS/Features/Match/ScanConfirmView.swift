@@ -11,6 +11,7 @@ struct ScanConfirmView: View {
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var model: ScanConfirmModel
     @State private var isRescanPresented = false
+    @State private var rescanOutcome: ScanOutcome?
     /// 本页所在的 Tab 与导航深度，用来区分「出栈」和「被其他页面盖住」。
     @State private var pagePosition: (tab: MainTab, depth: Int)?
 
@@ -91,10 +92,10 @@ struct ScanConfirmView: View {
         } message: {
             Text(model.selfVitalityPrompt?.message ?? "")
         }
-        .fullScreenCover(isPresented: $isRescanPresented) {
+        .fullScreenCover(isPresented: $isRescanPresented, onDismiss: finishRescan) {
             QRScannerView { outcome in
+                rescanOutcome = outcome
                 isRescanPresented = false
-                Task { await handleRescan(outcome) }
             }
         }
     }
@@ -367,6 +368,13 @@ struct ScanConfirmView: View {
             get: { model.selfVitalityPrompt != nil },
             set: { if !$0 { model.dismissSelfVitality() } }
         )
+    }
+
+    /// 等扫码页完全收起再处理结果：和收起同时替换栈顶，iOS 18 偶尔会漏掉这次跳转，停在确认页。
+    private func finishRescan() {
+        guard let outcome = rescanOutcome else { return }
+        rescanOutcome = nil
+        Task { await handleRescan(outcome) }
     }
 
     /// 重新扫码拿到新的交接后就地重载，避免重复压栈。

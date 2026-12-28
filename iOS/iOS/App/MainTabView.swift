@@ -86,6 +86,9 @@ struct MainTabView: View {
         .toolbarBackground(palette.card, for: .tabBar)
         .toolbarBackground(.visible, for: .tabBar)
         .environmentObject(quickScan)
+        .background {
+            ScanTabInterceptor { navigator.select(.scan, isSignedIn: session.identity != nil) }
+        }
         .fullScreenCover(isPresented: $navigator.isScanPresented) {
             QRScannerView(initialManualEntry: navigator.scanStartsManual) { outcome in
                 pendingScanOutcome = outcome

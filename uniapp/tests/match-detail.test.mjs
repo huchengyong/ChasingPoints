@@ -46,7 +46,12 @@ test('normalizeMatchDetailPayload maps private match detail fields into display 
     referee_joined_at: '',
     referee_duration_seconds: 0,
     completed_by_user_id: 0,
-    completion_source: 'unknown'
+    completion_source: 'unknown',
+    is_player1: false,
+    opponent_id: 0,
+    opponent_name: '李四',
+    opponent_avatar: 'b.png',
+    match_mode: ''
   })
   assert.deepEqual(detail.player1Info, {
     name: '张三',
@@ -60,6 +65,26 @@ test('normalizeMatchDetailPayload maps private match detail fields into display 
     vipLevel: 0,
     rankLevel: 0
   })
+})
+
+test('normalizeMatchDetailPayload keeps the opponent and match mode a rematch needs, only for participant detail', () => {
+  const pickRematch = ({ matchData }) => [
+    matchData.is_player1, matchData.opponent_id, matchData.opponent_name, matchData.opponent_avatar, matchData.match_mode
+  ]
+  assert.deepEqual(pickRematch(normalizeMatchDetailPayload({
+    status: 2,
+    is_player1: true,
+    viewer_role: 'player1',
+    opponent_id: 2,
+    opponent_name: '李四',
+    opponent_avatar: 'b.png',
+    match_mode: 'practice'
+  })), [true, 2, '李四', 'b.png', 'practice'])
+
+  // 公开详情只有选手1 / 选手2，没有「对手」，不能凭空推出一个。
+  assert.deepEqual(pickRematch(normalizeMatchDetailPayload({
+    status: 2, player1_id: 1, player2_id: 2, player2_name: '李四', match_mode: 'ranked'
+  })), [false, 0, '', '', 'ranked'])
 })
 
 test('normalizeMatchDetailPayload keeps each side member identity next to its own avatar', () => {
