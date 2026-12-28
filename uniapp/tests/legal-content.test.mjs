@@ -11,9 +11,9 @@ const textOf = (document) => document.sections.flatMap((section) => section.para
 
 test('协议更新日期与官网保持一致', async () => {
   const website = await readFile(join(repoDir, 'website/data/legal.ts'), 'utf8')
+  // 两份文档各自更新，官网按“隐私政策、用户协议”的顺序声明。
   const dates = [...website.matchAll(/updatedAt: '([^']+)'/g)].map((match) => match[1])
-  assert.equal(dates.length, 2)
-  assert.deepEqual(new Set([...dates, privacyPolicy.updatedAt, userAgreement.updatedAt]).size, 1)
+  assert.deepEqual(dates, [privacyPolicy.updatedAt, userAgreement.updatedAt])
 })
 
 test('协议包含运营主体、联系方式与举报处理时限', () => {
@@ -27,7 +27,7 @@ test('协议包含运营主体、联系方式与举报处理时限', () => {
 
 test('隐私政策披露本端实际使用的权限、第三方服务与注销入口', () => {
   const text = textOf(privacyPolicy)
-  for (const item of ['位置权限', '相机权限', '相册权限', '剪贴板', 'OpenID', '内容安全检测', '华为账号', '阿里云短信服务', '七牛云对象存储/CDN', '高德地图开放平台', '设置 → 注销账号']) {
+  for (const item of ['位置权限', '相机权限', '相册权限', '剪贴板', 'OpenID', '内容安全检测', '华为账号', '阿里云短信服务', '七牛云对象存储/CDN', '高德地图开放平台', 'IP 地址还用于限制短信发送频率和保障账号安全', '设置 → 注销账号']) {
     assert.ok(text.includes(item), `隐私政策缺少：${item}`)
   }
   assert.doesNotMatch(text, /Keychain|Keystore/, '原生端的凭据存储方式不适用于小程序')

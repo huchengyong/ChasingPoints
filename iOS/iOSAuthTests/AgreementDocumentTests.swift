@@ -22,7 +22,7 @@ final class AgreementDocumentTests: XCTestCase {
 
         XCTAssertEqual(document.navigationTitle, "隐私政策")
         XCTAssertEqual(document.title, "追分隐私政策")
-        XCTAssertEqual(document.updatedAt, "更新日期：2026年12月22日")
+        XCTAssertEqual(document.updatedAt, "更新日期：2026年12月28日")
         XCTAssertEqual(document.sections.count, 9)
         XCTAssertEqual(document.sections.first?.title, "引言")
         XCTAssertTrue(document.sections.allSatisfy { !$0.title.isEmpty && !$0.paragraphs.isEmpty })
@@ -33,6 +33,9 @@ final class AgreementDocumentTests: XCTestCase {
         XCTAssertTrue(fullText.contains("相册权限"))
         XCTAssertTrue(fullText.contains("阿里云短信服务"))
         XCTAssertTrue(fullText.contains("七牛云对象存储/CDN"))
+        XCTAssertTrue(fullText.contains("高德地图服务"))
+        XCTAssertTrue(fullText.contains("Apple 系统地图服务"))
+        XCTAssertTrue(fullText.contains("IP 地址还用于限制短信发送频率和保障账号安全"))
         XCTAssertTrue(fullText.contains("设置 → 注销账号"))
         XCTAssertTrue(fullText.contains("service@dianzaozao.com"))
     }
