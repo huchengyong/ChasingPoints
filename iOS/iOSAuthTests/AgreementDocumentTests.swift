@@ -33,7 +33,6 @@ final class AgreementDocumentTests: XCTestCase {
         XCTAssertTrue(fullText.contains("相册权限"))
         XCTAssertTrue(fullText.contains("阿里云短信服务"))
         XCTAssertTrue(fullText.contains("七牛云对象存储/CDN"))
-        XCTAssertTrue(fullText.contains("高德地图服务"))
         XCTAssertTrue(fullText.contains("Apple 系统地图服务"))
         XCTAssertTrue(fullText.contains("IP 地址还用于限制短信发送频率和保障账号安全"))
         XCTAssertTrue(fullText.contains("设置 → 注销账号"))

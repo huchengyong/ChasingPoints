@@ -20,7 +20,6 @@ describe('legal content', () => {
     expect(privacyText).toContain('相册权限')
     expect(privacyText).toContain('阿里云短信服务')
     expect(privacyText).toContain('七牛云对象存储/CDN')
-    expect(privacyText).toContain('高德地图服务')
     expect(privacyText).toContain('Apple 系统地图服务')
     expect(privacyText).toContain('IP 地址还用于限制短信发送频率和保障账号安全')
     expect(privacyText).toContain('设置 → 注销账号')

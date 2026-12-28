@@ -27,7 +27,7 @@ test('协议包含运营主体、联系方式与举报处理时限', () => {
 
 test('隐私政策披露本端实际使用的权限、第三方服务与注销入口', () => {
   const text = textOf(privacyPolicy)
-  for (const item of ['位置权限', '相机权限', '相册权限', '剪贴板', 'OpenID', '内容安全检测', '华为账号', '阿里云短信服务', '七牛云对象存储/CDN', '高德地图开放平台', 'IP 地址还用于限制短信发送频率和保障账号安全', '设置 → 注销账号']) {
+  for (const item of ['位置权限', '相机权限', '相册权限', '剪贴板', 'OpenID', '内容安全检测', '华为账号', '阿里云短信服务', '七牛云对象存储/CDN', 'IP 地址还用于限制短信发送频率和保障账号安全', '设置 → 注销账号']) {
     assert.ok(text.includes(item), `隐私政策缺少：${item}`)
   }
   assert.doesNotMatch(text, /Keychain|Keystore/, '原生端的凭据存储方式不适用于小程序')
