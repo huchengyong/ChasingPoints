@@ -3,6 +3,7 @@ package cn.dianzaozao.zhuifen.features.venue
 import cn.dianzaozao.zhuifen.core.StubHttpServer
 import cn.dianzaozao.zhuifen.core.domain.Coordinate
 import cn.dianzaozao.zhuifen.core.platform.LocationError
+import cn.dianzaozao.zhuifen.core.platform.LocationProviding
 import cn.dianzaozao.zhuifen.core.state.LoadFailure
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.Dispatchers
@@ -85,6 +86,35 @@ class VenueListModelTest {
         assertEquals(listOf(1L), model.items.map { it.id })
         assertEquals(0, server.requestCount("/api/venue/nearby"))
         assertEquals(1, server.requestCount("/api/venue/list"))
+    }
+
+    /** 刚授权、位置还没取到时显示「定位中」，不再提示「去开启」。 */
+    @Test
+    fun locatingAfterGrantHidesTheEnablePrompt() = runBlocking(Dispatchers.Default) {
+        val session = VenueFixtures.makeGuestSession(server)
+        server.stub("GET", "/api/venue/list", StubHttpServer.json(VenueFixtures.listResponseJson(emptyList())))
+        server.stub("GET", "/api/venue/nearby", StubHttpServer.json(VenueFixtures.listResponseJson(emptyList())))
+        lateinit var model: VenueListModel
+        var granted = false
+        var stateWhileLocating: VenueListModel.UiState? = null
+        val provider = object : LocationProviding {
+            override suspend fun currentLocation(): Coordinate {
+                if (!granted) throw LocationError.Denied
+                stateWhileLocating = model.state.value
+                return Coordinate(22.54, 113.91)
+            }
+        }
+        model = VenueListModel(session = session, location = provider, api = VenueApi(session))
+        model.loadIfNeeded()
+        assertEquals("去开启", model.locationBanner?.actionTitle)
+
+        granted = true
+        model.requestCurrentLocation()
+
+        assertEquals("定位中…", stateWhileLocating?.locationTitle)
+        assertNull(stateWhileLocating?.locationBanner)
+        assertEquals(VenueListModel.LocationStatus.LOCATED, model.locationStatus)
+        assertEquals(VenueListModel.Mode.NEARBY, model.mode)
     }
 
     @Test

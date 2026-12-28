@@ -5,26 +5,31 @@ import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.job
 
 /** 可控测试时钟：记录每次睡眠毫秒数，由测试手动放行，避免真实等待。 */
 internal class TestRealtimeClock {
     private val lock = Any()
     private val delays = mutableListOf<Long>()
-    private val waiters = mutableListOf<CompletableDeferred<Unit>>()
+    private val waiters = mutableMapOf<CompletableDeferred<Unit>, Job>()
 
     val requestedDelays: List<Long>
         get() = synchronized(lock) { delays.toList() }
 
+    /** 已取消但还没来得及退出的睡眠不算：否则旧心跳会被当成刚安排的重连，[releaseAll] 就放错了人。 */
     val pendingCount: Int
-        get() = synchronized(lock) { waiters.size }
+        get() = synchronized(lock) { waiters.values.count { it.isActive } }
 
     suspend fun sleep(delayMs: Long) {
         val gate = CompletableDeferred<Unit>()
+        val job = currentCoroutineContext().job
         synchronized(lock) {
             delays.add(delayMs)
-            waiters.add(gate)
+            waiters[gate] = job
         }
         try {
             gate.await()
@@ -37,7 +42,7 @@ internal class TestRealtimeClock {
 
     fun releaseAll() {
         val pending = synchronized(lock) {
-            val copy = waiters.toList()
+            val copy = waiters.keys.toList()
             waiters.clear()
             copy
         }

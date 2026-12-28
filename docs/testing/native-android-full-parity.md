@@ -57,7 +57,7 @@
 | 构建工具链 | Gradle `8.13`、AGP `8.13.2`、Kotlin `2.2.21`、Compose BOM `2025.08.01` |
 | 构建内存与忽略项 | [gradle.properties](../../android/gradle.properties) 默认 `org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8`、`kotlin.daemon.jvmargs=-Xmx4g`（避免全量 `--rerun-tasks` 触发 Kotlin daemon OOM）；[android/.gitignore](../../android/.gitignore) 已忽略 `.kotlin/` |
 | Android SDK | `minSdk 26`（Android 8.0）、`compileSdk 36`、`targetSdk 36` |
-| 应用标识 | `applicationId = cn.dianzaozao.zhuifen`，`versionName = 1.0.0`（`versionCode = 1`） |
+| 应用标识 | `applicationId = cn.dianzaozao.zhuifen`，`versionName = 1.0.0`（`versionCode = 1`）；2026-12-27 起为与备案一致改为 `android.dianzaozao.zhuifen`（`versionCode = 200`），下文实测记录为改名前 |
 | 核心运行库 | OkHttp `4.12.0`、`kotlinx-serialization-json 1.9.0`、`kotlinx-coroutines 1.10.2`、DataStore `1.1.7`、Coil `3.3.0`、CameraX `1.4.2`、ZXing `3.5.3`（零 GMS、零 MLKit、零第三方地图 SDK） |
 | 测试框架 | JUnit `4.13.2`、`kotlinx-coroutines-test 1.10.2`、OkHttp `MockWebServer 4.12.0`、Robolectric `4.16.1`（`GraphicsMode.Mode.NATIVE`，SDK 35） |
 | 本机模拟器 | AVD `Medium_Phone_API_36.1_Google_APIs`（Android 16 / API 36，`sdk_gphone64_arm64`，1080×2400 @ 420dpi） |
@@ -233,7 +233,7 @@ ANDROID_HOME="${ANDROID_HOME:-$HOME/Library/Android/sdk}" \
     "relation": ["delegate_permission/common.handle_all_urls"],
     "target": {
       "namespace": "android_app",
-      "package_name": "cn.dianzaozao.zhuifen",
+      "package_name": "android.dianzaozao.zhuifen",
       "sha256_cert_fingerprints": [
         "<RELEASE_SHA256_FINGERPRINT>"
       ]
@@ -254,7 +254,7 @@ keytool -list -v -keystore <path-to-release.jks> -alias <key-alias>
 
 - 必须返回 HTTP `200` 且显式响应头 `Content-Type: application/json`；
 - 禁止触发 Nuxt / SPA 路由重写或 301/302 重定向到 `index.html`；
-- 建议上线后通过 `curl -i https://www.zhuifen.cn/.well-known/assetlinks.json` 与真机 `adb shell pm get-app-links cn.dianzaozao.zhuifen` 确认域名验证状态为 `verified`。
+- 建议上线后通过 `curl -i https://www.zhuifen.cn/.well-known/assetlinks.json` 与真机 `adb shell pm get-app-links android.dianzaozao.zhuifen` 确认域名验证状态为 `verified`。
 
 ### 7.3 七牛 CDN User-Agent 白名单核对
 

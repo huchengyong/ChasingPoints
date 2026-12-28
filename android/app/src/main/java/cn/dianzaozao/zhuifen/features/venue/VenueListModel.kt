@@ -202,7 +202,12 @@ class VenueListModel(
 
     /** 点击定位栏：重新取位置并更新文案；若从无定位变为已定位且当前处于全部列表，切回附近。 */
     suspend fun requestCurrentLocation() {
-        val wasLocated = synchronized(stateLock) { _state.value.locationStatus == LocationStatus.LOCATED }
+        val wasLocated = synchronized(stateLock) {
+            val located = _state.value.locationStatus == LocationStatus.LOCATED
+            // 取位置可能要几秒，先显示「定位中」，避免刚授权还提示「去开启」。
+            if (!located) _state.value = _state.value.copy(locationStatus = LocationStatus.IDLE)
+            located
+        }
         resolveLocation()
         val shouldSwitch = synchronized(stateLock) {
             !wasLocated &&

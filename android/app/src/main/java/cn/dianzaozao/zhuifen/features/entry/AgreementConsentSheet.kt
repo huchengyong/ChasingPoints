@@ -15,9 +15,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Icon
@@ -41,6 +44,21 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cn.dianzaozao.zhuifen.ui.theme.AppTheme
 import cn.dianzaozao.zhuifen.ui.theme.LocalAppPalette
+
+/** 同意框里的收集摘要；须与隐私政策第一节一致，改政策时一起改。 */
+private val consentSummary = listOf(
+    "收集的信息" to listOf(
+        "手机号、昵称、头像：登录和展示账号",
+        "比分、对手、好友、约球和装备记录：记分和战绩",
+        "你提交的球馆信息、凭证图片和反馈",
+        "应用版本号、网络状态：连接服务",
+    ),
+    "权限（用到时才申请，可拒绝）" to listOf(
+        "相机：扫描匹配码和裁判码",
+        "位置：查找附近球馆、添加球馆时定位",
+        "相册：不申请权限，只读取你选中的图片",
+    ),
+)
 
 /** 未勾选协议时点主按钮弹出的底部确认层，对应 `agreementConsentSheet.vue` 与 iOS `AgreementConsentSheet.swift`。 */
 @Composable
@@ -71,6 +89,7 @@ fun AgreementConsentSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .statusBarsPadding()
                 .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
                 .background(palette.card)
                 .clickable(
@@ -102,12 +121,44 @@ fun AgreementConsentSheet(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            Text(
-                text = "继续使用前，请先阅读并同意《用户协议》和《隐私政策》。",
-                fontSize = 13.5.sp,
-                color = palette.textSecondary,
-                textAlign = TextAlign.Center,
-            )
+            // 只有说明部分可滚动，小屏或大字体时链接和按钮仍留在底部。
+            Column(
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    text = "继续使用前，请先阅读并同意《用户协议》和《隐私政策》。",
+                    fontSize = 13.5.sp,
+                    color = palette.textSecondary,
+                    textAlign = TextAlign.Center,
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(palette.subtle)
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    consentSummary.forEachIndexed { index, (title, lines) ->
+                        if (index > 0) Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = title,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = palette.textPrimary,
+                        )
+                        lines.forEach { line ->
+                            Text(text = line, fontSize = 12.5.sp, color = palette.textSecondary)
+                        }
+                    }
+                }
+            }
 
             Spacer(modifier = Modifier.height(12.dp))
 

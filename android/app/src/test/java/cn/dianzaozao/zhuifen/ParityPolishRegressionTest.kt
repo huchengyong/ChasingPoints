@@ -1,7 +1,10 @@
 package cn.dianzaozao.zhuifen
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -13,6 +16,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import cn.dianzaozao.zhuifen.app.ActivityStore
@@ -27,6 +31,7 @@ import cn.dianzaozao.zhuifen.core.domain.InMemoryGameTypePreferenceStore
 import cn.dianzaozao.zhuifen.core.network.QiniuUploading
 import cn.dianzaozao.zhuifen.core.platform.LocationProviding
 import cn.dianzaozao.zhuifen.core.session.InMemoryCredentialStore
+import cn.dianzaozao.zhuifen.features.entry.AgreementConsentSheet
 import cn.dianzaozao.zhuifen.features.entry.InMemoryEntryFunnelAgreementStore
 import cn.dianzaozao.zhuifen.features.entry.WelcomeScreen
 import cn.dianzaozao.zhuifen.features.gear.GearStore
@@ -711,6 +716,8 @@ class ParityPolishRegressionTest {
         }
         composeRule.waitForIdle()
 
+        composeRule.onNodeWithText("暂不同意").performClick()
+        composeRule.waitForIdle()
         composeRule.onNodeWithText("先逛逛").performClick()
         composeRule.waitForIdle()
 
@@ -723,5 +730,101 @@ class ParityPolishRegressionTest {
 
         assertTrue("同意后应回调 onBrowse", browseCalls == 1)
         assertTrue("点先逛逛后同意不应跳转登录页", loginCalls == 0)
+    }
+
+    @Test
+    fun welcomePopsAgreementOnFirstLaunchAndAgreeingStaysOnWelcome() {
+        val store = InMemoryEntryFunnelAgreementStore()
+        var navigations = 0
+        composeRule.setContent {
+            ChasingPointsTheme(themeMode = ThemeMode.LIGHT) {
+                WelcomeScreen(
+                    agreementStore = store,
+                    onOpenLogin = { navigations++ },
+                    onBrowse = { navigations++ },
+                    onOpenUserAgreement = {},
+                    onOpenPrivacyPolicy = {},
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("请阅读并同意以下条款").assertExists()
+        composeRule.onNodeWithText("同意并继续").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("请阅读并同意以下条款").assertDoesNotExist()
+        composeRule.onNodeWithText("先逛逛").assertExists()
+        assertTrue("首次弹窗同意后应停在欢迎页", navigations == 0)
+        assertTrue("同意应被记录", store.hasConsentedAgreement())
+        assertTrue("尚未离开欢迎页", !store.hasViewedWelcome())
+    }
+
+    @Test
+    fun welcomeDoesNotPopAgreementWhenAlreadyAgreed() {
+        composeRule.setContent {
+            ChasingPointsTheme(themeMode = ThemeMode.LIGHT) {
+                WelcomeScreen(
+                    agreementStore = InMemoryEntryFunnelAgreementStore(initialAgreed = true),
+                    onOpenLogin = {},
+                    onBrowse = {},
+                    onOpenUserAgreement = {},
+                    onOpenPrivacyPolicy = {},
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("请阅读并同意以下条款").assertDoesNotExist()
+    }
+
+    @Test
+    fun agreementSheetSummarisesCollectedDataAndPermissions() {
+        composeRule.setContent {
+            ChasingPointsTheme(themeMode = ThemeMode.LIGHT) {
+                AgreementConsentSheet(
+                    onAgree = {},
+                    onDecline = {},
+                    onOpenUserAgreement = {},
+                    onOpenPrivacyPolicy = {},
+                )
+            }
+        }
+
+        listOf(
+            "收集的信息",
+            "手机号、昵称、头像：登录和展示账号",
+            "权限（用到时才申请，可拒绝）",
+            "相机：扫描匹配码和裁判码",
+            "位置：查找附近球馆、添加球馆时定位",
+            "相册：不申请权限，只读取你选中的图片",
+        ).forEach { composeRule.onNodeWithText(it).assertExists() }
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h480dp")
+    fun agreementSheetKeepsButtonsReachableOnSmallScreenWithLargeFont() {
+        var agreed = 0
+        var declined = 0
+        composeRule.setContent {
+            val density = LocalDensity.current.density
+            CompositionLocalProvider(LocalDensity provides Density(density, fontScale = 2f)) {
+                ChasingPointsTheme(themeMode = ThemeMode.LIGHT) {
+                    AgreementConsentSheet(
+                        onAgree = { agreed++ },
+                        onDecline = { declined++ },
+                        onOpenUserAgreement = {},
+                        onOpenPrivacyPolicy = {},
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithText("隐私政策").assertIsDisplayed()
+        composeRule.onNodeWithText("同意并继续").assertIsDisplayed().performClick()
+        composeRule.onNodeWithText("暂不同意").assertIsDisplayed().performClick()
+        composeRule.runOnIdle {
+            assertTrue("同意与暂不同意都应点得到", agreed == 1 && declined == 1)
+        }
     }
 }

@@ -1,12 +1,5 @@
 package cn.dianzaozao.zhuifen.features.venue
 
-import android.Manifest
-import android.content.Intent
-import android.content.pm.PackageManager
-import android.net.Uri
-import android.provider.Settings
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -69,7 +62,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -80,7 +72,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -91,8 +82,10 @@ import cn.dianzaozao.zhuifen.core.platform.LocationProviding
 import cn.dianzaozao.zhuifen.core.session.SessionStore
 import cn.dianzaozao.zhuifen.ui.components.AppPillButton
 import cn.dianzaozao.zhuifen.ui.components.AppPrimaryButton
+import cn.dianzaozao.zhuifen.ui.components.PermissionPurpose
 import cn.dianzaozao.zhuifen.ui.components.RemoteImage
 import cn.dianzaozao.zhuifen.ui.components.StateMessageView
+import cn.dianzaozao.zhuifen.ui.components.rememberPermissionRequester
 import cn.dianzaozao.zhuifen.ui.theme.AppPalette
 import cn.dianzaozao.zhuifen.ui.theme.AppTheme
 import cn.dianzaozao.zhuifen.ui.theme.LocalAppPalette
@@ -113,7 +106,6 @@ fun VenueListScreen(
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalAppPalette.current
-    val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
 
@@ -123,35 +115,8 @@ fun VenueListScreen(
     val identity by session.identity.collectAsState()
     val uiState by activeModel.state.collectAsState()
 
-    val permissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestMultiplePermissions(),
-    ) { _ ->
+    val locationPermission = rememberPermissionRequester(PermissionPurpose.NEARBY_VENUES) {
         scope.launch { activeModel.requestCurrentLocation() }
-    }
-
-    val requestLocationWithPermission: () -> Unit = {
-        val fineGranted = ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.ACCESS_FINE_LOCATION,
-        ) == PackageManager.PERMISSION_GRANTED
-        val coarseGranted = ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.ACCESS_COARSE_LOCATION,
-        ) == PackageManager.PERMISSION_GRANTED
-        if (fineGranted || coarseGranted) {
-            scope.launch { activeModel.requestCurrentLocation() }
-        } else {
-            runCatching {
-                permissionLauncher.launch(
-                    arrayOf(
-                        Manifest.permission.ACCESS_FINE_LOCATION,
-                        Manifest.permission.ACCESS_COARSE_LOCATION,
-                    ),
-                )
-            }.onFailure {
-                scope.launch { activeModel.requestCurrentLocation() }
-            }
-        }
     }
 
     LaunchedEffect(activeModel) {
@@ -196,7 +161,7 @@ fun VenueListScreen(
         VenueListTopArea(
             uiState = uiState,
             palette = palette,
-            onRequestLocation = requestLocationWithPermission,
+            onRequestLocation = locationPermission::request,
             onOpenSubmit = { navigator.open(AppRoute.VenueSubmit) },
             onSwitchMode = { mode -> scope.launch { activeModel.switchMode(mode) } },
         )
@@ -205,18 +170,7 @@ fun VenueListScreen(
             VenueLocationBanner(
                 banner = banner,
                 palette = palette,
-                onAction = {
-                    if (uiState.locationStatus == VenueListModel.LocationStatus.DENIED) {
-                        val intent = Intent(
-                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                            Uri.fromParts("package", context.packageName, null),
-                        )
-                        runCatching { context.startActivity(intent) }
-                            .onFailure { requestLocationWithPermission() }
-                    } else {
-                        requestLocationWithPermission()
-                    }
-                },
+                onAction = locationPermission::request,
             )
         }
 

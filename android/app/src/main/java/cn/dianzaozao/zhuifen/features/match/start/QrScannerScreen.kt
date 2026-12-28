@@ -1,13 +1,7 @@
 package cn.dianzaozao.zhuifen.features.match.start
 
-import android.Manifest
 import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
-import android.provider.Settings
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
@@ -69,8 +63,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import cn.dianzaozao.zhuifen.ui.components.AppPillButton
+import cn.dianzaozao.zhuifen.ui.components.PermissionPurpose
+import cn.dianzaozao.zhuifen.ui.components.rememberPermissionRequester
 import cn.dianzaozao.zhuifen.ui.theme.AppTheme
 import java.util.concurrent.Executors
 
@@ -95,7 +92,6 @@ fun QrScannerScreen(
     var manualCode by remember { mutableStateOf("") }
     var isTorchOn by remember { mutableStateOf(false) }
     var boundCamera by remember { mutableStateOf<Camera?>(null) }
-    var permissionRequested by remember { mutableStateOf(false) }
     var resultDelivered by remember { mutableStateOf(false) }
 
     val deliverOnce: (ScanOutcome) -> Unit = { outcome ->
@@ -105,12 +101,31 @@ fun QrScannerScreen(
         }
     }
 
-    if (previewState == null && !showingManualEntry) {
-        CameraPermissionEffect(
-            permissionRequested = permissionRequested,
-            onMarkPermissionRequested = { permissionRequested = true },
-            onStateChange = { state = it },
-        )
+    // 快照与预览（previewState != null）不接触相机和权限。
+    val cameraPermission = if (previewState == null) {
+        rememberPermissionRequester(PermissionPurpose.SCAN) { granted ->
+            state = if (granted) cameraReadyState(context) else QrScannerState.PERMISSION_DENIED
+        }
+    } else {
+        null
+    }
+
+    if (cameraPermission != null && !showingManualEntry) {
+        // 进入扫码时申请一次；用户拒绝过则停在说明页，由用户点「去开启」再申请。
+        LaunchedEffect(cameraPermission) {
+            if (cameraPermission.wasDeclined) {
+                state = QrScannerState.PERMISSION_DENIED
+            } else {
+                cameraPermission.request()
+            }
+        }
+        // 从系统设置开启权限后返回，直接进入扫码。
+        LifecycleResumeEffect(cameraPermission) {
+            if (state == QrScannerState.PERMISSION_DENIED && cameraPermission.isGranted) {
+                state = cameraReadyState(context)
+            }
+            onPauseOrDispose {}
+        }
     }
 
     val submitManualCode: () -> Unit = {
@@ -149,7 +164,6 @@ fun QrScannerScreen(
                             showingManualEntry = false
                             if (previewState == null) {
                                 state = QrScannerState.PREPARING
-                                permissionRequested = false
                             }
                         },
                     )
@@ -230,15 +244,15 @@ fun QrScannerScreen(
             QrScannerState.PERMISSION_DENIED -> {
                 ScannerStateBlock(
                     title = "需要相机权限才能扫码",
-                    detail = "请到系统设置中开启相机权限，或直接输入匹配码。",
-                    actionTitle = "去设置",
+                    detail = "也可以直接输入匹配码。",
+                    actionTitle = "去开启",
                     showsManualInput = true,
                     manualCode = manualCode,
                     onManualCodeChange = { manualCode = it },
                     onSubmitManual = submitManualCode,
                     secondaryActionTitle = "关闭",
                     onSecondaryAction = { deliverOnce(ScanOutcome.Cancelled) },
-                    onAction = { openAppSettings(context) },
+                    onAction = { cameraPermission?.request() },
                 )
             }
 
@@ -575,53 +589,5 @@ private fun CameraXPreviewSurface(
 private fun hasAnyCamera(context: Context): Boolean =
     context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)
 
-/**
- * 仅在真机扫码模式下组合，确保 `previewState != null` 快照渲染不依赖 `LocalActivityResultRegistryOwner`。
- */
-@Composable
-private fun CameraPermissionEffect(
-    permissionRequested: Boolean,
-    onMarkPermissionRequested: () -> Unit,
-    onStateChange: (QrScannerState) -> Unit,
-) {
-    val context = LocalContext.current
-    val permissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission(),
-    ) { granted ->
-        if (granted) {
-            onStateChange(if (hasAnyCamera(context)) QrScannerState.SCANNING else QrScannerState.UNSUPPORTED)
-        } else {
-            onStateChange(QrScannerState.PERMISSION_DENIED)
-        }
-    }
-
-    LaunchedEffect(Unit) {
-        val granted = ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.CAMERA,
-        ) == PackageManager.PERMISSION_GRANTED
-        when {
-            granted -> {
-                onStateChange(if (hasAnyCamera(context)) QrScannerState.SCANNING else QrScannerState.UNSUPPORTED)
-            }
-            !permissionRequested -> {
-                onMarkPermissionRequested()
-                onStateChange(QrScannerState.PREPARING)
-                permissionLauncher.launch(Manifest.permission.CAMERA)
-            }
-            else -> {
-                onStateChange(QrScannerState.PERMISSION_DENIED)
-            }
-        }
-    }
-}
-
-private fun openAppSettings(context: Context) {
-    val intent = Intent(
-        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-        Uri.fromParts("package", context.packageName, null),
-    ).apply {
-        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    }
-    runCatching { context.startActivity(intent) }
-}
+private fun cameraReadyState(context: Context): QrScannerState =
+    if (hasAnyCamera(context)) QrScannerState.SCANNING else QrScannerState.UNSUPPORTED

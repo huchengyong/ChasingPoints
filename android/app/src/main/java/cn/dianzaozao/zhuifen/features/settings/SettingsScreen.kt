@@ -47,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -56,6 +57,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import cn.dianzaozao.zhuifen.core.config.AppConfiguration
 import cn.dianzaozao.zhuifen.core.domain.GameTypeCatalog
 import cn.dianzaozao.zhuifen.core.domain.GameTypePreferenceStore
 import cn.dianzaozao.zhuifen.core.session.SessionStore
@@ -308,6 +310,8 @@ fun SettingsScreen(
                     )
                 }
             }
+
+            IcpRecordLink(modifier = Modifier.align(Alignment.CenterHorizontally))
         }
     }
 
@@ -351,6 +355,33 @@ fun SettingsScreen(
                     )
                 }
             },
+        )
+    }
+}
+
+/** App 备案号，点按打开工信部备案系统供公众核对。 */
+@Composable
+private fun IcpRecordLink(modifier: Modifier = Modifier) {
+    val palette = LocalAppPalette.current
+    val uriHandler = LocalUriHandler.current
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(role = Role.Button) {
+                runCatching { uriHandler.openUri("https://${AppConfiguration.ICP_QUERY_HOST}/") }
+            }
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = AppConfiguration.ICP_RECORD_NUMBER,
+            fontSize = 12.sp,
+            color = palette.textSecondary,
+        )
+        Text(
+            text = AppConfiguration.ICP_QUERY_HOST,
+            fontSize = 12.sp,
+            color = palette.brandStrong,
         )
     }
 }
