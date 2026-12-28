@@ -28,11 +28,16 @@
 - 昵称长度按 Unicode code point 数（`codePointCount(0, length)`）校验 2–12 字符，与 iOS / 后端保持一致。
 - 普通 Tab 切换、设置/编辑页进出复用会话资料，不在组合副作用中新增无条件资料 GET。接口字段以 [backend/chasing_points.api](../backend/chasing_points.api) 为准，认证与资料行为语义参见 [认证规格](../openspec/specs/native-ios-auth-integration/spec.md) 与 [资料规格](../openspec/specs/native-ios-profile-basics/spec.md)。
 
+- 安装包名 `applicationId = android.dianzaozao.zhuifen` 与 App 备案一致，不可改动；代码包名 `namespace` 仍为 `cn.dianzaozao.zhuifen`，两者不同。adb 启动组件写作 `android.dianzaozao.zhuifen/cn.dianzaozao.zhuifen.MainActivity`。
+
 ## 页面迁移约定
 - 页面与小程序、原生 iOS 一一对应，业务规则与 `iOS/` 及 `uniapp/utils` 保持 1:1 对齐；合规开关（`AppFlags`）与小程序 `utils/compliance-mode.js` 同值。
 - 页面跳转走 `AppRoute` 与 `AppNavigator`；5 个主 Tab（首页/赛讯/CameraX 扫码/消息/我的）与全部 56 个路由均已接入真实页面，`AppRouteDestination` 的 `when (route)` 保持穷举且禁止 `else` 分支兜底，确保路由增删受编译期约束。
 - 远程图片统一复用 `ChasingPointsApp` 提供的 Coil 3 `ImageLoader` 与 `RemoteImage`（自动携带 `ChasingPoints-Android/<versionName>` User-Agent），默认头像按 `DefaultAvatar` 映射到 `R.drawable.default_avatar_01..15`。
 - 权限与外链按业务最小声明：定位（零 GMS，`Gcj02` 换算）与相机（CameraX + ZXing 零 GMS，用于扫码开局/执裁），[AndroidManifest.xml](app/src/main/AndroidManifest.xml) 配置 `MainActivity` `singleTop` 及 `https://www.zhuifen.cn/go/` App Links。
+- 申请系统权限统一走 [PermissionRequester.kt](app/src/main/java/cn/dianzaozao/zhuifen/ui/components/PermissionRequester.kt) 的 `rememberPermissionRequester`：先说明用途再弹系统授权框，系统不再弹框时才打开应用设置；页面不直接调用 `RequestPermission`。新增权限时同步核对用途文案与隐私政策。
+- 欢迎页首次打开即弹协议确认（国内安卓商店要求），同意后停在欢迎页；这是安卓独有行为，小程序与 iOS 仍在点登录或浏览时弹，不按对齐规则改回。同意框里的收集与权限摘要也是安卓独有，改隐私政策时同步改 [AgreementConsentSheet.kt](app/src/main/java/cn/dianzaozao/zhuifen/features/entry/AgreementConsentSheet.kt)。
+- App 的 ICP 备案号展示在设置页底部并链接到工信部备案系统，取自 `AppConfiguration.ICP_RECORD_NUMBER`；它与官网备案号不同，不能混用。
 - JSON 模型统一使用 `kotlinx.serialization`（`JsonNamingStrategy.SnakeCase`、`ignoreUnknownKeys = true`）；Release 构建启用 R8（`isMinifyEnabled = true`），新增反射或动态序列化入口时同步核对 [proguard-rules.pro](app/proguard-rules.pro)。
 
 ## 主题、环境与测试隔离
@@ -40,7 +45,7 @@
 - Debug / Release 的 `API_BASE_URL`、`WS_BASE_URL`、`CDN_BASE_URL` 与 `CREDENTIAL_SLOT` 在 [app/build.gradle.kts](app/build.gradle.kts) 中按 `buildTypes` 区分，不共用凭据存储，不为联调把 Release 配置改为测试地址；签名密钥（`*.keystore` / `*.jks` / `signing.properties`）严禁入库。
 - **Release 按需签名与 App Links 部署**：
   - 参照 [signing.properties.example](signing.properties.example) 复制为本地 `android/signing.properties`（已在根 `.gitignore` 忽略），或通过 CI 环境变量 `ANDROID_SIGNING_STORE_FILE`、`ANDROID_SIGNING_STORE_PASSWORD`、`ANDROID_SIGNING_KEY_ALIAS`、`ANDROID_SIGNING_KEY_PASSWORD` 注入（环境变量优先）。全部 4 项非空且 keystore 文件存在时，`assembleRelease` 自动挂载 `signingConfigs.release`；缺省时保持 unsigned release 构建正常通过并产出 `app-release-unsigned.apk`。
-  - 使用 `keytool -list -v -keystore <path-to-release.jks> -alias <key-alias>` 提取 Release 证书 `SHA-256` 指纹，写入官网 `website/public/.well-known/assetlinks.json`（包名 `cn.dianzaozao.zhuifen`）随站点上线；宝塔 nginx 需为 `/.well-known/assetlinks.json` 显式返回 `Content-Type: application/json` 且不触发 SPA 重定向，以通过系统 `autoVerify` 校验。
+  - 使用 `keytool -list -v -keystore <path-to-release.jks> -alias <key-alias>` 提取 Release 证书 `SHA-256` 指纹，写入官网 `website/public/.well-known/assetlinks.json`（包名 `android.dianzaozao.zhuifen`）随站点上线；宝塔 nginx 需为 `/.well-known/assetlinks.json` 显式返回 `Content-Type: application/json` 且不触发 SPA 重定向，以通过系统 `autoVerify` 校验。
 - 单元测试使用 JUnit 4 + `kotlinx-coroutines-test` + OkHttp `MockWebServer` 与内存替身（如 `InMemoryCredentialStore`、`InMemoryGameTypePreferenceStore`），纯 JVM 执行且不访问真实后端、短信或真实凭据；MockWebServer 统一由 [startLoopbackMockWebServer](app/src/test/java/cn/dianzaozao/zhuifen/core/LoopbackMockWebServer.kt) 创建、用 `loopbackUrl` 取地址，避免反向 DNS 卡顿造成随机超时；Compose 亮/暗快照通过 Robolectric（`GraphicsMode.Mode.NATIVE`）+ `captureLightAndDarkSnapshots` 渲染落盘，只断言能成功渲染且非全透明，不替代模拟器/真机人工验收。
 - 只读真实后端验收（`LiveBackendAcceptanceTest`）默认在日常 `testDebugUnitTest` 中因缺环境变量而自动跳过且零网络请求；开启时仅允许连接测试环境 `https://api-zhuifen.kekemate.cn`（硬锁拒绝生产地址）、只发 GET 读取且不建 WebSocket。真实后端或真机/模拟器人工验收须另行授权，并与模拟响应/单测结果分开记录。
 

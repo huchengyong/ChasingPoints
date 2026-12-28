@@ -44,10 +44,12 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "cn.dianzaozao.zhuifen"
+        // 对外包名须与 App 备案一致，上架后不可再改；代码包名（namespace）保持 cn 前缀。
+        applicationId = "android.dianzaozao.zhuifen"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
+        // 同一包名的旧版 uni-app 版本号用到 118，原生版从 200 起，保证可覆盖升级。
+        versionCode = 200
         versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

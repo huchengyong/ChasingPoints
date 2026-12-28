@@ -1,11 +1,5 @@
 package cn.dianzaozao.zhuifen.features.home
 
-import android.Manifest
-import android.content.Intent
-import android.net.Uri
-import android.provider.Settings
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -64,7 +58,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
@@ -100,8 +93,10 @@ import cn.dianzaozao.zhuifen.ui.components.AppCard
 import cn.dianzaozao.zhuifen.ui.components.AppPillButton
 import cn.dianzaozao.zhuifen.ui.components.AvatarView
 import cn.dianzaozao.zhuifen.ui.components.MemberAvatarView
+import cn.dianzaozao.zhuifen.ui.components.PermissionPurpose
 import cn.dianzaozao.zhuifen.ui.components.RemoteImage
 import cn.dianzaozao.zhuifen.ui.components.SectionHeader
+import cn.dianzaozao.zhuifen.ui.components.rememberPermissionRequester
 import cn.dianzaozao.zhuifen.ui.theme.AppPalette
 import cn.dianzaozao.zhuifen.ui.theme.AppTheme
 import cn.dianzaozao.zhuifen.ui.theme.LocalAppPalette
@@ -124,7 +119,6 @@ fun HomeScreen(
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalAppPalette.current
-    val context = LocalContext.current
     val density = LocalDensity.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
@@ -147,25 +141,9 @@ fun HomeScreen(
     var nearbyTopPx by remember { mutableFloatStateOf(Float.POSITIVE_INFINITY) }
     var isStartMenuPresented by remember { mutableStateOf(false) }
     var isQRCodePresented by remember { mutableStateOf(false) }
-    var hasTriedPermissionRequest by remember { mutableStateOf(false) }
 
-    val locationPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestMultiplePermissions(),
-    ) { result ->
-        val granted = result[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
-            result[Manifest.permission.ACCESS_COARSE_LOCATION] == true
-        if (granted) {
-            scope.launch { activeModel.retryNearby() }
-        } else if (hasTriedPermissionRequest) {
-            runCatching {
-                val intent = Intent(
-                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                    Uri.fromParts("package", context.packageName, null),
-                )
-                context.startActivity(intent)
-            }
-        }
-        hasTriedPermissionRequest = true
+    val locationPermission = rememberPermissionRequester(PermissionPurpose.NEARBY_VENUES) { granted ->
+        if (granted) scope.launch { activeModel.retryNearby() }
     }
 
     val ongoingCard = remember(isLoggedIn, activityState.currentMatch, user) {
@@ -455,12 +433,7 @@ fun HomeScreen(
                         onOpenVenueSubmit = { navigator.open(AppRoute.VenueSubmit) },
                         onRetryOrPermission = {
                             if (uiState.nearbyLocationIssue == HomeLocationIssue.DENIED) {
-                                locationPermissionLauncher.launch(
-                                    arrayOf(
-                                        Manifest.permission.ACCESS_FINE_LOCATION,
-                                        Manifest.permission.ACCESS_COARSE_LOCATION,
-                                    ),
-                                )
+                                locationPermission.request()
                             } else {
                                 scope.launch { activeModel.retryNearby() }
                             }

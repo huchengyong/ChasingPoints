@@ -31,6 +31,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -104,6 +105,11 @@ fun WelcomeScreen(
     val agreementState by resolvedModel.state.collectAsState()
     var pendingConsentAction by remember { mutableStateOf<WelcomeConsentAction?>(null) }
 
+    // 首次打开即弹协议确认（国内安卓商店要求首次运行时弹窗提示）；仅安卓有，小程序与 iOS 仍在点按钮时弹。
+    LaunchedEffect(resolvedModel) {
+        if (!resolvedModel.hasAgreed) resolvedModel.requestConsent()
+    }
+
     fun handlePrimary() {
         when (EntryFunnelRules.welcomePrimaryOutcome(isAgreed = agreementState.hasAgreed)) {
             EntryFunnelRules.WelcomePrimaryOutcome.SHOW_AGREEMENT_SHEET -> {
@@ -119,14 +125,16 @@ fun WelcomeScreen(
 
     fun handleAgreementAccepted() {
         resolvedModel.accept()
-        resolvedModel.markWelcomeViewed()
-        val action = pendingConsentAction
+        // 首次打开时自动弹出的那次没有后续动作，只记录同意，停在欢迎页。
+        val action = pendingConsentAction ?: return
         pendingConsentAction = null
-        if (action == WelcomeConsentAction.BROWSE) {
-            resolvedModel.deactivate(current = EntryFunnelPage.WELCOME, remaining = emptyList())
-            onBrowse()
-        } else {
-            onOpenLogin()
+        resolvedModel.markWelcomeViewed()
+        when (action) {
+            WelcomeConsentAction.BROWSE -> {
+                resolvedModel.deactivate(current = EntryFunnelPage.WELCOME, remaining = emptyList())
+                onBrowse()
+            }
+            WelcomeConsentAction.LOGIN -> onOpenLogin()
         }
     }
 

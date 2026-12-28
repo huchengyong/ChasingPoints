@@ -1,9 +1,5 @@
 package cn.dianzaozao.zhuifen.features.venue
 
-import android.Manifest
-import android.content.pm.PackageManager
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -53,7 +49,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -63,7 +58,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
 import cn.dianzaozao.zhuifen.app.AppNavigator
 import cn.dianzaozao.zhuifen.core.platform.LocationError
 import cn.dianzaozao.zhuifen.core.platform.LocationProviding
@@ -71,8 +65,10 @@ import cn.dianzaozao.zhuifen.core.session.SessionStore
 import cn.dianzaozao.zhuifen.ui.components.AppCard
 import cn.dianzaozao.zhuifen.ui.components.AppPrimaryButton
 import cn.dianzaozao.zhuifen.ui.components.AppSecondaryButton
+import cn.dianzaozao.zhuifen.ui.components.PermissionPurpose
 import cn.dianzaozao.zhuifen.ui.components.StateMessageView
 import cn.dianzaozao.zhuifen.ui.components.ToastCenter
+import cn.dianzaozao.zhuifen.ui.components.rememberPermissionRequester
 import cn.dianzaozao.zhuifen.ui.theme.AppPalette
 import cn.dianzaozao.zhuifen.ui.theme.AppTheme
 import cn.dianzaozao.zhuifen.ui.theme.LocalAppPalette
@@ -743,7 +739,6 @@ private fun VenueLocationPickerSheet(
     onConfirm: (PickedLocation) -> Unit,
 ) {
     val palette = LocalAppPalette.current
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
@@ -780,34 +775,7 @@ private fun VenueLocationPickerSheet(
         }
     }
 
-    val permissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestMultiplePermissions(),
-    ) { _ ->
-        doLocate()
-    }
-
-    val requestLocationWithPermission: () -> Unit = {
-        val fineGranted = ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.ACCESS_FINE_LOCATION,
-        ) == PackageManager.PERMISSION_GRANTED
-        val coarseGranted = ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.ACCESS_COARSE_LOCATION,
-        ) == PackageManager.PERMISSION_GRANTED
-        if (fineGranted || coarseGranted) {
-            doLocate()
-        } else {
-            runCatching {
-                permissionLauncher.launch(
-                    arrayOf(
-                        Manifest.permission.ACCESS_FINE_LOCATION,
-                        Manifest.permission.ACCESS_COARSE_LOCATION,
-                    ),
-                )
-            }.onFailure { doLocate() }
-        }
-    }
+    val locationPermission = rememberPermissionRequester(PermissionPurpose.VENUE_POSITION) { doLocate() }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -829,7 +797,7 @@ private fun VenueLocationPickerSheet(
             )
 
             AppSecondaryButton(
-                onClick = requestLocationWithPermission,
+                onClick = locationPermission::request,
                 enabled = !isLocating,
             ) {
                 Row(
