@@ -16,6 +16,7 @@ export interface Venue {
   description: string
   status: number
   geo_status: number
+  geo_source: string
   owner_user_id: number
   reject_reason: string
   created_at: string

@@ -854,6 +854,7 @@ type AdminVenueInfo struct {
 	Description   string  `json:"description"`
 	Status        int     `json:"status"`
 	GeoStatus     int     `json:"geo_status"`
+	GeoSource     string  `json:"geo_source"` // on_site:到店提交时的位置 user_pick:地图选点 admin_manual:后台填写
 	OwnerUserId   int64   `json:"owner_user_id"`
 	RejectReason  string  `json:"reject_reason"`
 	CreatedAt     string  `json:"created_at"`
@@ -1257,6 +1258,7 @@ type CreateVenueReq struct {
 	District  string  `json:"district,optional"`
 	Latitude  float64 `json:"latitude,optional"`
 	Longitude float64 `json:"longitude,optional"`
+	OnSite    bool    `json:"on_site,optional"`
 }
 
 type CreateVenueResp struct {

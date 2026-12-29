@@ -54,6 +54,7 @@ func (l *AdminGetVenueListLogic) AdminGetVenueList(req *types.AdminVenueListReq)
 			Description:   venue.Description,
 			Status:        venue.Status,
 			GeoStatus:     venue.GeoStatus,
+			GeoSource:     venue.GeoSource,
 			OwnerUserId:   venue.OwnerUserId,
 			RejectReason:  venue.RejectReason,
 			CreatedAt:     logicx.FormatInstant(venue.CreatedAt),

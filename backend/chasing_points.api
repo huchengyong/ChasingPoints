@@ -3622,9 +3622,11 @@ type CreateVenueReq {
 	Address  string `json:"address"`
 	City     string `json:"city"`
 	District string `json:"district,optional"`
-	// 小程序地图选点，GCJ-02；不传或 0 表示未选点
+	// GCJ-02；不传或 0 表示没有坐标
 	Latitude  float64 `json:"latitude,optional"`
 	Longitude float64 `json:"longitude,optional"`
+	// 坐标是用户在店内提交时的当前位置；不传表示地图选点
+	OnSite bool `json:"on_site,optional"`
 }
 
 type CreateVenueResp {
@@ -4191,6 +4193,7 @@ type AdminVenueInfo {
 	Description   string  `json:"description"`
 	Status        int     `json:"status"`
 	GeoStatus     int     `json:"geo_status"`
+	GeoSource     string  `json:"geo_source"` // on_site:到店提交时的位置 user_pick:地图选点 admin_manual:后台填写
 	OwnerUserId   int64   `json:"owner_user_id"`
 	RejectReason  string  `json:"reject_reason"`
 	CreatedAt     string  `json:"created_at"`
