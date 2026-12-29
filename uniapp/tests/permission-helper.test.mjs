@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { getCurrentLocation, getLocationIfAuthorized, isLocationAuthorized } from '../utils/permission-helper.js'
+import { getCurrentLocation, getLocationIfAuthorized, isLocationAuthorized, wouldPromptForLocationOnLoad } from '../utils/permission-helper.js'
 
 test('getLocationIfAuthorized returns gcj02 coordinates when scope.userFuzzyLocation is authorized', async () => {
   let receivedType = ''
@@ -93,4 +93,15 @@ test('isLocationAuthorized only accepts the scope used to read the location', ()
   assert.equal(isLocationAuthorized({ 'scope.userFuzzyLocation': true }), true)
   assert.equal(isLocationAuthorized({ 'scope.userLocation': true }), false)
   assert.equal(isLocationAuthorized(undefined), false)
+})
+
+test('automatic loading skips location until the system permission is granted', () => {
+  const withStatus = (locationAuthorized) => ({
+    uniApi: { getAppAuthorizeSetting: () => ({ locationAuthorized }) }
+  })
+
+  assert.equal(wouldPromptForLocationOnLoad(withStatus('not determined')), true)
+  assert.equal(wouldPromptForLocationOnLoad(withStatus('denied')), true)
+  assert.equal(wouldPromptForLocationOnLoad(withStatus('authorized')), false)
+  assert.equal(wouldPromptForLocationOnLoad({ uniApi: {} }), false)
 })
