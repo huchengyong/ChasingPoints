@@ -36,7 +36,7 @@
 - 远程图片统一复用 `ChasingPointsApp` 提供的 Coil 3 `ImageLoader` 与 `RemoteImage`（自动携带 `ChasingPoints-Android/<versionName>` User-Agent），默认头像按 `DefaultAvatar` 映射到 `R.drawable.default_avatar_01..15`。
 - 权限与外链按业务最小声明：定位（零 GMS，`Gcj02` 换算）与相机（CameraX + ZXing 零 GMS，用于扫码开局/执裁），[AndroidManifest.xml](app/src/main/AndroidManifest.xml) 配置 `MainActivity` `singleTop` 及 `https://www.zhuifen.cn/go/` App Links。
 - 申请系统权限统一走 [PermissionRequester.kt](app/src/main/java/cn/dianzaozao/zhuifen/ui/components/PermissionRequester.kt) 的 `rememberPermissionRequester`：先说明用途再弹系统授权框，系统不再弹框时才打开应用设置；页面不直接调用 `RequestPermission`。新增权限时同步核对用途文案与隐私政策。
-- 欢迎页首次打开即弹协议确认（国内安卓商店要求），同意后停在欢迎页；这是安卓独有行为，小程序与 iOS 仍在点登录或浏览时弹，不按对齐规则改回。同意框里的收集与权限摘要也是安卓独有，改隐私政策时同步改 [AgreementConsentSheet.kt](app/src/main/java/cn/dianzaozao/zhuifen/features/entry/AgreementConsentSheet.kt)。
+- 欢迎页首次打开即弹协议确认（国内应用商店要求），同意后停在欢迎页；安卓与鸿蒙如此，小程序与 iOS 仍在点登录或浏览时弹，不按对齐规则改回。同意框里的收集与权限摘要也只有安卓与鸿蒙显示，改隐私政策时同步改 [AgreementConsentSheet.kt](app/src/main/java/cn/dianzaozao/zhuifen/features/entry/AgreementConsentSheet.kt) 和鸿蒙的 [agreementConsentSheet.vue](../uniapp/components/agreementConsentSheet.vue)。
 - 设置页的「已收集个人信息清单」「与第三方共享个人信息清单」是国内安卓商店要求的安卓独有页面（[AgreementDocument.kt](app/src/main/java/cn/dianzaozao/zhuifen/features/agreement/AgreementDocument.kt)）；新增收集项、第三方服务或改隐私政策时一起改。
 - App 的 ICP 备案号展示在设置页底部并链接到工信部备案系统，取自 `AppConfiguration.ICP_RECORD_NUMBER`；它与官网备案号不同，不能混用。
 - JSON 模型统一使用 `kotlinx.serialization`（`JsonNamingStrategy.SnakeCase`、`ignoreUnknownKeys = true`）；Release 构建启用 R8（`isMinifyEnabled = true`），新增反射或动态序列化入口时同步核对 [proguard-rules.pro](app/proguard-rules.pro)。
