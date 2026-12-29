@@ -1146,6 +1146,12 @@ type ChasingScoreSide struct {
 	OtherPoints     int `json:"other_points"`      // 无法归入胜法或犯规的历史得分
 }
 
+type CheckinVenueReq struct {
+	VenueId   int64   `json:"venue_id"`
+	Latitude  float64 `json:"latitude,optional"`
+	Longitude float64 `json:"longitude,optional"`
+}
+
 type ClaimMemberReviveCardResp struct {
 	Success        bool            `json:"success"`
 	Message        string          `json:"message"`
@@ -4148,10 +4154,6 @@ type VenueCheckinInfo struct {
 	VenueId   int64  `json:"venue_id"`
 	VenueName string `json:"venue_name"`
 	CreatedAt string `json:"created_at"`
-}
-
-type VenueIdReq struct {
-	VenueId int64 `json:"venue_id"`
 }
 
 type VenueInfo struct {

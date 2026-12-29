@@ -3647,8 +3647,11 @@ type ReverseVenueRegionResp {
 	District string `json:"district"`
 }
 
-type VenueIdReq {
+type CheckinVenueReq {
 	VenueId int64 `json:"venue_id"`
+	// 用户当前精确位置，GCJ-02，仅用于核对是否到店，不落库；不传或 0 表示客户端未核对位置
+	Latitude  float64 `json:"latitude,optional"`
+	Longitude float64 `json:"longitude,optional"`
 }
 
 type VenueCheckinInfo {
@@ -3685,7 +3688,7 @@ service chasing_points-api {
 
 	@doc "打卡球馆"
 	@handler CheckinVenue
-	post /checkin (VenueIdReq) returns (CommonResp)
+	post /checkin (CheckinVenueReq) returns (CommonResp)
 
 	@doc "获取我的打卡记录"
 	@handler GetMyCheckins

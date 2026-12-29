@@ -227,7 +227,7 @@ func (m *UserDataLifecycleModel) ListExportRecords(userID int64, category string
 	case "reputation_logs":
 		return m.listExportRows("user_reputation_logs", "id, match_id, change_type, change_score, before_score, after_score, reason_code, reason_detail, created_at", "user_id = ?", []any{userID}, afterID, snapshotAt, limit, nil)
 	case "venue_checkins":
-		return m.listExportRows("venue_checkins", "id, venue_id, created_at", "user_id = ?", []any{userID}, afterID, snapshotAt, limit, nil)
+		return m.listExportRows("venue_checkins", "id, venue_id, on_site, created_at", "user_id = ?", []any{userID}, afterID, snapshotAt, limit, nil)
 	case "member_subscriptions":
 		return m.listExportRows("member_subscription_orders", "id, plan_code, plan_name, duration_days, amount_fen, pay_channel, status, paid_at, member_expires_at_before, member_expires_at_after, created_at, updated_at", "user_id = ?", []any{userID}, afterID, snapshotAt, limit, nil)
 	case "member_growth_profile":

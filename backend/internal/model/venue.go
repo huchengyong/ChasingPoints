@@ -49,6 +49,7 @@ type VenueCheckin struct {
 	Id        int64     `gorm:"primarykey;index:idx_venue_checkins_venue_created_id,priority:3" json:"id"`
 	VenueId   int64     `gorm:"not null;index;index:idx_venue_checkins_venue_created_id,priority:1" json:"venue_id"`
 	UserId    int64     `gorm:"not null;index" json:"user_id"`
+	OnSite    bool      `gorm:"not null;default:false" json:"on_site"` // 是否通过到店距离核对；不保存用户坐标
 	CreatedAt time.Time `gorm:"autoCreateTime;index:idx_venue_checkins_venue_created_id,priority:2" json:"created_at"`
 }
 
