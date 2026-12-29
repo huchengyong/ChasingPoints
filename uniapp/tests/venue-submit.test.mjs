@@ -7,16 +7,10 @@ import {
   buildVenueRegionSelection,
   buildVenueSubmitPayload,
   findRegionOptionIndex,
-  normalizePickedLocation,
   normalizeRegionName,
-  resolveLocationRegion,
-  resolvePickedDetailAddress,
-  resolveRegionFromAddress,
   resolveRegionIndexesByNames,
   resolveVenueSubmitCopy,
-  resolveVenueSubmitIntro,
-  shouldAutoFillValue,
-  stripRegionPrefix
+  resolveVenueSubmitIntro
 } from '../utils/venue-submit.js'
 
 test('buildVenueSubmitPayload only keeps basic venue fields', () => {
@@ -40,70 +34,21 @@ test('buildVenueSubmitPayload only keeps basic venue fields', () => {
   })
 })
 
-test('buildVenueSubmitPayload adds picked coordinates when location is valid', () => {
-  const payload = buildVenueSubmitPayload({
+test('buildVenueSubmitPayload marks the coordinates as taken on site', () => {
+  assert.deepEqual(buildVenueSubmitPayload({
     name: '星轨台球',
     city: '上海市',
     district: '浦东新区',
-    address: '世纪大道 100 号',
-    location: { latitude: '31.234583', longitude: 121.507572, name: '星轨台球', address: '上海市浦东新区世纪大道100号' }
-  })
-
-  assert.deepEqual(payload, {
+    address: '世纪大道 100 号'
+  }, { latitude: 31.234583, longitude: 121.507572 }), {
     name: '星轨台球',
     city: '上海市',
     district: '浦东新区',
     address: '世纪大道 100 号',
     latitude: 31.234583,
-    longitude: 121.507572
+    longitude: 121.507572,
+    on_site: true
   })
-})
-
-test('buildVenueSubmitPayload drops invalid picked coordinates', () => {
-  const base = {
-    name: '星轨台球',
-    city: '上海市',
-    district: '浦东新区',
-    address: '世纪大道 100 号'
-  }
-  const expected = { ...base }
-
-  assert.deepEqual(buildVenueSubmitPayload({ ...base, location: null }), expected)
-  assert.deepEqual(buildVenueSubmitPayload({ ...base, location: { latitude: 0, longitude: 0 } }), expected)
-  assert.deepEqual(buildVenueSubmitPayload({ ...base, location: { latitude: 'abc', longitude: 'abc' } }), expected)
-})
-
-test('normalizePickedLocation only keeps finite non-zero coordinates', () => {
-  assert.deepEqual(
-    normalizePickedLocation({ name: ' 星轨台球 ', address: ' 世纪大道100号 ', latitude: '31.234583', longitude: 121.507572 }),
-    { latitude: 31.234583, longitude: 121.507572, name: '星轨台球', address: '世纪大道100号' }
-  )
-  assert.equal(normalizePickedLocation(null), null)
-  assert.equal(normalizePickedLocation({ latitude: 0, longitude: 121.5 }), null)
-  assert.equal(normalizePickedLocation({ latitude: 31.2, longitude: 0 }), null)
-  assert.equal(normalizePickedLocation({ latitude: 'abc', longitude: 121.5 }), null)
-})
-
-test('stripRegionPrefix removes the leading region names once each', () => {
-  assert.equal(
-    stripRegionPrefix('上海市浦东新区世纪大道100号', ['上海市', '上海市', '浦东新区']),
-    '世纪大道100号'
-  )
-  assert.equal(
-    stripRegionPrefix('广东省深圳市南山区科苑路8号', ['广东省', '深圳市', '南山区']),
-    '科苑路8号'
-  )
-  assert.equal(stripRegionPrefix('科苑路8号', ['广东省', '深圳市', '南山区']), '科苑路8号')
-})
-
-test('stripRegionPrefix prefers longer region names for municipalities', () => {
-  const shanghai = ['上海', '上海市', '浦东新区']
-  const beijing = ['北京', '北京市', '朝阳区']
-
-  assert.equal(stripRegionPrefix('上海市浦东新区世纪大道100号', shanghai), '世纪大道100号')
-  assert.equal(stripRegionPrefix('北京市朝阳区建国路88号', beijing), '建国路88号')
-  assert.equal(stripRegionPrefix('浦东新区世纪大道100号', shanghai), '世纪大道100号')
-  assert.equal(stripRegionPrefix('上海市浦东新区世纪大道100号', []), '上海市浦东新区世纪大道100号')
 })
 
 test('resolveVenueSubmitCopy guides missing fields and omits duplicate reward tip when ready', () => {
@@ -136,6 +81,14 @@ test('resolveVenueSubmitIntro uses the configured reward duration only when clai
 
   assert.equal(resolveVenueSubmitIntro({ enabled: false, reward_days: 30, status: 'not_started' }).title, '')
   assert.doesNotMatch(resolveVenueSubmitIntro({ enabled: true, reward_days: 30, status: 'reward_granted' }).desc, /VIP/)
+})
+
+test('resolveVenueSubmitIntro tells mini program users up front that they must be in the venue', () => {
+  for (const status of ['not_started', 'reward_granted']) {
+    const reward = { enabled: true, reward_days: 30, status }
+    assert.match(resolveVenueSubmitIntro(reward, { requiresOnSite: true }).desc, /^请在球馆里提交，你当时的位置会保存为球馆坐标，审核通过后/)
+    assert.doesNotMatch(resolveVenueSubmitIntro(reward).desc, /坐标/)
+  }
 })
 
 test('buildVenueRegionSelection maps province city district path into display and payload fields', () => {
@@ -275,186 +228,6 @@ const createExtendedAreaLoader = () => {
   }
   return async (parentId) => areaTree[parentId] || []
 }
-
-test('resolveRegionFromAddress parses municipality, country prefix, standard province, no-district city, suffix variants, and sibling collisions', async () => {
-  const loadOptions = createExtendedAreaLoader()
-
-  assert.deepEqual(
-    await resolveRegionFromAddress('上海市浦东新区张江镇祖冲之路2288弄展讯中心2幢102A', loadOptions),
-    {
-      indexes: [1, 0, 0],
-      matchedPrefixes: ['上海', '上海市', '浦东新区']
-    }
-  )
-
-  assert.deepEqual(
-    await resolveRegionFromAddress('中国广东省深圳市南山区科苑路8号', loadOptions),
-    {
-      indexes: [3, 0, 1],
-      matchedPrefixes: ['广东省', '深圳市', '南山区']
-    }
-  )
-
-  assert.deepEqual(
-    await resolveRegionFromAddress('广东省东莞市南城街道鸿福路100号', loadOptions),
-    {
-      indexes: [3, 1, 0],
-      matchedPrefixes: ['广东省', '东莞市']
-    }
-  )
-
-  assert.deepEqual(
-    await resolveRegionFromAddress('上海市崇明区城桥镇八一路1号', loadOptions),
-    {
-      indexes: [1, 0, 1],
-      matchedPrefixes: ['上海', '上海市', '崇明县', '崇明区']
-    }
-  )
-
-  assert.deepEqual(
-    await resolveRegionFromAddress('新疆维吾尔自治区和田地区和田市迎宾路1号', loadOptions),
-    {
-      indexes: [4, 0, 0],
-      matchedPrefixes: ['新疆维吾尔自治区', '和田地区', '和田市']
-    }
-  )
-
-  assert.deepEqual(
-    await resolveRegionFromAddress('新疆维吾尔自治区和田地区和田县巴格其镇1号', loadOptions),
-    {
-      indexes: [4, 0, 1],
-      matchedPrefixes: ['新疆维吾尔自治区', '和田地区', '和田县']
-    }
-  )
-
-  // 不允许裸区名误匹配道路名称，且应返回 partialIndexes 供后续兜底
-  const partialRoad = await resolveRegionFromAddress('广东省深圳市南山路88号', loadOptions)
-  assert.equal(partialRoad.indexes, null)
-  assert.deepEqual(partialRoad.partialIndexes, [3, 0])
-  assert.equal(partialRoad.remainingAddress, '南山路88号')
-})
-
-test('resolveLocationRegion skips reverseGeocode when address resolves, falls back on missing prefix, and handles errors or 其它区', async () => {
-  const loadOptions = createExtendedAreaLoader()
-
-  let reverseCalls = 0
-  const direct = await resolveLocationRegion(
-    {
-      address: '上海市浦东新区张江镇祖冲之路2288弄展讯中心2幢102A',
-      latitude: 31.204,
-      longitude: 121.602
-    },
-    {
-      loadOptions,
-      reverseGeocode: async () => {
-        reverseCalls++
-        return null
-      }
-    }
-  )
-  assert.equal(reverseCalls, 0)
-  assert.deepEqual(direct, {
-    indexes: [1, 0, 0],
-    matchedPrefixes: ['上海', '上海市', '浦东新区']
-  })
-
-  // 地址无省市区前缀时回退逆地理编码
-  const fallback = await resolveLocationRegion(
-    {
-      address: '张江镇祖冲之路2288弄',
-      latitude: 31.204,
-      longitude: 121.602
-    },
-    {
-      loadOptions,
-      reverseGeocode: async () => ({
-        success: true,
-        province: '上海市',
-        city: '',
-        district: '浦东新区'
-      })
-    }
-  )
-  assert.deepEqual(fallback, {
-    indexes: [1, 0, 0],
-    matchedPrefixes: ['上海市', '浦东新区']
-  })
-
-  // 逆地理编码抛错或返回失败时安全返回 null（且不误判普通路名为 其它区）
-  const failed = await resolveLocationRegion(
-    {
-      address: '浙江省杭州市下沙路100号',
-      latitude: 30.3,
-      longitude: 120.3
-    },
-    {
-      loadOptions,
-      reverseGeocode: async () => {
-        throw new Error('404 not found')
-      }
-    }
-  )
-  assert.equal(failed, null)
-
-  // dou_area 未收录新设区（如钱塘区），地址携带显式区名时兜底选中「其它区」
-  const otherDistrictFromAddress = await resolveLocationRegion(
-    {
-      address: '浙江省杭州市钱塘区下沙街道学林街1号',
-      latitude: 30.3,
-      longitude: 120.3
-    },
-    {
-      loadOptions,
-      reverseGeocode: async () => null
-    }
-  )
-  assert.deepEqual(otherDistrictFromAddress, {
-    indexes: [2, 0, 1],
-    matchedPrefixes: ['浙江省', '杭州市']
-  })
-})
-
-test('resolvePickedDetailAddress strips region prefixes when available and keeps address when region is missing', () => {
-  assert.equal(
-    resolvePickedDetailAddress(
-      { name: '球引力自助台球馆', address: '上海市浦东新区张江镇祖冲之路2288弄展讯中心2幢102A' },
-      ['上海', '上海市', '浦东新区']
-    ),
-    '张江镇祖冲之路2288弄展讯中心2幢102A'
-  )
-
-  assert.equal(
-    resolvePickedDetailAddress(
-      { name: '某台球馆', address: '中国上海市崇明区城桥镇八一路1号' },
-      ['上海', '上海市', '崇明县'],
-      ['崇明区']
-    ),
-    '城桥镇八一路1号'
-  )
-
-  assert.equal(
-    resolvePickedDetailAddress(
-      { name: '未知区球馆', address: '中国某省某市某路88号' },
-      []
-    ),
-    '某省某市某路88号'
-  )
-
-  assert.equal(
-    resolvePickedDetailAddress(
-      { name: '仅行政区中心点', address: '上海市浦东新区' },
-      ['上海', '上海市', '浦东新区']
-    ),
-    '仅行政区中心点'
-  )
-})
-
-test('shouldAutoFillValue allows filling empty or unchanged auto-filled values and preserves user edits', () => {
-  assert.equal(shouldAutoFillValue('', ''), true)
-  assert.equal(shouldAutoFillValue('  ', '旧球馆'), true)
-  assert.equal(shouldAutoFillValue('球引力自助台球馆', '球引力自助台球馆'), true)
-  assert.equal(shouldAutoFillValue('球引力自助台球馆（张江店）', '球引力自助台球馆'), false)
-})
 
 test('venue submit page uses 添加球馆 naming and removes eyebrow copy', () => {
   const submitSource = readFileSync(new URL('../subPages/venue/submit.vue', import.meta.url), 'utf8')

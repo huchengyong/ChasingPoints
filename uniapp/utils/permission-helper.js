@@ -227,7 +227,8 @@ export const getCurrentLocation = async ({
       ...(highAccuracy ? { isHighAccuracy: true, highAccuracyExpireTime: 4000 } : {}),
       success: (res) => resolve({
         success: true,
-        location: { latitude: res.latitude, longitude: res.longitude }
+        location: { latitude: res.latitude, longitude: res.longitude },
+        accuracy: Number(res.accuracy) || 0
       }),
       fail: (error) => resolve({
         success: false,
@@ -236,6 +237,18 @@ export const getCurrentLocation = async ({
       })
     })
   })
+}
+
+// 签到和到店添加球馆共用：取当前精确位置；取不到时返回 null，并已向用户说明原因。
+export const locateOnSite = async ({ action = '', uniApi = globalThis.uni } = {}) => {
+  const result = await getCurrentLocation({ uniApi, action, highAccuracy: true })
+  if (result.success) return result
+  if (result.permission?.alreadyDenied) {
+    await showPermissionGuide({ permissionLabel: '位置信息权限', action, uniApi })
+  } else if (result.permission?.reason !== 'denied') {
+    uniApi?.showToast?.({ title: '定位失败，请检查手机定位是否开启', icon: 'none' })
+  }
+  return null
 }
 
 // 页面自动加载时先查授权状态：会弹授权框就不去定位，等用户点击后再申请。

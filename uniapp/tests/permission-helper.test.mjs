@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { getCurrentLocation, getLocationIfAuthorized, isLocationAuthorized, wouldPromptForLocationOnLoad } from '../utils/permission-helper.js'
+import { getCurrentLocation, getLocationIfAuthorized, isLocationAuthorized, locateOnSite, wouldPromptForLocationOnLoad } from '../utils/permission-helper.js'
 
 test('getLocationIfAuthorized returns gcj02 coordinates when scope.userLocation is authorized', async () => {
   let receivedType = ''
@@ -76,7 +76,7 @@ test('getCurrentLocation asks for the precise scope and leaves high accuracy off
   })
 
   assert.equal(requestedScope, 'scope.userLocation')
-  assert.deepEqual(result, { success: true, location: { latitude: 31.23, longitude: 121.5 } })
+  assert.deepEqual(result, { success: true, location: { latitude: 31.23, longitude: 121.5 }, accuracy: 0 })
 })
 
 test('getCurrentLocation requests high accuracy when asked', async () => {
@@ -94,7 +94,53 @@ test('getCurrentLocation requests high accuracy when asked', async () => {
     }
   })
 
-  assert.deepEqual(result, { success: true, location: { latitude: 31.23, longitude: 121.5 } })
+  assert.deepEqual(result, { success: true, location: { latitude: 31.23, longitude: 121.5 }, accuracy: 30 })
+})
+
+test('locateOnSite asks for high accuracy and explains every failure once', async () => {
+  const run = async ({ authSetting = { 'scope.userLocation': true }, authorize, getLocation }) => {
+    const shown = []
+    const result = await locateOnSite({
+      action: '添加球馆',
+      uniApi: {
+        getSetting: ({ success }) => success({ authSetting }),
+        authorize,
+        getLocation,
+        showToast: ({ title }) => shown.push(title),
+        showModal: ({ content, success }) => {
+          shown.push(content)
+          success({ confirm: false })
+        }
+      }
+    })
+    return { result, shown }
+  }
+  const mustNotRun = () => assert.fail('must not run')
+
+  const located = await run({
+    authorize: mustNotRun,
+    getLocation: ({ isHighAccuracy, success }) => {
+      assert.equal(isHighAccuracy, true)
+      success({ latitude: 31.23, longitude: 121.5, accuracy: 40 })
+    }
+  })
+  assert.deepEqual(located.result.location, { latitude: 31.23, longitude: 121.5 })
+  assert.equal(located.result.accuracy, 40)
+  assert.deepEqual(located.shown, [])
+
+  const guide = ['位置信息权限未开启，无法添加球馆，请到设置中打开后重试。']
+  const refusedEarlier = await run({ authSetting: { 'scope.userLocation': false }, authorize: mustNotRun, getLocation: mustNotRun })
+  assert.deepEqual(refusedEarlier, { result: null, shown: guide })
+
+  const refusedNow = await run({
+    authSetting: {},
+    authorize: ({ fail }) => fail({ errMsg: 'authorize:fail auth deny' }),
+    getLocation: mustNotRun
+  })
+  assert.deepEqual(refusedNow, { result: null, shown: guide })
+
+  const failed = await run({ authorize: mustNotRun, getLocation: ({ fail }) => fail({ errMsg: 'getLocation:fail timeout' }) })
+  assert.deepEqual(failed, { result: null, shown: ['定位失败，请检查手机定位是否开启'] })
 })
 
 test('getCurrentLocation tells an earlier refusal apart from one made just now', async () => {

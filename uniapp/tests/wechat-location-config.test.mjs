@@ -10,8 +10,8 @@ test('WeChat manifest declares precise location without the mutually exclusive f
   assert.doesNotMatch(declared, /"getFuzzyLocation"/, '与 getLocation 同时声明会编译报错')
 })
 
-test('WeChat manifest declares the chooseLocation private API', () => {
-  assert.match(manifestSource, /"requiredPrivateInfos"\s*:\s*\[[\s\S]*?"chooseLocation"[\s\S]*?\]/)
+test('WeChat manifest no longer declares the unused map picker', () => {
+  assert.doesNotMatch(manifestSource, /"chooseLocation"/)
 })
 
 test('WeChat manifest describes why user location is requested', () => {

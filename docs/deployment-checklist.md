@@ -78,9 +78,9 @@ REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli -h "$REDIS_HOST" -p "$REDIS_PORT" PING
 
 - [ ] 生产构建使用 `https://api.zhuifen.cn` 和 `wss://ws.zhuifen.cn`，产物中不含开发 API 域名
 - [ ] 微信公众平台已配置 request、socket、uploadFile、downloadFile 合法域名
-- [ ] 微信公众平台「开发管理 → 接口设置」中 `wx.getLocation`、`wx.chooseLocation` 均为「已开通」，否则提审会被拦截；`getLocation` 与 `getFuzzyLocation` 不能同时声明，否则编译报错
+- [ ] 微信公众平台「开发管理 → 接口设置」中 `wx.getLocation` 为「已开通」，否则提审会被拦截；`getLocation` 与 `getFuzzyLocation` 不能同时声明，否则编译报错
 - [ ] 首个带到店签到的版本提审时，在「版本管理 → 提交代码审核」的信息填写页更新用户隐私保护指引；不要在「账号设置」里改，那里改的是线上版本，线上仍使用模糊定位
-  - 位置信息用途：`获取精确位置，用于签到时核对是否到店、展示附近球馆、添加球馆时填写地区`
+  - 位置信息用途：`获取精确位置，用于签到时核对是否到店、展示附近球馆、添加球馆时保存球馆坐标`
   - 剪切板用途（微信把复制也计入此项）：`点击复制时写入内容，点击粘贴时读取并填写匹配码`
 - [ ] 微信公众平台「消息推送」已启用：URL 为 `https://api.zhuifen.cn/api/wechat/message-push`，Token 与 EncodingAESKey 和后端 `WECHAT_MINI_MESSAGE_PUSH_TOKEN`、`WECHAT_MINI_MESSAGE_PUSH_ENCODING_AES_KEY` 一致；未启用时收不到头像检测结论，违规头像不会被移除
 - [ ] 内容安全检测已随后端先于小程序上线，并在真机验证：正常昵称可保存、违规昵称被拒绝、违规头像在 30 分钟内被清空

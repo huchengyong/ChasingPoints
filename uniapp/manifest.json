@@ -133,7 +133,7 @@
             "urlCheck" : false,
             "minified" : true
         },
-        "requiredPrivateInfos" : [ "getLocation", "chooseLocation" ],
+        "requiredPrivateInfos" : [ "getLocation" ],
         "permission" : {
             "scope.userLocation" : {
                 "desc" : "用于核对到店签到、展示附近球房和添加球馆时定位"

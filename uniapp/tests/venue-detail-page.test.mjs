@@ -65,9 +65,8 @@ test('venue detail page keeps card info-only and moves navigation and calling to
 test('only the WeChat build sends a precise location with check-in, and only when the venue has coordinates', () => {
   const checkin = source.match(/const doCheckin = async \(\) => \{[\s\S]*?\n\}\n/)[0]
   const wechatOnly = checkin.match(/\/\/ #ifdef MP-WEIXIN\n([\s\S]*?)\/\/ #endif/)[1]
-  assert.match(wechatOnly, /if \(hasValidCoord\.value\) \{\s*const location = await locateForCheckin\(\)\s*if \(!location\) return/)
-  assert.doesNotMatch(checkin.replace(wechatOnly, ''), /locateForCheckin|latitude|longitude/)
-  assert.match(source, /getCurrentLocation\(\{ uniApi: uni, action: '签到', highAccuracy: true \}\)/)
+  assert.match(wechatOnly, /if \(hasValidCoord\.value\) \{\s*const located = await locateOnSite\(\{ uniApi: uni, action: '签到' \}\)\s*if \(!located\) return/)
+  assert.doesNotMatch(checkin.replace(wechatOnly, ''), /locateOnSite|latitude|longitude/)
 })
 
 test('parseVenueDetailOptions and buildVenueDetailUrl handle coordinates safely', () => {
