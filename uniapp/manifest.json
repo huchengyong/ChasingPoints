@@ -175,15 +175,8 @@
                 "uni-oauth" : {
                     "huawei" : {
                         "client_id" : "6917600900395032152"
-                    },
-                    "weixin" : {
-                        "appid" : ""
                     }
-                },
-                "uni-payment" : {
-                    "alipay" : {}
-                },
-                "uni-verify" : {}
+                }
             },
             /*
              * 本地 Harmony 签名请运行 `node scripts/prepare-harmony-signing.mjs` 生成

@@ -241,6 +241,16 @@ export const getCurrentLocation = async ({
   })
 }
 
+// 鸿蒙上直接定位会弹系统授权框；页面自动加载时先查授权状态，未授权就不去定位。
+export const wouldPromptForLocationOnLoad = ({ uniApi = globalThis.uni } = {}) => {
+  // #ifdef APP-HARMONY
+  if (typeof uniApi?.getAppAuthorizeSetting === 'function') {
+    return uniApi.getAppAuthorizeSetting()?.locationAuthorized !== 'authorized'
+  }
+  // #endif
+  return false
+}
+
 // 只在已授权时读取，不弹授权框。
 export const getLocationIfAuthorized = async ({ uniApi = globalThis.uni } = {}) => {
   if (!uniApi || typeof uniApi.getSetting !== 'function' || typeof uniApi[locationApi] !== 'function') {

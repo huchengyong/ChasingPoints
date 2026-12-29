@@ -352,7 +352,7 @@ import { buildOngoingMatchCard } from '@/utils/match-core-flow.js'
 import { resolveChallengeQuickCard } from '@/utils/challenge-view.js'
 import { buildPlayingRoute, resolveQrMatchStartRoute } from '@/utils/ongoing-match-guard.js'
 import { buildHomeLiveMatches, shouldOpenPlayingForSpectatorMatch } from '@/utils/spectator-lobby.js'
-import { getCurrentLocation, isLocationAuthorized } from '@/utils/permission-helper.js'
+import { getCurrentLocation, isLocationAuthorized, wouldPromptForLocationOnLoad } from '@/utils/permission-helper.js'
 import { renderLocalQRCode, waitForQRCodeCanvasReady } from '@/utils/local-qrcode.js'
 import { createMatchQrLock } from '@/utils/match-qr-lock.js'
 import { resolveAvatarUrl } from '@/utils/user-profile.js'
@@ -438,6 +438,9 @@ const liveMatchError = computed(() => (
 ))
 const nearbyVenueLocationIssue = ref('')
 const nearbyVenueFeedback = computed(() => {
+  if (nearbyVenueLocationIssue.value === 'not-requested') {
+    return { title: '开启定位查看附近球馆', description: '', actionText: '开启定位' }
+  }
   if (nearbyVenueLocationIssue.value === 'denied') {
     return { title: '未开启定位权限', description: '', actionText: '去开启' }
   }
@@ -622,6 +625,11 @@ const observeNearbyVenueSection = () => {
 const loadNearbyVenues = async ({ force = false, passive = false } = {}) => {
   if (nearbyVenueLoading.value) return
   if (!shouldReloadHomeNearbyVenues({ force, lastAttemptAt: nearbyVenueAttemptAt.value })) return
+  if (passive && wouldPromptForLocationOnLoad({ uniApi: uni })) {
+    // 不记录尝试时间：用户在别处授权后，回到首页即可直接加载。
+    nearbyVenueLocationIssue.value = 'not-requested'
+    return
+  }
 
   nearbyVenueLoading.value = true
   nearbyVenueError.value = null
