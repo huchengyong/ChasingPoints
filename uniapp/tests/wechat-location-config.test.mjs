@@ -4,10 +4,10 @@ import { readFileSync } from 'node:fs'
 
 const manifestSource = readFileSync(new URL('../manifest.json', import.meta.url), 'utf8')
 
-test('WeChat manifest declares only location APIs this mini program can get approved', () => {
+test('WeChat manifest declares precise location without the mutually exclusive fuzzy API', () => {
   const declared = manifestSource.match(/"requiredPrivateInfos"\s*:\s*\[([^\]]*)\]/)[1]
-  assert.match(declared, /"getFuzzyLocation"/)
-  assert.doesNotMatch(declared, /"getLocation"/, '类目不符合 getLocation 开通条件，声明后会被提审拦截')
+  assert.match(declared, /"getLocation"/)
+  assert.doesNotMatch(declared, /"getFuzzyLocation"/, '与 getLocation 同时声明会编译报错')
 })
 
 test('WeChat manifest declares the chooseLocation private API', () => {
@@ -15,5 +15,7 @@ test('WeChat manifest declares the chooseLocation private API', () => {
 })
 
 test('WeChat manifest describes why user location is requested', () => {
-  assert.match(manifestSource, /"scope\.userLocation"\s*:\s*\{[\s\S]*?"desc"\s*:\s*"[^"]+"/)
+  const desc = manifestSource.match(/"scope\.userLocation"\s*:\s*\{[\s\S]*?"desc"\s*:\s*"([^"]+)"/)[1]
+  assert.match(desc, /签到/)
+  assert.ok(desc.length <= 30, '微信限制用途说明最长 30 个字符')
 })

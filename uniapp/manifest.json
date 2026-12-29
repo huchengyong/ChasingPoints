@@ -133,13 +133,10 @@
             "urlCheck" : false,
             "minified" : true
         },
-        "requiredPrivateInfos" : [ "getFuzzyLocation", "chooseLocation" ],
+        "requiredPrivateInfos" : [ "getLocation", "chooseLocation" ],
         "permission" : {
-            "scope.userFuzzyLocation" : {
-                "desc" : "用于获取大致位置，展示附近球房并自动填写球馆所在地区"
-            },
             "scope.userLocation" : {
-                "desc" : "用于添加球馆时在地图上选择球馆位置"
+                "desc" : "用于核对到店签到、展示附近球房和添加球馆时定位"
             }
         },
         "usingComponents" : true

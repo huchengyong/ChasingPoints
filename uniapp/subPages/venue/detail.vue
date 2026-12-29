@@ -244,6 +244,9 @@ import {
 	resolveAsyncPageLoad
 } from '@/utils/async-page-state.js'
 import { createRequestError } from '@/utils/request-errors.js'
+// #ifdef MP-WEIXIN
+import { getCurrentLocation, showPermissionGuide } from '@/utils/permission-helper.js'
+// #endif
 
 const { isDarkMode } = usePageTheme()
 const userStore = useUserStore()
@@ -400,6 +403,20 @@ const goCorrection = () => {
 	uni.navigateTo({ url: buildVenueFeedbackUrl(venue.value) })
 }
 
+// #ifdef MP-WEIXIN
+// 取不到位置时返回 null，并已向用户说明原因。
+const locateForCheckin = async () => {
+	const result = await getCurrentLocation({ uniApi: uni, action: '签到', highAccuracy: true })
+	if (result.success) return result.location
+	if (result.permission?.alreadyDenied) {
+		await showPermissionGuide({ permissionLabel: '位置信息权限', action: '签到', uniApi: uni })
+	} else if (result.permission?.reason !== 'denied') {
+		uni.showToast({ title: '定位失败，请检查手机定位是否开启', icon: 'none' })
+	}
+	return null
+}
+// #endif
+
 const doCheckin = async () => {
 	if (checkingIn.value) return
 	if (!userStore.isLoggedIn) {
@@ -412,7 +429,16 @@ const doCheckin = async () => {
 	}
 	checkingIn.value = true
 	try {
-		const res = await checkinVenue({ venue_id: venueId.value })
+		const params = { venue_id: venueId.value }
+		// #ifdef MP-WEIXIN
+		// 球馆未录入坐标时无法核对距离，不索取位置。
+		if (hasValidCoord.value) {
+			const location = await locateForCheckin()
+			if (!location) return
+			Object.assign(params, location)
+		}
+		// #endif
+		const res = await checkinVenue(params)
 		if (res?.success) {
 			hasCheckedIn.value = true
 			uni.showToast({ title: '签到成功！', icon: 'success' })

@@ -53,7 +53,7 @@ export const createVenue = (data) => {
 
 /**
  * 球馆签到
- * @param {Object} data { venue_id }
+ * @param {Object} data { venue_id, latitude, longitude }，坐标为 GCJ-02 精确位置，传入时由后端核对是否到店
  */
 export const checkinVenue = (data) => {
   return post('/api/venue/checkin', data)

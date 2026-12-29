@@ -5,7 +5,7 @@ import { privacyPolicy, userAgreement } from '../data/legal'
 
 describe('legal content', () => {
   it('keeps updated dates for both legal documents', () => {
-    expect(privacyPolicy.updatedAt).toBe('2026年12月28日')
+    expect(privacyPolicy.updatedAt).toBe('2026年12月29日')
     expect(userAgreement.updatedAt).toBe('2026年12月22日')
   })
 
