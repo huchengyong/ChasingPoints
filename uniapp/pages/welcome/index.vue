@@ -77,6 +77,7 @@
 		<agreementConsentSheet
 			:show="showAgreementSheet"
 			:is-dark-mode="isDarkMode"
+			show-summary
 			@close="closeAgreementSheet"
 			@agree="handleAgreementAccepted"
 			@open-user="openUserAgreement"
@@ -123,6 +124,7 @@ const isAgreed = ref(false)
 const showAgreementSheet = ref(false)
 const pendingAgreementAction = ref('')
 const welcomeActions = resolveWelcomeActions({ isHarmony: isHarmonyPlatform })
+let hasPromptedOnOpen = false
 
 onShow(() => {
 	const sessionActive = Boolean(uni.getStorageSync(ENTRY_FUNNEL_SESSION_KEY))
@@ -143,6 +145,12 @@ onShow(() => {
 	}
 
 	shouldShow.value = true
+
+	// 首次打开即弹协议确认（国内应用商店要求首次运行时弹窗提示）；同一次打开只自动弹一次。
+	if (!isAgreed.value && !hasPromptedOnOpen) {
+		hasPromptedOnOpen = true
+		showAgreementSheet.value = true
+	}
 })
 
 onUnload(() => {
@@ -187,6 +195,10 @@ const markAsViewedAndNavigate = () => {
 }
 
 const handleBrowse = () => {
+	if (!isAgreed.value) {
+		requestAgreementFor('browse')
+		return
+	}
 	markAsViewedAndNavigate()
 }
 
@@ -223,8 +235,14 @@ const handleAgreementAccepted = () => {
 		handleHuaweiLogin()
 		return
 	}
-
-	handlePrimaryEntry()
+	if (action === 'browse') {
+		handleBrowse()
+		return
+	}
+	// 打开时自动弹出的那次没有后续动作，只记录同意，停在欢迎页。
+	if (action === 'primary') {
+		handlePrimaryEntry()
+	}
 }
 
 const openUserAgreement = () => {
