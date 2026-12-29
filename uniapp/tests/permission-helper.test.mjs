@@ -141,13 +141,24 @@ test('isLocationAuthorized only accepts the scope used to read the location', ()
   assert.equal(isLocationAuthorized(undefined), false)
 })
 
-test('automatic loading skips location until the system permission is granted', () => {
+test('automatic loading on HarmonyOS skips location until the system permission is granted', async () => {
   const withStatus = (locationAuthorized) => ({
     uniApi: { getAppAuthorizeSetting: () => ({ locationAuthorized }) }
   })
 
-  assert.equal(wouldPromptForLocationOnLoad(withStatus('not determined')), true)
-  assert.equal(wouldPromptForLocationOnLoad(withStatus('denied')), true)
-  assert.equal(wouldPromptForLocationOnLoad(withStatus('authorized')), false)
-  assert.equal(wouldPromptForLocationOnLoad({ uniApi: {} }), false)
+  assert.equal(await wouldPromptForLocationOnLoad(withStatus('not determined')), true)
+  assert.equal(await wouldPromptForLocationOnLoad(withStatus('denied')), true)
+  assert.equal(await wouldPromptForLocationOnLoad(withStatus('authorized')), false)
+  assert.equal(await wouldPromptForLocationOnLoad({ uniApi: {} }), false)
+})
+
+test('automatic loading in the mini program skips location only while WeChat would still prompt', async () => {
+  const withSetting = (authSetting) => ({
+    uniApi: { getSetting: ({ success }) => success({ authSetting }) }
+  })
+
+  assert.equal(await wouldPromptForLocationOnLoad(withSetting({})), true)
+  assert.equal(await wouldPromptForLocationOnLoad(withSetting({ 'scope.userLocation': true })), false)
+  assert.equal(await wouldPromptForLocationOnLoad(withSetting({ 'scope.userLocation': false })), false)
+  assert.equal(await wouldPromptForLocationOnLoad({ uniApi: { getSetting: ({ fail }) => fail() } }), true)
 })

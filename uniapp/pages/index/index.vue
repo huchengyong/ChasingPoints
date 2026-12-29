@@ -238,7 +238,7 @@
               <text class="section-error__action" @tap="handleNearbyVenueFeedbackAction">{{ nearbyVenueFeedback.actionText || '重试' }}</text>
             </view>
 
-            <view v-else-if="(!nearbyVenueActivated || nearbyVenueLoading) && nearbyVenues.length === 0" class="skeleton-card skeleton-card--venue"></view>
+            <view v-else-if="(!nearbyVenueAttemptAt || nearbyVenueLoading) && nearbyVenues.length === 0" class="skeleton-card skeleton-card--venue"></view>
 
             <view v-else-if="nearbyVenues.length > 0" class="venue-card">
               <view
@@ -519,8 +519,8 @@ const loadData = async ({ force = false } = {}) => {
   homeSectionErrors.value = { leaderboard: null, eventNews: null, liveMatches: null }
 
   try {
-    // 附近球房进入可视区域后再激活，避免刚打开首页就触发小程序定位提示
-    const nearbyVenueRequest = nearbyVenueActivated.value ? loadNearbyVenues({ force, passive: !force }) : Promise.resolve()
+    // 附近球房进入可视区域后再激活；下拉刷新也不弹定位授权，只有点「开启定位」才申请
+    const nearbyVenueRequest = nearbyVenueActivated.value ? loadNearbyVenues({ force, passive: true }) : Promise.resolve()
     const requests = [
       publicReadStore.loadLeaderboardSummary({ game_type: 3 }, {
         force,
@@ -621,14 +621,20 @@ const observeNearbyVenueSection = () => {
   })
 }
 
-// passive：页面自动加载时不弹定位提示，结果只体现在区块内；用户点「重试」或下拉刷新才提示
+// passive：自动加载和下拉刷新时不弹定位授权，结果只体现在区块内；用户点区块内的按钮才申请
 const loadNearbyVenues = async ({ force = false, passive = false } = {}) => {
-  if (nearbyVenueLoading.value) return
-  if (!shouldReloadHomeNearbyVenues({ force, lastAttemptAt: nearbyVenueAttemptAt.value })) return
-  if (passive && wouldPromptForLocationOnLoad({ uniApi: uni })) {
-    // 不记录尝试时间：用户在别处授权后，回到首页即可直接加载。
-    nearbyVenueLocationIssue.value = 'not-requested'
-    return
+  const canLoad = () => !nearbyVenueLoading.value
+    && shouldReloadHomeNearbyVenues({ force, lastAttemptAt: nearbyVenueAttemptAt.value })
+  if (!canLoad()) return
+  if (passive) {
+    const wouldPrompt = await wouldPromptForLocationOnLoad({ uniApi: uni })
+    // 查询授权状态期间用户可能已点「开启定位」，以那次加载为准。
+    if (!canLoad()) return
+    if (wouldPrompt) {
+      // 不记录尝试时间：用户在别处授权后，回到首页即可直接加载。
+      nearbyVenueLocationIssue.value = 'not-requested'
+      return
+    }
   }
 
   nearbyVenueLoading.value = true
