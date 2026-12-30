@@ -69,8 +69,9 @@ enum MatchResultPage {
         return gameType
     }
 
+    private static let timeStatLabels: Set<String> = ["结束时间", "记录时间"]
     /// 顶部已展示双方胜率、分差和时间，「本场数据」不再重复。
-    private static let heroStatLabels: Set<String> = ["我的胜率", "对手胜率", "本场分差", "结束时间", "记录时间"]
+    private static let heroStatLabels = timeStatLabels.union(["我的胜率", "对手胜率", "本场分差"])
     /// 只有这些数据的说明补充了标签没有的信息，其余说明只是复述标签。
     private static let explainedStatLabels: Set<String> = ["我的特殊胜局", "总得分", "我的最高单杆", "对手最高单杆"]
 
@@ -79,14 +80,23 @@ enum MatchResultPage {
         let highlightLabels = Set((highlights ?? []).map(\.label))
         return (stats ?? [])
             .filter { !heroStatLabels.contains($0.label) && !highlightLabels.contains($0.label) }
-            .map {
-                MatchSummaryItem(
-                    label: $0.label,
-                    value: $0.value,
-                    desc: explainedStatLabels.contains($0.label) ? $0.desc : nil,
-                    tone: $0.tone
-                )
-            }
+            .map(keepingUsefulDesc)
+    }
+
+    /// 战绩海报的「本场数据」：顶部已有对局时间，不再放时间卡；说明的取舍与战报页一致。
+    static func posterStats(_ stats: [MatchSummaryItem]?) -> [MatchSummaryItem] {
+        (stats ?? [])
+            .filter { !timeStatLabels.contains($0.label) }
+            .map(keepingUsefulDesc)
+    }
+
+    private static func keepingUsefulDesc(_ item: MatchSummaryItem) -> MatchSummaryItem {
+        MatchSummaryItem(
+            label: item.label,
+            value: item.value,
+            desc: explainedStatLabels.contains(item.label) ? item.desc : nil,
+            tone: item.tone
+        )
     }
 
     static func resolveRewardSummary(

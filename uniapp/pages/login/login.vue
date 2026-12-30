@@ -216,20 +216,16 @@ import {
 	resolveAuthErrorMessage,
 	resolveAuthenticationFeedback,
 	resolveAuthenticationGate,
-	resolveEntryFunnelAgreementState,
 	resolveLoginMode,
 	resolvePostLoginNavigation,
 	resolveSmsFeedback,
 	resolveWechatPhoneAuthMessage,
 	resolveWechatPostLoginState,
-	resolveWelcomeHeaderLayout,
-	shouldClearEntryFunnelAgreementSession
+	resolveWelcomeHeaderLayout
 } from '@/utils/entry-funnel.js'
 import { buildHuaweiOAuthLoginPayload } from '@/utils/oauth-login.js'
 
 const WELCOME_PAGE_VIEWED_KEY = 'welcome_page_viewed'
-const ENTRY_FUNNEL_AGREEMENT_KEY = 'entry_funnel_agreement_accepted'
-const ENTRY_FUNNEL_SESSION_KEY = 'entry_funnel_session_active'
 
 let isHarmonyPlatform = false
 // #ifdef APP-HARMONY
@@ -335,14 +331,9 @@ const switchLoginMode = () => {
 	authMode.value = resolveAlternateLoginMode(authMode.value)
 }
 
-const persistAgreementState = (value) => {
-	uni.setStorageSync(ENTRY_FUNNEL_AGREEMENT_KEY, Boolean(value))
-}
-
 const toggleAgreement = () => {
 	if (authGate.value.isAuthenticating) return
 	isAgreed.value = !isAgreed.value
-	persistAgreementState(isAgreed.value)
 }
 
 const requestAgreementFor = (action) => {
@@ -530,14 +521,6 @@ const handleHuaweiLogin = async () => {
 	startAuthFeedback()
 
 	try {
-		const userInfo = await new Promise((resolve, reject) => {
-			uni.getUserInfo({
-				provider: 'huawei',
-				success: resolve,
-				fail: reject
-			})
-		})
-
 		const loginRes = await new Promise((resolve, reject) => {
 			uni.login({
 				provider: 'huawei',
@@ -545,6 +528,22 @@ const handleHuaweiLogin = async () => {
 				fail: reject
 			})
 		})
+		if (!authGate.value.shouldHandleResult) return
+
+		// 昵称头像属于非必需资料，获取失败时降级为空，由后端生成默认昵称，避免阻断登录。
+		let userInfo = null
+		try {
+			userInfo = await new Promise((resolve, reject) => {
+				uni.getUserInfo({
+					provider: 'huawei',
+					success: resolve,
+					fail: reject
+				})
+			})
+		} catch (_) {
+			userInfo = null
+		}
+		if (!authGate.value.shouldHandleResult) return
 
 		const systemInfo = uni.getSystemInfoSync()
 		const platform = systemInfo?.uniPlatform || 'app-plus'
@@ -554,6 +553,7 @@ const handleHuaweiLogin = async () => {
 			userInfo,
 			platform
 		}))
+		if (!authGate.value.shouldHandleResult) return
 
 		userStore.login(loginResult)
 		uni.setStorageSync(WELCOME_PAGE_VIEWED_KEY, true)
@@ -569,8 +569,9 @@ const handleHuaweiLogin = async () => {
 			icon: 'success'
 		})
 	} catch (error) {
+		if (!authGate.value.shouldHandleResult) return
 		uni.showToast({
-			title: error.message || '华为登录失败',
+			title: resolveAuthErrorMessage(error, '华为登录失败，请稍后重试'),
 			icon: 'none'
 		})
 	} finally {
@@ -582,7 +583,6 @@ const handleHuaweiLogin = async () => {
 
 const handleAgreementAccepted = () => {
 	isAgreed.value = true
-	persistAgreementState(true)
 	const action = pendingAgreementAction.value
 	// 微信入口的确认按钮同时拉起手机号授权，弹层保留到 @phone-number 回调再关闭。
 	if (isWechatPhoneAuthorizing.value) return
@@ -649,29 +649,11 @@ onLoad((options) => {
 
 onShow(() => {
 	isPageActive.value = true
-	const sessionActive = Boolean(uni.getStorageSync(ENTRY_FUNNEL_SESSION_KEY))
-	isAgreed.value = resolveEntryFunnelAgreementState({
-		storedAgreement: uni.getStorageSync(ENTRY_FUNNEL_AGREEMENT_KEY),
-		sessionActive
-	})
-	uni.setStorageSync(ENTRY_FUNNEL_SESSION_KEY, true)
-
-	if (!sessionActive) {
-		uni.removeStorageSync(ENTRY_FUNNEL_AGREEMENT_KEY)
-	}
 })
 
 onUnload(() => {
 	isPageActive.value = false
 	clearAuthFeedback()
-	const visibleRoutes = getCurrentPages().map((page) => page.route)
-	if (shouldClearEntryFunnelAgreementSession({
-		currentRoute: 'pages/login/login',
-		visibleRoutes
-	})) {
-		uni.removeStorageSync(ENTRY_FUNNEL_AGREEMENT_KEY)
-		uni.removeStorageSync(ENTRY_FUNNEL_SESSION_KEY)
-	}
 })
 
 onUnmounted(() => {

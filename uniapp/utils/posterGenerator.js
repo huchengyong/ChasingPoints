@@ -7,6 +7,7 @@ import UQRCode from 'uqrcodejs'
 import { buildEntryLink } from './entry-link.js'
 import { formatShortDateTime } from './format.js'
 import { getGameTypeLabel } from './game-types.js'
+import { resolvePosterStats } from './match-result-page.js'
 import { resolveMemberIdentity } from './member-identity.js'
 import { DEFAULT_USER_AVATAR } from './user-profile.js'
 
@@ -136,8 +137,7 @@ const MEMBER_POSTER_THEMES = {
     subtitle: '#D7C89B',
     chipBackground: 'rgba(224,174,18,0.16)',
     chipText: '#F0C542',
-    brand: '#F0C542',
-    footnote: '#9F926E'
+    brand: '#F0C542'
   },
   advanced: {
     background: ['#2E2209', '#141109'],
@@ -148,8 +148,7 @@ const MEMBER_POSTER_THEMES = {
     subtitle: '#E2D3A5',
     chipBackground: 'rgba(240,197,66,0.20)',
     chipText: '#F5CF5A',
-    brand: '#F5CF5A',
-    footnote: '#A89A74'
+    brand: '#F5CF5A'
   },
   premium: {
     background: ['#3C2B08', '#8F6507'],
@@ -160,9 +159,22 @@ const MEMBER_POSTER_THEMES = {
     subtitle: '#F0DEB0',
     chipBackground: 'rgba(253,233,166,0.20)',
     chipText: '#FDE9A6',
-    brand: '#FDE9A6',
-    footnote: '#D9C48A'
+    brand: '#FDE9A6'
   }
+}
+
+// 普通用户的海报同样用暖黑底，只配中性暖色；金色标题与光晕留给会员档位，品牌名始终是品牌金。
+// PK 海报不分会员，也用这套。
+const FREE_POSTER_THEME = {
+  background: ['#1E180D', '#141109'],
+  card: 'rgba(30,24,13,0.78)',
+  glowPrimary: 'rgba(255,247,225,0.05)',
+  glowSecondary: 'rgba(255,247,225,0.03)',
+  title: '#D7C89B',
+  subtitle: '#9F926E',
+  chipBackground: 'rgba(255,247,225,0.08)',
+  chipText: '#D7C89B',
+  brand: '#F0C542'
 }
 
 // VIP 标识在海报上的样式，对应客户端组件的三档（标准浅底、进阶金底、尊享暖黑金）。
@@ -190,7 +202,7 @@ export function resolveMatchPosterTemplate(data = {}) {
   return {
     member,
     tier: member ? mine.tier : '',
-    theme: member ? MEMBER_POSTER_THEMES[mine.tier] : null,
+    theme: member ? MEMBER_POSTER_THEMES[mine.tier] : FREE_POSTER_THEME,
     headerExtra: member ? MEMBER_HEADER_EXTRA : 0,
     myBadge: member ? { text: mine.badgeText, tier: mine.tier } : null,
     frameUrl: member ? mine.frameUrl : '',
@@ -312,7 +324,7 @@ export function resolvePkSummaryLayout(summaryText) {
   }
 }
 
-function drawSummaryCard(ctx, item, x, y, w, h) {
+function drawSummaryCard(ctx, item, x, y, w, h, textShift = 0) {
   const { accent, soft } = getToneColors(item.tone)
   drawRoundRect(ctx, x, y, w, h, 24)
   ctx.setFillStyle(soft)
@@ -323,11 +335,11 @@ function drawSummaryCard(ctx, item, x, y, w, h) {
 
   ctx.setFontSize(22)
   ctx.setFillStyle('#94a3b8')
-  ctx.fillText(item.label || '--', x + 28, y + 42)
+  ctx.fillText(item.label || '--', x + 28, y + 42 + textShift)
 
   ctx.setFontSize(34)
   ctx.setFillStyle('#f8fafc')
-  ctx.fillText(item.value || '--', x + 28, y + 94)
+  ctx.fillText(item.value || '--', x + 28, y + 94 + textShift)
 
   if (item.desc) {
     // 卡片内文字区宽 w - 28 - 20；按 18 号字算一行能放的字数，只画一行，超出省略，不越出卡片右缘和底边。
@@ -335,15 +347,19 @@ function drawSummaryCard(ctx, item, x, y, w, h) {
   }
 }
 
-function drawSectionHeader(ctx, title, subtitle, y) {
+// 一段数据：标题紧贴下方两列卡片；没有数据时整段不画。
+function drawCardSection(ctx, title, items, top) {
+  if (!items.length) return
   ctx.setFontSize(30)
   ctx.setFillStyle('#f8fafc')
-  ctx.fillText(title, 60, y)
-  if (subtitle) {
-    ctx.setFontSize(20)
-    ctx.setFillStyle('#94a3b8')
-    ctx.fillText(subtitle, 60, y + 34)
-  }
+  ctx.fillText(title, POSTER_CARD_LEFT, top + 28)
+  items.forEach((item, index) => {
+    const col = index % 2
+    const row = Math.floor(index / 2)
+    // 整行都没有说明时文字下移居中，卡片下半截不留空；同一行保持对齐。
+    const rowHasDesc = items.slice(row * 2, row * 2 + 2).some((card) => card.desc)
+    drawSummaryCard(ctx, item, POSTER_CARD_LEFT + col * (POSTER_CARD_WIDTH + POSTER_CARD_GAP), top + 56 + row * 170, POSTER_CARD_WIDTH, 146, rowHasDesc ? 0 : 12)
+  })
 }
 
 /**
@@ -373,15 +389,15 @@ function drawMatchPoster(canvasId, data, template, images) {
     const theme = template.theme
     const dy = template.headerExtra
     const highlights = Array.isArray(data.summary_highlights) ? data.summary_highlights.slice(0, 4) : []
-    const stats = Array.isArray(data.summary_stats) ? data.summary_stats.slice(0, 6) : []
-    
-    // 动态计算所需高度，防止超出固定高度被覆盖内容
-    const hRows = highlights.length > 0 ? Math.ceil(highlights.length / 2) : 1
-    const sRows = stats.length > 0 ? Math.ceil(stats.length / 2) : 0
-    const statsTop = 572 + dy + 56 + hRows * 170 + 20
-    const statsEnd = statsTop + 56 + sRows * 170
+    const stats = resolvePosterStats(data.summary_stats).slice(0, 6)
+
+    // 高度跟着内容走，没有数据的区块不占位置。
+    const hRows = Math.ceil(highlights.length / 2)
+    const sRows = Math.ceil(stats.length / 2)
+    const statsTop = 572 + dy + (hRows ? 56 + hRows * 170 + 20 : 0)
+    const statsEnd = statsTop + (sRows ? 56 + sRows * 170 : 0)
     // 底部还要放二维码，最后一行数据卡下面留够空间。
-    const H = Math.max(1320 + dy, statsEnd + 240)
+    const H = statsEnd + 240
 
     const gameTypeName = data.game_type_name || getGameTypeLabel(data.game_type)
     const rankChange = Number(data.rank_change || 0)
@@ -392,25 +408,25 @@ function drawMatchPoster(canvasId, data, template, images) {
     const resultColor = data.result === '胜利' ? '#22c55e' : data.result === '失利' ? '#f97316' : '#cbd5e1'
 
     const grd = ctx.createLinearGradient(0, 0, W, H)
-    grd.addColorStop(0, theme ? theme.background[0] : '#0f172a')
-    grd.addColorStop(1, theme ? theme.background[1] : '#111827')
+    grd.addColorStop(0, theme.background[0])
+    grd.addColorStop(1, theme.background[1])
     ctx.setFillStyle(grd)
     ctx.fillRect(0, 0, W, H)
 
-    ctx.setFillStyle(theme ? theme.glowPrimary : 'rgba(59,130,246,0.12)')
+    ctx.setFillStyle(theme.glowPrimary)
     ctx.beginPath()
     ctx.arc(640, 110, 180, 0, Math.PI * 2)
     ctx.fill()
-    ctx.setFillStyle(theme ? theme.glowSecondary : 'rgba(16,185,129,0.10)')
+    ctx.setFillStyle(theme.glowSecondary)
     ctx.beginPath()
     ctx.arc(80, 220, 140, 0, Math.PI * 2)
     ctx.fill()
 
-    drawCenterText(ctx, '追分 · 对局战报', 84, 30, theme ? theme.title : '#cbd5e1')
-    drawCenterText(ctx, gameTypeName, 126, 24, theme ? theme.subtitle : '#94a3b8')
+    drawCenterText(ctx, '追分 · 对局战报', 84, 30, theme.title)
+    drawCenterText(ctx, gameTypeName, 126, 24, theme.subtitle)
 
     drawRoundRect(ctx, 40, 170, 670, 300 + dy, 32)
-    ctx.setFillStyle(theme ? theme.card : 'rgba(15,23,42,0.72)')
+    ctx.setFillStyle(theme.card)
     ctx.fill()
 
     drawRoundRect(ctx, 60, 194, 132, 48, 24)
@@ -422,9 +438,9 @@ function drawMatchPoster(canvasId, data, template, images) {
     ctx.fillText(data.result || '已完赛', 126, 228)
 
     drawRoundRect(ctx, 558, 194, 112, 48, 24)
-    ctx.setFillStyle(theme ? theme.chipBackground : 'rgba(59,130,246,0.14)')
+    ctx.setFillStyle(theme.chipBackground)
     ctx.fill()
-    ctx.setFillStyle(theme ? theme.chipText : '#93c5fd')
+    ctx.setFillStyle(theme.chipText)
     ctx.fillText(rankChangeLabel, 614, 228)
 
     if (template.member) {
@@ -473,40 +489,15 @@ function drawMatchPoster(canvasId, data, template, images) {
     ctx.lineTo(680, 438 + dy)
     ctx.stroke()
 
-    ctx.setFontSize(22)
-    ctx.setFillStyle('#cbd5e1')
     const rawTime = data.match_time || data.date || ''
     const displayTime = rawTime ? (formatShortDateTime(rawTime) || rawTime) : '--'
-    ctx.fillText(`对局时间 ${displayTime}`, 80, 510 + dy)
-    // 右侧说明与左侧时间对称，右对齐到 670（卡片区右缘 690 内收 20）。
-    ctx.setTextAlign('right')
-    ctx.fillText(`总结口径与战报页一致`, 670, 510 + dy)
-    ctx.setTextAlign('left')
+    drawCenterText(ctx, `对局时间 ${displayTime}`, 510 + dy, 22, '#cbd5e1')
 
-    drawSectionHeader(ctx, '本场亮点', `按${gameTypeName}模式提炼这场最值得记住的表现`, 572 + dy)
-    if (highlights.length) {
-      highlights.forEach((item, index) => {
-        const col = index % 2
-        const row = Math.floor(index / 2)
-        drawSummaryCard(ctx, item, POSTER_CARD_LEFT + col * (POSTER_CARD_WIDTH + POSTER_CARD_GAP), 628 + dy + row * 170, POSTER_CARD_WIDTH, 146)
-      })
-    } else {
-      drawRoundRect(ctx, 60, 628 + dy, 630, 146, 24)
-      ctx.setFillStyle('rgba(255,255,255,0.05)')
-      ctx.fill()
-      drawCenterText(ctx, '当前模式暂无可展示亮点，但战绩已完成记录', 710 + dy, 24, '#94a3b8')
-    }
-
-    // statsTop 已在顶部动态计算
-    drawSectionHeader(ctx, '本场数据', '海报展示项与对局总结页保持同一统计口径', statsTop)
-    stats.forEach((item, index) => {
-      const col = index % 2
-      const row = Math.floor(index / 2)
-      drawSummaryCard(ctx, item, POSTER_CARD_LEFT + col * (POSTER_CARD_WIDTH + POSTER_CARD_GAP), statsTop + 56 + row * 170, POSTER_CARD_WIDTH, 146)
-    })
+    drawCardSection(ctx, '本场亮点', highlights, 572 + dy)
+    drawCardSection(ctx, '本场数据', stats, statsTop)
 
     const qrTarget = resolvePosterQrTarget(data)
-    // 二维码在左侧不与居中文字相交；两行旁注整体放在「追分」品牌行（约 H-122 起）之上，避免重叠。
+    // 二维码和两行旁注都在「追分」品牌行（约 H-84 起）之上，避免重叠。
     if (drawPosterQrCode(ctx, qrTarget.url, { x: 60, y: H - 216, size: 120 })) {
       ctx.setFontSize(22)
       ctx.setFillStyle('#cbd5e1')
@@ -516,8 +507,7 @@ function drawMatchPoster(canvasId, data, template, images) {
       ctx.fillText('微信扫一扫进入小程序', 204, H - 140)
     }
 
-    drawCenterText(ctx, '追分', H - 92, 30, theme ? theme.brand : '#60a5fa')
-    drawCenterText(ctx, '真实对局数据生成，仅供复盘与分享', H - 54, 20, theme ? theme.footnote : '#64748b')
+    drawCenterText(ctx, '追分', H - 54, 30, theme.brand)
 
     // 绘制完成
     ctx.draw(false, () => {
@@ -548,23 +538,24 @@ function drawMatchPoster(canvasId, data, template, images) {
 export function generatePkReportPoster(canvasId, data) {
   return new Promise((resolve, reject) => {
     const ctx = uni.createCanvasContext(canvasId)
+    const theme = FREE_POSTER_THEME
     const W = 750
     const H = 1080
 
     const grd = ctx.createLinearGradient(0, 0, 0, H)
-    grd.addColorStop(0, '#0f172a')
-    grd.addColorStop(1, '#1e3a5f')
+    grd.addColorStop(0, theme.background[0])
+    grd.addColorStop(1, theme.background[1])
     ctx.setFillStyle(grd)
     ctx.fillRect(0, 0, W, H)
 
-    drawCenterText(ctx, '追分 · PK 报表', 86, 28, '#94a3b8')
-    drawCenterText(ctx, data.gameTypeLabel || '真实交锋数据', 132, 22, '#64748b')
+    drawCenterText(ctx, '追分 · PK 报表', 86, 28, theme.title)
+    drawCenterText(ctx, data.gameTypeLabel || '真实交锋数据', 132, 22, theme.subtitle)
 
     // 交手报告只指向首页，避免把某个对手的对局带进公开页面。
     const qrTarget = resolvePosterQrTarget({})
     if (drawPosterQrCode(ctx, qrTarget.url, { x: 596, y: 28, size: 108 })) {
       ctx.setFontSize(18)
-      ctx.setFillStyle('#94a3b8')
+      ctx.setFillStyle(theme.title)
       ctx.fillText('扫码打开追分', 596, 162)
     }
 
@@ -578,14 +569,14 @@ export function generatePkReportPoster(canvasId, data) {
     ctx.setFillStyle('#22c55e')
     ctx.fillText(String(data.myWins || 0), 190, 380)
     ctx.setFontSize(42)
-    ctx.setFillStyle('#64748b')
+    ctx.setFillStyle(theme.subtitle)
     ctx.fillText(':', 375, 368)
     ctx.setFontSize(80)
     ctx.setFillStyle('#f8fafc')
     ctx.fillText(String(data.opponentWins || 0), 560, 380)
 
     ctx.setFontSize(24)
-    ctx.setFillStyle('#94a3b8')
+    ctx.setFillStyle(theme.title)
     ctx.fillText('历史交锋胜场', 375, 430)
     ctx.setTextAlign('left')
 
@@ -606,7 +597,7 @@ export function generatePkReportPoster(canvasId, data) {
       const x = 110 + col * 280
       const y = 570 + row * 110
       ctx.setFontSize(22)
-      ctx.setFillStyle('#94a3b8')
+      ctx.setFillStyle(theme.title)
       ctx.fillText(label, x, y)
       ctx.setFontSize(36)
       ctx.setFillStyle('#ffffff')
@@ -616,10 +607,10 @@ export function generatePkReportPoster(canvasId, data) {
     const summaryLayout = resolvePkSummaryLayout(data.summaryText)
 
     drawRoundRect(ctx, 60, summaryLayout.cardY, 630, summaryLayout.cardHeight, 24)
-    ctx.setFillStyle('rgba(59,130,246,0.12)')
+    ctx.setFillStyle('rgba(224,174,18,0.12)')
     ctx.fill()
     ctx.setFontSize(24)
-    ctx.setFillStyle('#bfdbfe')
+    ctx.setFillStyle(theme.brand)
     ctx.fillText('系统结论', 100, summaryLayout.titleY)
     ctx.setFontSize(28)
     ctx.setFillStyle('#ffffff')
@@ -627,7 +618,7 @@ export function generatePkReportPoster(canvasId, data) {
       ctx.fillText(line.text, 100, line.y)
     })
 
-    drawCenterText(ctx, '仅统计真实线下对局，不代表线上比赛结果', 1000, 22, '#94a3b8')
+    drawCenterText(ctx, '仅统计真实线下对局，不代表线上比赛结果', 1000, 22, theme.title)
 
     ctx.draw(false, () => {
       setTimeout(() => {

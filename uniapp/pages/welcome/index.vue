@@ -88,14 +88,12 @@
 
 <script setup>
 import { ref } from 'vue'
-import { onShow, onUnload } from '@dcloudio/uni-app'
+import { onShow } from '@dcloudio/uni-app'
 import agreementConsentSheet from '@/components/agreementConsentSheet.vue'
 import { usePageTheme } from '@/utils/page-theme.js'
 import {
-	resolveEntryFunnelAgreementState,
 	resolveWelcomeActions,
-	resolveWelcomeHeaderLayout,
-	shouldClearEntryFunnelAgreementSession
+	resolveWelcomeHeaderLayout
 } from '@/utils/entry-funnel.js'
 
 // 示例数据沿用官网 Hero 预览卡片，仅作产品展示，不读取当前用户战绩。
@@ -106,8 +104,6 @@ const previewStats = [
 ]
 
 const WELCOME_PAGE_VIEWED_KEY = 'welcome_page_viewed'
-const ENTRY_FUNNEL_AGREEMENT_KEY = 'entry_funnel_agreement_accepted'
-const ENTRY_FUNNEL_SESSION_KEY = 'entry_funnel_session_active'
 
 let isHarmonyPlatform = false
 // #ifdef APP-HARMONY
@@ -127,17 +123,6 @@ const welcomeActions = resolveWelcomeActions({ isHarmony: isHarmonyPlatform })
 let hasPromptedOnOpen = false
 
 onShow(() => {
-	const sessionActive = Boolean(uni.getStorageSync(ENTRY_FUNNEL_SESSION_KEY))
-	isAgreed.value = resolveEntryFunnelAgreementState({
-		storedAgreement: uni.getStorageSync(ENTRY_FUNNEL_AGREEMENT_KEY),
-		sessionActive
-	})
-	uni.setStorageSync(ENTRY_FUNNEL_SESSION_KEY, true)
-
-	if (!sessionActive) {
-		uni.removeStorageSync(ENTRY_FUNNEL_AGREEMENT_KEY)
-	}
-
 	const hasViewed = uni.getStorageSync(WELCOME_PAGE_VIEWED_KEY)
 	if (hasViewed) {
 		navigateToHome()
@@ -153,24 +138,8 @@ onShow(() => {
 	}
 })
 
-onUnload(() => {
-	const visibleRoutes = getCurrentPages().map((page) => page.route)
-	if (shouldClearEntryFunnelAgreementSession({
-		currentRoute: 'pages/welcome/index',
-		visibleRoutes
-	})) {
-		uni.removeStorageSync(ENTRY_FUNNEL_AGREEMENT_KEY)
-		uni.removeStorageSync(ENTRY_FUNNEL_SESSION_KEY)
-	}
-})
-
-const persistAgreementState = (value) => {
-	uni.setStorageSync(ENTRY_FUNNEL_AGREEMENT_KEY, Boolean(value))
-}
-
 const toggleAgreement = () => {
 	isAgreed.value = !isAgreed.value
-	persistAgreementState(isAgreed.value)
 }
 
 const requestAgreementFor = (action) => {
@@ -227,7 +196,6 @@ const handleHuaweiLogin = () => {
 
 const handleAgreementAccepted = () => {
 	isAgreed.value = true
-	persistAgreementState(true)
 	const action = pendingAgreementAction.value
 	closeAgreementSheet()
 

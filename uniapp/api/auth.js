@@ -37,7 +37,8 @@ export const login = (data) => {
  * @returns {Promise}
  */
 export const loginByOauth = (data) => {
-	return post('/api/auth/login-by-oauth', data)
+	// 页面按错误类型给出登录专用提示，不叠加请求层的通用网络失败 toast。
+	return post('/api/auth/login-by-oauth', data, { silent: true })
 }
 
 /**

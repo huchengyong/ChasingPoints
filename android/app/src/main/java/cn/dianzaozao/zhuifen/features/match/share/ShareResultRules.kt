@@ -5,12 +5,12 @@ import cn.dianzaozao.zhuifen.core.domain.GameTypeCatalog
 import cn.dianzaozao.zhuifen.core.domain.MemberIdentity
 import cn.dianzaozao.zhuifen.features.match.rules.EntryLink
 import cn.dianzaozao.zhuifen.features.match.rules.EntryLinkTarget
+import cn.dianzaozao.zhuifen.features.match.rules.MatchResultPage
 import cn.dianzaozao.zhuifen.features.match.rules.MatchSummaryItem
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import kotlin.math.max
 
 data class SharePosterBadge(
     val text: String,
@@ -82,22 +82,15 @@ object ShareResultRules {
     const val PRACTICE_LABEL: String = "练习赛"
     const val MY_SCORE_LABEL: String = "我的得分"
     const val OPPONENT_SCORE_LABEL: String = "对手得分"
-    const val SUMMARY_NOTE: String = "总结口径与战报页一致"
     const val HIGHLIGHTS_TITLE: String = "本场亮点"
     const val STATS_TITLE: String = "本场数据"
-    const val STATS_SUBTITLE: String = "海报展示项与对局总结页保持同一统计口径"
-    const val EMPTY_HIGHLIGHTS: String = "当前模式暂无可展示亮点，但战绩已完成记录"
     const val QR_HINT: String = "扫码进入追分"
     const val BRAND: String = "追分"
-    const val FOOTNOTE: String = "真实对局数据生成，仅供复盘与分享"
     const val MATCH_QR_CAPTION: String = "扫码查看这场比赛"
     const val HOME_QR_CAPTION: String = "扫码打开追分"
 
     private val FALLBACK_DATE_FORMATTER: DateTimeFormatter =
         DateTimeFormatter.ofPattern("yyyy/M/d", Locale.SIMPLIFIED_CHINESE)
-
-    fun highlightsSubtitle(gameTypeName: String): String =
-        "按${gameTypeName}模式提炼这场最值得记住的表现"
 
     fun matchTimeText(
         matchTime: String,
@@ -161,7 +154,7 @@ object ShareResultRules {
             opponentScore = from.opponentScore,
             matchTime = from.matchTime,
             highlights = cards(from = from.summaryHighlights, limit = 4),
-            stats = cards(from = from.summaryStats, limit = 6),
+            stats = cards(from = MatchResultPage.posterStats(from.summaryStats), limit = 6),
             myIdentity = myIdentity,
             myAvatar = from.myAvatar,
             opponentAvatar = from.opponentAvatar,
@@ -198,18 +191,22 @@ object ShareResultRules {
         qrCaption = HOME_QR_CAPTION,
     )
 
+    /** 没有亮点时整段不画，数据区顶到亮点的位置。 */
     fun statsTop(highlightCount: Int, headerExtra: Float = 0f): Float {
-        val rows = max((highlightCount + 1) / 2, 1)
-        return 572f + headerExtra + 56f + (rows * 170).toFloat() + 20f
+        val rows = (highlightCount + 1) / 2
+        return 572f + headerExtra + if (rows > 0) 56f + rows * 170f + 20f else 0f
     }
 
     fun posterHeight(highlightCount: Int, statCount: Int, headerExtra: Float = 0f): Float {
-        val statRows = (statCount + 1) / 2
-        val statsEnd = statsTop(highlightCount = highlightCount, headerExtra = headerExtra) +
-            56f +
-            (statRows * 170).toFloat()
-        return max(1320f + headerExtra, statsEnd + 240f)
+        val rows = (statCount + 1) / 2
+        return statsTop(highlightCount = highlightCount, headerExtra = headerExtra) +
+            (if (rows > 0) 56f + rows * 170f else 0f) +
+            240f
     }
+
+    /** 整行都没有说明时文字下移居中，卡片下半截不留空；同一行保持对齐。 */
+    fun cardTextShift(index: Int, cards: List<SharePosterCard>): Float =
+        if (cards.drop(index / 2 * 2).take(2).any { it.desc != null }) 0f else 12f
 
     private fun cards(from: List<MatchSummaryItem>?, limit: Int): List<SharePosterCard> =
         from.orEmpty().take(limit).map { item ->

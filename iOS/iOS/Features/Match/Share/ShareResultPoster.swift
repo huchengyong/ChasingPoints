@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// 战绩海报，版式、文案与配色复刻 `posterGenerator.js` 的 `drawMatchPoster`。
-/// 分享者是有效会员时用 `MEMBER_POSTER_THEMES` 配色与头像行，否则保持标准模板。
+/// 分享者是有效会员时用 `MEMBER_POSTER_THEMES` 配色与头像行，否则用 `FREE_POSTER_THEME` 的标准模板。
 struct ShareResultPoster: View {
     let payload: SharePosterPayload
     let qrImage: UIImage?
@@ -13,49 +13,35 @@ struct ShareResultPoster: View {
         self.assets = assets
     }
 
-    private var theme: SharePosterTheme? {
-        payload.isMember ? SharePosterTheme.resolve(payload.myIdentity.tier) : nil
+    private var theme: SharePosterTheme {
+        payload.isMember ? SharePosterTheme.resolve(payload.myIdentity.tier) : .free
     }
 
     /// 会员模板在头部多出的高度，卡片下方所有内容整体下移。
     private var dy: CGFloat { payload.headerExtra }
 
-    private var backgroundColors: [Color] {
-        guard let theme else { return [Color(hex: 0x0F172A), Color(hex: 0x111827)] }
-        return [Color(hex: theme.backgroundTop), Color(hex: theme.backgroundBottom)]
-    }
-
     var body: some View {
         ZStack(alignment: .topLeading) {
-            LinearGradient(colors: backgroundColors, startPoint: .topLeading, endPoint: .bottomTrailing)
+            LinearGradient(
+                colors: [Color(hex: theme.backgroundTop), Color(hex: theme.backgroundBottom)],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
 
             Circle()
-                .fill(theme.map { Color(hex: $0.glowPrimary, opacity: $0.glowPrimaryOpacity) }
-                    ?? Color(hex: 0x3B82F6, opacity: 0.12))
+                .fill(Color(hex: theme.glowPrimary, opacity: theme.glowPrimaryOpacity))
                 .frame(width: 360, height: 360)
                 .position(x: 640, y: 110)
             Circle()
-                .fill(theme.map { Color(hex: $0.glowSecondary, opacity: $0.glowSecondaryOpacity) }
-                    ?? Color(hex: 0x10B981, opacity: 0.10))
+                .fill(Color(hex: theme.glowSecondary, opacity: theme.glowSecondaryOpacity))
                 .frame(width: 280, height: 280)
                 .position(x: 80, y: 220)
 
-            centered(
-                ShareResultRules.headerTitle,
-                size: 30,
-                color: theme.map { Color(hex: $0.title) } ?? Color(hex: 0xCBD5E1),
-                y: 84
-            )
-            centered(
-                payload.gameTypeName,
-                size: 24,
-                color: theme.map { Color(hex: $0.subtitle) } ?? Color(hex: 0x94A3B8),
-                y: 126
-            )
+            centered(ShareResultRules.headerTitle, size: 30, color: Color(hex: theme.title), y: 84)
+            centered(payload.gameTypeName, size: 24, color: Color(hex: theme.subtitle), y: 126)
 
             RoundedRectangle(cornerRadius: 32)
-                .fill(theme.map { Color(hex: $0.card, opacity: $0.cardOpacity) }
-                    ?? Color(hex: 0x0F172A, opacity: 0.72))
+                .fill(Color(hex: theme.card, opacity: theme.cardOpacity))
                 .frame(width: 670, height: 300 + dy)
                 .position(x: 375, y: 320 + dy / 2)
 
@@ -70,11 +56,10 @@ struct ShareResultPoster: View {
 
             ZStack {
                 RoundedRectangle(cornerRadius: 24)
-                    .fill(theme.map { Color(hex: $0.chipBackground, opacity: $0.chipBackgroundOpacity) }
-                        ?? Color(hex: 0x3B82F6, opacity: 0.14))
+                    .fill(Color(hex: theme.chipBackground, opacity: theme.chipBackgroundOpacity))
                 Text(payload.rankChangeLabel)
                     .font(.system(size: 24))
-                    .foregroundStyle(theme.map { Color(hex: $0.chipText) } ?? Color(hex: 0x93C5FD))
+                    .foregroundStyle(Color(hex: theme.chipText))
             }
             .frame(width: 112, height: 48)
             .position(x: 614, y: 218)
@@ -109,46 +94,18 @@ struct ShareResultPoster: View {
             }
             .stroke(Color.white.opacity(0.08), lineWidth: 1)
 
-            baselineText(
+            centered(
                 ShareResultRules.matchTimeText(payload.matchTime),
                 size: 22,
                 color: Color(hex: 0xCBD5E1),
-                width: 590,
-                baseline: 510 + dy
+                y: 510 + dy
             )
 
-            baselineText(
-                ShareResultRules.summaryNote,
-                size: 22,
-                color: Color(hex: 0xCBD5E1),
-                width: 590,
-                alignment: .trailing,
-                baseline: 510 + dy
-            )
-
-            sectionHeader(
-                ShareResultRules.highlightsTitle,
-                subtitle: ShareResultRules.highlightsSubtitle(gameTypeName: payload.gameTypeName),
-                y: 572 + dy
-            )
-            highlightCards
-
-            sectionHeader(ShareResultRules.statsTitle, subtitle: ShareResultRules.statsSubtitle, y: payload.statsTop)
-            statCards
+            cardSection(ShareResultRules.highlightsTitle, cards: payload.highlights, top: 572 + dy)
+            cardSection(ShareResultRules.statsTitle, cards: payload.stats, top: payload.statsTop)
 
             qrBlock
-            centered(
-                ShareResultRules.brand,
-                size: 30,
-                color: theme.map { Color(hex: $0.brand) } ?? Color(hex: 0x60A5FA),
-                y: payload.height - 92
-            )
-            centered(
-                ShareResultRules.footnote,
-                size: 20,
-                color: theme.map { Color(hex: $0.footnote) } ?? Color(hex: 0x64748B),
-                y: payload.height - 54
-            )
+            centered(ShareResultRules.brand, size: 30, color: Color(hex: theme.brand), y: payload.height - 54)
         }
         .frame(width: 750, height: payload.height, alignment: .topLeading)
         .clipped()
@@ -211,36 +168,18 @@ struct ShareResultPoster: View {
         }
     }
 
+    /// 一段数据：标题紧贴下方两列卡片；没有数据时整段不画。
     @ViewBuilder
-    private var highlightCards: some View {
-        if payload.highlights.isEmpty {
-            RoundedRectangle(cornerRadius: 24)
-                .fill(Color.white.opacity(0.05))
-                .frame(width: 630, height: 146)
-                .position(x: 375, y: 701 + dy)
-            Text(ShareResultRules.emptyHighlights)
-                .font(.system(size: 24))
-                .foregroundStyle(Color(hex: 0x94A3B8))
-                .position(x: 375, y: 710 + dy)
-        } else {
-            ForEach(Array(payload.highlights.enumerated()), id: \.offset) { index, card in
-                SharePosterCardView(card: card)
+    private func cardSection(_ title: String, cards: [SharePosterCard], top: CGFloat) -> some View {
+        if !cards.isEmpty {
+            baselineText(title, size: 30, color: Color(hex: 0xF8FAFC), baseline: top + 28)
+            ForEach(Array(cards.enumerated()), id: \.offset) { index, card in
+                SharePosterCardView(card: card, textShift: ShareResultRules.cardTextShift(index: index, in: cards))
                     .position(
                         x: 60 + CGFloat(index % 2) * (305 + 20) + 152.5,
-                        y: 628 + dy + CGFloat(index / 2) * 170 + 73
+                        y: top + 56 + CGFloat(index / 2) * 170 + 73
                     )
             }
-        }
-    }
-
-    @ViewBuilder
-    private var statCards: some View {
-        ForEach(Array(payload.stats.enumerated()), id: \.offset) { index, card in
-            SharePosterCardView(card: card)
-                .position(
-                    x: 60 + CGFloat(index % 2) * (305 + 20) + 152.5,
-                    y: payload.statsTop + 56 + CGFloat(index / 2) * 170 + 73
-                )
         }
     }
 
@@ -277,19 +216,12 @@ struct ShareResultPoster: View {
         }
     }
 
-    @ViewBuilder
-    private func sectionHeader(_ title: String, subtitle: String, y: CGFloat) -> some View {
-        baselineText(title, size: 30, color: Color(hex: 0xF8FAFC), baseline: y)
-        baselineText(subtitle, size: 20, color: Color(hex: 0x94A3B8), baseline: y + 34)
-    }
-
     /// `posterGenerator.js` 的 y 都是文字基线；`.position` 对准的是行框中心。
     private func baselineText(
         _ text: String,
         size: CGFloat,
         color: Color,
         width: CGFloat = 630,
-        alignment: Alignment = .leading,
         x: CGFloat = 375,
         baseline: CGFloat
     ) -> some View {
@@ -297,7 +229,7 @@ struct ShareResultPoster: View {
         return Text(text)
             .font(.system(size: size))
             .foregroundStyle(color)
-            .frame(width: width, alignment: alignment)
+            .frame(width: width, alignment: .leading)
             .position(x: x, y: baseline - font.ascender + font.lineHeight / 2)
     }
 
@@ -350,7 +282,7 @@ struct ShareResultPoster: View {
     }
 }
 
-/// 会员模板配色，逐项照搬 `posterGenerator.js` 的 `MEMBER_POSTER_THEMES`。
+/// 海报配色，逐项照搬 `posterGenerator.js` 的 `FREE_POSTER_THEME` 与 `MEMBER_POSTER_THEMES`。
 struct SharePosterTheme: Equatable {
     let backgroundTop: UInt32
     let backgroundBottom: UInt32
@@ -366,7 +298,24 @@ struct SharePosterTheme: Equatable {
     let chipBackgroundOpacity: Double
     let chipText: UInt32
     let brand: UInt32
-    let footnote: UInt32
+
+    /// 普通用户同样用暖黑底，只配中性暖色；金色标题与光晕留给会员档位，品牌名始终是品牌金。
+    static let free = SharePosterTheme(
+        backgroundTop: 0x1E180D,
+        backgroundBottom: 0x141109,
+        card: 0x1E180D,
+        cardOpacity: 0.78,
+        glowPrimary: 0xFFF7E1,
+        glowPrimaryOpacity: 0.05,
+        glowSecondary: 0xFFF7E1,
+        glowSecondaryOpacity: 0.03,
+        title: 0xD7C89B,
+        subtitle: 0x9F926E,
+        chipBackground: 0xFFF7E1,
+        chipBackgroundOpacity: 0.08,
+        chipText: 0xD7C89B,
+        brand: 0xF0C542
+    )
 
     static func resolve(_ tier: String?) -> SharePosterTheme {
         switch tier {
@@ -385,8 +334,7 @@ struct SharePosterTheme: Equatable {
                 chipBackground: 0xF0C542,
                 chipBackgroundOpacity: 0.20,
                 chipText: 0xF5CF5A,
-                brand: 0xF5CF5A,
-                footnote: 0xA89A74
+                brand: 0xF5CF5A
             )
         case "premium":
             SharePosterTheme(
@@ -403,8 +351,7 @@ struct SharePosterTheme: Equatable {
                 chipBackground: 0xFDE9A6,
                 chipBackgroundOpacity: 0.20,
                 chipText: 0xFDE9A6,
-                brand: 0xFDE9A6,
-                footnote: 0xD9C48A
+                brand: 0xFDE9A6
             )
         default:
             SharePosterTheme(
@@ -421,8 +368,7 @@ struct SharePosterTheme: Equatable {
                 chipBackground: 0xE0AE12,
                 chipBackgroundOpacity: 0.16,
                 chipText: 0xF0C542,
-                brand: 0xF0C542,
-                footnote: 0x9F926E
+                brand: 0xF0C542
             )
         }
     }
@@ -430,6 +376,7 @@ struct SharePosterTheme: Equatable {
 
 private struct SharePosterCardView: View {
     let card: SharePosterCard
+    let textShift: CGFloat
 
     var body: some View {
         let tone = SharePosterTone.resolve(card.tone)
@@ -445,11 +392,11 @@ private struct SharePosterCardView: View {
             Text(card.label)
                 .font(.system(size: 22))
                 .foregroundStyle(Color(hex: 0x94A3B8))
-                .offset(x: 28, y: 42 - labelFont.ascender)
+                .offset(x: 28, y: 42 + textShift - labelFont.ascender)
             Text(card.value)
                 .font(.system(size: 34))
                 .foregroundStyle(Color(hex: 0xF8FAFC))
-                .offset(x: 28, y: 94 - valueFont.ascender)
+                .offset(x: 28, y: 94 + textShift - valueFont.ascender)
             if let desc = card.desc {
                 Text(desc)
                     .font(.system(size: 18))

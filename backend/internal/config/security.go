@@ -113,7 +113,9 @@ type HuaweiOAuthConfig struct {
 	Enabled          bool   `json:",env=ZHUIFEN_HM_OAUTH_ENABLED,default=false"`
 	ClientID         string `json:",env=ZHUIFEN_HM_OAUTH_CLIENT_ID,optional"`
 	ClientSecret     string `json:",env=ZHUIFEN_HM_OAUTH_CLIENT_SECRET,optional"`
+	TokenURL         string `json:",env=ZHUIFEN_HM_OAUTH_TOKEN_URL,optional"`
 	VerifyURL        string `json:",env=ZHUIFEN_HM_OAUTH_VERIFY_URL,optional"`
+	AccessTokenURL   string `json:",env=ZHUIFEN_HM_OAUTH_ACCESS_TOKEN_VERIFY_URL,optional"`
 	RequestTimeoutMs int    `json:",env=ZHUIFEN_HM_OAUTH_REQUEST_TIMEOUT_MS,default=5000"`
 }
 
@@ -140,7 +142,7 @@ func (s SecurityConfig) ValidateForEnvironment(appEnv string) error {
 	if s.HuaweiOAuth.Enabled {
 		if strings.TrimSpace(s.HuaweiOAuth.ClientID) == "" ||
 			strings.TrimSpace(s.HuaweiOAuth.ClientSecret) == "" ||
-			strings.TrimSpace(s.HuaweiOAuth.VerifyURL) == "" {
+			(strings.TrimSpace(s.HuaweiOAuth.TokenURL) == "" && strings.TrimSpace(s.HuaweiOAuth.VerifyURL) == "") {
 			return fmt.Errorf("Huawei OAuth verifier is enabled but required config is missing")
 		}
 		if s.HuaweiOAuth.RequestTimeoutMs <= 0 {

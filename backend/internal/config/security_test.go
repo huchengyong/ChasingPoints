@@ -18,7 +18,9 @@ const securityConfigYAML = `Security:
     Enabled: false
     ClientID: ""
     ClientSecret: ""
+    TokenURL: ""
     VerifyURL: ""
+    AccessTokenURL: ""
     RequestTimeoutMs: 5000
   MatchInvite:
     SigningSecret: ""
@@ -32,7 +34,9 @@ func TestSecurityConfigLoadsEnvironmentValues(t *testing.T) {
 	t.Setenv("ZHUIFEN_HM_OAUTH_ENABLED", "true")
 	t.Setenv("ZHUIFEN_HM_OAUTH_CLIENT_ID", "huawei-client")
 	t.Setenv("ZHUIFEN_HM_OAUTH_CLIENT_SECRET", "huawei-secret")
+	t.Setenv("ZHUIFEN_HM_OAUTH_TOKEN_URL", "https://oauth-login.cloud.huawei.com/oauth2/v3/token")
 	t.Setenv("ZHUIFEN_HM_OAUTH_VERIFY_URL", "https://oauth-login.cloud.huawei.com/oauth2/v3/tokeninfo")
+	t.Setenv("ZHUIFEN_HM_OAUTH_ACCESS_TOKEN_VERIFY_URL", "https://oauth-api.cloud.huawei.com/rest.php?nsp_fmt=JSON&nsp_svc=huawei.oauth2.user.getTokenInfo")
 	t.Setenv("ZHUIFEN_HM_OAUTH_REQUEST_TIMEOUT_MS", "3000")
 	t.Setenv("MATCH_INVITE_SIGNING_SECRET", "invite-secret")
 	t.Setenv("MATCH_INVITE_TTL_SECONDS", "180")
@@ -56,6 +60,10 @@ func TestSecurityConfigLoadsEnvironmentValues(t *testing.T) {
 	}
 	if cfg.Security.HuaweiOAuth.RequestTimeoutMs != 3000 || cfg.Security.MatchInvite.TTLSeconds != 180 {
 		t.Fatalf("expected env numeric values to load: %+v", cfg.Security)
+	}
+	if cfg.Security.HuaweiOAuth.TokenURL != "https://oauth-login.cloud.huawei.com/oauth2/v3/token" ||
+		cfg.Security.HuaweiOAuth.AccessTokenURL != "https://oauth-api.cloud.huawei.com/rest.php?nsp_fmt=JSON&nsp_svc=huawei.oauth2.user.getTokenInfo" {
+		t.Fatalf("expected huawei oauth URLs to load: %+v", cfg.Security.HuaweiOAuth)
 	}
 }
 

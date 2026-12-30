@@ -13,10 +13,15 @@ type Error struct {
 	statusCode int
 	body       any
 	message    string
+	err        error
 }
 
 func (e *Error) Error() string {
 	return e.message
+}
+
+func (e *Error) Unwrap() error {
+	return e.err
 }
 
 type Payload struct {
@@ -26,6 +31,10 @@ type Payload struct {
 }
 
 func New(statusCode int, reason, message string) error {
+	return Wrap(statusCode, reason, message, nil)
+}
+
+func Wrap(statusCode int, reason, message string, cause error) error {
 	return &Error{
 		statusCode: statusCode,
 		body: Payload{
@@ -34,6 +43,7 @@ func New(statusCode int, reason, message string) error {
 			Message: message,
 		},
 		message: message,
+		err:     cause,
 	}
 }
 

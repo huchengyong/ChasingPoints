@@ -25,22 +25,22 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 
 /**
- * PK 报表高清 PNG 离屏渲染器（750×1080），布局与文案 1:1 复刻 `uniapp/utils/posterGenerator.js`
+ * PK 报表高清 PNG 离屏渲染器（750×1080），布局、文案与配色 1:1 复刻 `uniapp/utils/posterGenerator.js`
  * 与 iOS `PKReportPoster.swift`，可在真机导出与纯 JVM/Robolectric 快照测试中产出像素一致的海报。
  */
 object PKReportPosterRenderer {
     const val WIDTH: Int = 750
     const val HEIGHT: Int = 1080
 
-    private const val BG_TOP: Int = 0xFF0F172A.toInt()
-    private const val BG_BOTTOM: Int = 0xFF1E3A5F.toInt()
-    private const val TITLE_COLOR: Int = 0xFF94A3B8.toInt()
-    private const val HINT_COLOR: Int = 0xFF64748B.toInt()
+    private const val BG_TOP: Int = 0xFF1E180D.toInt()
+    private const val BG_BOTTOM: Int = 0xFF141109.toInt()
+    private const val TITLE_COLOR: Int = 0xFFD7C89B.toInt()
+    private const val HINT_COLOR: Int = 0xFF9F926E.toInt()
     private const val WIN_GREEN: Int = 0xFF22C55E.toInt()
     private const val SCORE_WHITE: Int = 0xFFF8FAFC.toInt()
-    private const val SUMMARY_TITLE_COLOR: Int = 0xFFBFDBFE.toInt()
+    private const val SUMMARY_TITLE_COLOR: Int = 0xFFF0C542.toInt()
     private const val METRICS_BG: Int = 0x14FFFFFF // white @ 8%
-    private const val SUMMARY_BG: Int = 0x1F3B82F6 // #3B82F6 @ 12%
+    private const val SUMMARY_BG: Int = 0x1FE0AE12 // #E0AE12 @ 12%
 
     fun renderBitmap(
         payload: PKPosterPayload,
@@ -49,7 +49,7 @@ object PKReportPosterRenderer {
         val bitmap = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
 
-        // 1. 深蓝渐变背景
+        // 1. 暖黑渐变背景
         val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = LinearGradient(
                 0f,

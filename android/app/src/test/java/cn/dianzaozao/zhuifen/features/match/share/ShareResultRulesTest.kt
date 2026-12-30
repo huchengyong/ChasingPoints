@@ -7,6 +7,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -119,7 +120,6 @@ class ShareResultRulesTest {
         assertEquals(0xD7C89B, standard.subtitle)
         assertEquals(0.16, standard.chipBackgroundOpacity, 0.0001)
         assertEquals(0xF0C542, standard.brand)
-        assertEquals(0x9F926E, standard.footnote)
 
         val advanced = SharePosterTheme.resolve("advanced")
         assertEquals(0x2E2209, advanced.backgroundTop)
@@ -130,7 +130,6 @@ class ShareResultRulesTest {
         assertEquals(0.10, advanced.glowSecondaryOpacity, 0.0001)
         assertEquals(0xF5CF5A, advanced.title)
         assertEquals(0xE2D3A5, advanced.subtitle)
-        assertEquals(0xA89A74, advanced.footnote)
 
         val premium = SharePosterTheme.resolve("premium")
         assertEquals(0x3C2B08, premium.backgroundTop)
@@ -141,11 +140,78 @@ class ShareResultRulesTest {
         assertEquals(0.18, premium.glowPrimaryOpacity, 0.0001)
         assertEquals(0xFDE9A6, premium.title)
         assertEquals(0xF0DEB0, premium.subtitle)
-        assertEquals(0xD9C48A, premium.footnote)
 
-        // 非会员回落到标准配色。
+        // 档位缺失时回落到标准档。
         assertEquals(SharePosterTheme.resolve("standard"), SharePosterTheme.resolve(""))
         assertEquals(SharePosterTheme.resolve("standard"), SharePosterTheme.resolve(null))
+    }
+
+    @Test
+    fun freePosterUsesWarmBlackAndLeavesGoldTitlesToMembers() {
+        val free = SharePosterTheme.FREE
+        assertEquals(0x1E180D, free.backgroundTop)
+        assertEquals(0x141109, free.backgroundBottom)
+        assertEquals(0x1E180D, free.card)
+        assertEquals(0.78, free.cardOpacity, 0.0001)
+        assertEquals(0xFFF7E1, free.glowPrimary)
+        assertEquals(0.05, free.glowPrimaryOpacity, 0.0001)
+        assertEquals(0xFFF7E1, free.glowSecondary)
+        assertEquals(0.03, free.glowSecondaryOpacity, 0.0001)
+        assertEquals(0xD7C89B, free.title)
+        assertEquals(0x9F926E, free.subtitle)
+        assertEquals(0xFFF7E1, free.chipBackground)
+        assertEquals(0.08, free.chipBackgroundOpacity, 0.0001)
+        assertEquals(0xD7C89B, free.chipText)
+        assertEquals(0xF0C542, free.brand)
+        assertNotEquals(SharePosterTheme.resolve("standard").title, free.title)
+    }
+
+    /** 海报只留名字说不清的说明，与战报页「本场数据」同一规则；亮点的说明照常保留。 */
+    @Test
+    fun payloadKeepsOnlyExplainedStatCaptions() {
+        val data = makeShareData(
+            highlights = listOf(MatchSummaryItem("炸清次数", "1 次", "直接清台收下胜局", "gold")),
+            stats = listOf(
+                MatchSummaryItem("对手胜率", "63%", "用于感知本场对手强度", "purple"),
+                MatchSummaryItem("本场分差", "4 局", "以当前视角统计的领先/落后局差", "slate"),
+                MatchSummaryItem("我的特殊胜局", "2 局", "炸清与接清合计", "gold"),
+            ),
+        )
+
+        val payload = ShareResultRules.payload(from = data)
+
+        assertEquals(listOf("直接清台收下胜局"), payload.highlights.map { it.desc })
+        assertEquals(listOf(null, null, "炸清与接清合计"), payload.stats.map { it.desc })
+    }
+
+    /** 顶部已有对局时间；时间卡先去掉再取前 6 张，不挤占其他数据。 */
+    @Test
+    fun payloadHasNoTimeCard() {
+        val labels = listOf("我的胜率", "对手胜率", "总得分", "最高连续得分")
+        for (timeLabel in listOf("结束时间", "记录时间")) {
+            val time = MatchSummaryItem(timeLabel, "2026-12-30T12:29:00Z", "本场对局结束时间", "slate")
+
+            val nineBall = ShareResultRules.payload(from = makeShareData(stats = labels.map(::item) + time))
+            assertEquals(labels, nineBall.stats.map { it.label })
+
+            val timeFirst = ShareResultRules.payload(
+                from = makeShareData(stats = listOf(time) + (1..7).map { item("数据$it") }),
+            )
+            assertEquals(listOf("数据1", "数据2", "数据3", "数据4", "数据5", "数据6"), timeFirst.stats.map { it.label })
+        }
+    }
+
+    /** 整行都没有说明才下移，同一行两张卡片始终对齐。 */
+    @Test
+    fun cardTextShiftsOnlyWhenTheWholeRowHasNoCaption() {
+        val plain = SharePosterCard(label = "总局数", value = "10 局", desc = null, tone = null)
+        val explained = SharePosterCard(label = "我的特殊胜局", value = "2 局", desc = "炸清与接清合计", tone = null)
+        val cards = listOf(plain, plain, plain, explained, plain)
+
+        assertEquals(
+            listOf(12f, 12f, 0f, 0f, 12f),
+            cards.indices.map { ShareResultRules.cardTextShift(index = it, cards = cards) },
+        )
     }
 
     @Test
@@ -185,10 +251,11 @@ class ShareResultRulesTest {
     }
 
     @Test
-    fun posterHeightGrowsWithRowsAndNeverBelowMinimum() {
-        assertEquals(818f, ShareResultRules.statsTop(highlightCount = 0), 0.001f)
+    fun posterHeightFollowsContentAndSkipsEmptySections() {
+        assertEquals(572f, ShareResultRules.statsTop(highlightCount = 0), 0.001f)
         assertEquals(988f, ShareResultRules.statsTop(highlightCount = 4), 0.001f)
-        assertEquals(1320f, ShareResultRules.posterHeight(highlightCount = 0, statCount = 0), 0.001f)
+        assertEquals(812f, ShareResultRules.posterHeight(highlightCount = 0, statCount = 0), 0.001f)
+        assertEquals(1284f, ShareResultRules.posterHeight(highlightCount = 1, statCount = 1), 0.001f)
         assertEquals(1794f, ShareResultRules.posterHeight(highlightCount = 4, statCount = 6), 0.001f)
     }
 
