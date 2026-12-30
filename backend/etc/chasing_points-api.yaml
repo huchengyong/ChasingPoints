@@ -87,7 +87,9 @@ Security:
     Enabled: false
     ClientID: "6917600900395032152"
     ClientSecret: ${ZHUIFEN_HM_OAUTH_CLIENT_SECRET}
+    TokenURL: https://oauth-login.cloud.huawei.com/oauth2/v3/token
     VerifyURL: https://oauth-login.cloud.huawei.com/oauth2/v3/tokeninfo
+    AccessTokenURL: https://oauth-api.cloud.huawei.com/rest.php?nsp_fmt=JSON&nsp_svc=huawei.oauth2.user.getTokenInfo
     RequestTimeoutMs: 5000
   MatchInvite:
     SigningSecret: ${MATCH_INVITE_SIGNING_SECRET}

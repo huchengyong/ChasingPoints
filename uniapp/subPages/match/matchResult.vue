@@ -301,7 +301,7 @@ import {
 	resolveMatchViewerOutcome
 } from '@/utils/match-result-page.js'
 
-const SHARE_LINK = 'https://appgallery.huawei.com/app/detail?id=hm.dianzaozao.ballmall&channelId=SHARE&source=appshare'
+const SHARE_LINK = 'https://appgallery.huawei.com/app/detail?id=hm.dianzaozao.zhuifen&channelId=SHARE&source=appshare'
 
 const userStore = useUserStore()
 const matchId = ref(null)

@@ -25,7 +25,7 @@
 			>
 				{{ phoneAuthorize ? '同意并登录' : '同意并继续' }}
 			</button>
-			<view v-if="showSummary" class="sheet-decline" @click="handleClose">暂不同意</view>
+			<view class="sheet-decline" @click="handleClose">暂不同意</view>
 		</view>
 	</view>
 </template>

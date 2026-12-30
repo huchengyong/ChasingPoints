@@ -98,7 +98,12 @@ export function resolveAuthErrorMessage(error, fallback = '登录失败，请重
     return AUTH_NETWORK_ERROR_MESSAGE
   }
 
-  return error?.message || fallback
+  const message = typeof error?.message === 'string' ? error.message.trim() : ''
+  if (!message || /^HTTP Error:\s*\d+$/i.test(message)) {
+    return fallback
+  }
+
+  return message
 }
 
 // getphonenumber 没有返回 code 时，区分用户主动拒绝与其他授权失败。

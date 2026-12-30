@@ -270,3 +270,9 @@ test('a delayed SESSION_INVALID from an old token cannot clear a newly logged-in
   assert.equal(lateError._isHandled, true)
   assert.equal(lateError._isSuperseded, true)
 })
+
+test('request interceptor prefers server error message over raw HTTP status fallback', () => {
+  const requestSource = readFileSync(new URL('../utils/request.js', import.meta.url), 'utf8')
+  assert.match(requestSource, /data\.message \|\| data\.msg \|\| ''/)
+  assert.match(requestSource, /responseMessage \|\| `HTTP Error: \$\{statusCode\}`/)
+})

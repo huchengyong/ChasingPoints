@@ -168,10 +168,13 @@ const responseInterceptor = (response, { silent = false, sessionKey = '', sessio
     }
   }
 
+  const responseMessage = typeof data === 'object' && data !== null
+    ? (data.message || data.msg || '')
+    : ''
   return Promise.reject(createRequestError({
     statusCode,
     data: typeof data === 'object' ? data : null,
-    message: `HTTP Error: ${statusCode}`,
+    message: responseMessage || `HTTP Error: ${statusCode}`,
     category: classifyRequestError({ statusCode, data })
   }))
 }

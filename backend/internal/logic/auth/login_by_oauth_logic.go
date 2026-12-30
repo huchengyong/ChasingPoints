@@ -2,12 +2,15 @@ package auth
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"net/http"
 	"strings"
 	"sync"
 
 	logicx "chasing_points/internal/logic"
 	"chasing_points/internal/model"
+	"chasing_points/internal/pkg/httperror"
 	oauthverify "chasing_points/internal/pkg/oauth"
 	"chasing_points/internal/svc"
 	"chasing_points/internal/types"
@@ -42,7 +45,7 @@ func (l *LoginByOauthLogic) LoginByOauth(req *types.LoginByOauthReq) (resp *type
 		return &types.LoginByOauthResp{Success: false}, nil
 	}
 	if l.svcCtx.OAuthVerifier == nil {
-		return &types.LoginByOauthResp{Success: false}, fmt.Errorf("OAuth验证服务未配置")
+		return &types.LoginByOauthResp{Success: false}, httperror.New(http.StatusServiceUnavailable, "OAUTH_NOT_CONFIGURED", "华为登录服务暂未开启")
 	}
 
 	identity, err := l.svcCtx.OAuthVerifier.Verify(l.ctx, oauthverify.VerifyRequest{
@@ -53,14 +56,26 @@ func (l *LoginByOauthLogic) LoginByOauth(req *types.LoginByOauthReq) (resp *type
 	})
 	if err != nil {
 		category := oauthverify.CategoryOf(err)
-		l.Logger.Errorf("OAuth服务端验证失败: provider=%s category=%s err=%v", requestedProvider, category, err)
-		if category == oauthverify.ErrorUnsupportedProvider {
-			return &types.LoginByOauthResp{Success: false}, fmt.Errorf("不支持的登录方式")
+		if cause := errors.Unwrap(err); cause != nil {
+			l.Logger.Errorf("OAuth服务端验证失败: provider=%s category=%s err=%v cause=%v", requestedProvider, category, err, cause)
+		} else {
+			l.Logger.Errorf("OAuth服务端验证失败: provider=%s category=%s err=%v", requestedProvider, category, err)
 		}
-		return &types.LoginByOauthResp{Success: false}, err
+		switch category {
+		case oauthverify.ErrorUnsupportedProvider:
+			return &types.LoginByOauthResp{Success: false}, httperror.Wrap(http.StatusBadRequest, "UNSUPPORTED_OAUTH_PROVIDER", "不支持的登录方式", err)
+		case oauthverify.ErrorRejected:
+			return &types.LoginByOauthResp{Success: false}, httperror.Wrap(http.StatusBadRequest, "OAUTH_CREDENTIAL_REJECTED", "授权已失效，请重新授权", err)
+		case oauthverify.ErrorUnavailable:
+			return &types.LoginByOauthResp{Success: false}, httperror.Wrap(http.StatusServiceUnavailable, "OAUTH_SERVICE_UNAVAILABLE", "华为登录服务暂不可用，请稍后重试", err)
+		case oauthverify.ErrorInvalidResponse:
+			return &types.LoginByOauthResp{Success: false}, httperror.Wrap(http.StatusBadGateway, "OAUTH_INVALID_RESPONSE", "华为登录验证失败，请稍后重试", err)
+		default:
+			return &types.LoginByOauthResp{Success: false}, httperror.Wrap(http.StatusBadGateway, "OAUTH_VERIFY_FAILED", "华为登录验证失败，请稍后重试", err)
+		}
 	}
 	if identity == nil || identity.Provider == "" || identity.Subject == "" || identity.Provider == wechatMiniProvider {
-		return &types.LoginByOauthResp{Success: false}, fmt.Errorf("第三方身份验证响应无效")
+		return &types.LoginByOauthResp{Success: false}, httperror.New(http.StatusBadGateway, "OAUTH_INVALID_RESPONSE", "第三方身份验证响应无效")
 	}
 
 	// 查找OAuth关联

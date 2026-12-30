@@ -311,6 +311,7 @@ test('resolveAuthErrorMessage keeps server messages and falls back for unknown e
     resolveAuthErrorMessage({ category: 'business', message: '微信授权已失效，请重试' }, '登录失败'),
     '微信授权已失效，请重试'
   )
+  assert.equal(resolveAuthErrorMessage(new Error('HTTP Error: 400'), '华为登录失败，请稍后重试'), '华为登录失败，请稍后重试')
   assert.equal(resolveAuthErrorMessage({ errMsg: 'login:fail cancel' }, '登录失败，请重试'), '登录失败，请重试')
   assert.equal(resolveAuthErrorMessage(undefined, '登录失败，请重试'), '登录失败，请重试')
 })

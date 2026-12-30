@@ -67,7 +67,7 @@ const realModuleReplacements = {
   '@/utils/oauth-login.js': '../utils/oauth-login.js'
 }
 
-test('Harmony OAuth login submits provider credential and finishes the login flow', async () => {
+test('Harmony OAuth login calls login before best-effort getUserInfo and finishes the flow', async () => {
   const { wrapper, context, flushPromises, cleanup } = await mountLoginPage()
   try {
     await enterPhoneMode(wrapper, context)
@@ -75,6 +75,7 @@ test('Harmony OAuth login submits provider credential and finishes the login flo
     await triggerClick(wrapper, '.third-party-btn')
     await flushPromises()
 
+    assert.deepEqual(context.uniCallOrder, ['login', 'getUserInfo'])
     assert.equal(context.uniCalls.getUserInfo, 1)
     assert.equal(context.uniCalls.login, 1)
     assert.deepEqual(context.oauthPayloads, [{
@@ -88,6 +89,71 @@ test('Harmony OAuth login submits provider credential and finishes the login flo
     assert.equal(context.userStore.loginCalls.length, 1)
     assert.deepEqual(context.switchTabs, ['/pages/index/index'])
     assert.equal(context.toasts.at(-1)?.title, '登录成功')
+  } finally {
+    await cleanup()
+  }
+})
+
+test('Harmony OAuth login still succeeds when getUserInfo fails', async () => {
+  const { wrapper, context, flushPromises, cleanup } = await mountLoginPage({
+    failGetUserInfo: true
+  })
+  try {
+    await enterPhoneMode(wrapper, context)
+    await triggerClick(wrapper, '.phone-agreement .agreement-row')
+    await triggerClick(wrapper, '.third-party-btn')
+    await flushPromises()
+
+    assert.deepEqual(context.uniCallOrder, ['login', 'getUserInfo'])
+    assert.deepEqual(context.oauthPayloads, [{
+      provider: 'huawei',
+      credential: 'huawei-auth-code',
+      credential_type: 'authorization_code',
+      platform: 'app-harmony',
+      nick_name: '',
+      avatar_url: ''
+    }])
+    assert.equal(context.userStore.loginCalls.length, 1)
+    assert.equal(context.toasts.at(-1)?.title, '登录成功')
+  } finally {
+    await cleanup()
+  }
+})
+
+test('login page starts unchecked even if welcome page previously persisted agreement state', async () => {
+  const { wrapper, context, cleanup } = await mountLoginPage()
+  try {
+    context.storage.set('entry_funnel_agreement_accepted', true)
+    context.storage.set('entry_funnel_session_active', true)
+    await enterPhoneMode(wrapper, context)
+
+    const checkbox = wrapper.element.querySelector('.phone-agreement .checkbox')
+    assert.ok(checkbox)
+    assert.equal(checkbox.classList.contains('checked'), false)
+
+    await triggerClick(wrapper, '.third-party-btn')
+    assert.equal(context.uniCalls.login, 0)
+    assert.ok(wrapper.element.querySelector('.agreement-consent-sheet-stub'), wrapper.html())
+  } finally {
+    await cleanup()
+  }
+})
+
+test('Harmony OAuth login maps raw HTTP Error 400 to a readable Chinese message', async () => {
+  const { wrapper, context, flushPromises, cleanup } = await mountLoginPage({
+    loginByOauth: async (payload) => {
+      context.oauthPayloads.push(payload)
+      throw new Error('HTTP Error: 400')
+    }
+  })
+  try {
+    await enterPhoneMode(wrapper, context)
+    await triggerClick(wrapper, '.phone-agreement .agreement-row')
+    await triggerClick(wrapper, '.third-party-btn')
+    await flushPromises()
+
+    assert.equal(context.userStore.loginCalls.length, 0)
+    assert.equal(context.toasts.at(-1)?.title, '华为登录失败，请稍后重试')
   } finally {
     await cleanup()
   }
@@ -353,6 +419,7 @@ function createMountContext(overrides = {}) {
       login: 0,
       wechatLogin: 0
     },
+    uniCallOrder: [],
     wechatLoginRequests: [],
     userStore: {
       loginCalls: [],
@@ -422,6 +489,11 @@ function createUniStub(context) {
     },
     getUserInfo(payload) {
       context.uniCalls.getUserInfo += 1
+      context.uniCallOrder.push('getUserInfo')
+      if (context.failGetUserInfo) {
+        payload.fail(new Error('getUserInfo denied'))
+        return
+      }
       payload.success({
         userInfo: {
           nickName: '华为用户',
@@ -436,6 +508,7 @@ function createUniStub(context) {
         return
       }
       context.uniCalls.login += 1
+      context.uniCallOrder.push('login')
       payload.success({
         authResult: {
           authorizationCode: 'huawei-auth-code',

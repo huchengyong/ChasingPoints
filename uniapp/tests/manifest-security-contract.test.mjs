@@ -115,4 +115,22 @@ test('Harmony native icon and splash resources should be complete', () => {
 		assert.equal(width, expectedWidth, `${relativePath} 宽度不匹配`)
 		assert.equal(height, expectedHeight, `${relativePath} 高度不匹配`)
 	}
+
+	const fgPath = `${resourceRoot}/media/icon_foreground.png`
+	const bgPath = `${resourceRoot}/media/icon_background.png`
+	assert.equal(manifest['app-harmony']?.distribute?.icons?.foreground, fgPath)
+	assert.equal(manifest['app-harmony']?.distribute?.icons?.background, bgPath)
+
+	const fgBytes = readFileSync(new URL(`../${fgPath}`, import.meta.url))
+	const bgBytes = readFileSync(new URL(`../${bgPath}`, import.meta.url))
+	assert.equal(fgBytes[25], 6, `${fgPath} 必须是带透明通道的 RGBA PNG`)
+	assert.equal(bgBytes[25], 2, `${bgPath} 必须是不透明的 RGB PNG`)
+	assert.equal(Buffer.compare(fgBytes, bgBytes) === 0, false, '前景图与后景图不能相同')
+})
+
+test('Harmony module.json5 client_id matches manifest Huawei OAuth client_id', () => {
+	const moduleJson5 = readFileSync(new URL('../harmony-configs/entry/src/main/module.json5', import.meta.url), 'utf8')
+	const manifestClientId = manifest['app-harmony']?.distribute?.modules?.['uni-oauth']?.huawei?.client_id
+	assert.ok(manifestClientId, 'manifest 缺少华为 client_id')
+	assert.match(moduleJson5, new RegExp(`"name":\\s*"client_id"\\s*,\\s*"value":\\s*"${manifestClientId}"`))
 })

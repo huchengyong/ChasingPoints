@@ -21,6 +21,22 @@ func TestHandleStructuredError(t *testing.T) {
 	}
 }
 
+func TestWrapPreservesCauseForErrorsAsAndUnwrap(t *testing.T) {
+	cause := errors.New("upstream rejected")
+	err := Wrap(http.StatusBadRequest, "OAUTH_CREDENTIAL_REJECTED", "授权已失效，请重新授权", cause)
+	if !errors.Is(err, cause) {
+		t.Fatalf("expected wrapped error to match cause via errors.Is: %v", err)
+	}
+	code, body := Handle(err)
+	if code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want 400", code)
+	}
+	payload, ok := body.(Payload)
+	if !ok || payload.Success || payload.Reason != "OAUTH_CREDENTIAL_REJECTED" || payload.Message != "授权已失效，请重新授权" {
+		t.Fatalf("unexpected payload: %#v", body)
+	}
+}
+
 func TestHandlePlainErrorKeepsBadRequestFallback(t *testing.T) {
 	err := errors.New("bad request")
 	code, body := Handle(err)

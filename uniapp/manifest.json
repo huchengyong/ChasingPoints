@@ -181,8 +181,8 @@
              */
             "signingConfigs" : {},
             "icons" : {
-                "foreground" : "unpackage/res/icons/192x192.png",
-                "background" : "unpackage/res/icons/192x192.png"
+                "foreground" : "harmony-configs/entry/src/main/resources/base/media/icon_foreground.png",
+                "background" : "harmony-configs/entry/src/main/resources/base/media/icon_background.png"
             },
             "splashScreens" : {
                 "startWindowBackground" : "#FFFFFF",
