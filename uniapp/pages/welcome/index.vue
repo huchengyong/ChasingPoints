@@ -41,38 +41,60 @@
 			</view>
 
 			<view class="button-section">
-				<button class="btn-primary" @click="handlePrimaryEntry">
+				<button class="btn-primary" :disabled="authGate.isAuthenticating" @click="handlePrimaryEntry">
 					{{ welcomeActions.primaryText }}
 				</button>
 
 				<button
 					v-if="welcomeActions.showHuaweiLogin"
 					class="btn-secondary"
+					:class="{ authenticating: authGate.isAuthenticating }"
+					:disabled="authGate.isAuthenticating"
 					@click="handleHuaweiLogin"
 				>
 					<image class="button-icon" src="/static/images/huawei.svg" mode="aspectFit"></image>
-					<text>{{ welcomeActions.secondaryText }}</text>
+					<text>{{ isHuaweiLogging ? (isSlowLogging ? '网络稍慢，正在继续…' : '正在安全登录…') : welcomeActions.secondaryText }}</text>
 				</button>
 
-				<button class="btn-tertiary" @click="handleBrowse">
+				<view
+					v-if="authFeedback.visible && isHuaweiLogging"
+					class="auth-feedback-card"
+					:class="`is-${authFeedback.phase}`"
+				>
+					<view class="auth-feedback-progress"></view>
+					<view class="auth-feedback-dot"></view>
+					<text class="auth-feedback-message">{{ authFeedback.message }}</text>
+				</view>
+
+				<button class="btn-tertiary" :disabled="authGate.isAuthenticating" @click="handleBrowse">
 					{{ welcomeActions.tertiaryText }}
 				</button>
 			</view>
 
 			<view class="agreement">
-				<view class="agreement-row" @click="toggleAgreement">
+				<view class="agreement-row" :class="{ disabled: authGate.isAuthenticating }" @click="toggleAgreement">
 					<view class="checkbox" :class="{ checked: isAgreed }">
 						<uni-icons v-if="isAgreed" type="checkmarkempty" size="14" color="#231c0b"></uni-icons>
 					</view>
 					<text class="agreement-text">我已阅读并同意</text>
 				</view>
-				<view class="agreement-links">
+				<view class="agreement-links" :class="{ disabled: authGate.isAuthenticating }">
 					<text class="link" @click.stop="openUserAgreement">《用户协议》</text>
 					<text class="separator">和</text>
 					<text class="link" @click.stop="openPrivacyPolicy">《隐私政策》</text>
 				</view>
 			</view>
 		</view>
+
+		<bindPhone
+			:show="showBindPhoneModal"
+			:closable="true"
+			:is-dark-mode="isDarkMode"
+			:use-sms-binding="true"
+			:require-agreement="false"
+			@close="handleBindPhoneClose"
+			@success="handleBindPhoneSuccess"
+		/>
 
 		<agreementConsentSheet
 			:show="showAgreementSheet"
@@ -87,14 +109,26 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
-import { onShow } from '@dcloudio/uni-app'
+import { computed, onUnmounted, ref } from 'vue'
+import { onShow, onUnload } from '@dcloudio/uni-app'
+import { useUserStore } from '@/store/user.js'
+import { loginByOauth } from '@/api/auth.js'
 import agreementConsentSheet from '@/components/agreementConsentSheet.vue'
+import bindPhone from '@/components/bindPhone.vue'
 import { usePageTheme } from '@/utils/page-theme.js'
 import {
+	AUTH_SLOW_FEEDBACK_DELAY,
+	resolveAuthErrorMessage,
+	resolveAuthenticationFeedback,
+	resolveAuthenticationGate,
+	resolveWechatPostLoginState,
 	resolveWelcomeActions,
 	resolveWelcomeHeaderLayout
 } from '@/utils/entry-funnel.js'
+import {
+	buildHuaweiOAuthLoginPayload,
+	requestHuaweiOAuthCredentials
+} from '@/utils/oauth-login.js'
 
 // 示例数据沿用官网 Hero 预览卡片，仅作产品展示，不读取当前用户战绩。
 const previewStats = [
@@ -115,16 +149,47 @@ const headerLayout = resolveWelcomeHeaderLayout({
 })
 
 const { isDarkMode } = usePageTheme()
+const userStore = useUserStore()
 const shouldShow = ref(false)
 const isAgreed = ref(false)
+const isHuaweiLogging = ref(false)
+const isSlowLogging = ref(false)
+const isPageActive = ref(true)
+const showBindPhoneModal = ref(false)
 const showAgreementSheet = ref(false)
 const pendingAgreementAction = ref('')
 const welcomeActions = resolveWelcomeActions({ isHarmony: isHarmonyPlatform })
+const authGate = computed(() => resolveAuthenticationGate({
+	isHuaweiLogging: isHuaweiLogging.value,
+	isPageActive: isPageActive.value
+}))
+const authFeedback = computed(() => resolveAuthenticationFeedback({
+	isAuthenticating: authGate.value.isAuthenticating,
+	isSlow: isSlowLogging.value
+}))
 let hasPromptedOnOpen = false
+let authSlowFeedbackTimer = null
+
+const startAuthFeedback = () => {
+	isSlowLogging.value = false
+	if (authSlowFeedbackTimer) clearTimeout(authSlowFeedbackTimer)
+	authSlowFeedbackTimer = setTimeout(() => {
+		if (authGate.value.isAuthenticating) isSlowLogging.value = true
+	}, AUTH_SLOW_FEEDBACK_DELAY)
+}
+
+const clearAuthFeedback = () => {
+	if (authSlowFeedbackTimer) {
+		clearTimeout(authSlowFeedbackTimer)
+		authSlowFeedbackTimer = null
+	}
+	isSlowLogging.value = false
+}
 
 onShow(() => {
+	isPageActive.value = true
 	const hasViewed = uni.getStorageSync(WELCOME_PAGE_VIEWED_KEY)
-	if (hasViewed) {
+	if (hasViewed && !showBindPhoneModal.value && !authGate.value.isAuthenticating) {
 		navigateToHome()
 		return
 	}
@@ -138,7 +203,17 @@ onShow(() => {
 	}
 })
 
+onUnload(() => {
+	isPageActive.value = false
+	clearAuthFeedback()
+})
+
+onUnmounted(() => {
+	clearAuthFeedback()
+})
+
 const toggleAgreement = () => {
+	if (authGate.value.isAuthenticating) return
 	isAgreed.value = !isAgreed.value
 }
 
@@ -164,6 +239,7 @@ const markAsViewedAndNavigate = () => {
 }
 
 const handleBrowse = () => {
+	if (!authGate.value.canStart) return
 	if (!isAgreed.value) {
 		requestAgreementFor('browse')
 		return
@@ -179,6 +255,7 @@ const navigateToLogin = () => {
 }
 
 const handlePrimaryEntry = () => {
+	if (!authGate.value.canStart) return
 	if (!isAgreed.value) {
 		requestAgreementFor('primary')
 		return
@@ -186,12 +263,82 @@ const handlePrimaryEntry = () => {
 	navigateToLogin()
 }
 
-const handleHuaweiLogin = () => {
+const handleHuaweiLogin = async () => {
+	if (!authGate.value.canStart) return
 	if (!isAgreed.value) {
 		requestAgreementFor('huawei')
 		return
 	}
-	navigateToLogin()
+
+	// #ifdef APP-HARMONY
+	isHuaweiLogging.value = true
+	startAuthFeedback()
+
+	try {
+		const credentials = await requestHuaweiOAuthCredentials(uni, () => authGate.value.shouldHandleResult)
+		if (!credentials) return
+
+		const loginResult = await loginByOauth(buildHuaweiOAuthLoginPayload(credentials))
+		if (!authGate.value.shouldHandleResult) return
+
+		userStore.login(loginResult)
+		uni.setStorageSync(WELCOME_PAGE_VIEWED_KEY, true)
+
+		if (loginResult.need_bind_phone) {
+			showBindPhoneModal.value = true
+			return
+		}
+
+		navigateToHome()
+		uni.showToast({
+			title: '登录成功',
+			icon: 'success'
+		})
+	} catch (error) {
+		if (!authGate.value.shouldHandleResult) return
+		uni.showToast({
+			title: resolveAuthErrorMessage(error, '华为登录失败，请稍后重试'),
+			icon: 'none'
+		})
+	} finally {
+		isHuaweiLogging.value = false
+		clearAuthFeedback()
+	}
+	// #endif
+}
+
+const handleBindPhoneSuccess = (payload) => {
+	showBindPhoneModal.value = false
+
+	if (payload?.action === 'relogin') {
+		userStore.logout()
+		uni.showToast({
+			title: payload.message || '账号已合并，请使用手机号登录',
+			icon: 'none'
+		})
+		navigateToLogin()
+		return
+	}
+
+	navigateToHome()
+	uni.showToast({
+		title: payload?.message || '绑定成功',
+		icon: 'none'
+	})
+}
+
+const handleBindPhoneClose = () => {
+	showBindPhoneModal.value = false
+	const postLoginState = resolveWechatPostLoginState({
+		needBindPhone: userStore.needBindPhone,
+		bindingSkipped: true
+	})
+	userStore.setNeedBindPhone(postLoginState.needBindPhone)
+	navigateToHome()
+	uni.showToast({
+		title: '可稍后绑定手机号',
+		icon: 'none'
+	})
 }
 
 const handleAgreementAccepted = () => {
@@ -214,12 +361,14 @@ const handleAgreementAccepted = () => {
 }
 
 const openUserAgreement = () => {
+	if (authGate.value.isAuthenticating) return
 	uni.navigateTo({
 		url: '/subPages/agreement/userAgreement'
 	})
 }
 
 const openPrivacyPolicy = () => {
+	if (authGate.value.isAuthenticating) return
 	uni.navigateTo({
 		url: '/subPages/agreement/privacyPolicy'
 	})

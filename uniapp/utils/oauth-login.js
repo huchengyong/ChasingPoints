@@ -45,3 +45,40 @@ export function buildHuaweiOAuthReauthPayload({ loginResult, platform }) {
 		platform: trim(platform) || 'app-plus'
 	}
 }
+
+export async function requestHuaweiOAuthCredentials(uniApi, shouldContinue = () => true) {
+	const loginResult = await new Promise((resolve, reject) => {
+		uniApi.login({
+			provider: 'huawei',
+			success: resolve,
+			fail: reject
+		})
+	})
+	if (!shouldContinue()) {
+		return null
+	}
+
+	// 昵称头像属于非必需资料，获取失败时降级为空，由后端生成默认昵称，避免阻断登录。
+	let userInfo = null
+	try {
+		userInfo = await new Promise((resolve, reject) => {
+			uniApi.getUserInfo({
+				provider: 'huawei',
+				success: resolve,
+				fail: reject
+			})
+		})
+	} catch (_) {
+		userInfo = null
+	}
+	if (!shouldContinue()) {
+		return null
+	}
+
+	const systemInfo = uniApi.getSystemInfoSync?.()
+	return {
+		loginResult,
+		userInfo,
+		platform: trim(systemInfo?.uniPlatform) || 'app-plus'
+	}
+}
