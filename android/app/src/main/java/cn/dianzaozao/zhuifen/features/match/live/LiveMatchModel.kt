@@ -2374,6 +2374,7 @@ class LiveMatchModel(
                 "自由球与真实目标球同时入袋",
                 "均未入袋",
             ),
+            recordsScore = true,
         ) { index ->
             if (index == 3) {
                 scope.launch {
@@ -2700,6 +2701,7 @@ class LiveMatchModel(
     private fun presentChoice(
         title: String = "",
         options: List<String>,
+        recordsScore: Boolean = false,
         handler: (Int) -> Unit,
     ) {
         synchronized(stateLock) {
@@ -2709,6 +2711,7 @@ class LiveMatchModel(
                     choice = LiveMatchChoice(
                         title = title,
                         options = options.map { label -> LiveMatchChoice.Option(title = label) },
+                        recordsScore = recordsScore,
                     ),
                 )
             }

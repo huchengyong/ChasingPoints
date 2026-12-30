@@ -10,6 +10,8 @@ struct LiveMatchView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
     @StateObject private var model: LiveMatchModel
+    /// 每次从选项弹层里记分加一，用来触发轻震。
+    @State private var choiceScoreTaps = 0
 
     init(session: SessionStore, matchId: Int64, entry: LiveMatchEntry = .automatic, model: LiveMatchModel? = nil) {
         _model = StateObject(wrappedValue: model ?? LiveMatchModel(session: session, matchId: matchId, entry: entry))
@@ -103,11 +105,15 @@ struct LiveMatchView: View {
         ) {
             if let choice = model.choice {
                 ForEach(choice.options.indices, id: \.self) { index in
-                    Button(choice.options[index].title) { model.selectChoice(index) }
+                    Button(choice.options[index].title) {
+                        if choice.recordsScore && !model.isSyncing { choiceScoreTaps += 1 }
+                        model.selectChoice(index)
+                    }
                 }
                 Button("取消", role: .cancel) { model.cancelChoice() }
             }
         }
+        .sensoryFeedback(.impact(weight: .light), trigger: choiceScoreTaps)
     }
 
     // MARK: - 顶部

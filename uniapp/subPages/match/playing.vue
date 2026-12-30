@@ -2603,10 +2603,8 @@ const activateSnookerDialHub = () => {
 	const { hub } = snookerDialView.value
 	if (hub.disabled) return
 	if (hub.action === 'close') closeSnookerDialColors()
-	else if (hub.action === 'miss') {
-		vibrateSnookerDial('light')
-		handleSnookerV2NoScore()
-	} else if (hub.value) potSnookerDialValue(hub.value)
+	else if (hub.action === 'miss') handleSnookerV2NoScore()
+	else if (hub.value) potSnookerDialValue(hub.value)
 }
 
 const handleSnookerDialHub = () => {
@@ -2745,6 +2743,7 @@ const handleSnookerV2FreeBall = async () => {
 		'均未入袋'
 	])
 	if (resultIndex < 0) return
+	vibrateSnookerDial('light')
 	if (resultIndex === 3) {
 		await submitSnookerV2Stroke(buildSnookerV2NoScorePayload({ state, actor, ballOnValue, freeBallValue }), '自由球击球未进，上手已结束')
 		return
@@ -2763,6 +2762,7 @@ const handleSnookerV2FreeBall = async () => {
 
 const handleSnookerV2NoScore = async () => {
 	if (!canRecordSnookerStroke.value || (!isReferee.value && !isOpponentAtTable.value)) return
+	vibrateSnookerDial('light')
 	const state = snookerV2State.value
 	await submitSnookerV2Stroke(buildSnookerV2NoScorePayload({
 		state,
@@ -2789,6 +2789,7 @@ const submitSnookerV2Foul = async () => {
 		uni.showToast({ title: `当前目标球至少罚${minimum}分`, icon: 'none' })
 		return
 	}
+	vibrateSnookerDial('light')
 	const submitted = await submitSnookerV2Stroke(buildSnookerV2FoulPayload({
 		state: snookerFoulState.value,
 		actor: snookerFoulState.value.striker,

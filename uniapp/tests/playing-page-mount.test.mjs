@@ -537,6 +537,7 @@ test('after the last red the hub records a missed colour in one tap, without ask
 		assert.equal(page.context.strokes[0].outcome, 'no_score')
 		assert.equal(page.context.strokes[0].actor, 2)
 		assert.equal(page.recorder.callsOf('showActionSheet').length, 0)
+		assert.deepEqual(page.recorder.callsOf('vibrateShort').map((item) => item.options.type), ['light'])
 	} finally {
 		await page.cleanup()
 	}
@@ -595,6 +596,10 @@ test('in the clearance the player only taps the ball that went in', async () => 
 		assert.equal(page.context.strokes.at(-1).ball_on_value, 3)
 		assert.equal(page.context.strokes.at(-1).ball_on_potted, true)
 
+		await holdRed(page)
+		await page.flushPromises()
+		assert.deepEqual([page.context.strokes.length, page.recorder.callsOf('vibrateShort').length], [2, 2], 'a held ball scores and buzzes like a tap')
+
 		assert.doesNotMatch(page.wrapper.text(), /上手结束|换我打/)
 		assert.doesNotMatch(page.wrapper.text(), /记录自由球/, 'no free ball button until one is declared')
 	} finally {
@@ -628,6 +633,7 @@ test('referees can record misses, pots and fouls for the current striker on eith
 			await page.flushPromises()
 			assert.equal(page.context.strokes[0].outcome, 'no_score')
 			assert.equal(page.context.strokes[0].actor, striker)
+			assert.deepEqual(page.recorder.callsOf('vibrateShort').map((item) => item.options.type), ['light'])
 		} finally {
 			await page.cleanup()
 		}
@@ -806,6 +812,7 @@ test('referees keep the full foul sheet', async () => {
 		await sheet.findAll('button').find((button) => button.text().includes('确认')).trigger('click')
 		await page.flushPromises()
 		assert.deepEqual([page.context.strokes[0].actor, page.context.strokes[0].penalty], [1, 5])
+		assert.deepEqual(page.recorder.callsOf('vibrateShort').map((item) => item.options.type), ['light'])
 	} finally {
 		await page.cleanup()
 	}
@@ -1102,6 +1109,7 @@ test('a free ball with red on asks one result question and reports the true red 
 		assert.equal(page.context.strokes[0].potted_reds, 1)
 		assert.equal(page.context.strokes[0].free_ball_potted, true)
 		assert.equal(page.context.strokes[0].ball_on_potted, false)
+		assert.deepEqual(page.recorder.callsOf('vibrateShort').map((item) => item.options.type), ['light'])
 	} finally {
 		await page.cleanup()
 	}

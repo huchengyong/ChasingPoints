@@ -1794,7 +1794,7 @@ final class LiveMatchModel: ObservableObject {
             "仅真实目标球入袋",
             "自由球与真实目标球同时入袋",
             "均未入袋",
-        ]) { [weak self] index in
+        ], recordsScore: true) { [weak self] index in
             guard let self else { return }
             if index == 3 {
                 Task {
@@ -2058,11 +2058,17 @@ final class LiveMatchModel: ObservableObject {
 
     // MARK: - 弹层选择
 
-    private func presentChoice(title: String = "", options: [String], handler: @escaping (Int) -> Void) {
+    private func presentChoice(
+        title: String = "",
+        options: [String],
+        recordsScore: Bool = false,
+        handler: @escaping (Int) -> Void
+    ) {
         choiceHandler = handler
         choice = LiveMatchChoice(
             title: title,
-            options: options.map { LiveMatchChoice.Option(title: $0) }
+            options: options.map { LiveMatchChoice.Option(title: $0) },
+            recordsScore: recordsScore
         )
     }
 

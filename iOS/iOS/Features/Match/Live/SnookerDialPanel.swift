@@ -70,7 +70,10 @@ struct SnookerDialPanel: View {
             }
             if model.canRecordSnookerStroke && model.isReferee {
                 HStack(spacing: 10) {
-                    visitButton("上手结束", danger: false) { Task { await model.snookerV2NoScore() } }
+                    visitButton("上手结束", danger: false) {
+                        countScoreTap()
+                        Task { await model.snookerV2NoScore() }
+                    }
                     visitButton("记录犯规", danger: true) { model.toggleSnookerFoulEditor() }
                 }
             }
@@ -187,9 +190,19 @@ struct SnookerDialPanel: View {
         if !model.isSyncing { scoreTaps += 1 }
     }
 
-    private func tapHub() {
+    private func countHubTap() {
         if [.pot, .miss].contains(view.hub.action) { countScoreTap() }
+    }
+
+    private func tapHub() {
+        countHubTap()
         Task { await model.tapSnookerDialHub() }
+    }
+
+    /// 长按但不能展开彩边：除了提示先记红球，其余等同轻点，也要震动。
+    private func holdHub() {
+        if !view.needsRed { countHubTap() }
+        Task { await model.holdSnookerDialHub() }
     }
 
     /// 按住红球展开彩边，手指滑到彩边上松手记分，在别处松手取消。
@@ -205,9 +218,7 @@ struct SnookerDialPanel: View {
             .onChanged { value in
                 guard case let .second(_, drag) = value else { return }
                 guard let drag else {
-                    if !model.openSnookerDialColors() {
-                        Task { await model.holdSnookerDialHub() }
-                    }
+                    if !model.openSnookerDialColors() { holdHub() }
                     return
                 }
                 model.slideSnookerDial(x: drag.location.x, y: drag.location.y)
@@ -532,8 +543,16 @@ private struct SnookerFoulSegment: Shape {
 struct SnookerFoulSheet: View {
     @ObservedObject var model: LiveMatchModel
     @Environment(\.colorScheme) private var colorScheme
+    /// 每次确认犯规加一，用来触发轻震。
+    @State private var scoreTaps = 0
 
     private var palette: AppPalette { AppTheme.palette(for: colorScheme) }
+
+    /// 罚分低于目标球分值时只提示、不记分，也不震动。
+    private func submit() {
+        if !model.isSyncing && model.snookerFoulPenalty >= model.snookerFoulMinimumPenalty { scoreTaps += 1 }
+        Task { await model.submitSnookerV2Foul() }
+    }
 
     var body: some View {
         ScrollView {
@@ -627,7 +646,7 @@ struct SnookerFoulSheet: View {
                     }
                     .buttonStyle(.plain)
                     Button {
-                        Task { await model.submitSnookerV2Foul() }
+                        submit()
                     } label: {
                         Text("确认 · \(model.snookerFoulScorerLabel) +\(String(model.snookerFoulPenalty))")
                             .font(.system(size: 16, weight: .semibold).monospacedDigit())
@@ -644,6 +663,7 @@ struct SnookerFoulSheet: View {
             .padding(.bottom, 16)
         }
         .background(palette.card)
+        .sensoryFeedback(.impact(weight: .light), trigger: scoreTaps)
     }
 
     private func field<Content: View>(_ label: String, @ViewBuilder content: () -> Content) -> some View {

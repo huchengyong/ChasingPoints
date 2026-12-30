@@ -41,6 +41,8 @@ data class LiveMatchChoice(
     val id: UUID = UUID.randomUUID(),
     val title: String = "",
     val options: List<Option>,
+    /** 选中任一项就会记分，页面据此轻震。 */
+    val recordsScore: Boolean = false,
 ) {
     data class Option(
         val title: String,
