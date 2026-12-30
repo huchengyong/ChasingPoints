@@ -32,11 +32,11 @@ enum RuleContentType: String, CaseIterable {
 
 /// 规则百科的球种分类。
 enum RuleCategory {
-    static let ordered: [(key: String, name: String, desc: String, emoji: String)] = [
-        (key: "chinese_eight", name: label(for: "chinese_eight"), desc: "中国流行的花色球比赛", emoji: "⚫"),
-        (key: "nine_ball", name: label(for: "nine_ball"), desc: "9球制，必须按顺序击球", emoji: "🟡"),
-        (key: "snooker", name: label(for: "snooker"), desc: "22球制台球，得分制比赛", emoji: "🔴"),
-        (key: "american_nine", name: label(for: "american_nine"), desc: "赛局制九球，支持普胜、小金和大金", emoji: "🟠"),
+    static let ordered: [(key: String, name: String, desc: String)] = [
+        (key: "chinese_eight", name: label(for: "chinese_eight"), desc: "中国流行的花色球比赛"),
+        (key: "nine_ball", name: label(for: "nine_ball"), desc: "9球制，必须按顺序击球"),
+        (key: "snooker", name: label(for: "snooker"), desc: "22球制台球，得分制比赛"),
+        (key: "american_nine", name: label(for: "american_nine"), desc: "赛局制九球，支持普胜、小金和大金"),
     ]
 
     /// 对应 getRuleCategoryLabel：查不到时返回 fallback，fallback 为空则返回 category 本身。
@@ -45,10 +45,6 @@ enum RuleCategory {
             return option.label
         }
         return fallback.isEmpty ? category : fallback
-    }
-
-    static func emoji(for category: String) -> String {
-        ordered.first { $0.key == category }?.emoji ?? "🎱"
     }
 
     /// 美式九球没有单独的规则内容，读取时按九球追分取。

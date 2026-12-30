@@ -174,6 +174,7 @@ class HonorWallRulesTest {
             honorItem(
                 id = 1L,
                 name = "十胜起步",
+                icon = "/static/images/achievements/wins_10.png",
                 sourceType = "achievement",
                 rewardTitleName = "胜场新星",
             ),
@@ -183,6 +184,7 @@ class HonorWallRulesTest {
         assertEquals("十胜起步", item.name)
         assertEquals("生涯成就", item.sourceLabel)
         assertEquals("同时获得称号「胜场新星」", item.detailText)
+        assertEquals("最近荣誉优先显示成就图片", "/static/images/achievements/wins_10.png", item.icon)
 
         val fallback = HonorWallRules.recentHonor(honorItem(id = 2L, description = "", sourceRefName = ""))
         assertEquals("已永久记录", fallback.detailText)
@@ -357,6 +359,7 @@ class HonorWallRulesTest {
         id: Long,
         name: String = "荣誉",
         description: String = "描述",
+        icon: String = "",
         sourceType: String = "achievement",
         sourceRefId: Long? = null,
         sourceRefName: String? = null,
@@ -366,7 +369,7 @@ class HonorWallRulesTest {
         type = "achievement",
         name = name,
         description = description,
-        icon = "",
+        icon = icon,
         sourceType = sourceType,
         sourceRefId = sourceRefId,
         sourceRefName = sourceRefName,

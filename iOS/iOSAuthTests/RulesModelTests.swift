@@ -13,13 +13,10 @@ final class RulesModelTests: XCTestCase {
             "22球制台球，得分制比赛",
             "赛局制九球，支持普胜、小金和大金",
         ])
-        XCTAssertEqual(RuleCategory.ordered.map { $0.emoji }, ["⚫", "🟡", "🔴", "🟠"])
 
         XCTAssertEqual(RuleCategory.label(for: "snooker"), "斯诺克")
         XCTAssertEqual(RuleCategory.label(for: "unknown"), "unknown")
         XCTAssertEqual(RuleCategory.label(for: "unknown", fallback: "规则"), "规则")
-        XCTAssertEqual(RuleCategory.emoji(for: "american_nine"), "🟠")
-        XCTAssertEqual(RuleCategory.emoji(for: "unknown"), "🎱")
     }
 
     func testContentCategoryMapsAmericanNineToNineBall() {

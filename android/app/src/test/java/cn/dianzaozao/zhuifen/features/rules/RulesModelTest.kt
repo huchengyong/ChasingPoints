@@ -52,15 +52,12 @@ class RulesModelTest {
             ),
             RuleCategory.ordered.map { it.desc },
         )
-        assertEquals(listOf("⚫", "🟡", "🔴", "🟠"), RuleCategory.ordered.map { it.emoji })
 
         assertEquals("斯诺克", RuleCategory.label("snooker"))
         assertEquals("unknown", RuleCategory.label("unknown"))
         assertEquals("规则", RuleCategory.label("unknown", fallback = "规则"))
         assertEquals("规则", RuleCategory.label("   ", fallback = "规则"))
         assertEquals("", RuleCategory.label(""))
-        assertEquals("🟠", RuleCategory.emoji("american_nine"))
-        assertEquals("🎱", RuleCategory.emoji("unknown"))
     }
 
     @Test

@@ -1128,7 +1128,7 @@ class LiveMatchModelTest {
 
             model.requestNextRound()
             assertEquals("开始下一局", model.confirm?.title)
-            assertEquals("将按当前局比分 3:1 自动判定我方赢下本局，并开始下一局。", model.confirm?.message)
+            assertEquals("将按当前局比分 3 : 1 自动判定我方赢下本局，并开始下一局。", model.confirm?.message)
 
             model.acceptConfirm()
             waitUntil { model.toastMessage == "第2局开始" }

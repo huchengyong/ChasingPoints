@@ -370,7 +370,7 @@ struct MatchDetailView: View {
     private func roundRow(_ round: MatchRoundRecordView, data: MatchDetailViewData) -> some View {
         let tone: Color = data.roundRecordsNeutral
             ? palette.textPrimary
-            : (round.winner == 1 ? palette.brandStrong : palette.textSecondary)
+            : (round.winner == 1 ? palette.success : palette.textSecondary)
         let resultText: String = {
             if !data.roundRecordsNeutral {
                 return round.resultText
@@ -393,7 +393,7 @@ struct MatchDetailView: View {
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 3) {
-                Text("\(String(round.player1Score)) - \(String(round.player2Score))")
+                Text("\(String(round.player1Score)) : \(String(round.player2Score))")
                     .font(.system(size: 15, weight: .semibold).monospacedDigit())
                     .foregroundStyle(palette.textPrimary)
                 Text(resultText)

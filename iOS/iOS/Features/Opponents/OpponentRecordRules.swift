@@ -63,7 +63,7 @@ enum OpponentRecordRules {
                 loginHint: "请登录后查看过往对手",
                 searchPlaceholder: "搜索对手",
                 emptyText: "暂无过往对手",
-                emptyHint: "快去发起一场 PK 吧"
+                emptyHint: "快去发起一场对局吧"
             )
         }
 

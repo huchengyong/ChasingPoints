@@ -108,6 +108,59 @@ final class DesignSystemContractTests: XCTestCase {
         XCTAssertTrue(body.contains(".foregroundStyle(ghost ? palette.brandStrong : AppTheme.onPrimary)"))
     }
 
+    /// 界面写法：表情在不同系统上长得不一样，用 SF Symbols；比分写成「7 : 4」；「发起对局」「排位分」各只有一种叫法。
+    func testAppSourcesUseOneWordingScoreStyleAndIconsInsteadOfEmoji() throws {
+        let appDir = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("iOS")
+        let dashScore = #"[Ss]core[^"\n]*\)\s*-\s*\\\([^"\n]*[Ss]core"#
+        let oldWording = #"段位分|发起(一场)?\s?PK|开始新的\s?PK"#
+        XCTAssertNotNil(#""\(item.myScore) - \(item.opponentScore)""#.range(of: dashScore, options: .regularExpression))
+        XCTAssertTrue(containsEmoji("🏆") && containsEmoji("⚫") && !containsEmoji("设置 → 帮助"))
+
+        let enumerator = FileManager.default.enumerator(at: appDir, includingPropertiesForKeys: nil)
+        var fileCount = 0
+        var violations: [String] = []
+        while let url = enumerator?.nextObject() as? URL {
+            guard url.pathExtension == "swift" else { continue }
+            fileCount += 1
+            let lines = try String(contentsOf: url, encoding: .utf8).components(separatedBy: "\n")
+            for (index, line) in lines.enumerated() {
+                let place = "\(url.lastPathComponent):\(index + 1)"
+                if containsEmoji(line) {
+                    violations.append("\(place): 界面图标不使用表情")
+                }
+                if line.range(of: dashScore, options: .regularExpression) != nil {
+                    violations.append("\(place): 比分使用「a : b」")
+                }
+                if line.range(of: oldWording, options: .regularExpression) != nil {
+                    violations.append("\(place): 统一使用「发起对局」「排位分」")
+                }
+            }
+        }
+        XCTAssertGreaterThan(fileCount, 0, "应扫描到 iOS 源码")
+        XCTAssertEqual(violations, [], "发现不一致的界面写法:\n" + violations.joined(separator: "\n"))
+    }
+
+    /// 对局记录里「胜利」是结果状态，用成功色，不用品牌金。
+    func testMatchHistoryWinBadgeUsesSuccessColor() throws {
+        let historyViews = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("iOS/MatchHistoryViews.swift")
+        let source = try String(contentsOf: historyViews, encoding: .utf8)
+        let start = try XCTUnwrap(source.range(of: "struct OutcomeBadge"), "应找到胜负标签")
+        let end = try XCTUnwrap(source[start.upperBound...].range(of: "\n}\n"))
+        let body = source[start.lowerBound..<end.lowerBound]
+        XCTAssertTrue(body.contains(".foregroundStyle(isWin ? palette.success"))
+        XCTAssertFalse(body.contains("AppTheme.primary"))
+    }
+
+    private func containsEmoji(_ text: String) -> Bool {
+        text.unicodeScalars.contains { $0.properties.isEmojiPresentation || $0.value == 0xFE0F }
+    }
+
     private func contrast(_ first: Color, _ second: Color) -> Double {
         let a = relativeLuminance(first)
         let b = relativeLuminance(second)

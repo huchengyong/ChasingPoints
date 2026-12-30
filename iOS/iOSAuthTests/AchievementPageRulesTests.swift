@@ -13,8 +13,16 @@ final class AchievementPageRulesTests: XCTestCase {
         XCTAssertEqual(AchievementPageRules.categoryLabel("match"), "对局")
         XCTAssertEqual(AchievementPageRules.categoryLabel("tournament"), "赛事")
         XCTAssertEqual(AchievementPageRules.categoryLabel(nil), "其他")
-        XCTAssertEqual(AchievementPageRules.categoryEmoji("wins"), "🏅")
-        XCTAssertEqual(AchievementPageRules.categoryEmoji("unknown"), "🎯")
+    }
+
+    func testCategoryIconsUseSymbolsAndFallBackToTrophy() {
+        let icons = ["wins", "streak", "special", "match", "tournament", "social"].map(AchievementPageRules.categoryIcon)
+        XCTAssertEqual(icons, ["trophy.fill", "flame.fill", "star.fill", "list.bullet", "flag.fill", "person.2.fill"])
+        XCTAssertEqual(AchievementPageRules.categoryIcon("unknown"), "trophy.fill")
+        XCTAssertEqual(AchievementPageRules.categoryIcon(nil), "trophy.fill")
+        for icon in icons + [AchievementPageRules.honorIcon("season")] {
+            XCTAssertNotNil(UIImage(systemName: icon), "系统里没有图标 \(icon)")
+        }
     }
 
     func testListGroupsByCategoryAndHidesEmptyGroups() {
@@ -59,10 +67,6 @@ final class AchievementPageRulesTests: XCTestCase {
         XCTAssertEqual(AchievementPageRules.gameTypeLabel(3), "中式八球")
         XCTAssertEqual(AchievementPageRules.gameTypeLabel(4), "美式九球")
         XCTAssertEqual(AchievementPageRules.gameTypeLabel(0), "通用")
-        XCTAssertEqual(
-            AchievementPageRules.fallbackEmoji(def(id: 1, category: "special", gameType: 1)),
-            "🔴"
-        )
     }
 
     func testTitleSourcesDisplayChineseLabelsWhileKeepingStableClasses() {
@@ -130,13 +134,13 @@ final class AchievementPageRulesTests: XCTestCase {
         XCTAssertEqual(AchievementPageRules.detailProgressPercent(progress: 15, threshold: 10, unlocked: false), 100)
     }
 
-    func testHonorAndChallengeEmojiFallbacks() {
-        XCTAssertEqual(AchievementPageRules.honorEmoji("season"), "👑")
-        XCTAssertEqual(AchievementPageRules.honorEmoji("tournament"), "🏆")
-        XCTAssertEqual(AchievementPageRules.honorEmoji("achievement"), "🏅")
-        XCTAssertEqual(AchievementPageRules.challengeEmoji("season_wins_10"), "🔥")
-        XCTAssertEqual(AchievementPageRules.challengeEmoji("season_tournament_finish_1"), "🏆")
-        XCTAssertEqual(AchievementPageRules.challengeEmoji("season_matches_20"), "🎱")
+    func testHonorAndChallengeIconFallbacks() {
+        XCTAssertEqual(AchievementPageRules.honorIcon("season"), "calendar")
+        XCTAssertEqual(AchievementPageRules.honorIcon("tournament"), "trophy.fill")
+        XCTAssertEqual(AchievementPageRules.honorIcon("achievement"), "trophy.fill")
+        XCTAssertEqual(AchievementPageRules.challengeIcon("season_wins_10"), "trophy.fill")
+        XCTAssertEqual(AchievementPageRules.challengeIcon("season_tournament_finish_1"), "flag.fill")
+        XCTAssertEqual(AchievementPageRules.challengeIcon("season_matches_20"), "list.bullet")
     }
 
     // MARK: - 辅助

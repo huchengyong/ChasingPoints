@@ -500,7 +500,7 @@ object SaiXunRules {
             avatar = if (homeWon) finalMatch.homePlayerAvatar else finalMatch.awayPlayerAvatar,
             flag = if (homeWon) finalMatch.homePlayerFlag else finalMatch.awayPlayerFlag,
             opponentName = if (homeWon) finalMatch.awayPlayerName else finalMatch.homePlayerName,
-            scoreText = "${max(finalMatch.homeScore, finalMatch.awayScore)}-${min(finalMatch.homeScore, finalMatch.awayScore)}",
+            scoreText = "${max(finalMatch.homeScore, finalMatch.awayScore)} : ${min(finalMatch.homeScore, finalMatch.awayScore)}",
         )
     }
 
@@ -690,13 +690,13 @@ object SaiXunRules {
                 type = SaiXunCardHighlight.Kind.CHAMPION,
                 label = "冠军",
                 primary = winner,
-                secondary = "${max(homeScore, awayScore)}-${min(homeScore, awayScore)} $loser",
+                secondary = "${max(homeScore, awayScore)} : ${min(homeScore, awayScore)} $loser",
             )
         }
 
         if (status != 0 && status != 1) return null
         val primary = if (summary.homeScore != null && summary.awayScore != null) {
-            "${summary.home} ${summary.homeScore} - ${summary.awayScore} ${summary.away}"
+            "${summary.home} ${summary.homeScore} : ${summary.awayScore} ${summary.away}"
         } else {
             "${summary.home} vs ${summary.away}"
         }

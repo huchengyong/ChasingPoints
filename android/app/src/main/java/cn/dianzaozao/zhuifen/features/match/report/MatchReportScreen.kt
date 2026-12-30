@@ -74,6 +74,7 @@ import cn.dianzaozao.zhuifen.features.match.rules.MatchReport
 import cn.dianzaozao.zhuifen.features.match.rules.MatchResultPage
 import cn.dianzaozao.zhuifen.features.match.rules.MatchRewardState
 import cn.dianzaozao.zhuifen.features.match.rules.MatchRewardView
+import cn.dianzaozao.zhuifen.features.match.rules.MatchSummaryItem
 import cn.dianzaozao.zhuifen.features.match.rules.RefereeIdentityCard
 import cn.dianzaozao.zhuifen.features.member.MatchRankingRightsInput
 import cn.dianzaozao.zhuifen.features.member.MemberRankingRights
@@ -91,7 +92,6 @@ import cn.dianzaozao.zhuifen.ui.components.ToastCenter
 import cn.dianzaozao.zhuifen.ui.theme.AppPalette
 import cn.dianzaozao.zhuifen.ui.theme.AppTheme
 import cn.dianzaozao.zhuifen.ui.theme.LocalAppPalette
-import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
@@ -489,8 +489,9 @@ private fun MatchResultContent(
             ChasingScoreCard(view = scoreView, showEvents = false)
         }
 
-        if (config.showPersonalInsights && !report.summaryStats.isNullOrEmpty()) {
-            StatsSection(report = report, palette = palette)
+        val statRows = MatchResultPage.statRows(stats = report.summaryStats, highlights = report.summaryHighlights)
+        if (config.showPersonalInsights && statRows.isNotEmpty()) {
+            StatsSection(rows = statRows, palette = palette)
         }
     }
 }
@@ -504,7 +505,6 @@ private fun HeroResultCard(
     isDraw: Boolean,
     palette: AppPalette,
 ) {
-    val scoreGap = abs(report.myScore - report.opponentScore)
     val resultTagText = when {
         isReferee -> "裁判视角"
         isDraw -> "平局战报"
@@ -522,18 +522,6 @@ private fun HeroResultCard(
         isDraw -> "握手言和"
         isWin -> "拿下这一场"
         else -> "这场先记下"
-    }
-    val resultSubtitle = when {
-        isReferee -> "你已完成本场执裁，对局结果已录入系统。"
-        isDraw -> "双方打成平手，下一场再分高下。"
-        report.isMatchConcession -> {
-            if (isWin) "对手认输整场，本场判你获胜。" else "你已认输整场，本场记为失利。"
-        }
-        isWin -> {
-            if (scoreGap >= 3) "整场节奏控制稳定，关键分兑现得更彻底。" else "比分咬得很紧，但你在收官阶段更稳。"
-        }
-        scoreGap <= 1 -> "差距很小，下一场把关键球处理得更坚决。"
-        else -> "这场被对手带走节奏，回看数据后更容易找到突破口。"
     }
     val scoreSummaryText = MatchResultPage.scoreSummaryText(
         isReferee = isReferee,
@@ -581,11 +569,13 @@ private fun HeroResultCard(
                     fontWeight = FontWeight.Bold,
                     color = palette.textPrimary,
                 )
-                Text(
-                    text = resultSubtitle,
-                    fontSize = 14.sp,
-                    color = palette.textSecondary,
-                )
+                if (isReferee) {
+                    Text(
+                        text = "你已完成本场执裁，对局结果已录入系统。",
+                        fontSize = 14.sp,
+                        color = palette.textSecondary,
+                    )
+                }
             }
 
             Row(
@@ -1034,11 +1024,11 @@ private fun InsightSection(
 
 @Composable
 private fun StatsSection(
-    report: MatchReport,
+    rows: List<MatchSummaryItem>,
     palette: AppPalette,
 ) {
     ReportSection(title = "本场数据") {
-        report.summaryStats.orEmpty().forEach { item ->
+        rows.forEach { item ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.Top,
@@ -1062,7 +1052,7 @@ private fun StatsSection(
                     }
                 }
                 Text(
-                    text = MatchResultPage.formatSummaryStatValue(item.value),
+                    text = item.value,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = toneColor(item.tone, palette),

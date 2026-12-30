@@ -364,7 +364,7 @@ struct RankExplainView: View {
         let rules = model.rankRules
 
         return VStack(alignment: .leading, spacing: 10) {
-            Text("段位分怎么算？")
+            Text("排位分怎么算？")
                 .font(.system(size: 15, weight: .bold))
                 .foregroundStyle(palette.textPrimary)
 
@@ -401,18 +401,14 @@ struct RankExplainView: View {
                 }
             }
 
-            HStack(spacing: 0) {
-                Rectangle()
-                    .fill(AppTheme.primary)
-                    .frame(width: 3)
-                Text(rules.note)
-                    .font(.system(size: 10))
-                    .foregroundStyle(palette.textSecondary)
-                    .lineSpacing(4)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 9)
-            }
-            .background(palette.brandTint)
+            Text(rules.note)
+                .font(.system(size: 10))
+                .foregroundStyle(palette.textSecondary)
+                .lineSpacing(4)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 9)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(palette.brandTint, in: RoundedRectangle(cornerRadius: 9))
 
             Button {
                 isRuleDetailsOpen.toggle()

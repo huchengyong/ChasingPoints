@@ -2123,7 +2123,7 @@ final class LiveMatchModel: ObservableObject {
                 viewerRole: viewerRole,
                 uiActor: action.winner ?? 2
             )
-            showNextRoundConfirm("将按当前局比分 \(currentFrameMyScore):\(currentFrameOpponentScore) 自动判定\(label)赢下本局，并开始下一局。")
+            showNextRoundConfirm("将按当前局比分 \(currentFrameMyScore) : \(currentFrameOpponentScore) 自动判定\(label)赢下本局，并开始下一局。")
             return
         }
         showNextRoundConfirm("确定开始新的一局吗？")

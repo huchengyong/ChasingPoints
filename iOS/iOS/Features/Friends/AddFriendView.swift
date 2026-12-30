@@ -111,8 +111,9 @@ struct AddFriendView: View {
 
     private var guideState: some View {
         VStack(spacing: 10) {
-            Text("🔍")
+            Image(systemName: "magnifyingglass")
                 .font(.system(size: 40))
+                .foregroundStyle(palette.textMuted)
                 .accessibilityHidden(true)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

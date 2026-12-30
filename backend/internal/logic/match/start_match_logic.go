@@ -304,7 +304,7 @@ func (l *StartMatchLogic) applyInviteOpponent(userId int64, req *types.StartMatc
 		return nil, message
 	}
 	if claims.InviterUserID == userId {
-		return nil, "不能和自己发起 PK"
+		return nil, "不能和自己发起对局"
 	}
 	if req.OpponentId > 0 && req.OpponentId != claims.InviterUserID {
 		return nil, "匹配二维码对手不匹配"
@@ -402,7 +402,7 @@ func evaluateStartMatchDecision(
 		return startMatchDecision{
 			Action:      startMatchActionBlocked,
 			BlockReason: startMatchBlockReasonOpponentOngoing,
-			Message:     "对手还有未结束的对局，暂时无法开始新的 PK",
+			Message:     "对手还有未结束的对局，暂时无法开始新的对局",
 			Match:       opponentCurrent,
 		}
 	}
@@ -417,7 +417,7 @@ func validateStartMatchReq(userId int64, req *types.StartMatchReq) string {
 		return "请选择有效的平台对手"
 	}
 	if req.OpponentId == userId {
-		return "不能和自己发起 PK"
+		return "不能和自己发起对局"
 	}
 	if req.GameType < 1 || req.GameType > 4 {
 		return "请选择有效的球种"

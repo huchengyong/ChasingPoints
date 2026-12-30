@@ -63,7 +63,7 @@ struct MatchHistoryView: View {
                         PagedHistoryListContent(
                             list: participant,
                             emptyTitle: "暂无对局记录",
-                            emptyHint: "快去发起一场PK吧！"
+                            emptyHint: "快去发起一场对局吧！"
                         ) { item in
                             ParticipantHistoryRow(item: item)
                                 .background(HiddenRowLink(value: MatchReportRoute(matchId: item.id, fromHistory: true)))
@@ -256,7 +256,7 @@ private struct ParticipantHistoryRow: View {
             Spacer(minLength: 8)
             VStack(alignment: .trailing, spacing: 6) {
                 OutcomeBadge(outcome: outcome)
-                Text("\(String(item.myScore)) - \(String(item.opponentScore))")
+                Text("\(String(item.myScore)) : \(String(item.opponentScore))")
                     .font(.system(size: 15, weight: .semibold).monospacedDigit())
                     .foregroundStyle(palette.textPrimary)
             }
@@ -292,7 +292,7 @@ private struct RefereeHistoryRow: View {
                     name: item.player1Name,
                     avatarUrl: item.player1Avatar
                 )
-                Text("\(String(item.player1Score)) - \(String(item.player2Score))")
+                Text("\(String(item.player1Score)) : \(String(item.player2Score))")
                     .font(.system(size: 18, weight: .bold).monospacedDigit())
                     .foregroundStyle(palette.textPrimary)
                     .frame(minWidth: 72)
@@ -377,7 +377,7 @@ private struct OngoingRefereeCard: View {
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(palette.textSecondary)
                     .lineLimit(1)
-                Text("\(String(match.player1Score)) - \(String(match.player2Score))")
+                Text("\(String(match.player1Score)) : \(String(match.player2Score))")
                     .font(.system(size: 15, weight: .bold).monospacedDigit())
                     .foregroundStyle(palette.textPrimary)
             }
@@ -404,11 +404,11 @@ private struct OutcomeBadge: View {
         let isWin = outcome == .win
         Text(outcome?.title ?? "结果未知")
             .font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(isWin ? palette.textPrimary : palette.textSecondary)
+            .foregroundStyle(isWin ? palette.success : palette.textSecondary)
             .padding(.horizontal, 10)
             .padding(.vertical, 4)
             .background(
-                isWin ? AppTheme.primary.opacity(0.22) : palette.subtle,
+                isWin ? palette.success.opacity(0.12) : palette.subtle,
                 in: Capsule()
             )
     }

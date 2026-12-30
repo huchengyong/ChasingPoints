@@ -119,7 +119,12 @@ fun AddFriendScreen(
                             .padding(top = 120.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Text(text = "🔍", fontSize = 40.sp)
+                        Icon(
+                            imageVector = Icons.Rounded.Search,
+                            contentDescription = null,
+                            tint = palette.textMuted,
+                            modifier = Modifier.size(40.dp),
+                        )
                     }
                 }
 

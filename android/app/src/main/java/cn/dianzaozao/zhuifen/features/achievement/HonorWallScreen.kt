@@ -591,9 +591,18 @@ private fun RecentHonorsSection(uiState: HonorWallUiState) {
                                 .background(palette.subtle),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text(
-                                text = AchievementPageRules.honorEmoji(item.sourceType),
-                                fontSize = 20.sp,
+                            RemoteImage(
+                                url = CdnAsset.urlFor(item.icon),
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.fillMaxSize(),
+                                placeholder = {
+                                    Box(
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        HonorIcon(sourceType = item.sourceType)
+                                    }
+                                },
                             )
                         }
                         Column(
@@ -875,9 +884,11 @@ private fun AchievementGroupCard(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = AchievementPageRules.categoryEmoji(group.key),
-                    fontSize = 16.sp,
+                Icon(
+                    imageVector = AchievementPageRules.categoryIcon(group.key),
+                    contentDescription = null,
+                    tint = palette.brandStrong,
+                    modifier = Modifier.size(18.dp),
                 )
                 Text(
                     text = group.label,
@@ -1364,10 +1375,7 @@ private fun HistoryCard(
                                 .background(palette.subtle),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text(
-                                text = AchievementPageRules.honorEmoji(item.sourceType),
-                                fontSize = 20.sp,
-                            )
+                            HonorIcon(sourceType = item.sourceType)
                         }
                         Column(
                             modifier = Modifier.weight(1f),
@@ -1557,6 +1565,16 @@ private fun HonorWallEmptyCard(
 }
 
 @Composable
+private fun HonorIcon(sourceType: String) {
+    Icon(
+        imageVector = AchievementPageRules.honorIcon(sourceType),
+        contentDescription = null,
+        tint = LocalAppPalette.current.brandStrong,
+        modifier = Modifier.size(22.dp),
+    )
+}
+
+@Composable
 private fun AchievementIcon(item: AchievementDef) {
     val palette = LocalAppPalette.current
     Box(
@@ -1572,10 +1590,17 @@ private fun AchievementIcon(item: AchievementDef) {
             contentScale = ContentScale.Fit,
             modifier = Modifier.fillMaxSize(),
             placeholder = {
-                Text(
-                    text = AchievementPageRules.fallbackEmoji(item),
-                    fontSize = 20.sp,
-                )
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = AchievementPageRules.categoryIcon(item.category),
+                        contentDescription = null,
+                        tint = if (item.unlocked) palette.brandStrong else palette.textMuted,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
             },
         )
     }
@@ -1599,10 +1624,17 @@ private fun ChallengeIcon(
             contentScale = ContentScale.Fit,
             modifier = Modifier.fillMaxSize(),
             placeholder = {
-                Text(
-                    text = AchievementPageRules.challengeEmoji(item.key),
-                    fontSize = 18.sp,
-                )
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = AchievementPageRules.challengeIcon(item.key),
+                        contentDescription = null,
+                        tint = palette.brandStrong,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
             },
         )
     }

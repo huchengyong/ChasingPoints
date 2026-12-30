@@ -57,7 +57,7 @@ struct HonorWallChallengeItem: Equatable, Identifiable {
     let progress: Int
     let threshold: Int
     let completed: Bool
-    /// 小程序 static 目录里的挑战图标路径；空串表示用 emoji。
+    /// 小程序 static 目录里的挑战图标路径；空串表示用兜底图标。
     let iconPath: String
     let progressPercent: Int
     let progressText: String
@@ -81,6 +81,7 @@ struct HonorWallSeasonState: Equatable {
 struct HonorWallRecentHonor: Equatable, Identifiable {
     let id: Int64
     let sourceType: String
+    let icon: String
     let name: String
     let sourceLabel: String
     let detailText: String
@@ -379,6 +380,7 @@ enum HonorWallRules {
         return HonorWallRecentHonor(
             id: item.id,
             sourceType: item.sourceType,
+            icon: item.icon ?? "",
             name: item.name,
             sourceLabel: sourceLabel,
             detailText: detailText,

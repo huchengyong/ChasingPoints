@@ -106,7 +106,7 @@ enum OngoingMatchGuard {
             )
         case "blocked" where response.blockReason == "opponent_ongoing":
             return .toastOpponentOngoing(
-                message: firstNonEmpty(response.message, "对手还有未结束的对局，暂时无法开始新的 PK")
+                message: firstNonEmpty(response.message, "对手还有未结束的对局，暂时无法开始新的对局")
             )
         default:
             return .error(message: firstNonEmpty(response.message, "创建对局失败"))

@@ -259,8 +259,9 @@ struct FriendListView: View {
 
     private var emptyRow: some View {
         VStack(spacing: 10) {
-            Text("👥")
+            Image(systemName: "person.2")
                 .font(.system(size: 40))
+                .foregroundStyle(palette.textMuted)
                 .accessibilityHidden(true)
             Text("还没有好友")
                 .font(.system(size: 16, weight: .medium))

@@ -130,7 +130,7 @@ fun MatchHistoryScreen(
                     PagedHistoryListBody(
                         state = participantState,
                         emptyTitle = "暂无对局记录",
-                        emptyHint = "快去发起一场PK吧！",
+                        emptyHint = "快去发起一场对局吧！",
                         onRetry = { scope.launch { resolvedModel.participant.retry() } },
                         onRefresh = { scope.launch { resolvedModel.participant.refresh() } },
                         onLoadMore = { scope.launch { resolvedModel.participant.loadMore() } },
@@ -465,7 +465,7 @@ private fun ParticipantHistoryRow(
     val palette = LocalAppPalette.current
     val outcome = MatchOutcome.fromResult(item.result)
     val timeText = MatchTimeFormatting.relative(item.matchTime)
-    val scoreText = "${item.myScore} - ${item.opponentScore}"
+    val scoreText = "${item.myScore} : ${item.opponentScore}"
     val shape = RoundedCornerShape(16.dp)
     val accessibilityText =
         "对手${item.opponentName}，${item.gameTypeName}，$timeText，${outcome?.title ?: "结果未知"}，比分${item.myScore}比${item.opponentScore}"
@@ -580,7 +580,7 @@ private fun RefereeHistoryRow(
                 modifier = Modifier.weight(1f),
             )
             Text(
-                text = "${item.player1Score} - ${item.player2Score}",
+                text = "${item.player1Score} : ${item.player2Score}",
                 style = TextStyle(
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
@@ -712,7 +712,7 @@ private fun OngoingRefereeCard(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = "${match.player1Score} - ${match.player2Score}",
+                text = "${match.player1Score} : ${match.player2Score}",
                 style = TextStyle(
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
@@ -738,10 +738,10 @@ private fun OutcomeBadge(outcome: MatchOutcome?) {
         text = outcome?.title ?: "结果未知",
         fontSize = 12.sp,
         fontWeight = FontWeight.SemiBold,
-        color = if (isWin) palette.textPrimary else palette.textSecondary,
+        color = if (isWin) palette.success else palette.textSecondary,
         modifier = Modifier
             .clip(CircleShape)
-            .background(if (isWin) AppTheme.primary.copy(alpha = 0.22f) else palette.subtle)
+            .background(if (isWin) palette.success.copy(alpha = 0.12f) else palette.subtle)
             .padding(horizontal = 10.dp, vertical = 4.dp),
     )
 }

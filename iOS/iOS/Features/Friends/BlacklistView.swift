@@ -179,8 +179,9 @@ struct BlacklistView: View {
 
     private var emptyState: some View {
         VStack(spacing: 10) {
-            Text("🚫")
+            Image(systemName: "nosign")
                 .font(.system(size: 40))
+                .foregroundStyle(palette.textMuted)
                 .accessibilityHidden(true)
             Text("黑名单是空的")
                 .font(.system(size: 16, weight: .semibold))

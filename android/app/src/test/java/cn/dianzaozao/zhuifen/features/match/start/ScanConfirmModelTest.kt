@@ -346,13 +346,13 @@ class ScanConfirmModelTest {
                 success = true,
                 action = "blocked",
                 blockReason = "opponent_ongoing",
-                message = "对手还有未结束的对局，暂时无法开始新的 PK",
+                message = "对手还有未结束的对局，暂时无法开始新的对局",
             )
             val model = makeModel(session, MatchStartFixtures.startHandoff(identity = session.currentIdentity!!))
 
             model.start()
 
-            assertEquals("对手还有未结束的对局，暂时无法开始新的 PK", model.toastMessage)
+            assertEquals("对手还有未结束的对局，暂时无法开始新的对局", model.toastMessage)
             assertNull(model.liveMatchId)
         } finally {
             server.shutdown()

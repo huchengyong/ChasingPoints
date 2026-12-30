@@ -7,7 +7,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -724,7 +723,7 @@ private fun RankRulesSection(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(
-            text = "段位分怎么算？",
+            text = "排位分怎么算？",
             fontSize = 15.sp,
             fontWeight = FontWeight.Bold,
             color = palette.textPrimary,
@@ -783,27 +782,17 @@ private fun RankRulesSection(
             }
         }
 
-        Row(
+        Text(
+            text = rules.note,
+            fontSize = 11.5.sp,
+            lineHeight = 17.sp,
+            color = palette.textSecondary,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(IntrinsicSize.Min)
                 .clip(RoundedCornerShape(8.dp))
-                .background(palette.brandTint),
-        ) {
-            Box(
-                modifier = Modifier
-                    .width(3.dp)
-                    .fillMaxHeight()
-                    .background(AppTheme.primary),
-            )
-            Text(
-                text = rules.note,
-                fontSize = 11.5.sp,
-                lineHeight = 17.sp,
-                color = palette.textSecondary,
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
-            )
-        }
+                .background(palette.brandTint)
+                .padding(horizontal = 10.dp, vertical = 9.dp),
+        )
 
         val toggleShape = RoundedCornerShape(11.dp)
         Row(

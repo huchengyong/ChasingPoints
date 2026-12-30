@@ -41,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -227,7 +228,7 @@ private fun AchievementDetailContent(
     ) {
         AchievementDetailHero(
             achievement = achievement,
-            fallbackEmoji = uiState.fallbackEmoji,
+            categoryIcon = uiState.categoryIcon,
         )
         AchievementDetailInfoCard(
             achievement = achievement,
@@ -249,7 +250,7 @@ private fun AchievementDetailContent(
 @Composable
 private fun AchievementDetailHero(
     achievement: AchievementDef,
-    fallbackEmoji: String,
+    categoryIcon: ImageVector,
 ) {
     val palette = LocalAppPalette.current
     val gradientColors = listOf(
@@ -278,10 +279,17 @@ private fun AchievementDetailHero(
                 contentScale = ContentScale.Fit,
                 modifier = Modifier.fillMaxSize(),
                 placeholder = {
-                    Text(
-                        text = fallbackEmoji,
-                        fontSize = 54.sp,
-                    )
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = categoryIcon,
+                            contentDescription = null,
+                            tint = if (achievement.unlocked) palette.brandStrong else palette.textMuted,
+                            modifier = Modifier.size(52.dp),
+                        )
+                    }
                 },
             )
         }

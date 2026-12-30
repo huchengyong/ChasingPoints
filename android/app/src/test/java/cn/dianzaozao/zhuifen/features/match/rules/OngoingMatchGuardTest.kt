@@ -113,14 +113,14 @@ class OngoingMatchGuardTest {
                 success = true,
                 action = "blocked",
                 blockReason = "opponent_ongoing",
-                message = "对手还有未结束的对局，暂时无法开始新的 PK",
+                message = "对手还有未结束的对局，暂时无法开始新的对局",
             ),
             selectedGameType = 3,
             scannedOpponent = StartMatchOpponent(nickname = "球友F", avatar = "avatar-f.png"),
         )
 
         assertEquals(
-            StartMatchGuardOutcome.ToastOpponentOngoing(message = "对手还有未结束的对局，暂时无法开始新的 PK"),
+            StartMatchGuardOutcome.ToastOpponentOngoing(message = "对手还有未结束的对局，暂时无法开始新的对局"),
             outcome,
         )
     }

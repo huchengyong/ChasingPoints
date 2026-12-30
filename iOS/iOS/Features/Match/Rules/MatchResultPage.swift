@@ -69,18 +69,24 @@ enum MatchResultPage {
         return gameType
     }
 
-    /// 战报「本场数据」里的时间类字段（如结束时间、记录时间）按设备本地时区格式化，非时间文案原样返回。
-    static func formatSummaryStatValue(_ value: String, timeZone: TimeZone = AppFormat.currentTimeZone) -> String {
-        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty,
-              trimmed.range(
-                of: #"^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})$"#,
-                options: [.regularExpression, .caseInsensitive]
-              ) != nil else {
-            return value
-        }
-        let formatted = AppFormat.dateTime(trimmed, timeZone: timeZone)
-        return formatted.isEmpty ? value : formatted
+    /// 顶部已展示双方胜率、分差和时间，「本场数据」不再重复。
+    private static let heroStatLabels: Set<String> = ["我的胜率", "对手胜率", "本场分差", "结束时间", "记录时间"]
+    /// 只有这些数据的说明补充了标签没有的信息，其余说明只是复述标签。
+    private static let explainedStatLabels: Set<String> = ["我的特殊胜局", "总得分", "我的最高单杆", "对手最高单杆"]
+
+    /// 「本场数据」要展示的行：去掉顶部和「本场亮点」已有的内容；为空时整块不渲染。
+    static func statRows(stats: [MatchSummaryItem]?, highlights: [MatchSummaryItem]?) -> [MatchSummaryItem] {
+        let highlightLabels = Set((highlights ?? []).map(\.label))
+        return (stats ?? [])
+            .filter { !heroStatLabels.contains($0.label) && !highlightLabels.contains($0.label) }
+            .map {
+                MatchSummaryItem(
+                    label: $0.label,
+                    value: $0.value,
+                    desc: explainedStatLabels.contains($0.label) ? $0.desc : nil,
+                    tone: $0.tone
+                )
+            }
     }
 
     static func resolveRewardSummary(

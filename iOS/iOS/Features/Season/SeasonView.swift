@@ -148,8 +148,10 @@ struct SeasonView: View {
 
     private var noSeasonCard: some View {
         VStack(spacing: 8) {
-            Text("🏆")
-                .font(.system(size: 30))
+            Image(systemName: "calendar")
+                .font(.system(size: 40))
+                .foregroundStyle(palette.textMuted)
+                .accessibilityHidden(true)
             Text(model.seasonStateView.title)
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(palette.textPrimary)

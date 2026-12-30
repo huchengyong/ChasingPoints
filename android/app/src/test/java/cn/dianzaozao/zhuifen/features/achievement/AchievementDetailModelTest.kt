@@ -1,5 +1,8 @@
 package cn.dianzaozao.zhuifen.features.achievement
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.LocalFireDepartment
 import cn.dianzaozao.zhuifen.core.AuthFixtures
 import cn.dianzaozao.zhuifen.core.StubHttpServer
 import cn.dianzaozao.zhuifen.core.state.LoadFailure
@@ -33,7 +36,7 @@ class AchievementDetailModelTest {
             assertEquals("10 / 10", model.progressText)
             assertEquals("胜场", model.categoryLabel)
             assertEquals("通用", model.gameTypeLabel)
-            assertEquals("🏅", model.fallbackEmoji)
+            assertEquals(Icons.Rounded.EmojiEvents, model.categoryIcon)
             assertFalse(model.dismissesOnError)
             assertEquals("7", server.requests(path).first().query["achievement_id"])
             assertEquals(AuthFixtures.OLD_ACCESS, server.requests(path).first().bearerToken)
@@ -56,7 +59,7 @@ class AchievementDetailModelTest {
             assertEquals(33, model.progressPercent)
             assertEquals("1 / 3", model.progressText)
             assertEquals("连胜", model.categoryLabel)
-            assertEquals("🔥", model.fallbackEmoji)
+            assertEquals(Icons.Rounded.LocalFireDepartment, model.categoryIcon)
         } finally {
             server.shutdown()
         }

@@ -630,7 +630,7 @@ final class SaiXunRulesTests: XCTestCase {
         XCTAssertEqual(finished.metaText, "9月28日 - 10月4日 · 中国 · Shenzhen")
         XCTAssertEqual(
             finished.highlight,
-            SaiXunCardHighlight(type: .champion, label: "冠军", primary: "Wu Yize", secondary: "10-5 Yuan Sijun")
+            SaiXunCardHighlight(type: .champion, label: "冠军", primary: "Wu Yize", secondary: "10 : 5 Yuan Sijun")
         )
 
         let qualifier = SaiXunRules.normalizeSaiXunCard(
@@ -672,7 +672,7 @@ final class SaiXunRulesTests: XCTestCase {
             now: time("2026-10-17T12:00:00+08:00")
         )
         XCTAssertEqual(live.statusLabel, "进行中")
-        XCTAssertEqual(live.highlight?.primary, "Judd Trump 3 - 2 Mark Selby")
+        XCTAssertEqual(live.highlight?.primary, "Judd Trump 3 : 2 Mark Selby")
         XCTAssertEqual(live.highlight?.label, "半决赛")
     }
 
@@ -748,7 +748,7 @@ final class SaiXunRulesTests: XCTestCase {
                 avatar: .remote(URL(string: "https://cdn.example.com/wst/players/wu.png")!),
                 flag: SaiXunFlag(type: .emoji, value: "🇨🇳"),
                 opponentName: "Yuan Sijun",
-                scoreText: "10-5"
+                scoreText: "10 : 5"
             )
         )
     }
@@ -797,7 +797,7 @@ final class SaiXunRulesTests: XCTestCase {
                 avatar: final?.homePlayerAvatar ?? .defaultAvatar,
                 flag: final?.homePlayerFlag ?? SaiXunFlag(type: .none, value: ""),
                 opponentName: "Mark Selby",
-                scoreText: "10-8"
+                scoreText: "10 : 8"
             )
         )
     }

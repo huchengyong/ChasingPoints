@@ -272,7 +272,7 @@ struct MyRankCardSection: View {
             Rectangle()
                 .fill(Color.white.opacity(0.16))
                 .frame(height: 1)
-            Text("你主要打哪种？选好后发起 PK 也会默认选中")
+            Text("你主要打哪种？选好后发起对局也会默认选中")
                 .font(.system(size: 11))
                 .foregroundStyle(Color.white.opacity(0.8))
             HStack(spacing: 6) {

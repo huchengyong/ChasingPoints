@@ -91,13 +91,13 @@ final class OngoingMatchGuardTests: XCTestCase {
             response: MatchStartFixtures.startResponse(
                 action: "blocked",
                 blockReason: "opponent_ongoing",
-                message: "对手还有未结束的对局，暂时无法开始新的 PK"
+                message: "对手还有未结束的对局，暂时无法开始新的对局"
             ),
             selectedGameType: 3,
             scannedOpponent: StartMatchOpponent(nickname: "球友F", avatar: "avatar-f.png")
         )
 
-        XCTAssertEqual(outcome, .toastOpponentOngoing(message: "对手还有未结束的对局，暂时无法开始新的 PK"))
+        XCTAssertEqual(outcome, .toastOpponentOngoing(message: "对手还有未结束的对局，暂时无法开始新的对局"))
     }
 
     func testFailedResponseAndUnknownActionReportTheDefaultCreationError() {
