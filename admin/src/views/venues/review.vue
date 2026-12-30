@@ -12,6 +12,8 @@
               <el-option label="已拒绝" :value="3" />
               <el-option label="隐藏" :value="0" />
             </el-select>
+            <el-button @click="importVisible = true">导入 Excel</el-button>
+            <el-button type="primary" @click="openCreate">新增球馆</el-button>
           </div>
         </div>
       </template>
@@ -23,11 +25,12 @@
         <el-table-column prop="district" label="区域" width="120" />
         <el-table-column prop="address" label="详细地址" min-width="200" show-overflow-tooltip />
         <el-table-column prop="table_count" label="球桌数" width="80" align="center" />
-        <el-table-column prop="status" label="状态" width="100">
+        <el-table-column prop="status" label="状态" width="150">
           <template #default="{ row }">
             <el-tag :type="getStatusType(row.status)">
               {{ getStatusLabel(row.status) }}
             </el-tag>
+            <el-tag v-if="row.status === 1 && row.geo_status !== 1" type="warning" class="no-location-tag">无坐标</el-tag>
           </template>
         </el-table-column>
         <el-table-column prop="created_at" label="提交时间" width="170">
@@ -135,7 +138,7 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="editVisible" title="编辑球馆资料" width="680px" destroy-on-close>
+    <el-dialog v-model="editVisible" :title="editForm.venue_id ? '编辑球馆资料' : '新增球馆'" width="680px" destroy-on-close>
       <el-form :model="editForm" label-width="96px">
         <el-form-item label="球馆名称" required>
           <el-input v-model="editForm.name" maxlength="128" placeholder="请输入球馆名称" />
@@ -167,7 +170,9 @@
             </el-form-item>
           </el-col>
         </el-row>
-        <div class="form-hint">GCJ-02 坐标系；填 0 表示暂不录入精确坐标。</div>
+        <div class="form-hint">
+          GCJ-02 坐标系；{{ editForm.venue_id ? '填 0 表示暂不录入精确坐标。' : '填 0 表示没有坐标，用户端不显示该球馆。' }}
+        </div>
         <el-row :gutter="12">
           <el-col :span="12">
             <el-form-item label="联系电话">
@@ -243,23 +248,36 @@
         <el-button type="primary" :loading="savingEdit" @click="submitEdit">保存资料</el-button>
       </template>
     </el-dialog>
+
+    <venue-import-dialog v-model="importVisible" @imported="showLatest" />
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { getVenueList, getVenueRewardConfig, reviewVenue, updateVenue, type Venue, type VenueRewardConfig } from '@/api/venue'
+import {
+  batchCreateVenues,
+  getVenueList,
+  getVenueRewardConfig,
+  reviewVenue,
+  updateVenue,
+  type Venue,
+  type VenueRewardConfig
+} from '@/api/venue'
 import { formatLocalDateTime } from '@/utils/datetime'
 import {
   buildVenueApproveConfirmMessage,
+  buildVenueCreateItem,
   buildVenueUpdatePayload,
+  createEmptyVenueForm,
   parseImageLines,
   parseVenueImages,
   validateVenueEditForm,
   venueToEditForm,
   type VenueEditForm
 } from '@/utils/venue-form'
+import VenueImportDialog from './import-dialog.vue'
 
 const loading = ref(false)
 const venueList = ref<Venue[]>([])
@@ -271,23 +289,8 @@ const detailVisible = ref(false)
 const currentVenue = ref<Venue | null>(null)
 const editVisible = ref(false)
 const savingEdit = ref(false)
-const editForm = ref<VenueEditForm>({
-  venue_id: 0,
-  name: '',
-  city: '',
-  district: '',
-  address: '',
-  latitude: 0,
-  longitude: 0,
-  phone: '',
-  imagesText: '',
-  business_hours: '',
-  table_count: 0,
-  price_range: '',
-  description: '',
-  status: 1,
-  originalStatus: 1
-})
+const importVisible = ref(false)
+const editForm = ref<VenueEditForm>(createEmptyVenueForm())
 
 const detailImages = computed(() => parseVenueImages(currentVenue.value?.images))
 const previewEditImages = computed(() => parseImageLines(editForm.value.imagesText).filter((url) => /^(https?:\/\/|\/)/.test(url)))
@@ -413,6 +416,18 @@ const openEdit = (venue: Venue) => {
   editVisible.value = true
 }
 
+const openCreate = () => {
+  editForm.value = createEmptyVenueForm()
+  editVisible.value = true
+}
+
+// 新录入的球馆排在最前面，回到第一页并清掉筛选才能看到
+const showLatest = () => {
+  filterStatus.value = -1
+  page.value = 1
+  fetchVenueList()
+}
+
 const openEditFromDetail = () => {
   if (!currentVenue.value) return
   const target = currentVenue.value
@@ -420,11 +435,33 @@ const openEditFromDetail = () => {
   openEdit(target)
 }
 
+const submitCreate = async () => {
+  savingEdit.value = true
+  try {
+    const res = await batchCreateVenues({ status: editForm.value.status, venues: [buildVenueCreateItem(editForm.value)] })
+    if (res.failures.length > 0) {
+      ElMessage.error(res.failures[0].message)
+      return
+    }
+    ElMessage.success('球馆已录入')
+    editVisible.value = false
+    showLatest()
+  } catch {
+    // 请求层已提示原因，保留表单内容方便重试
+  } finally {
+    savingEdit.value = false
+  }
+}
+
 const submitEdit = async () => {
   if (savingEdit.value) return
   const errorMessage = validateVenueEditForm(editForm.value)
   if (errorMessage) {
     ElMessage.warning(errorMessage)
+    return
+  }
+  if (!editForm.value.venue_id) {
+    await submitCreate()
     return
   }
 
@@ -466,12 +503,24 @@ onMounted(() => {
 .header-filters {
   display: flex;
   gap: 12px;
+
+  .el-select {
+    width: 140px;
+  }
+
+  .el-button + .el-button {
+    margin-left: 0;
+  }
 }
 
 .pagination {
   margin-top: 20px;
   display: flex;
   justify-content: flex-end;
+}
+
+.no-location-tag {
+  margin-left: 6px;
 }
 
 .form-hint {

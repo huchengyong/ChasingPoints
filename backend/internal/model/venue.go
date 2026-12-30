@@ -316,6 +316,19 @@ func (m *VenueModel) FindByFullAddress(fullAddress string) (*Venue, error) {
 	return &venue, err
 }
 
+// FindActiveFullAddresses 返回给定地址中已被占用的部分；已拒绝的球馆不占用地址。
+func (m *VenueModel) FindActiveFullAddresses(fullAddresses []string) ([]string, error) {
+	if len(fullAddresses) == 0 {
+		return nil, nil
+	}
+
+	var existing []string
+	err := m.db.Model(&Venue{}).
+		Where("full_address IN ? AND status <> ?", fullAddresses, VenueStatusRejected).
+		Pluck("full_address", &existing).Error
+	return existing, err
+}
+
 func (m *VenueModel) FindNearby(latitude, longitude float64, radiusMeters, limit int) ([]Venue, error) {
 	return m.findNearbyWithCheckinCount(latitude, longitude, radiusMeters, limit, false)
 }

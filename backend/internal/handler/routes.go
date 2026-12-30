@@ -200,6 +200,12 @@ func RegisterHandlers(server *rest.Server, serverCtx *svc.ServiceContext) {
 	server.AddRoutes(
 		[]rest.Route{
 			{
+				// 录入球馆（管理员），单个录入与 Excel 导入共用
+				Method:  http.MethodPost,
+				Path:    "/batch-create",
+				Handler: admin.AdminBatchCreateVenueHandler(serverCtx),
+			},
+			{
 				// 获取球馆列表（管理员）
 				Method:  http.MethodGet,
 				Path:    "/list",

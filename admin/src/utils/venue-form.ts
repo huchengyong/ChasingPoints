@@ -1,4 +1,4 @@
-import type { Venue, VenueRewardConfig, VenueUpdateParams } from '@/api/venue'
+import type { Venue, VenueCreateItem, VenueRewardConfig, VenueUpdateParams } from '@/api/venue'
 
 export interface VenueEditForm {
   venue_id: number
@@ -46,6 +46,24 @@ export const parseImageLines = (imagesText: string): string[] => {
   }
   return result
 }
+
+export const createEmptyVenueForm = (): VenueEditForm => ({
+  venue_id: 0,
+  name: '',
+  city: '',
+  district: '',
+  address: '',
+  latitude: 0,
+  longitude: 0,
+  phone: '',
+  imagesText: '',
+  business_hours: '',
+  table_count: 0,
+  price_range: '',
+  description: '',
+  status: 1,
+  originalStatus: 1
+})
 
 export const venueToEditForm = (venue: Venue): VenueEditForm => {
   const images = parseVenueImages(venue.images)
@@ -117,25 +135,25 @@ export const validateVenueEditForm = (form: VenueEditForm): string => {
   return ''
 }
 
+export const buildVenueCreateItem = (form: VenueEditForm): VenueCreateItem => ({
+  name: String(form.name || '').trim(),
+  city: String(form.city || '').trim(),
+  district: String(form.district || '').trim(),
+  address: String(form.address || '').trim(),
+  latitude: Number(form.latitude) || 0,
+  longitude: Number(form.longitude) || 0,
+  phone: String(form.phone || '').trim(),
+  images: parseImageLines(form.imagesText),
+  business_hours: String(form.business_hours || '').trim(),
+  table_count: Math.trunc(Number(form.table_count) || 0),
+  price_range: String(form.price_range || '').trim(),
+  description: String(form.description || '').trim()
+})
+
 export const buildVenueUpdatePayload = (form: VenueEditForm): VenueUpdateParams => {
   const canToggleStatus = form.originalStatus === 0 || form.originalStatus === 1
   const status = canToggleStatus && (form.status === 0 || form.status === 1) ? form.status : -1
-  return {
-    venue_id: form.venue_id,
-    name: String(form.name || '').trim(),
-    city: String(form.city || '').trim(),
-    district: String(form.district || '').trim(),
-    address: String(form.address || '').trim(),
-    latitude: Number(form.latitude) || 0,
-    longitude: Number(form.longitude) || 0,
-    phone: String(form.phone || '').trim(),
-    images: parseImageLines(form.imagesText),
-    business_hours: String(form.business_hours || '').trim(),
-    table_count: Math.trunc(Number(form.table_count) || 0),
-    price_range: String(form.price_range || '').trim(),
-    description: String(form.description || '').trim(),
-    status
-  }
+  return { venue_id: form.venue_id, ...buildVenueCreateItem(form), status }
 }
 
 const DATETIME_LOCAL_PATTERN = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}(:\d{2})?$/
