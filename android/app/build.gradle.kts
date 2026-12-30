@@ -49,7 +49,7 @@ android {
         minSdk = 26
         targetSdk = 36
         // 同一包名的旧版 uni-app 版本号用到 118，原生版从 200 起，保证可覆盖升级。
-        versionCode = 202
+        versionCode = 203
         versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

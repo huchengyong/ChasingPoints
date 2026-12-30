@@ -8,7 +8,7 @@
 | --- | --- |
 | 应用名称 | 追分 |
 | 包名 | `android.dianzaozao.zhuifen` |
-| 版本 | 1.0.0（versionCode 202；华为首次提交的是 200） |
+| 版本 | 1.0.0（versionCode 203；华为首次提交的是 200，应用宝前版为 202） |
 | 系统要求 | Android 8.0 及以上 |
 | 安装包 | `android/app/build/outputs/apk/release/app-release.apk`（提交前确认是最新构建） |
 | 签名 MD5 | `126a97026a63e59c7cc97060a3ac351c`（与备案一致） |
