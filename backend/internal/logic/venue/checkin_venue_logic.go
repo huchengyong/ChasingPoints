@@ -3,6 +3,7 @@ package venue
 import (
 	"context"
 	"fmt"
+	"math"
 	"time"
 
 	logicx "chasing_points/internal/logic"
@@ -62,9 +63,15 @@ func (l *CheckinVenueLogic) CheckinVenue(req *types.CheckinVenueReq) (resp *type
 
 	// 未上报位置的客户端（iOS、Android 与旧版小程序）和未录入坐标的球馆无法核对，签到照旧但不标记到店。
 	onSite := false
-	if (req.Latitude != 0 || req.Longitude != 0) && (venue.Latitude != 0 || venue.Longitude != 0) {
+	hasReqCoord := req.Latitude != 0 || req.Longitude != 0
+	if hasReqCoord && !isValidCheckinCoordinate(req.Latitude, req.Longitude) {
+		return &types.CommonResp{Success: false, Message: "当前位置无效，请重新定位"}, nil
+	}
+	if hasReqCoord && (venue.Latitude != 0 || venue.Longitude != 0) {
 		distance := haversineDistanceMeters(req.Latitude, req.Longitude, venue.Latitude, venue.Longitude)
-		// 非法坐标会算出 NaN，按“未在范围内”处理。
+		if math.IsNaN(distance) || math.IsInf(distance, 0) {
+			return &types.CommonResp{Success: false, Message: "当前位置无效，请重新定位"}, nil
+		}
 		if onSite = distance <= maxCheckinDistanceMeters; !onSite {
 			return &types.CommonResp{Success: false, Message: tooFarToCheckinMessage(distance)}, nil
 		}
@@ -80,6 +87,13 @@ func (l *CheckinVenueLogic) CheckinVenue(req *types.CheckinVenueReq) (resp *type
 	}
 
 	return &types.CommonResp{Success: true, Message: "签到成功"}, nil
+}
+
+func isValidCheckinCoordinate(latitude, longitude float64) bool {
+	if math.IsNaN(latitude) || math.IsNaN(longitude) || math.IsInf(latitude, 0) || math.IsInf(longitude, 0) {
+		return false
+	}
+	return latitude >= -90 && latitude <= 90 && longitude >= -180 && longitude <= 180
 }
 
 func tooFarToCheckinMessage(distance float64) string {

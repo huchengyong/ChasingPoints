@@ -2,6 +2,7 @@ package venue
 
 import (
 	"context"
+	"math"
 	"testing"
 
 	"chasing_points/internal/model"
@@ -68,18 +69,41 @@ func TestCheckinVenueChecksDistanceOnlyWhenItCan(t *testing.T) {
 }
 
 func TestCheckinVenueRejectsImpossibleCoordinates(t *testing.T) {
+	const venueLat, venueLng = 22.540796, 113.917176
 	svcCtx, db := setupVenueDetailTestEnv(t)
 	if err := db.Create(&model.Venue{
 		Id: 10, Name: "星轨台球", Address: "科苑路 8 号", City: "深圳市",
-		Latitude: 22.540796, Longitude: 113.917176, Status: model.VenueStatusPublished,
+		Latitude: venueLat, Longitude: venueLng, Status: model.VenueStatusPublished,
 	}).Error; err != nil {
 		t.Fatalf("seed venue: %v", err)
 	}
 	ctx := context.WithValue(context.Background(), "user_id", int64(101))
-	for _, lat := range []float64{140, 500, -200} {
-		resp, err := NewCheckinVenueLogic(ctx, svcCtx).CheckinVenue(&types.CheckinVenueReq{VenueId: 10, Latitude: lat, Longitude: -66})
-		if err != nil || resp.Success {
-			t.Fatalf("latitude %v must be rejected, resp=%+v err=%v", lat, resp, err)
-		}
+	cases := []struct {
+		name     string
+		lat, lng float64
+	}{
+		{"纬度超界", 140, -66},
+		{"纬度极大", 500, -66},
+		{"纬度极小", -200, -66},
+		{"同相位绕过纬度", venueLat + 360, venueLng},
+		{"经度超界", venueLat, 181},
+		{"经度负超界", venueLat, -181},
+		{"NaN坐标", math.NaN(), venueLng},
+		{"无穷大坐标", math.Inf(1), venueLng},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			resp, err := NewCheckinVenueLogic(ctx, svcCtx).CheckinVenue(&types.CheckinVenueReq{VenueId: 10, Latitude: tc.lat, Longitude: tc.lng})
+			if err != nil || resp.Success || resp.Message != "当前位置无效，请重新定位" {
+				t.Fatalf("lat=%v lng=%v got resp=%+v err=%v, want rejected invalid location message", tc.lat, tc.lng, resp, err)
+			}
+		})
+	}
+	var rows []model.VenueCheckin
+	if err := db.Find(&rows).Error; err != nil {
+		t.Fatalf("load checkins: %v", err)
+	}
+	if len(rows) != 0 {
+		t.Fatalf("invalid coordinates must not store checkins, got %+v", rows)
 	}
 }
