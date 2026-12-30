@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 添加球馆：表单、省市区选择、地图选点与提交后的返回。
+/// 添加球馆：表单、省市区选择、到店定位确认与提交后的返回。
 struct VenueSubmitView: View {
     @EnvironmentObject private var session: SessionStore
     @EnvironmentObject private var navigator: AppNavigator
@@ -9,7 +9,6 @@ struct VenueSubmitView: View {
     @Environment(\.dismiss) private var dismiss
     @StateObject private var model: VenueSubmitModel
     @State private var isAreaPickerPresented = false
-    @State private var isLocationPickerPresented = false
 
     init(session: SessionStore, model: VenueSubmitModel? = nil) {
         _model = StateObject(wrappedValue: model ?? VenueSubmitModel(session: session))
@@ -50,12 +49,50 @@ struct VenueSubmitView: View {
         .sheet(isPresented: $isAreaPickerPresented) {
             VenueAreaPicker(model: model)
         }
-        .sheet(isPresented: $isLocationPickerPresented) {
-            VenueLocationPicker(
-                initial: model.form.location,
-                regionHint: model.form.regionText
-            ) { picked in
-                Task { await model.applyPickedLocation(picked) }
+        .alert(item: Binding(
+            get: { model.activeAlert },
+            set: { if $0 == nil { model.dismissAlert() } }
+        )) { alert in
+            switch alert {
+            case .confirmInVenue:
+                Alert(
+                    title: Text("你在球馆里吗？"),
+                    message: Text("提交后会把你现在的位置保存为球馆坐标。"),
+                    primaryButton: .default(Text("我在店里")) {
+                        Task { await model.confirmInVenueAndSubmit() }
+                    },
+                    secondaryButton: .cancel(Text("还没到店")) {
+                        model.dismissAlert()
+                    }
+                )
+            case .permissionDenied:
+                Alert(
+                    title: Text("需要位置权限"),
+                    message: Text("位置信息权限未开启，无法添加球馆，请到设置中打开后重试。"),
+                    primaryButton: .default(Text("去设置")) {
+                        model.dismissAlert()
+                        if let url = URL(string: UIApplication.openSettingsURLString) {
+                            UIApplication.shared.open(url)
+                        }
+                    },
+                    secondaryButton: .cancel(Text("知道了")) {
+                        model.dismissAlert()
+                    }
+                )
+            case .inaccurateLocation(let meters):
+                Alert(
+                    title: Text("定位不够准"),
+                    message: Text("误差约 \(String(meters)) 米。请到门口或窗边再试，并确认系统设置里的「精确位置」已打开。"),
+                    primaryButton: .default(Text("去设置")) {
+                        model.dismissAlert()
+                        if let url = URL(string: UIApplication.openSettingsURLString) {
+                            UIApplication.shared.open(url)
+                        }
+                    },
+                    secondaryButton: .cancel(Text("知道了")) {
+                        model.dismissAlert()
+                    }
+                )
             }
         }
     }
@@ -96,7 +133,6 @@ struct VenueSubmitView: View {
 
     private var formSection: some View {
         VStack(alignment: .leading, spacing: 16) {
-            locationField
             nameField
             regionField
             addressField
@@ -154,82 +190,6 @@ struct VenueSubmitView: View {
             }
             .buttonStyle(.plain)
             .disabled(model.isSubmitting || (model.isLoadingAreas && !model.isAreaReady))
-
-            if !model.regionFieldHint.isEmpty {
-                Text(model.regionFieldHint)
-                    .font(.system(size: 11))
-                    .foregroundStyle(palette.textMuted)
-            }
-        }
-    }
-
-    private var locationField: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
-                Text("地图选点")
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(palette.textPrimary)
-                if model.form.location == nil {
-                    Text("推荐")
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(palette.textSecondary)
-                }
-                Spacer(minLength: 0)
-            }
-
-            if let location = model.form.location {
-                HStack(spacing: 8) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(location.name.isEmpty ? "已选位置" : location.name)
-                            .font(.system(size: 13))
-                            .foregroundStyle(palette.textPrimary)
-                        if !location.address.isEmpty {
-                            Text(location.address)
-                                .font(.system(size: 11))
-                                .foregroundStyle(palette.textMuted)
-                                .lineLimit(1)
-                        }
-                    }
-                    Spacer(minLength: 0)
-                    Button("重新选择") { isLocationPickerPresented = true }
-                        .font(.system(size: 12))
-                        .foregroundStyle(palette.brandStrong)
-                        .disabled(model.isSubmitting)
-                    Button("清除") { model.clearLocation() }
-                        .font(.system(size: 12))
-                        .foregroundStyle(palette.textMuted)
-                        .disabled(model.isSubmitting)
-                }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 10)
-                .background(palette.subtle, in: RoundedRectangle(cornerRadius: 8))
-            } else {
-                Button {
-                    isLocationPickerPresented = true
-                } label: {
-                    HStack(spacing: 8) {
-                        Text("选点后自动填充名称、地区和地址")
-                            .font(.system(size: 14))
-                            .foregroundStyle(palette.textMuted)
-                        Spacer(minLength: 0)
-                        Text("›")
-                            .font(.system(size: 16))
-                            .foregroundStyle(palette.textMuted)
-                            .accessibilityHidden(true)
-                    }
-                    .padding(.horizontal, 12)
-                    .frame(height: 40)
-                    .background(palette.subtle, in: RoundedRectangle(cornerRadius: 8))
-                }
-                .buttonStyle(.plain)
-                .disabled(model.isSubmitting)
-            }
-
-            if !model.locationFieldHint.isEmpty {
-                Text(model.locationFieldHint)
-                    .font(.system(size: 11))
-                    .foregroundStyle(model.isResolvingLocationRegion ? palette.brandStrong : palette.textMuted)
-            }
         }
     }
 
@@ -274,7 +234,7 @@ struct VenueSubmitView: View {
             }
             Spacer(minLength: 8)
             Button {
-                Task { await model.submit() }
+                model.requestSubmit()
             } label: {
                 Text(model.isSubmitting ? "提交中..." : "添加球馆")
                     .font(.system(size: 14, weight: .semibold))

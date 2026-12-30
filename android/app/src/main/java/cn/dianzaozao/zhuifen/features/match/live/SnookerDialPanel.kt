@@ -1,6 +1,7 @@
 package cn.dianzaozao.zhuifen.features.match.live
 
 import android.view.HapticFeedbackConstants
+import android.view.View
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -94,6 +95,11 @@ import kotlinx.coroutines.launch
 
 private fun dialColor(rgb: Long, alpha: Float = 1f): Color = Color(0xFF000000L or rgb).copy(alpha = alpha)
 
+/** 记分轻震；提交中的点按不会记分，也不震动。 */
+internal fun View.vibrateForScore(model: LiveMatchModel) {
+    if (!model.isSyncing) performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+}
+
 /**
  * 斯诺克 V2 彩球拨盘：中心按钮跟随目标球，轻点记分；选手按住红球滑选彩球，
  * 裁判在红球后直接看到展开的彩边。对应小程序 `playing.vue` 的 `data-snooker-dial`
@@ -106,6 +112,7 @@ internal fun SnookerDialPanel(
     scope: CoroutineScope,
 ) {
     val palette = LocalAppPalette.current
+    val hapticView = LocalView.current
     val view = uiState.snookerDialView
     val glow = view.glow?.let { rgb ->
         if (rgb == SnookerDial.BLACK) {
@@ -183,7 +190,10 @@ internal fun SnookerDialPanel(
                     title = "上手结束",
                     danger = false,
                     palette = palette,
-                    onClick = { scope.launch { model.snookerV2NoScore() } },
+                    onClick = {
+                        hapticView.vibrateForScore(model)
+                        scope.launch { model.snookerV2NoScore() }
+                    },
                     modifier = Modifier.weight(1f),
                 )
                 VisitButton(
@@ -291,17 +301,21 @@ private fun DialStage(
 ) {
     var pressing by remember { mutableStateOf(false) }
     val hapticView = LocalView.current
-    // 记分轻震；提交中的点按不会记分，也不震动。
-    fun vibrateForScore() {
-        if (!model.isSyncing) hapticView.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+    fun vibrateForHub() {
+        val action = model.snookerDialView.hub.action
+        if (action == SnookerDial.HubAction.POT || action == SnookerDial.HubAction.MISS) hapticView.vibrateForScore(model)
     }
     fun tapHub() {
-        val action = model.snookerDialView.hub.action
-        if (action == SnookerDial.HubAction.POT || action == SnookerDial.HubAction.MISS) vibrateForScore()
+        vibrateForHub()
         scope.launch { model.tapSnookerDialHub() }
     }
+    // 长按但不能展开彩边：除了提示先记红球，其余等同轻点，也要震动。
+    fun holdHub() {
+        if (!model.snookerDialView.needsRed) vibrateForHub()
+        scope.launch { model.holdSnookerDialHub() }
+    }
     fun tapBall(value: Int) {
-        vibrateForScore()
+        hapticView.vibrateForScore(model)
         scope.launch { model.tapSnookerDialBall(value) }
     }
     Box(
@@ -349,7 +363,7 @@ private fun DialStage(
                         pressing = false
                     }
                     if (!model.openSnookerDialColors()) {
-                        scope.launch { model.holdSnookerDialHub() }
+                        holdHub()
                         return@awaitEachGesture
                     }
                     hapticView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
@@ -375,7 +389,7 @@ private fun DialStage(
                         val value = model.releaseSnookerDial()
                         val ball = SnookerV2.balls.firstOrNull { it.value == value }
                         if (released && ball != null) {
-                            vibrateForScore()
+                            hapticView.vibrateForScore(model)
                             scope.launch { model.potSnookerV2Ball(ball) }
                         }
                     } finally {
@@ -534,7 +548,7 @@ private fun FoulControl(
     val minimum = uiState.snookerPlayerFoulMinimum
     val currentMinimum by rememberUpdatedState(minimum)
     fun record(penalty: Int) {
-        if (!model.isSyncing) hapticView.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+        hapticView.vibrateForScore(model)
         scope.launch { model.recordSnookerFoul(penalty) }
     }
     Box(
@@ -775,6 +789,7 @@ internal fun SnookerFoulSheetContent(
     scope: CoroutineScope,
 ) {
     val palette = LocalAppPalette.current
+    val hapticView = LocalView.current
     val v2 = uiState.snookerV2State
     val minimum = uiState.snookerFoulMinimumPenalty
 
@@ -929,7 +944,11 @@ internal fun SnookerFoulSheetContent(
                     .height(48.dp)
                     .clip(shape)
                     .background(palette.danger)
-                    .clickable(role = Role.Button) { scope.launch { model.submitSnookerV2Foul() } },
+                    .clickable(role = Role.Button) {
+                        // 罚分低于目标球分值时只提示、不记分，也不震动。
+                        if (uiState.snookerFoulPenalty >= minimum) hapticView.vibrateForScore(model)
+                        scope.launch { model.submitSnookerV2Foul() }
+                    },
                 contentAlignment = Alignment.Center,
             ) {
                 Text(

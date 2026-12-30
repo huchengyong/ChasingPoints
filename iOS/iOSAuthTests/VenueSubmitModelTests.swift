@@ -23,20 +23,25 @@ final class VenueSubmitModelTests: XCTestCase {
         XCTAssertEqual(model.barCopy.title, "")
     }
 
-    func testSubmitRequiresLoginWithoutSendingRequest() async {
+    func testRequestSubmitChecksFieldsAndLoginBeforeConfirmingInVenue() {
         let server = MockHTTPServer()
         let session = makeGuestVenueSession(server)
-        let model = makeModel(session)
+        let location = StubLocationProvider(result: .success(Coordinate(latitude: 22.54, longitude: 113.91)))
+        let model = makeModel(session, location: location)
+
+        model.requestSubmit()
+        XCTAssertEqual(model.notice, "请输入球馆名称")
+        XCTAssertNil(model.activeAlert)
+        XCTAssertEqual(location.preciseCallCount, 0)
+
         fill(model)
-
-        await model.submit()
-
+        model.requestSubmit()
         XCTAssertEqual(model.notice, "请先登录")
-        XCTAssertFalse(model.didSubmit)
-        XCTAssertEqual(server.requestCount("/api/venue/create"), 0)
+        XCTAssertNil(model.activeAlert)
+        XCTAssertEqual(location.preciseCallCount, 0)
     }
 
-    func testSuccessfulSubmitSendsBasicFieldsAndLocation() async {
+    func testConfirmInVenueSubmitsOnSiteCoordinates() async {
         let server = MockHTTPServer()
         let session = await makeSignedInVenueSession(server)
         server.stub("POST", "/api/venue/create", .json([
@@ -44,19 +49,75 @@ final class VenueSubmitModelTests: XCTestCase {
             "venue_id": 42,
             "message": "提交成功，等待审核",
         ]))
-        let model = makeModel(session)
+        let location = StubLocationProvider(
+            result: .success(Coordinate(latitude: 31.210445, longitude: 121.62593)),
+            accuracyMeters: 35
+        )
+        let model = makeModel(session, location: location)
         fill(model)
 
-        await model.submit()
+        model.requestSubmit()
+        XCTAssertEqual(model.activeAlert, .confirmInVenue)
 
+        await model.confirmInVenueAndSubmit()
+
+        XCTAssertNil(model.activeAlert)
         XCTAssertTrue(model.didSubmit)
         XCTAssertFalse(model.isSubmitting)
         XCTAssertEqual(model.notice, "提交成功，等待审核")
+        XCTAssertEqual(location.preciseCallCount, 1)
         let request = server.requests("/api/venue/create").first
         XCTAssertEqual(request?.bearerToken, AuthFixtures.oldAccess)
-        XCTAssertEqual(request?.bodyJSON.keys.sorted(), ["address", "city", "district", "latitude", "longitude", "name"])
-        XCTAssertEqual(request?.bodyJSON["city"] as? String, "深圳市")
-        XCTAssertEqual(request?.bodyJSON["latitude"] as? Double, 22.54)
+        XCTAssertEqual(request?.bodyJSON.keys.sorted(), ["address", "city", "district", "latitude", "longitude", "name", "on_site"])
+        XCTAssertEqual(request?.bodyJSON["latitude"] as? Double, 31.210445)
+        XCTAssertEqual(request?.bodyJSON["longitude"] as? Double, 121.62593)
+        XCTAssertEqual(request?.bodyJSON["on_site"] as? Bool, true)
+    }
+
+    func testAccuracyLimitIsAcceptedAndAboveLimitIsRejected() async {
+        let server = MockHTTPServer()
+        let session = await makeSignedInVenueSession(server)
+        server.stub("POST", "/api/venue/create", .json(["success": true, "venue_id": 42, "message": ""]))
+
+        let inaccurate = StubLocationProvider(
+            result: .success(Coordinate(latitude: 31.21, longitude: 121.62)),
+            accuracyMeters: 1500
+        )
+        let badModel = makeModel(session, location: inaccurate)
+        fill(badModel)
+        await badModel.confirmInVenueAndSubmit()
+        XCTAssertEqual(badModel.activeAlert, .inaccurateLocation(meters: 1500))
+        XCTAssertFalse(badModel.didSubmit)
+        XCTAssertEqual(server.requestCount("/api/venue/create"), 0)
+
+        let boundary = StubLocationProvider(
+            result: .success(Coordinate(latitude: 31.21, longitude: 121.62)),
+            accuracyMeters: 100
+        )
+        let okModel = makeModel(session, location: boundary)
+        fill(okModel)
+        await okModel.confirmInVenueAndSubmit()
+        XCTAssertTrue(okModel.didSubmit)
+        XCTAssertEqual(okModel.notice, "已提交，待审核")
+        XCTAssertEqual(server.requestCount("/api/venue/create"), 1)
+    }
+
+    func testPermissionDeniedAndUnavailableBlockSubmit() async {
+        let server = MockHTTPServer()
+        let session = await makeSignedInVenueSession(server)
+
+        let deniedModel = makeModel(session, location: StubLocationProvider(result: .failure(.denied)))
+        fill(deniedModel)
+        await deniedModel.confirmInVenueAndSubmit()
+        XCTAssertEqual(deniedModel.activeAlert, .permissionDenied)
+        XCTAssertEqual(server.requestCount("/api/venue/create"), 0)
+
+        let unavailableModel = makeModel(session, location: StubLocationProvider(result: .failure(.unavailable)))
+        fill(unavailableModel)
+        await unavailableModel.confirmInVenueAndSubmit()
+        XCTAssertNil(unavailableModel.activeAlert)
+        XCTAssertEqual(unavailableModel.notice, "定位失败，请检查手机定位是否开启")
+        XCTAssertEqual(server.requestCount("/api/venue/create"), 0)
     }
 
     func testFailedSubmitKeepsFormAndCanRetry() async {
@@ -71,18 +132,17 @@ final class VenueSubmitModelTests: XCTestCase {
         let model = makeModel(session)
         fill(model)
 
-        await model.submit()
+        await model.confirmInVenueAndSubmit()
 
         XCTAssertFalse(model.didSubmit)
         XCTAssertFalse(model.isSubmitting)
         XCTAssertEqual(model.notice, "提交失败，请稍后重试")
         XCTAssertEqual(model.form.name, "星轨台球")
-        XCTAssertEqual(model.form.address, "科苑路 8 号")
 
-        await model.submit()
+        await model.confirmInVenueAndSubmit()
 
         XCTAssertTrue(model.didSubmit)
-        XCTAssertEqual(model.notice, "已提交，审核通过后会展示给附近球友")
+        XCTAssertEqual(model.notice, "已提交，待审核")
         XCTAssertEqual(server.requestCount("/api/venue/create"), 2)
     }
 
@@ -96,7 +156,7 @@ final class VenueSubmitModelTests: XCTestCase {
         let model = makeModel(session)
         fill(model)
 
-        await model.submit()
+        await model.confirmInVenueAndSubmit()
 
         XCTAssertFalse(model.didSubmit)
         XCTAssertEqual(model.notice, "该地址已存在，请勿重复上传")
@@ -113,10 +173,10 @@ final class VenueSubmitModelTests: XCTestCase {
         let model = makeModel(session)
         fill(model)
 
-        let first = Task { await model.submit() }
+        let first = Task { await model.confirmInVenueAndSubmit() }
         await waitUntil { server.requestCount("/api/venue/create") == 1 }
 
-        await model.submit()
+        await model.confirmInVenueAndSubmit()
         XCTAssertEqual(server.requestCount("/api/venue/create"), 1)
 
         gate.signal()
@@ -142,33 +202,6 @@ final class VenueSubmitModelTests: XCTestCase {
         XCTAssertEqual(model.form.areaIds, [19, 321, 2723])
     }
 
-    func testConfirmWithoutCityShowsIncompleteRegionCopy() async {
-        let server = MockHTTPServer()
-        let session = makeGuestVenueSession(server)
-        server.stub("GET", "/api/venue/areas", .json(["success": true, "list": []]))
-        let model = makeModel(session)
-
-        await model.loadIfNeeded()
-        let confirmed = await model.confirmAreaSelection()
-
-        XCTAssertFalse(confirmed)
-        XCTAssertFalse(model.isAreaReady)
-        XCTAssertEqual(model.notice, "请选择完整地区")
-        XCTAssertEqual(model.form.regionText, "")
-    }
-
-    func testAreaLoadFailureShowsCopy() async {
-        let server = MockHTTPServer()
-        let session = makeGuestVenueSession(server)
-        server.stub("GET", "/api/venue/areas", .raw("down", status: 503))
-        let model = makeModel(session)
-
-        await model.loadIfNeeded()
-
-        XCTAssertFalse(model.isAreaReady)
-        XCTAssertEqual(model.notice, "地区数据加载失败")
-    }
-
     func testRewardStatusDrivesIntroCopy() async {
         let server = MockHTTPServer()
         let session = makeGuestVenueSession(server)
@@ -190,277 +223,35 @@ final class VenueSubmitModelTests: XCTestCase {
         await model.loadIfNeeded()
 
         XCTAssertEqual(model.intro.title, "免费领取 1 个月VIP")
-        XCTAssertTrue(model.intro.desc.contains("VIP"))
-        fill(model)
-        XCTAssertEqual(model.barCopy.tip, "")
+        XCTAssertTrue(model.intro.desc.hasPrefix("请在球馆里提交，你当时的位置会保存为球馆坐标"))
     }
 
-    func testAccountChangeClearsDraft() async {
+    func testAccountChangeClearsDraftAndAlert() async {
         let server = MockHTTPServer()
         let session = await makeSignedInVenueSession(server)
         let model = makeModel(session)
         fill(model)
-        XCTAssertFalse(model.form.name.isEmpty)
+        model.requestSubmit()
+        XCTAssertEqual(model.activeAlert, .confirmInVenue)
 
         session.logout()
         model.syncIdentity()
 
         XCTAssertEqual(model.form, VenueSubmitForm())
+        XCTAssertNil(model.activeAlert)
         XCTAssertFalse(model.showValidation)
         XCTAssertFalse(model.didSubmit)
     }
 
-    func testApplyPickedLocationAutoFillsNameRegionAndStrippedAddress() async {
-        let server = MockHTTPServer()
-        let session = await makeSignedInVenueSession(server)
-        stubAreas(server)
-        let model = makeModel(session)
-
-        await model.applyPickedLocation(PickedLocation(
-            latitude: 22.54,
-            longitude: 113.91,
-            name: "星轨台球俱乐部",
-            address: "广东省深圳市南山区科苑路 8 号"
-        ))
-
-        XCTAssertEqual(model.form.name, "星轨台球俱乐部")
-        XCTAssertEqual(model.form.regionText, "广东省 深圳市 南山区")
-        XCTAssertEqual(model.form.city, "深圳市")
-        XCTAssertEqual(model.form.district, "南山区")
-        XCTAssertEqual(model.form.address, "科苑路 8 号")
-        XCTAssertEqual(server.requestCount("/api/venue/reverse-region"), 0)
-    }
-
-    func testApplyPickedLocationFallsBackToReverseRegionWhenAddressLacksPrefix() async {
-        let server = MockHTTPServer()
-        let session = await makeSignedInVenueSession(server)
-        stubAreas(server)
-        server.stub("GET", "/api/venue/reverse-region", .json([
-            "success": true,
-            "province": "广东省",
-            "city": "深圳市",
-            "district": "南山区",
-        ]))
-        let model = makeModel(session)
-
-        await model.applyPickedLocation(PickedLocation(
-            latitude: 22.54,
-            longitude: 113.91,
-            name: "",
-            address: "科苑路 8 号"
-        ))
-
-        XCTAssertEqual(model.form.name, "")
-        XCTAssertEqual(model.form.regionText, "广东省 深圳市 南山区")
-        XCTAssertEqual(model.form.address, "科苑路 8 号")
-        XCTAssertEqual(server.requestCount("/api/venue/reverse-region"), 1)
-    }
-
-    func testApplyPickedLocationPreservesManualNameAndAddressEdits() async {
-        let server = MockHTTPServer()
-        let session = await makeSignedInVenueSession(server)
-        stubAreas(server)
-        let model = makeModel(session)
-
-        await model.applyPickedLocation(PickedLocation(
-            latitude: 22.54,
-            longitude: 113.91,
-            name: "第一家球馆",
-            address: "广东省深圳市南山区科苑路 8 号"
-        ))
-        model.form.name = "我的自定义球馆"
-        model.form.address = "科苑路 8 号 3 楼"
-
-        await model.applyPickedLocation(PickedLocation(
-            latitude: 22.55,
-            longitude: 113.92,
-            name: "第二家球馆",
-            address: "广东省深圳市南山区海德三道 100 号"
-        ))
-
-        XCTAssertEqual(model.form.name, "我的自定义球馆")
-        XCTAssertEqual(model.form.address, "科苑路 8 号 3 楼")
-    }
-
-    func testSubmitBlockedWhileResolvingLocationRegion() async {
-        let server = MockHTTPServer()
-        let session = await makeSignedInVenueSession(server)
-        stubAreas(server)
-        let gate = DispatchSemaphore(value: 0)
-        server.stub("GET", "/api/venue/reverse-region") { _ in
-            _ = gate.wait(timeout: .now() + 5)
-            return .json([
-                "success": true,
-                "province": "广东省",
-                "city": "深圳市",
-                "district": "南山区",
-            ])
-        }
-        let model = makeModel(session)
-        fill(model)
-
-        let task = Task {
-            await model.applyPickedLocation(PickedLocation(
-                latitude: 22.54,
-                longitude: 113.91,
-                name: "星轨台球",
-                address: "科苑路 8 号"
-            ))
-        }
-        await waitUntil { model.isResolvingLocationRegion }
-
-        await model.submit()
-        XCTAssertEqual(model.notice, "正在识别位置地区，请稍候")
-        XCTAssertEqual(server.requestCount("/api/venue/create"), 0)
-
-        gate.signal()
-        await task.value
-        XCTAssertFalse(model.isResolvingLocationRegion)
-    }
-
-    func testClearLocationAndAccountChangeInvalidateInFlightRegionResolution() async {
-        let server = MockHTTPServer()
-        let session = await makeSignedInVenueSession(server)
-        stubAreas(server)
-        let gate = DispatchSemaphore(value: 0)
-        server.stub("GET", "/api/venue/reverse-region") { _ in
-            _ = gate.wait(timeout: .now() + 5)
-            return .json([
-                "success": true,
-                "province": "广东省",
-                "city": "深圳市",
-                "district": "南山区",
-            ])
-        }
-        let model = makeModel(session)
-
-        let task = Task {
-            await model.applyPickedLocation(PickedLocation(
-                latitude: 22.54,
-                longitude: 113.91,
-                name: "",
-                address: "科苑路 8 号"
-            ))
-        }
-        await waitUntil { model.isResolvingLocationRegion && server.requestCount("/api/venue/reverse-region") == 1 }
-
-        model.clearLocation()
-        XCTAssertNil(model.form.location)
-        XCTAssertFalse(model.isResolvingLocationRegion)
-
-        gate.signal()
-        await task.value
-        XCTAssertEqual(model.form.regionText, "")
-
-        // 切号也必须丢弃迟到的地区识别结果
-        let gate2 = DispatchSemaphore(value: 0)
-        server.stub("GET", "/api/venue/reverse-region") { _ in
-            _ = gate2.wait(timeout: .now() + 5)
-            return .json([
-                "success": true,
-                "province": "广东省",
-                "city": "深圳市",
-                "district": "南山区",
-            ])
-        }
-        let task2 = Task {
-            await model.applyPickedLocation(PickedLocation(
-                latitude: 22.54,
-                longitude: 113.91,
-                name: "星轨台球",
-                address: "科苑路 8 号"
-            ))
-        }
-        await waitUntil { model.isResolvingLocationRegion && server.requestCount("/api/venue/reverse-region") == 2 }
-
-        session.logout()
-        model.syncIdentity()
-        gate2.signal()
-        await task2.value
-
-        XCTAssertEqual(model.form, VenueSubmitForm())
-        XCTAssertFalse(model.isResolvingLocationRegion)
-    }
-
-    func testConfirmAreaSelectionReStripsPickedAddressWhenAutoFilled() async {
-        let server = MockHTTPServer()
-        let session = await makeSignedInVenueSession(server)
-        stubAreas(server)
-        let model = makeModel(session)
-
-        await model.loadIfNeeded()
-        await model.applyPickedLocation(PickedLocation(
-            latitude: 22.54,
-            longitude: 113.91,
-            name: "星轨台球",
-            address: "广东省深圳市南山区科苑路 8 号"
-        ))
-        model.form.address = ""
-        await model.applyPickedLocation(PickedLocation(
-            latitude: 22.54,
-            longitude: 113.91,
-            name: "星轨台球",
-            address: "广东省深圳市南山区科苑路 8 号"
-        ))
-        // 模拟用户改选地区后再次确认，自动填充的详细地址应按新地区重新剥离前缀
-        model.form.address = "广东省深圳市南山区海德三道 100 号"
-        // 若先用未知前缀自动填过完整地址，再手动确认地区应重剥离
-        let model2 = makeModel(session)
-        await model2.loadIfNeeded()
-        await model2.applyPickedLocation(PickedLocation(
-            latitude: 22.54,
-            longitude: 113.91,
-            name: "星轨台球",
-            address: "广东省深圳市南山区科苑路 8 号"
-        ))
-        XCTAssertEqual(model2.form.address, "科苑路 8 号")
-
-        let confirmed = await model2.confirmAreaSelection()
-        XCTAssertTrue(confirmed)
-        XCTAssertEqual(model2.form.address, "科苑路 8 号")
-    }
-
-    func testLocationAndRegionFieldHintsAlignWithUniApp() async {
-        let server = MockHTTPServer()
-        let session = await makeSignedInVenueSession(server)
-        stubAreas(server)
-        let model = makeModel(session)
-
-        XCTAssertEqual(model.locationFieldHint, "")
-        XCTAssertEqual(model.regionFieldHint, "")
-
-        await model.applyPickedLocation(PickedLocation(
-            latitude: 22.54,
-            longitude: 113.91,
-            name: "星轨台球",
-            address: "广东省深圳市南山区科苑路 8 号"
-        ))
-        XCTAssertEqual(model.locationFieldHint, "")
-        XCTAssertEqual(model.regionFieldHint, "")
-
-        model.clearLocation()
-        XCTAssertEqual(model.locationFieldHint, "")
-        XCTAssertEqual(model.regionFieldHint, "")
-
-        server.stub("GET", "/api/venue/reverse-region", .raw("down", status: 503))
-        model.form.regionText = ""
-        await model.applyPickedLocation(PickedLocation(
-            latitude: 22.54,
-            longitude: 113.91,
-            name: "星轨台球",
-            address: "未知路 1 号"
-        ))
-        XCTAssertEqual(model.locationFieldHint, "已记录地图位置，未能自动匹配地区，请手动选择地区。")
-        XCTAssertEqual(model.regionFieldHint, "")
-
-        await model.loadIfNeeded()
-        _ = await model.confirmAreaSelection()
-        XCTAssertEqual(model.locationFieldHint, "")
-        XCTAssertEqual(model.regionFieldHint, "")
-    }
-
-    private func makeModel(_ session: SessionStore) -> VenueSubmitModel {
-        VenueSubmitModel(session: session, rewardStatusLoader: { nil })
+    private func makeModel(
+        _ session: SessionStore,
+        location: LocationProviding? = nil
+    ) -> VenueSubmitModel {
+        VenueSubmitModel(
+            session: session,
+            location: location ?? StubLocationProvider(result: .success(Coordinate(latitude: 22.54, longitude: 113.91))),
+            rewardStatusLoader: { nil }
+        )
     }
 
     private func fill(_ model: VenueSubmitModel) {
@@ -470,7 +261,6 @@ final class VenueSubmitModelTests: XCTestCase {
         model.form.city = "深圳市"
         model.form.district = "南山区"
         model.form.address = "科苑路 8 号"
-        model.form.location = PickedLocation(latitude: 22.54, longitude: 113.91, name: "", address: "")
     }
 
     private func stubAreas(_ server: MockHTTPServer) {

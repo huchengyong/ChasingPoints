@@ -500,6 +500,7 @@ fun AppRouteDestination(
             session = session,
             venueId = route.id,
             coordinate = route.coordinate,
+            location = locationProvider,
             toast = toastCenter,
             navigator = navigator,
             onBack = onBack,

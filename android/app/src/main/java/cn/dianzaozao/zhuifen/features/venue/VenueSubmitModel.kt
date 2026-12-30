@@ -1,11 +1,14 @@
 package cn.dianzaozao.zhuifen.features.venue
 
 import cn.dianzaozao.zhuifen.core.network.ApiError
+import cn.dianzaozao.zhuifen.core.platform.LocationError
+import cn.dianzaozao.zhuifen.core.platform.LocationProviding
 import cn.dianzaozao.zhuifen.core.session.SessionIdentity
 import cn.dianzaozao.zhuifen.core.session.SessionStore
 import cn.dianzaozao.zhuifen.features.profile.FavoriteVenueRewardStatus
 import cn.dianzaozao.zhuifen.features.profile.ProfileApi
 import kotlin.coroutines.coroutineContext
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -13,13 +16,14 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 
 /**
- * 添加球馆表单状态：地区选项按 `parent_id` 懒加载并缓存，规则来自 [VenueSubmitRules]。
+ * 添加球馆表单状态：地区选项按 `parent_id` 懒加载并缓存，提交时只允许到店定位。
  *
  * 1:1 复刻 iOS `VenueSubmitModel.swift`。
  */
 class VenueSubmitModel(
     private val session: SessionStore,
     private val api: VenueApi = VenueApi(session),
+    private val location: LocationProviding? = null,
     private val rewardStatusLoader: suspend () -> FavoriteVenueRewardStatus? = {
         try {
             ProfileApi(session).overview().availableFavoriteVenueReward
@@ -30,6 +34,11 @@ class VenueSubmitModel(
         }
     },
 ) {
+    sealed interface SubmitDialog {
+        data object ConfirmInVenue : SubmitDialog
+        data class InaccurateLocation(val errorMeters: Int) : SubmitDialog
+    }
+
     data class UiState(
         val form: VenueSubmitForm = VenueSubmitForm(),
         val columns: List<List<VenueAreaOption>> = INITIAL_COLUMNS,
@@ -41,8 +50,7 @@ class VenueSubmitModel(
         val notice: String? = null,
         val didSubmit: Boolean = false,
         val rewardStatus: FavoriteVenueRewardStatus? = null,
-        val isResolvingLocationRegion: Boolean = false,
-        val regionAutoFillSource: String = "",
+        val activeDialog: SubmitDialog? = null,
     ) {
         val intro: VenueSubmitIntro
             get() = VenueSubmitRules.resolveIntro(rewardStatus)
@@ -71,24 +79,11 @@ class VenueSubmitModel(
 
         val regionPlaceholder: String
             get() = if (isLoadingAreas && !isAreaReady) "地区加载中..." else "请选择省 / 市 / 区"
-
-        val locationFieldHint: String
-            get() = when {
-                isResolvingLocationRegion -> "正在识别所选位置的省市区..."
-                form.location != null && !isRegionValid -> "已记录地图位置，未能自动匹配地区，请手动选择地区。"
-                else -> ""
-            }
-
-        val regionFieldHint: String
-            get() = ""
     }
 
     private val stateLock = Any()
     private val areaCache = HashMap<Long, List<VenueAreaOption>>()
     private var hydrateToken: Int = 0
-    private var regionFillToken: Int = 0
-    private var autoFilledName: String = ""
-    private var autoFilledAddress: String = ""
     private var didLoad: Boolean = false
     private var owner: SessionIdentity? = session.currentIdentity
 
@@ -105,16 +100,13 @@ class VenueSubmitModel(
     val notice: String? get() = _state.value.notice
     val didSubmit: Boolean get() = _state.value.didSubmit
     val rewardStatus: FavoriteVenueRewardStatus? get() = _state.value.rewardStatus
-    val isResolvingLocationRegion: Boolean get() = _state.value.isResolvingLocationRegion
-    val regionAutoFillSource: String get() = _state.value.regionAutoFillSource
+    val activeDialog: SubmitDialog? get() = _state.value.activeDialog
     val intro: VenueSubmitIntro get() = _state.value.intro
     val barCopy: VenueSubmitBarCopy get() = _state.value.barCopy
     val regionPlaceholder: String get() = _state.value.regionPlaceholder
     val isNameValid: Boolean get() = _state.value.isNameValid
     val isRegionValid: Boolean get() = _state.value.isRegionValid
     val isAddressValid: Boolean get() = _state.value.isAddressValid
-    val locationFieldHint: String get() = _state.value.locationFieldHint
-    val regionFieldHint: String get() = _state.value.regionFieldHint
     val missingRequiredLabels: List<String> get() = _state.value.missingRequiredLabels
 
     fun updateName(value: String) {
@@ -186,11 +178,7 @@ class VenueSubmitModel(
 
     /** 确认地区选择；缺少城市时提示并保持原选择。 */
     suspend fun confirmAreaSelection(): Boolean {
-        val indexes = synchronized(stateLock) {
-            regionFillToken += 1
-            _state.value = _state.value.copy(isResolvingLocationRegion = false)
-            _state.value.columnIndexes
-        }
+        val indexes = synchronized(stateLock) { _state.value.columnIndexes }
         hydrateAreaColumns(indexes = indexes)
         return synchronized(stateLock) {
             val selection = VenueSubmitRules.regionSelection(currentAreaPathLocked())
@@ -198,166 +186,14 @@ class VenueSubmitModel(
                 _state.value = _state.value.copy(notice = "请选择完整地区")
                 return@synchronized false
             }
-            var updatedForm = _state.value.form.copy(
+            val updatedForm = _state.value.form.copy(
                 regionText = selection.regionText,
                 areaIds = selection.areaIds,
                 city = selection.city,
                 district = selection.district,
             )
-            val location = updatedForm.location
-            if (location != null &&
-                VenueSubmitRules.shouldAutoFillValue(
-                    current = updatedForm.address,
-                    lastAutoFilled = autoFilledAddress,
-                )
-            ) {
-                val regionNames = selection.regionText.split(" ").filter { it.isNotEmpty() }
-                val nextAddress = VenueSubmitRules
-                    .resolvePickedDetailAddress(location, regionNames = regionNames)
-                    .take(MAX_ADDRESS_LENGTH)
-                if (nextAddress.isNotEmpty()) {
-                    updatedForm = updatedForm.copy(address = nextAddress)
-                    autoFilledAddress = nextAddress
-                }
-            }
-            _state.value = _state.value.copy(
-                form = updatedForm,
-                regionAutoFillSource = "",
-            )
+            _state.value = _state.value.copy(form = updatedForm)
             true
-        }
-    }
-
-    suspend fun applyPickedLocation(raw: PickedLocation) {
-        val picked = VenueSubmitRules.normalizePickedLocation(
-            latitude = raw.latitude,
-            longitude = raw.longitude,
-            name = raw.name,
-            address = raw.address,
-        )
-        if (picked == null) {
-            synchronized(stateLock) {
-                _state.value = _state.value.copy(notice = "没有获取到位置，请重新选点")
-            }
-            return
-        }
-
-        val (token, requestOwner) = synchronized(stateLock) {
-            regionFillToken += 1
-            val currentToken = regionFillToken
-            val currentOwner = session.currentIdentity
-            var updatedForm = _state.value.form.copy(location = picked)
-            val nextName = picked.name.take(MAX_NAME_LENGTH)
-            if (nextName.isNotEmpty() &&
-                VenueSubmitRules.shouldAutoFillValue(
-                    current = updatedForm.name,
-                    lastAutoFilled = autoFilledName,
-                )
-            ) {
-                updatedForm = updatedForm.copy(name = nextName)
-                autoFilledName = nextName
-            }
-            _state.value = _state.value.copy(
-                form = updatedForm,
-                isResolvingLocationRegion = true,
-            )
-            currentToken to currentOwner
-        }
-
-        fun isCurrentLocked(): Boolean =
-            token == regionFillToken && session.currentIdentity == requestOwner
-
-        try {
-            val resolved = VenueSubmitRules.resolveLocationRegion(
-                address = picked.address,
-                latitude = picked.latitude,
-                longitude = picked.longitude,
-                loadOptions = { parentId -> areaOptions(parentId) },
-                reverseGeocode = if (requestOwner == null) {
-                    null
-                } else {
-                    { coord ->
-                        try {
-                            api.reverseRegion(coord)
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (_: Throwable) {
-                            null
-                        }
-                    }
-                },
-            )
-
-            val stillValid = synchronized(stateLock) { isCurrentLocked() }
-            if (!stillValid) return
-
-            var matchedPrefixes: List<String> = emptyList()
-            if (resolved != null) {
-                matchedPrefixes = resolved.matchedPrefixes
-                hydrateAreaColumns(indexes = resolved.indexes)
-                synchronized(stateLock) {
-                    if (!isCurrentLocked()) return
-                    if (_state.value.columnIndexes == resolved.indexes) {
-                        val selection = VenueSubmitRules.regionSelection(currentAreaPathLocked())
-                        if (selection.city.isNotEmpty()) {
-                            _state.value = _state.value.copy(
-                                form = _state.value.form.copy(
-                                    regionText = selection.regionText,
-                                    areaIds = selection.areaIds,
-                                    city = selection.city,
-                                    district = selection.district,
-                                ),
-                                regionAutoFillSource = "picked-location",
-                            )
-                        }
-                    }
-                }
-            }
-
-            synchronized(stateLock) {
-                if (!isCurrentLocked()) return
-                val currentForm = _state.value.form
-                val regionNames = currentForm.regionText.split(" ").filter { it.isNotEmpty() }
-                val nextAddress = VenueSubmitRules.resolvePickedDetailAddress(
-                    picked = picked,
-                    regionNames = regionNames,
-                    extraPrefixes = matchedPrefixes,
-                ).take(MAX_ADDRESS_LENGTH)
-                if (nextAddress.isNotEmpty() &&
-                    VenueSubmitRules.shouldAutoFillValue(
-                        current = currentForm.address,
-                        lastAutoFilled = autoFilledAddress,
-                    )
-                ) {
-                    _state.value = _state.value.copy(
-                        form = currentForm.copy(address = nextAddress),
-                    )
-                    autoFilledAddress = nextAddress
-                }
-            }
-        } finally {
-            synchronized(stateLock) {
-                if (token == regionFillToken) {
-                    _state.value = _state.value.copy(isResolvingLocationRegion = false)
-                }
-            }
-        }
-    }
-
-    fun clearLocation() {
-        synchronized(stateLock) {
-            if (_state.value.isSubmitting) return
-            regionFillToken += 1
-            val current = _state.value
-            _state.value = current.copy(
-                isResolvingLocationRegion = false,
-                form = current.form.copy(location = null),
-                regionAutoFillSource = if (current.regionAutoFillSource == "picked-location") {
-                    ""
-                } else {
-                    current.regionAutoFillSource
-                },
-            )
         }
     }
 
@@ -366,26 +202,98 @@ class VenueSubmitModel(
         validateLocked()
     }
 
-    suspend fun submit() {
-        val (requestOwner, payload) = synchronized(stateLock) {
-            val current = _state.value
-            if (current.isSubmitting) return
-            if (current.isResolvingLocationRegion) {
-                _state.value = current.copy(notice = "正在识别位置地区，请稍候")
-                return
-            }
+    /** 点「添加球馆」时先校验必填项和登录态，再弹窗确认用户在店内。 */
+    fun requestSubmit() {
+        synchronized(stateLock) {
+            if (_state.value.isSubmitting) return
             val validationError = validateLocked()
             if (validationError != null) {
                 _state.value = _state.value.copy(notice = validationError)
                 return
             }
-            val identity = session.currentIdentity
-            if (identity == null) {
+            if (session.currentIdentity == null) {
                 _state.value = _state.value.copy(notice = "请先登录")
                 return
             }
-            _state.value = _state.value.copy(isSubmitting = true)
-            identity to VenueSubmitRules.payload(_state.value.form)
+            _state.value = _state.value.copy(activeDialog = SubmitDialog.ConfirmInVenue)
+        }
+    }
+
+    /** 用户确认在店内并授予位置权限后，获取高精度位置并以 `on_site: true` 提交。 */
+    suspend fun confirmInVenueAndSubmit() {
+        val requestOwner = synchronized(stateLock) {
+            val current = _state.value
+            if (current.isSubmitting) return
+            val validationError = validateLocked()
+            if (validationError != null) {
+                _state.value = _state.value.copy(activeDialog = null, notice = validationError)
+                return
+            }
+            val identity = session.currentIdentity
+            if (identity == null) {
+                _state.value = _state.value.copy(activeDialog = null, notice = "请先登录")
+                return
+            }
+            _state.value = _state.value.copy(activeDialog = null, isSubmitting = true)
+            identity
+        }
+
+        val fix = try {
+            val provider = location ?: throw LocationError.Unavailable
+            val result = provider.preciseLocation()
+            val sameOwner = synchronized(stateLock) {
+                if (session.currentIdentity != requestOwner) {
+                    _state.value = _state.value.copy(isSubmitting = false)
+                    false
+                } else {
+                    true
+                }
+            }
+            if (!sameOwner) return
+            result
+        } catch (error: Throwable) {
+            if (error is CancellationException && !coroutineContext.isActive) {
+                synchronized(stateLock) {
+                    _state.value = _state.value.copy(isSubmitting = false)
+                }
+                throw error
+            }
+            synchronized(stateLock) {
+                if (session.currentIdentity != requestOwner) {
+                    _state.value = _state.value.copy(isSubmitting = false)
+                } else {
+                    val message = if (error is LocationError.Denied) {
+                        "位置信息权限未开启，无法添加球馆，请到设置中打开后重试。"
+                    } else {
+                        "定位失败，请检查手机定位是否开启"
+                    }
+                    _state.value = _state.value.copy(
+                        isSubmitting = false,
+                        notice = message,
+                    )
+                }
+            }
+            return
+        }
+
+        if (fix.accuracyMeters > VenueSubmitRules.MAX_VENUE_LOCATION_ERROR_METERS) {
+            synchronized(stateLock) {
+                if (session.currentIdentity != requestOwner) {
+                    _state.value = _state.value.copy(isSubmitting = false)
+                } else {
+                    _state.value = _state.value.copy(
+                        isSubmitting = false,
+                        activeDialog = SubmitDialog.InaccurateLocation(
+                            errorMeters = fix.accuracyMeters.roundToInt(),
+                        ),
+                    )
+                }
+            }
+            return
+        }
+
+        val payload = synchronized(stateLock) {
+            VenueSubmitRules.payload(_state.value.form, onSiteLocation = fix.coordinate)
         }
 
         try {
@@ -398,7 +306,7 @@ class VenueSubmitModel(
                 _state.value = _state.value.copy(
                     isSubmitting = false,
                     didSubmit = true,
-                    notice = result.message.ifEmpty { "已提交，审核通过后会展示给附近球友" },
+                    notice = result.message.ifEmpty { "已提交，待审核" },
                 )
             }
         } catch (error: Throwable) {
@@ -429,6 +337,12 @@ class VenueSubmitModel(
         }
     }
 
+    fun dismissDialog() {
+        synchronized(stateLock) {
+            _state.value = _state.value.copy(activeDialog = null)
+        }
+    }
+
     fun clearNotice() {
         synchronized(stateLock) {
             _state.value = _state.value.copy(notice = null)
@@ -444,13 +358,11 @@ class VenueSubmitModel(
         return null
     }
 
-    private fun currentAreaPathLocked(): List<VenueAreaOption> {
-        val current = _state.value
-        return current.columnIndexes.mapIndexedNotNull { column, index ->
-            val col = current.columns.getOrNull(column) ?: return@mapIndexedNotNull null
-            col.getOrNull(index)
+    private fun currentAreaPathLocked(): List<VenueAreaOption> =
+        _state.value.columnIndexes.mapIndexedNotNull { column, index ->
+            val options = _state.value.columns.getOrNull(column) ?: return@mapIndexedNotNull null
+            options.getOrNull(index)
         }.filter { it.areaId > 0L }
-    }
 
     private suspend fun hydrateAreaColumns(indexes: List<Int>) {
         val token = synchronized(stateLock) {
@@ -462,18 +374,18 @@ class VenueSubmitModel(
         try {
             val provinces = areaOptions(parentId = 0L)
             val provinceIndex = clamp(indexes.getOrElse(0) { 0 }, provinces)
-            val province = provinces[provinceIndex]
+            val provinceId = provinces[provinceIndex].areaId
 
-            val cities = if (province.areaId > 0L) {
-                areaOptions(parentId = province.areaId)
+            val cities = if (provinceId > 0L) {
+                areaOptions(parentId = provinceId)
             } else {
                 listOf(VenueAreaOption.placeholder("请选择城市"))
             }
             val cityIndex = clamp(indexes.getOrElse(1) { 0 }, cities)
-            val city = cities[cityIndex]
+            val cityId = cities[cityIndex].areaId
 
-            val districts = if (city.areaId > 0L) {
-                areaOptions(parentId = city.areaId)
+            val districts = if (cityId > 0L) {
+                areaOptions(parentId = cityId)
             } else {
                 listOf(VenueAreaOption.placeholder("请选择区域"))
             }
@@ -484,8 +396,8 @@ class VenueSubmitModel(
                 _state.value = _state.value.copy(
                     columns = listOf(provinces, cities, districts),
                     columnIndexes = listOf(provinceIndex, cityIndex, districtIndex),
-                    isAreaReady = provinces.any { it.areaId > 0L },
                     isLoadingAreas = false,
+                    isAreaReady = provinces.any { it.areaId > 0L },
                 )
             }
         } catch (error: Throwable) {
@@ -500,8 +412,14 @@ class VenueSubmitModel(
             synchronized(stateLock) {
                 if (token != hydrateToken) return
                 _state.value = _state.value.copy(
-                    isAreaReady = false,
+                    columns = listOf(
+                        listOf(VenueAreaOption.placeholder("加载失败")),
+                        listOf(VenueAreaOption.placeholder("暂无数据")),
+                        listOf(VenueAreaOption.placeholder("暂无数据")),
+                    ),
+                    columnIndexes = listOf(0, 0, 0),
                     isLoadingAreas = false,
+                    isAreaReady = false,
                     notice = "地区数据加载失败",
                 )
             }
@@ -546,9 +464,6 @@ class VenueSubmitModel(
         if (current == owner) return
         owner = current
         didLoad = false
-        regionFillToken += 1
-        autoFilledName = ""
-        autoFilledAddress = ""
         areaCache.clear()
         _state.value = UiState()
     }
@@ -572,8 +487,10 @@ class VenueSubmitModel(
             columnIndexes: List<Int> = listOf(0, 0, 0),
             isAreaReady: Boolean = true,
             showValidation: Boolean = false,
+            location: LocationProviding? = null,
         ): VenueSubmitModel = VenueSubmitModel(
             session = session,
+            location = location,
             rewardStatusLoader = { rewardStatus },
         ).apply {
             didLoad = true

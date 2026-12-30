@@ -2137,11 +2137,13 @@ final class LiveMatchModelTests: XCTestCase {
 
         model.startSnookerV2FreeBall()
         XCTAssertEqual(model.choice?.options.first?.title, "指定黄球为自由球")
+        XCTAssertEqual(model.choice?.recordsScore, false, "只是指定自由球，还没记分")
 
         model.selectChoice(0)
         XCTAssertEqual(model.choice?.options.map(\.title), [
             "仅自由球入袋", "仅真实目标球入袋", "自由球与真实目标球同时入袋", "均未入袋",
         ])
+        XCTAssertEqual(model.choice?.recordsScore, true, "选完结果就记分，页面要震动")
 
         model.selectChoice(2)
         await waitUntil { server.requestCount("/api/match/snooker/stroke") == 1 }

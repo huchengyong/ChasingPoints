@@ -141,11 +141,7 @@ const requiredFieldStatus = computed(() => ({
 const missingRequiredKeys = computed(() => requiredFieldOrder.filter(key => !requiredFieldStatus.value[key]))
 const missingRequiredLabels = computed(() => missingRequiredKeys.value.map(key => requiredFieldLabelMap[key]))
 const rewardStatus = computed(() => userOverviewStore.favoriteVenueRewardStatus || {})
-let requiresOnSite = false
-// #ifdef MP-WEIXIN
-requiresOnSite = true
-// #endif
-const introCopy = computed(() => resolveVenueSubmitIntro(rewardStatus.value, { requiresOnSite }))
+const introCopy = computed(() => resolveVenueSubmitIntro(rewardStatus.value, { requiresOnSite: true }))
 const submitBarCopy = computed(() => resolveVenueSubmitCopy(missingRequiredLabels.value, rewardStatus.value))
 const regionFieldHint = computed(() => {
 	if (regionAutoFillSource.value === 'current-location') return '已按当前位置自动填写，可点击修改。'
@@ -305,6 +301,7 @@ const autoFillRegionFromLocation = async () => {
 	applyAreaSelection(selection)
 	regionAutoFillSource.value = 'current-location'
 }
+// #endif
 
 const askInVenue = () => new Promise((resolve) => {
 	uni.showModal({
@@ -317,6 +314,15 @@ const askInVenue = () => new Promise((resolve) => {
 	})
 })
 
+const preciseLocationTip = () => {
+	// #ifdef MP-WEIXIN
+	return '并确认系统设置里微信的「精确位置」已打开。'
+	// #endif
+	// #ifndef MP-WEIXIN
+	return '并确认系统设置里的「精确位置」已打开。'
+	// #endif
+}
+
 // 用户不在店里或取不到可用位置时返回 null，并已说明原因。
 const locateVenue = async () => {
 	if (!await askInVenue()) return null
@@ -325,34 +331,28 @@ const locateVenue = async () => {
 	if (located.accuracy > MAX_VENUE_LOCATION_ERROR_METERS) {
 		uni.showModal({
 			title: '定位不够准',
-			content: `误差约 ${Math.round(located.accuracy)} 米。请到门口或窗边再试，并确认系统设置里微信的「精确位置」已打开。`,
+			content: `误差约 ${Math.round(located.accuracy)} 米。请到门口或窗边再试，${preciseLocationTip()}`,
 			showCancel: false
 		})
 		return null
 	}
 	return located.location
 }
-// #endif
 
 const handleSubmit = async () => {
 	if (submitting.value) return
 	const errorMessage = validate()
 	if (errorMessage) return uni.showToast({ title: errorMessage, icon: 'none' })
 
-	// #ifdef MP-WEIXIN
 	if (!userStore.isLoggedIn) {
 		uni.navigateTo({ url: '/pages/login/login' })
 		return
 	}
-	// #endif
 
 	submitting.value = true
 	try {
-		let location = null
-		// #ifdef MP-WEIXIN
-		location = await locateVenue()
+		const location = await locateVenue()
 		if (!location) return
-		// #endif
 		const data = buildVenueSubmitPayload(form.value, location)
 		const res = await createVenue(data)
 		if (res.success) {

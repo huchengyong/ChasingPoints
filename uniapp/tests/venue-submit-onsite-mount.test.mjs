@@ -173,11 +173,13 @@ test('a missing field or a signed-out user is handled before asking for the loca
   })
 })
 
-test('only the WeChat build asks for the location, and no build offers the map picker', () => {
+test('all builds require on-site location on submit, and no build offers the map picker', () => {
   const source = readFileSync(new URL('../subPages/venue/submit.vue', import.meta.url), 'utf8')
-  const otherBuilds = source.replace(/\/\/ #ifdef MP-WEIXIN\n[\s\S]*?\/\/ #endif/g, '')
+  const handleSubmit = source.match(/const handleSubmit = async \(\) => \{[\s\S]*?\n\}\n/)[0]
 
-  assert.doesNotMatch(otherBuilds.replace(/^import .*$/gm, ''), /locateOnSite|locateVenue|requiresOnSite = true/)
-  assert.match(otherBuilds, /buildVenueSubmitPayload\(form\.value, location\)/)
+  assert.doesNotMatch(handleSubmit, /#ifdef MP-WEIXIN/)
+  assert.match(handleSubmit, /const location = await locateVenue\(\)\s*if \(!location\) return/)
+  assert.match(handleSubmit, /buildVenueSubmitPayload\(form\.value, location\)/)
+  assert.match(source, /resolveVenueSubmitIntro\(rewardStatus\.value, \{ requiresOnSite: true \}\)/)
   assert.doesNotMatch(source, /chooseLocation|地图选点/)
 })

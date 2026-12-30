@@ -454,7 +454,10 @@ fun LiveMatchScreen(
                             tonalElevation = 0.dp,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable(role = Role.Button) { activeModel.selectChoice(index) },
+                                .clickable(role = Role.Button) {
+                                    if (choice.recordsScore) hostView.vibrateForScore(activeModel)
+                                    activeModel.selectChoice(index)
+                                },
                         ) {
                             Text(
                                 text = option.title,

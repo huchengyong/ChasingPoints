@@ -4,6 +4,10 @@ const LOCATION_SCOPE = 'scope.userLocation'
 
 export const isLocationAuthorized = (authSetting) => authSetting?.[LOCATION_SCOPE] === true
 
+const isAppLocationDenied = (uniApi) => (
+  uniApi?.getAppAuthorizeSetting?.()?.locationAuthorized === 'denied'
+)
+
 const hasPermissionDenied = (error) => {
   const message = String(error?.errMsg || error?.message || '')
   return /denied|deny|refuse|forbidden|auth/i.test(message)
@@ -32,14 +36,27 @@ export const showPermissionGuide = ({
       confirmText: '去设置',
       cancelText: '知道了',
       success: ({ confirm }) => {
-        if (!confirm || typeof uniApi.openSetting !== 'function') {
+        if (!confirm) {
           return resolve(false)
         }
 
-        uniApi.openSetting({
-          success: () => resolve(true),
-          fail: () => resolve(false)
-        })
+        if (typeof uniApi.openSetting === 'function') {
+          uniApi.openSetting({
+            success: () => resolve(true),
+            fail: () => resolve(false)
+          })
+          return
+        }
+
+        if (typeof uniApi.openAppAuthorizeSetting === 'function') {
+          uniApi.openAppAuthorizeSetting({
+            success: () => resolve(true),
+            fail: () => resolve(false)
+          })
+          return
+        }
+
+        return resolve(false)
       },
       fail: () => resolve(false)
     })
@@ -230,11 +247,21 @@ export const getCurrentLocation = async ({
         location: { latitude: res.latitude, longitude: res.longitude },
         accuracy: Number(res.accuracy) || 0
       }),
-      fail: (error) => resolve({
-        success: false,
-        message: error?.errMsg || '定位获取失败',
-        permission
-      })
+      fail: (error) => {
+        if (hasPermissionDenied(error) || isAppLocationDenied(uniApi)) {
+          resolve({
+            success: false,
+            message: error?.errMsg || '未授予位置信息权限',
+            permission: { granted: false, reason: 'denied', alreadyDenied: true }
+          })
+          return
+        }
+        resolve({
+          success: false,
+          message: error?.errMsg || '定位获取失败',
+          permission
+        })
+      }
     })
   })
 }

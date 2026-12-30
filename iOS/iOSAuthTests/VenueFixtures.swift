@@ -110,14 +110,22 @@ func makeSignedInVenueSession(_ server: MockHTTPServer) async -> SessionStore {
 @MainActor
 final class StubLocationProvider: LocationProviding {
     var result: Result<Coordinate, LocationError>
+    var accuracyMeters: Double
     private(set) var callCount = 0
+    private(set) var preciseCallCount = 0
 
-    init(result: Result<Coordinate, LocationError>) {
+    init(result: Result<Coordinate, LocationError>, accuracyMeters: Double = 25) {
         self.result = result
+        self.accuracyMeters = accuracyMeters
     }
 
     func currentLocation() async throws -> Coordinate {
         callCount += 1
         return try result.get()
+    }
+
+    func preciseLocation() async throws -> LocationFix {
+        preciseCallCount += 1
+        return LocationFix(coordinate: try result.get(), accuracyMeters: accuracyMeters)
     }
 }

@@ -2,6 +2,8 @@ package cn.dianzaozao.zhuifen.features.venue
 
 import cn.dianzaozao.zhuifen.core.domain.Coordinate
 import cn.dianzaozao.zhuifen.core.network.ApiError
+import cn.dianzaozao.zhuifen.core.platform.LocationError
+import cn.dianzaozao.zhuifen.core.platform.LocationProviding
 import cn.dianzaozao.zhuifen.core.session.SessionIdentity
 import cn.dianzaozao.zhuifen.core.session.SessionStore
 import cn.dianzaozao.zhuifen.core.state.ResourceLoader
@@ -14,7 +16,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.runBlocking
 
 /**
- * 球馆详情状态：公开读取（可选携带定位与登录态）+ 需登录的签到。
+ * 球馆详情状态：公开读取（可选携带定位与登录态）+ 需登录的到店签到。
  *
  * 1:1 复刻 iOS `VenueDetailModel.swift`。
  */
@@ -23,6 +25,7 @@ class VenueDetailModel private constructor(
     val venueId: Long,
     val coordinate: Coordinate?,
     private val api: VenueApi,
+    private val location: LocationProviding?,
     detailLoad: suspend () -> VenueDetailPayload,
 ) {
     constructor(
@@ -30,11 +33,13 @@ class VenueDetailModel private constructor(
         venueId: Long,
         coordinate: Coordinate? = null,
         api: VenueApi = VenueApi(session),
+        location: LocationProviding? = null,
     ) : this(
         session = session,
         venueId = venueId,
         coordinate = coordinate,
         api = api,
+        location = location,
         detailLoad = { api.detail(id = venueId, coordinate = coordinate) },
     )
 
@@ -42,6 +47,7 @@ class VenueDetailModel private constructor(
         SUCCESS,
         FAILED,
         REQUIRES_LOGIN,
+        LOCATION_PERMISSION_DENIED,
         IGNORED,
     }
 
@@ -114,8 +120,57 @@ class VenueDetailModel private constructor(
             currentIdentity
         }
 
+        val needsLocation = venue?.let(VenueDetailRules::hasValidCoordinate) == true
+        val checkinCoordinate = if (needsLocation) {
+            try {
+                val provider = location ?: throw LocationError.Unavailable
+                val fix = provider.preciseLocation()
+                val sameOwner = synchronized(stateLock) {
+                    if (session.currentIdentity != requestOwner) {
+                        _state.value = _state.value.copy(isCheckingIn = false)
+                        false
+                    } else {
+                        true
+                    }
+                }
+                if (!sameOwner) return CheckinResult.IGNORED
+                fix.coordinate
+            } catch (error: Throwable) {
+                if (error is CancellationException && !coroutineContext.isActive) {
+                    synchronized(stateLock) {
+                        _state.value = _state.value.copy(isCheckingIn = false)
+                    }
+                    throw error
+                }
+                val isDenied = error is LocationError.Denied
+                val stillSameOwner = synchronized(stateLock) {
+                    if (session.currentIdentity != requestOwner) {
+                        _state.value = _state.value.copy(isCheckingIn = false)
+                        false
+                    } else {
+                        _state.value = _state.value.copy(
+                            isCheckingIn = false,
+                            notice = if (isDenied) {
+                                "位置信息权限未开启，无法签到，请到设置中打开后重试。"
+                            } else {
+                                "定位失败，请检查手机定位是否开启"
+                            },
+                        )
+                        true
+                    }
+                }
+                return when {
+                    !stillSameOwner -> CheckinResult.IGNORED
+                    isDenied -> CheckinResult.LOCATION_PERMISSION_DENIED
+                    else -> CheckinResult.FAILED
+                }
+            }
+        } else {
+            null
+        }
+
         return try {
-            api.checkin(venueId = venueId)
+            api.checkin(venueId = venueId, coordinate = checkinCoordinate)
             val stillSameOwner = synchronized(stateLock) {
                 if (session.currentIdentity != requestOwner) {
                     _state.value = _state.value.copy(isCheckingIn = false)
@@ -176,11 +231,13 @@ class VenueDetailModel private constructor(
             payload: VenueDetailPayload,
             coordinate: Coordinate? = null,
             localCheckedIn: Boolean = false,
+            location: LocationProviding? = null,
         ): VenueDetailModel = VenueDetailModel(
             session = session,
             venueId = payload.venue.id,
             coordinate = coordinate,
             api = VenueApi(session),
+            location = location,
             detailLoad = { payload },
         ).apply {
             runBlocking { loadIfNeeded() }

@@ -51,6 +51,25 @@ struct VenueDetailView: View {
                 toast.show(notice)
                 model.clearNotice()
             }
+            .alert(
+                "需要位置权限",
+                isPresented: Binding(
+                    get: { model.showsLocationPermissionAlert },
+                    set: { if !$0 { model.dismissLocationPermissionAlert() } }
+                )
+            ) {
+                Button("去设置") {
+                    model.dismissLocationPermissionAlert()
+                    if let url = URL(string: UIApplication.openSettingsURLString) {
+                        UIApplication.shared.open(url)
+                    }
+                }
+                Button("知道了", role: .cancel) {
+                    model.dismissLocationPermissionAlert()
+                }
+            } message: {
+                Text("位置信息权限未开启，无法签到，请到设置中打开后重试。")
+            }
             .sheet(
                 isPresented: Binding(
                     get: { previewingImageIndex != nil },

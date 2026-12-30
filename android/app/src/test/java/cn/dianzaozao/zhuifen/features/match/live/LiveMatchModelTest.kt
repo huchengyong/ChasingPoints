@@ -2754,12 +2754,14 @@ class LiveMatchModelTest {
         try {
             model.startSnookerV2FreeBall()
             assertEquals("指定黄球为自由球", model.choice?.options?.first()?.title)
+            assertEquals("只是指定自由球，还没记分", false, model.choice?.recordsScore)
 
             model.selectChoice(0)
             assertEquals(
                 listOf("仅自由球入袋", "仅真实目标球入袋", "自由球与真实目标球同时入袋", "均未入袋"),
                 model.choice?.options?.map { it.title },
             )
+            assertEquals("选完结果就记分，页面要震动", true, model.choice?.recordsScore)
 
             model.selectChoice(2)
             waitUntil { server.requestCount("/api/match/snooker/stroke") == 1 && model.choice == null }

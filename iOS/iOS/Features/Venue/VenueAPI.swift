@@ -94,10 +94,14 @@ struct VenueAPI {
         return try await session.authorizedRequest(path)
     }
 
-    func checkin(venueId: Int64) async throws -> String {
+    func checkin(venueId: Int64, coordinate: Coordinate? = nil) async throws -> String {
         let response: VenueCheckinResponse = try await session.authorizedPost(
             "/api/venue/checkin",
-            body: VenueIdBody(venueId: venueId)
+            body: VenueCheckinBody(
+                venueId: venueId,
+                latitude: coordinate?.latitude,
+                longitude: coordinate?.longitude
+            )
         )
         return response.message
     }
@@ -127,6 +131,8 @@ private struct VenueCheckinResponse: Decodable {
     let message: String
 }
 
-private struct VenueIdBody: Encodable {
+private struct VenueCheckinBody: Encodable {
     let venueId: Int64
+    let latitude: Double?
+    let longitude: Double?
 }

@@ -118,6 +118,7 @@ internal object VenueFixtures {
 
 internal class StubLocationProvider(
     @Volatile var outcome: Outcome,
+    @Volatile var accuracyMeters: Double = 25.0,
 ) : LocationProviding {
     sealed interface Outcome {
         data class Success(val coordinate: Coordinate) : Outcome
@@ -125,12 +126,25 @@ internal class StubLocationProvider(
     }
 
     private val calls = AtomicInteger(0)
+    private val preciseCalls = AtomicInteger(0)
     val callCount: Int get() = calls.get()
+    val preciseCallCount: Int get() = preciseCalls.get()
 
     override suspend fun currentLocation(): Coordinate {
         calls.incrementAndGet()
         return when (val current = outcome) {
             is Outcome.Success -> current.coordinate
+            is Outcome.Failure -> throw current.error
+        }
+    }
+
+    override suspend fun preciseLocation(): cn.dianzaozao.zhuifen.core.platform.LocationFix {
+        preciseCalls.incrementAndGet()
+        return when (val current = outcome) {
+            is Outcome.Success -> cn.dianzaozao.zhuifen.core.platform.LocationFix(
+                coordinate = current.coordinate,
+                accuracyMeters = accuracyMeters,
+            )
             is Outcome.Failure -> throw current.error
         }
     }

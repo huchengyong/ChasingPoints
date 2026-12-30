@@ -796,7 +796,7 @@ class ParityPolishRegressionTest {
             "手机号、昵称、头像：登录和展示账号",
             "权限（用到时才申请，可拒绝）",
             "相机：扫描匹配码和裁判码",
-            "位置：查找附近球馆、添加球馆时定位",
+            "位置：查找附近球馆、到店签到核对与添加球馆时定位",
             "相册：不申请权限，只读取你选中的图片",
         ).forEach { composeRule.onNodeWithText(it).assertExists() }
     }

@@ -158,7 +158,8 @@ final class VenueAPITests: XCTestCase {
             district: "南山区",
             address: "科苑路 8 号",
             latitude: 22.54,
-            longitude: 113.91
+            longitude: 113.91,
+            onSite: true
         )
 
         let result = try await VenueAPI(session: session).create(payload)
@@ -167,9 +168,10 @@ final class VenueAPITests: XCTestCase {
         let request = try XCTUnwrap(server.requests("/api/venue/create").first)
         XCTAssertEqual(request.method, "POST")
         XCTAssertEqual(request.bearerToken, AuthFixtures.oldAccess)
-        XCTAssertEqual(request.bodyJSON.keys.sorted(), ["address", "city", "district", "latitude", "longitude", "name"])
+        XCTAssertEqual(request.bodyJSON.keys.sorted(), ["address", "city", "district", "latitude", "longitude", "name", "on_site"])
         XCTAssertEqual(request.bodyJSON["name"] as? String, "星轨台球")
         XCTAssertEqual(request.bodyJSON["district"] as? String, "南山区")
+        XCTAssertEqual(request.bodyJSON["on_site"] as? Bool, true)
     }
 
     func testCreateOmitsCoordinatesWhenLocationWasNotPicked() async throws {
@@ -182,7 +184,8 @@ final class VenueAPITests: XCTestCase {
             district: "",
             address: "科苑路 8 号",
             latitude: nil,
-            longitude: nil
+            longitude: nil,
+            onSite: nil
         )
 
         _ = try await VenueAPI(session: session).create(payload)
@@ -201,7 +204,25 @@ final class VenueAPITests: XCTestCase {
         XCTAssertEqual(message, "签到成功！")
         let request = try XCTUnwrap(server.requests("/api/venue/checkin").first)
         XCTAssertEqual(request.bearerToken, AuthFixtures.oldAccess)
+        XCTAssertEqual(request.bodyJSON.keys.sorted(), ["venue_id"])
         XCTAssertEqual(request.bodyJSON["venue_id"] as? Int, 7)
+    }
+
+    func testCheckinPostsCoordinatesWhenProvided() async throws {
+        let server = MockHTTPServer()
+        let session = await makeSignedInVenueSession(server)
+        server.stub("POST", "/api/venue/checkin", .json(["success": true, "message": "签到成功！"]))
+
+        let message = try await VenueAPI(session: session).checkin(
+            venueId: 7,
+            coordinate: Coordinate(latitude: 22.54, longitude: 113.91)
+        )
+
+        XCTAssertEqual(message, "签到成功！")
+        let request = try XCTUnwrap(server.requests("/api/venue/checkin").first)
+        XCTAssertEqual(request.bodyJSON.keys.sorted(), ["latitude", "longitude", "venue_id"])
+        XCTAssertEqual(request.bodyJSON["latitude"] as? Double, 22.54)
+        XCTAssertEqual(request.bodyJSON["longitude"] as? Double, 113.91)
     }
 
     func testReverseRegionSendsAuthorizedCoordinatesAndDecodesRegion() async throws {

@@ -7,6 +7,17 @@ struct Coordinate: Equatable, Hashable {
     let longitude: Double
 }
 
+/// 一次性定位结果，包含 GCJ-02 坐标与水平误差（米）。
+struct LocationFix: Equatable, Hashable {
+    let coordinate: Coordinate
+    let accuracyMeters: Double
+
+    init(coordinate: Coordinate, accuracyMeters: Double = 0) {
+        self.coordinate = coordinate
+        self.accuracyMeters = accuracyMeters
+    }
+}
+
 enum LocationError: Error, Equatable {
     case denied
     case unavailable
@@ -16,6 +27,13 @@ enum LocationError: Error, Equatable {
 @MainActor
 protocol LocationProviding {
     func currentLocation() async throws -> Coordinate
+    func preciseLocation() async throws -> LocationFix
+}
+
+extension LocationProviding {
+    func preciseLocation() async throws -> LocationFix {
+        LocationFix(coordinate: try await currentLocation(), accuracyMeters: 0)
+    }
 }
 
 /// WGS-84 → GCJ-02 的公开算法实现；境外坐标不转换。
@@ -79,7 +97,7 @@ enum GCJ02 {
 @MainActor
 final class SystemLocationProvider: NSObject, LocationProviding {
     private let manager = CLLocationManager()
-    private var continuation: CheckedContinuation<Coordinate, Error>?
+    private var continuation: CheckedContinuation<LocationFix, Error>?
 
     override init() {
         super.init()
@@ -88,6 +106,14 @@ final class SystemLocationProvider: NSObject, LocationProviding {
     }
 
     func currentLocation() async throws -> Coordinate {
+        try await requestLocationFix(desiredAccuracy: kCLLocationAccuracyHundredMeters).coordinate
+    }
+
+    func preciseLocation() async throws -> LocationFix {
+        try await requestLocationFix(desiredAccuracy: kCLLocationAccuracyBest)
+    }
+
+    private func requestLocationFix(desiredAccuracy: CLLocationAccuracy) async throws -> LocationFix {
         guard continuation == nil else { throw LocationError.unavailable }
         // 缺少用途说明时请求定位会被系统强制终止，先按不可用处理。
         guard Bundle.main.object(forInfoDictionaryKey: "NSLocationWhenInUseUsageDescription") != nil else {
@@ -102,6 +128,8 @@ final class SystemLocationProvider: NSObject, LocationProviding {
         @unknown default:
             throw LocationError.unavailable
         }
+
+        manager.desiredAccuracy = desiredAccuracy
 
         return try await withCheckedThrowingContinuation { continuation in
             self.continuation = continuation
@@ -127,7 +155,7 @@ final class SystemLocationProvider: NSObject, LocationProviding {
         }
     }
 
-    private func finish(_ result: Result<Coordinate, Error>) {
+    private func finish(_ result: Result<LocationFix, Error>) {
         guard let continuation else { return }
         self.continuation = nil
         continuation.resume(with: result)
@@ -144,11 +172,18 @@ extension SystemLocationProvider: CLLocationManagerDelegate {
     nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         MainActor.assumeIsolated {
             guard let location = locations.last else { return }
+            guard location.horizontalAccuracy >= 0 else {
+                finish(.failure(LocationError.unavailable))
+                return
+            }
             let coordinate = Coordinate(
                 latitude: location.coordinate.latitude,
                 longitude: location.coordinate.longitude
             )
-            finish(.success(GCJ02.transform(coordinate)))
+            finish(.success(LocationFix(
+                coordinate: GCJ02.transform(coordinate),
+                accuracyMeters: location.horizontalAccuracy
+            )))
         }
     }
 
