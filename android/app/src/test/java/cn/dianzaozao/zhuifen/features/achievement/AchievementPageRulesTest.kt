@@ -1,5 +1,13 @@
 package cn.dianzaozao.zhuifen.features.achievement
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.Flag
+import androidx.compose.material.icons.rounded.Group
+import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.Star
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -16,8 +24,23 @@ class AchievementPageRulesTest {
         assertEquals("对局", AchievementPageRules.categoryLabel("match"))
         assertEquals("赛事", AchievementPageRules.categoryLabel("tournament"))
         assertEquals("其他", AchievementPageRules.categoryLabel(null))
-        assertEquals("🏅", AchievementPageRules.categoryEmoji("wins"))
-        assertEquals("🎯", AchievementPageRules.categoryEmoji("unknown"))
+    }
+
+    @Test
+    fun categoryIconsUseVectorsAndFallBackToTrophy() {
+        assertEquals(
+            listOf(
+                Icons.Rounded.EmojiEvents,
+                Icons.Rounded.LocalFireDepartment,
+                Icons.Rounded.Star,
+                Icons.AutoMirrored.Rounded.FormatListBulleted,
+                Icons.Rounded.Flag,
+                Icons.Rounded.Group,
+            ),
+            listOf("wins", "streak", "special", "match", "tournament", "social").map { AchievementPageRules.categoryIcon(it) },
+        )
+        assertEquals(Icons.Rounded.EmojiEvents, AchievementPageRules.categoryIcon("unknown"))
+        assertEquals(Icons.Rounded.EmojiEvents, AchievementPageRules.categoryIcon(null))
     }
 
     @Test
@@ -69,7 +92,6 @@ class AchievementPageRulesTest {
         assertEquals("中式八球", AchievementPageRules.gameTypeLabel(3))
         assertEquals("美式九球", AchievementPageRules.gameTypeLabel(4))
         assertEquals("通用", AchievementPageRules.gameTypeLabel(0))
-        assertEquals("🔴", AchievementPageRules.fallbackEmoji(def(id = 1L, category = "special", gameType = 1)))
     }
 
     @Test
@@ -145,13 +167,13 @@ class AchievementPageRulesTest {
     }
 
     @Test
-    fun honorAndChallengeEmojiFallbacks() {
-        assertEquals("👑", AchievementPageRules.honorEmoji("season"))
-        assertEquals("🏆", AchievementPageRules.honorEmoji("tournament"))
-        assertEquals("🏅", AchievementPageRules.honorEmoji("achievement"))
-        assertEquals("🔥", AchievementPageRules.challengeEmoji("season_wins_10"))
-        assertEquals("🏆", AchievementPageRules.challengeEmoji("season_tournament_finish_1"))
-        assertEquals("🎱", AchievementPageRules.challengeEmoji("season_matches_20"))
+    fun honorAndChallengeIconFallbacks() {
+        assertEquals(Icons.Rounded.CalendarMonth, AchievementPageRules.honorIcon("season"))
+        assertEquals(Icons.Rounded.EmojiEvents, AchievementPageRules.honorIcon("tournament"))
+        assertEquals(Icons.Rounded.EmojiEvents, AchievementPageRules.honorIcon("achievement"))
+        assertEquals(Icons.Rounded.EmojiEvents, AchievementPageRules.challengeIcon("season_wins_10"))
+        assertEquals(Icons.Rounded.Flag, AchievementPageRules.challengeIcon("season_tournament_finish_1"))
+        assertEquals(Icons.AutoMirrored.Rounded.FormatListBulleted, AchievementPageRules.challengeIcon("season_matches_20"))
     }
 
     private fun def(

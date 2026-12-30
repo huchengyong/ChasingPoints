@@ -549,7 +549,7 @@ private fun RankGamePicker(
     ) {
         HorizontalDivider(thickness = 1.dp, color = Color.White.copy(alpha = 0.16f))
         Text(
-            text = "你主要打哪种？选好后发起 PK 也会默认选中",
+            text = "你主要打哪种？选好后发起对局也会默认选中",
             fontSize = 11.sp,
             color = Color.White.copy(alpha = 0.8f),
         )

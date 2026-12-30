@@ -18,7 +18,7 @@
 			<view class="hero-section" :class="{ unlocked: achievement.unlocked }">
 				<view class="hero-icon">
 					<image v-if="hasDetailIcon" :src="resolveCdnAssetUrl(achievement.icon)" mode="aspectFit" @error="handleDetailIconError"></image>
-					<text v-else class="icon-emoji">{{ getFallbackEmoji(achievement) }}</text>
+					<uni-icons v-else :type="getAchievementCategoryIcon(achievement.category)" size="40" :color="isDarkMode ? '#F0C542' : '#C69200'"></uni-icons>
 				</view>
 				<text class="hero-name">{{ achievement.name }}</text>
 				<view v-if="achievement.unlocked" class="unlock-badge">
@@ -85,8 +85,8 @@ import { useUserStore } from '@/store/user.js'
 import { getCachedAchievementDetail } from '@/utils/achievement-detail-cache.js'
 import { resolveCdnAssetUrl } from '@/utils/cdn-asset.js'
 import {
+	getAchievementCategoryIcon,
 	getAchievementCategoryLabel,
-	getAchievementFallbackEmoji,
 	getAchievementGameTypeLabel
 } from '@/utils/achievement-page.js'
 import { usePageTheme } from '@/utils/page-theme.js'
@@ -125,7 +125,6 @@ const progressPercent = computed(() => {
 	return Math.min(Math.round(((achievement.value.progress || 0) / t) * 100), 100)
 })
 
-const getFallbackEmoji = getAchievementFallbackEmoji
 const hasDetailIcon = computed(() => Boolean(achievement.value?.icon && !iconFailed.value))
 const handleDetailIconError = () => {
 	iconFailed.value = true
@@ -252,10 +251,6 @@ onLoad((options) => {
 		image {
 			width: 112rpx;
 			height: 112rpx;
-		}
-
-		.icon-emoji {
-			font-size: 72rpx;
 		}
 	}
 

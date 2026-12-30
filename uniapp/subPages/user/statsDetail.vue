@@ -118,9 +118,9 @@
 				</view>
 			</view>
 
-			<!-- 段位分变化 -->
+			<!-- 排位分变化 -->
 			<view class="section">
-				<text class="section-title">段位分变化</text>
+				<text class="section-title">排位分变化</text>
 				<view class="rank-summary">
 					<view class="rank-current">
 						<text class="rank-value">{{ currentRankScore }}</text>

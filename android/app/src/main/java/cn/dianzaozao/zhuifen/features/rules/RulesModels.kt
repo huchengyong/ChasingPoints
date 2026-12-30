@@ -41,7 +41,6 @@ data class RuleCategoryEntry(
     val key: String,
     val name: String,
     val desc: String,
-    val emoji: String,
 )
 
 /**
@@ -53,25 +52,21 @@ object RuleCategory {
             key = "chinese_eight",
             name = label("chinese_eight"),
             desc = "中国流行的花色球比赛",
-            emoji = "⚫",
         ),
         RuleCategoryEntry(
             key = "nine_ball",
             name = label("nine_ball"),
             desc = "9球制，必须按顺序击球",
-            emoji = "🟡",
         ),
         RuleCategoryEntry(
             key = "snooker",
             name = label("snooker"),
             desc = "22球制台球，得分制比赛",
-            emoji = "🔴",
         ),
         RuleCategoryEntry(
             key = "american_nine",
             name = label("american_nine"),
             desc = "赛局制九球，支持普胜、小金和大金",
-            emoji = "🟠",
         ),
     )
 
@@ -83,9 +78,6 @@ object RuleCategory {
         if (option != null) return option.label
         return fallback.ifEmpty { trimmed }
     }
-
-    fun emoji(category: String): String =
-        ordered.firstOrNull { it.key == category }?.emoji ?: "🎱"
 
     /** 美式九球没有单独的规则内容，读取时按九球追分取。 */
     fun contentCategory(category: String): String {

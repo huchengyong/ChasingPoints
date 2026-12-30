@@ -21,13 +21,13 @@ final class AchievementDetailModelTests: XCTestCase {
         XCTAssertEqual(model.progressText, "10 / 10")
         XCTAssertEqual(model.categoryLabel, "胜场")
         XCTAssertEqual(model.gameTypeLabel, "通用")
-        XCTAssertEqual(model.fallbackEmoji, "🏅")
+        XCTAssertEqual(model.categoryIcon, "trophy.fill")
         XCTAssertFalse(model.dismissesOnError)
         XCTAssertEqual(server.requests(path).first?.query["achievement_id"], "7")
         XCTAssertEqual(server.requests(path).first?.bearerToken, AuthFixtures.oldAccess)
     }
 
-    func testLockedAchievementShowsPartialProgressAndFallbackEmoji() async {
+    func testLockedAchievementShowsPartialProgressAndCategoryIcon() async {
         let server = MockHTTPServer()
         let session = await makeRestoredAccountSession(server)
         server.stub("GET", path, .json(AchievementFixtures.lockedDetail()))
@@ -39,7 +39,7 @@ final class AchievementDetailModelTests: XCTestCase {
         XCTAssertEqual(model.progressPercent, 33)
         XCTAssertEqual(model.progressText, "1 / 3")
         XCTAssertEqual(model.categoryLabel, "连胜")
-        XCTAssertEqual(model.fallbackEmoji, "🔥")
+        XCTAssertEqual(model.categoryIcon, "flame.fill")
     }
 
     func testMissingAchievementFailsThenRetryLoadsContent() async {

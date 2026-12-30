@@ -198,7 +198,6 @@ private struct MatchResultContent: View {
     }
     private var isWin: Bool { !isReferee && outcome == .win }
     private var isDraw: Bool { !isReferee && outcome == .draw }
-    private var scoreGap: Int { abs(report.myScore - report.opponentScore) }
     private var unit: String { MatchFormatting.scoreUnit(report.gameType) }
     private var gapLabel: String { report.gameType == 2 ? "分差" : "局差" }
     private var showRankChange: Bool {
@@ -244,7 +243,7 @@ private struct MatchResultContent: View {
             if let scoreView {
                 ChasingScoreCard(view: scoreView, showEvents: false)
             }
-            if config.showPersonalInsights {
+            if config.showPersonalInsights, !statRows.isEmpty {
                 statsSection
             }
         }
@@ -271,23 +270,6 @@ private struct MatchResultContent: View {
         if isReferee { return "裁判视角" }
         if isDraw { return "平局战报" }
         return isWin ? "胜利战报" : "复盘战报"
-    }
-
-    private var resultSubtitle: String {
-        if isReferee { return "你已完成本场执裁，对局结果已录入系统。" }
-        if isDraw { return "双方打成平手，下一场再分高下。" }
-        // 整场认输按认输事件判定胜负，局分可能与胜负方向不一致，需要明确说明。
-        if report.isMatchConcession {
-            return isWin ? "对手认输整场，本场判你获胜。" : "你已认输整场，本场记为失利。"
-        }
-        if isWin {
-            return scoreGap >= 3
-                ? "整场节奏控制稳定，关键分兑现得更彻底。"
-                : "比分咬得很紧，但你在收官阶段更稳。"
-        }
-        return scoreGap <= 1
-            ? "差距很小，下一场把关键球处理得更坚决。"
-            : "这场被对手带走节奏，回看数据后更容易找到突破口。"
     }
 
     private var scoreSummaryText: String {
@@ -321,9 +303,11 @@ private struct MatchResultContent: View {
                     Text(resultTitle)
                         .font(.system(size: 26, weight: .bold))
                         .foregroundStyle(palette.textPrimary)
-                    Text(resultSubtitle)
-                        .font(.system(size: 14))
-                        .foregroundStyle(palette.textSecondary)
+                    if isReferee {
+                        Text("你已完成本场执裁，对局结果已录入系统。")
+                            .font(.system(size: 14))
+                            .foregroundStyle(palette.textSecondary)
+                    }
                 }
 
                 HStack(alignment: .top, spacing: 12) {
@@ -628,9 +612,13 @@ private struct MatchResultContent: View {
         }
     }
 
+    private var statRows: [MatchSummaryItem] {
+        MatchResultPage.statRows(stats: report.summaryStats, highlights: highlightItems)
+    }
+
     private var statsSection: some View {
         ReportSection(title: "本场数据") {
-            ForEach(Array((report.summaryStats ?? []).enumerated()), id: \.offset) { _, item in
+            ForEach(Array(statRows.enumerated()), id: \.offset) { _, item in
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(item.label)
@@ -643,7 +631,7 @@ private struct MatchResultContent: View {
                         }
                     }
                     Spacer()
-                    Text(MatchResultPage.formatSummaryStatValue(item.value))
+                    Text(item.value)
                         .font(.system(size: 14, weight: .semibold).monospacedDigit())
                         .foregroundStyle(toneColor(item.tone))
                 }

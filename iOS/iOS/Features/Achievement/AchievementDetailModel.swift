@@ -60,8 +60,8 @@ final class AchievementDetailModel: ObservableObject {
         AchievementPageRules.gameTypeLabel(achievement?.gameType ?? 0)
     }
 
-    var fallbackEmoji: String {
-        achievement.map(AchievementPageRules.fallbackEmoji) ?? "🎯"
+    var categoryIcon: String {
+        AchievementPageRules.categoryIcon(achievement?.category)
     }
 
     // MARK: - 读取

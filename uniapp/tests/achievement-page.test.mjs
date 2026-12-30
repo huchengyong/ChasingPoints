@@ -10,9 +10,8 @@ import {
 import {
   ACHIEVEMENT_CATEGORY_GROUPS,
   filterSpecialtyAchievements,
-  getAchievementCategoryEmoji,
+  getAchievementCategoryIcon,
   getAchievementCategoryLabel,
-  getAchievementFallbackEmoji,
   getAchievementGameTypeLabel,
   groupAchievementsByCategory,
   groupUniversalAchievements,
@@ -46,7 +45,8 @@ test('achievement category groups use backend codes and Chinese display labels',
   assert.equal(getAchievementCategoryLabel('special'), '特殊')
   assert.equal(getAchievementCategoryLabel('match'), '对局')
   assert.equal(getAchievementCategoryLabel('tournament'), '赛事')
-  assert.equal(getAchievementCategoryEmoji('wins'), '🏅')
+  assert.equal(getAchievementCategoryIcon('wins'), 'medal-filled')
+  assert.equal(getAchievementCategoryIcon('unknown'), 'medal-filled')
 })
 
 test('achievement list groups by backend category code and hides empty groups', () => {
@@ -99,7 +99,6 @@ test('career achievements split universal milestones from game-specific specialt
   assert.equal(getAchievementGameTypeLabel(2), '九球追分')
   assert.equal(getAchievementGameTypeLabel(3), '中式八球')
   assert.equal(getAchievementGameTypeLabel(4), '美式九球')
-  assert.equal(getAchievementFallbackEmoji({ game_type: 1, category: 'special' }), '🔴')
 })
 
 test('title sources display Chinese labels while keeping stable style classes', () => {
@@ -183,9 +182,9 @@ test('achievement detail cache is isolated when the authenticated identity chang
 
 test('achievement list and detail fall back when an icon cannot load', () => {
   assert.match(achievementIndexSource, /@error="handleAchievementIconError\(item\)"/)
-  assert.match(achievementIndexSource, /getFallbackEmoji\(item\)/)
+  assert.match(achievementIndexSource, /getAchievementCategoryIcon\(item\.category\)/)
   assert.match(achievementDetailSource, /@error="handleDetailIconError"/)
-  assert.match(achievementDetailSource, /getFallbackEmoji\(achievement\)/)
+  assert.match(achievementDetailSource, /getAchievementCategoryIcon\(achievement\.category\)/)
 })
 
 test('honor wall owns title source copy and direct selection actions', () => {

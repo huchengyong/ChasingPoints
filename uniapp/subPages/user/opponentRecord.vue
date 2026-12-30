@@ -270,7 +270,9 @@ onShow(() => {
 })
 
 const fetchOpponentList = async (isRefresh = false, isLoadMore = false) => {
-  if (isLoading.value || isLoadingMore.value || (isLoadMore && !hasMore.value)) return
+  // 翻页让位于刷新：刷新未返回时不翻页（否则下一页会接在旧列表后面造成重复），刷新则直接取代进行中的翻页
+  if (isLoading.value || (isLoadingMore.value && !isRefresh)) return
+  if (isLoadMore && (isRefreshing.value || !hasMore.value)) return
   const requestId = latestRequestId.value + 1
   const requestIdentityKey = currentIdentityKey()
   const requestScopeVersion = userDataInvalidationStore.versionOf('opponents')
@@ -284,6 +286,7 @@ const fetchOpponentList = async (isRefresh = false, isLoadMore = false) => {
 
   if (isRefresh) {
     isRefreshing.value = true
+    isLoadingMore.value = false
     currentPage.value = 1
     hasMore.value = true
   } else if (isLoadMore) {
@@ -340,6 +343,8 @@ const fetchOpponentList = async (isRefresh = false, isLoadMore = false) => {
 }
 
 const handleSearch = () => {
+  // 搜索取代进行中的翻页，否则列表已清空而新请求被挡掉
+  isLoadingMore.value = false
   currentPage.value = 1
   hasMore.value = true
   opponentList.value = []

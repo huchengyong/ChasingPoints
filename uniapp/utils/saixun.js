@@ -403,7 +403,7 @@ const buildSaiXunCardHighlight = (status, roundText, latestResultText) => {
       type: 'champion',
       label: '冠军',
       primary: homeWon ? summary.home : summary.away,
-      secondary: `${Math.max(summary.homeScore, summary.awayScore)}-${Math.min(summary.homeScore, summary.awayScore)} ${homeWon ? summary.away : summary.home}`
+      secondary: `${Math.max(summary.homeScore, summary.awayScore)} : ${Math.min(summary.homeScore, summary.awayScore)} ${homeWon ? summary.away : summary.home}`
     }
   }
 
@@ -412,7 +412,7 @@ const buildSaiXunCardHighlight = (status, roundText, latestResultText) => {
     type: status === 1 ? 'live' : 'upcoming',
     label: roundText,
     primary: summary.hasScore
-      ? `${summary.home} ${summary.homeScore} - ${summary.awayScore} ${summary.away}`
+      ? `${summary.home} ${summary.homeScore} : ${summary.awayScore} ${summary.away}`
       : `${summary.home} vs ${summary.away}`,
     secondary: ''
   }
@@ -819,7 +819,7 @@ export const resolveSaiXunChampion = (rounds = []) => {
     avatar: homeWon ? finalMatch.homePlayerAvatar : finalMatch.awayPlayerAvatar,
     flag: homeWon ? finalMatch.homePlayerFlag : finalMatch.awayPlayerFlag,
     opponentName: homeWon ? finalMatch.awayPlayerName : finalMatch.homePlayerName,
-    scoreText: `${Math.max(finalMatch.homeScore, finalMatch.awayScore)}-${Math.min(finalMatch.homeScore, finalMatch.awayScore)}`
+    scoreText: `${Math.max(finalMatch.homeScore, finalMatch.awayScore)} : ${Math.min(finalMatch.homeScore, finalMatch.awayScore)}`
   }
 }
 

@@ -21,7 +21,7 @@ data class StatsTrendPoint(
     val matchId: Long = 0L,
     val matchTime: String = "",
     val winRate: Double = 0.0,
-    /** 段位分趋势才有；omitempty 时缺省。 */
+    /** 排位分趋势才有；omitempty 时缺省。 */
     val rankScore: Int? = null,
     val result: Int = 0,
 )

@@ -64,7 +64,10 @@
 					</view>
 					<view v-if="recentHonors.length" class="recent-list">
 						<view v-for="item in recentHonors" :key="`${item.source_type}-${item.id}`" class="recent-item">
-							<view class="recent-icon"><text>{{ getHonorEmoji(item) }}</text></view>
+							<view class="recent-icon">
+								<image v-if="hasAchievementIcon(item)" :src="resolveCdnAssetUrl(item.icon)" mode="aspectFit" @error="handleAchievementIconError(item)"></image>
+								<uni-icons v-else :type="getHonorIcon(item)" size="18" :color="accentIconColor"></uni-icons>
+							</view>
 							<view class="recent-copy">
 								<view class="recent-title-row">
 									<text class="recent-title">{{ item.name }}</text>
@@ -117,7 +120,7 @@
 						>
 							<view class="achievement-icon locked">
 								<image v-if="hasAchievementIcon(item)" :src="resolveCdnAssetUrl(item.icon)" mode="aspectFit" @error="handleAchievementIconError(item)"></image>
-								<text v-else>{{ getFallbackEmoji(item) }}</text>
+								<uni-icons v-else :type="getAchievementCategoryIcon(item.category)" size="20" color="#9A8C67"></uni-icons>
 							</view>
 							<view class="achievement-copy">
 								<view class="achievement-name-row">
@@ -148,7 +151,7 @@
 					<view v-for="group in universalGroups" :key="group.key" class="content-card achievement-group">
 						<view class="group-header">
 							<view class="group-title-wrap">
-								<text class="group-emoji">{{ getCategoryEmoji(group.key) }}</text>
+								<uni-icons :type="getAchievementCategoryIcon(group.key)" size="16" :color="accentIconColor"></uni-icons>
 								<text class="group-title">{{ group.label }}</text>
 							</view>
 							<text class="group-count">{{ group.list.length }} 项</text>
@@ -162,7 +165,7 @@
 						>
 							<view class="achievement-icon" :class="{ locked: !item.unlocked }">
 								<image v-if="hasAchievementIcon(item)" :src="resolveCdnAssetUrl(item.icon)" mode="aspectFit" @error="handleAchievementIconError(item)"></image>
-								<text v-else>{{ getFallbackEmoji(item) }}</text>
+								<uni-icons v-else :type="getAchievementCategoryIcon(item.category)" size="20" :color="item.unlocked ? accentIconColor : '#9A8C67'"></uni-icons>
 							</view>
 							<view class="achievement-copy">
 								<view class="achievement-name-row">
@@ -213,7 +216,7 @@
 					>
 						<view class="achievement-icon" :class="{ locked: !item.unlocked }">
 							<image v-if="hasAchievementIcon(item)" :src="resolveCdnAssetUrl(item.icon)" mode="aspectFit" @error="handleAchievementIconError(item)"></image>
-							<text v-else>{{ getFallbackEmoji(item) }}</text>
+							<uni-icons v-else :type="getAchievementCategoryIcon(item.category)" size="20" :color="item.unlocked ? accentIconColor : '#9A8C67'"></uni-icons>
 						</view>
 						<view class="achievement-copy">
 							<view class="achievement-name-row">
@@ -281,7 +284,7 @@
 							<view v-for="challenge in currentChallenges" :key="challenge.key" class="challenge-row">
 								<view class="challenge-icon" :class="{ 'has-image': challenge.icon }">
 									<image v-if="challenge.icon" :src="challenge.icon" mode="aspectFit"></image>
-									<text v-else>{{ getChallengeEmoji(challenge.key) }}</text>
+									<uni-icons v-else :type="getChallengeIcon(challenge.key)" size="18" :color="accentIconColor"></uni-icons>
 								</view>
 								<view class="challenge-copy">
 									<view class="challenge-title-row">
@@ -332,7 +335,7 @@
 							<view v-for="item in archivedChallenges" :key="item.key" class="archive-challenge-row">
 								<view class="challenge-icon" :class="{ 'has-image': item.icon }">
 									<image v-if="item.icon" :src="item.icon" mode="aspectFit"></image>
-									<text v-else>{{ getChallengeEmoji(item.key) }}</text>
+									<uni-icons v-else :type="getChallengeIcon(item.key)" size="18" :color="accentIconColor"></uni-icons>
 								</view>
 								<view class="archive-challenge-copy">
 									<text class="archive-challenge-name">{{ item.name }}</text>
@@ -348,7 +351,7 @@
 				<view v-if="historyHonors.length" class="content-card history-card">
 					<view class="history-list">
 						<view v-for="item in historyHonors" :key="`${item.source_type}-${item.id}`" class="history-row">
-							<view class="history-icon"><text>{{ getHonorEmoji(item) }}</text></view>
+							<view class="history-icon"><uni-icons :type="getHonorIcon(item)" size="18" :color="accentIconColor"></uni-icons></view>
 							<view class="history-copy">
 								<text class="history-name">{{ item.name }}</text>
 								<text v-if="item.description || item.source_ref_name" class="history-description">{{ item.description || item.source_ref_name }}</text>
@@ -398,7 +401,7 @@
 					</view>
 
 					<view v-else-if="titleListLoaded && titleList.length === 0" class="title-selector-state title-selector-empty">
-						<view class="title-selector-empty-icon"><text>🎖️</text></view>
+						<view class="title-selector-empty-icon"><uni-icons type="medal-filled" size="24" :color="accentIconColor"></uni-icons></view>
 						<text class="title-selector-state-title">暂无可佩戴称号</text>
 						<text class="title-selector-state-description">解锁生涯成就或获得赛季、赛事荣誉后，称号会出现在这里</text>
 						<view class="title-options empty-title-options">
@@ -475,8 +478,7 @@ import { cacheAchievementDetail } from '@/utils/achievement-detail-cache.js'
 import { resolveCdnAssetUrl } from '@/utils/cdn-asset.js'
 import {
 	filterSpecialtyAchievements,
-	getAchievementCategoryEmoji,
-	getAchievementFallbackEmoji,
+	getAchievementCategoryIcon,
 	getAchievementGameTypeLabel,
 	getTitleSourceClass,
 	getTitleSourceDescription,
@@ -512,6 +514,7 @@ import {
 import { createRequestError } from '@/utils/request-errors.js'
 
 const { isDarkMode } = usePageTheme()
+const accentIconColor = computed(() => (isDarkMode.value ? '#F0C542' : '#C69200'))
 const notificationStore = useNotificationStore()
 const userStore = useUserStore()
 const userDataInvalidationStore = useUserDataInvalidationStore()
@@ -653,8 +656,6 @@ const seasonDateText = computed(() => {
 })
 
 const formatDate = (value = '') => formatDateOnlyLiteral(value, '.')
-const getCategoryEmoji = getAchievementCategoryEmoji
-const getFallbackEmoji = getAchievementFallbackEmoji
 const achievementIconKey = (item = {}) => String(item.id || item.key || '')
 const hasAchievementIcon = (item = {}) => Boolean(item.icon && !brokenAchievementIcons.value[achievementIconKey(item)])
 const handleAchievementIconError = (item = {}) => {
@@ -662,15 +663,11 @@ const handleAchievementIconError = (item = {}) => {
 	if (!key) return
 	brokenAchievementIcons.value = { ...brokenAchievementIcons.value, [key]: true }
 }
-const getHonorEmoji = (item = {}) => {
-	if (item.source_type === 'season') return '👑'
-	if (item.source_type === 'tournament') return '🏆'
-	return '🏅'
-}
-const getChallengeEmoji = (key = '') => {
-	if (key.includes('wins')) return '🔥'
-	if (key.includes('tournament')) return '🏆'
-	return '🎱'
+const getHonorIcon = (item = {}) => (item.source_type === 'season' ? 'calendar-filled' : 'medal-filled')
+const getChallengeIcon = (key = '') => {
+	if (key.includes('wins')) return getAchievementCategoryIcon('wins')
+	if (key.includes('tournament')) return getAchievementCategoryIcon('tournament')
+	return getAchievementCategoryIcon('match')
 }
 const getCareerProgressPercent = (item) => getProgressPercent({
 	progress: item.progress,

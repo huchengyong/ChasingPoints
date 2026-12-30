@@ -18,7 +18,7 @@ struct StatsTrendPoint: Decodable, Equatable {
     let matchId: Int64
     let matchTime: String
     let winRate: Double
-    /// 段位分趋势才有；`omitempty` 时缺省。
+    /// 排位分趋势才有；`omitempty` 时缺省。
     let rankScore: Int?
     let result: Int
 }

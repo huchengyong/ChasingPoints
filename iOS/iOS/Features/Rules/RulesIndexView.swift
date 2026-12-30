@@ -63,8 +63,10 @@ struct RulesIndexView: View {
 
                 NavigationLink(value: AppRoute.glossary) {
                     HStack(spacing: 10) {
-                        Text("📚")
-                            .font(.system(size: 24))
+                        Image(systemName: "textformat")
+                            .font(.system(size: 20))
+                            .foregroundStyle(palette.brandStrong)
+                            .frame(width: 28)
                             .accessibilityHidden(true)
                         Text("术语词典")
                             .font(.system(size: 15, weight: .semibold))
@@ -84,11 +86,23 @@ struct RulesIndexView: View {
         }
     }
 
-    private func categoryCard(_ category: (key: String, name: String, desc: String, emoji: String)) -> some View {
+    /// 球种用对应颜色的圆点区分。
+    private func ballColor(_ category: String) -> Color {
+        switch category {
+        case "chinese_eight": palette.textPrimary
+        case "snooker": Color(hex: 0xEF4444)
+        case "american_nine": AppTheme.warning
+        default: AppTheme.primary
+        }
+    }
+
+    private func categoryCard(_ category: (key: String, name: String, desc: String)) -> some View {
         NavigationLink(value: AppRoute.ruleDetail(category: category.key)) {
             HStack(spacing: 10) {
-                Text(category.emoji)
-                    .font(.system(size: 24))
+                Image(systemName: "circle.fill")
+                    .font(.system(size: 20))
+                    .foregroundStyle(ballColor(category.key))
+                    .frame(width: 28)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(category.name)

@@ -685,7 +685,7 @@ private fun RoundRecordRow(
     val tnumStyle = TextStyle(fontFeatureSettings = "tnum")
     val tone = when {
         data.roundRecordsNeutral -> palette.textPrimary
-        round.winner == 1 -> palette.brandStrong
+        round.winner == 1 -> palette.success
         else -> palette.textSecondary
     }
     val resultText = if (!data.roundRecordsNeutral) {
@@ -728,7 +728,7 @@ private fun RoundRecordRow(
             verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
             Text(
-                text = "${round.player1Score.toString()} - ${round.player2Score.toString()}",
+                text = "${round.player1Score.toString()} : ${round.player2Score.toString()}",
                 fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = palette.textPrimary,

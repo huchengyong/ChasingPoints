@@ -14,13 +14,14 @@ const categoryLabelMap = {
   social: '社交'
 }
 
-const categoryEmojiMap = {
-  wins: '🏅',
-  streak: '🔥',
-  special: '⭐',
-  match: '🎱',
-  tournament: '🏆',
-  social: '👥'
+// uni-icons 图标名；其中 medal 画的是奖杯
+const categoryIconMap = {
+  wins: 'medal-filled',
+  streak: 'fire-filled',
+  special: 'star-filled',
+  match: 'list',
+  tournament: 'flag-filled',
+  social: 'staff-filled'
 }
 
 const achievementGameTypeLabelMap = {
@@ -29,13 +30,6 @@ const achievementGameTypeLabelMap = {
   2: '九球追分',
   3: '中式八球',
   4: '美式九球'
-}
-
-const achievementGameTypeEmojiMap = {
-  1: '🔴',
-  2: '🎯',
-  3: '🎱',
-  4: '9️⃣'
 }
 
 const titleSourceMap = {
@@ -69,17 +63,12 @@ export const getAchievementCategoryLabel = (category) => {
   return categoryLabelMap[category] || category || '其他'
 }
 
-export const getAchievementCategoryEmoji = (category) => {
-  return categoryEmojiMap[category] || '🎯'
+export const getAchievementCategoryIcon = (category) => {
+  return categoryIconMap[category] || 'medal-filled'
 }
 
 export const getAchievementGameTypeLabel = (gameType) => {
   return achievementGameTypeLabelMap[Number(gameType)] || '通用'
-}
-
-export const getAchievementFallbackEmoji = (achievement = {}) => {
-  const gameType = Number(achievement.game_type || 0)
-  return achievementGameTypeEmojiMap[gameType] || getAchievementCategoryEmoji(achievement.category)
 }
 
 export const groupAchievementsByCategory = (list) => {

@@ -244,6 +244,9 @@ import {
 	resolveAsyncPageLoad
 } from '@/utils/async-page-state.js'
 import { createRequestError } from '@/utils/request-errors.js'
+// #ifdef MP-WEIXIN
+import { locateOnSite } from '@/utils/permission-helper.js'
+// #endif
 
 const { isDarkMode } = usePageTheme()
 const userStore = useUserStore()
@@ -412,7 +415,16 @@ const doCheckin = async () => {
 	}
 	checkingIn.value = true
 	try {
-		const res = await checkinVenue({ venue_id: venueId.value })
+		const params = { venue_id: venueId.value }
+		// #ifdef MP-WEIXIN
+		// 球馆未录入坐标时无法核对距离，不索取位置。
+		if (hasValidCoord.value) {
+			const located = await locateOnSite({ uniApi: uni, action: '签到' })
+			if (!located) return
+			Object.assign(params, located.location)
+		}
+		// #endif
+		const res = await checkinVenue(params)
 		if (res?.success) {
 			hasCheckedIn.value = true
 			uni.showToast({ title: '签到成功！', icon: 'success' })

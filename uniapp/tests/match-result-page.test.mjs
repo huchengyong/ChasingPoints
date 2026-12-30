@@ -5,15 +5,14 @@ import { readFileSync } from 'node:fs'
 import { resolveMatchRankingRightsSummary } from '../utils/member-ranking-rights.js'
 import {
   buildMatchRewardHonorWallUrl,
-  formatMatchSummaryStatValue,
   MATCH_REWARD_MAX_ATTEMPTS,
   MATCH_REWARD_RETRY_DELAY_MS,
   resolveMatchRewardSummary,
   resolveMatchScoreSummaryText,
+  resolveMatchStatRows,
   resolveMatchViewerOutcome,
   resolveMatchViewerWin
 } from '../utils/match-result-page.js'
-import { formatDateTime } from '../utils/format.js'
 
 const matchApiSource = readFileSync(new URL('../api/match.js', import.meta.url), 'utf8')
 const matchResultSource = readFileSync(new URL('../subPages/match/matchResult.vue', import.meta.url), 'utf8')
@@ -237,11 +236,52 @@ test('resolveMatchRewardSummary resolves achievement icons stored as static path
   assert.equal(summary.rewards[0].icon, 'https://cdn.zhuifen.cn/static/images/achievements/wins_1.png')
 })
 
-test('formatMatchSummaryStatValue formats RFC3339 timestamps to local date time while keeping non-date stats intact', () => {
-  const iso = '2026-12-20T08:20:49Z'
-  assert.equal(formatMatchSummaryStatValue(iso), formatDateTime(iso))
-  assert.doesNotMatch(formatMatchSummaryStatValue(iso), /T\d{2}:\d{2}:\d{2}Z/)
-  assert.equal(formatMatchSummaryStatValue('232 分'), '232 分')
-  assert.equal(formatMatchSummaryStatValue('100%'), '100%')
-  assert.equal(formatMatchSummaryStatValue(''), '')
+// 标签与说明取自 backend/internal/logic/match_summary_helper.go
+test('resolveMatchStatRows drops what the report already shows and keeps only the explanations that define a term', () => {
+  const rows = resolveMatchStatRows([
+    { label: '我的胜率', value: '58%', desc: '当前历史胜率表现' },
+    { label: '对手胜率', value: '46%', desc: '用于感知本场对手强度' },
+    { label: '总局数', value: '10 局', desc: '本场已完成局数' },
+    { label: '本场分差', value: '4 局', desc: '以当前视角统计的领先/落后局差' },
+    { label: '我的普胜局', value: '5 局', desc: '常规胜局数量' },
+    { label: '我的特殊胜局', value: '2 局', desc: '炸清与接清合计' },
+    { label: '结束时间', value: '2026-12-20T08:20:49Z', desc: '本场对局结束时间' }
+  ], [{ label: '炸清次数', value: '2 次' }])
+
+  assert.deepEqual(rows.map(({ label, value, desc }) => [label, value, desc]), [
+    ['总局数', '10 局', ''],
+    ['我的普胜局', '5 局', ''],
+    ['我的特殊胜局', '2 局', '炸清与接清合计']
+  ])
+})
+
+test('resolveMatchStatRows does not repeat a highlight but keeps the row when there is no such highlight', () => {
+  const stats = [
+    { label: '总得分', value: '29 分', desc: '双方本场合计得分' },
+    { label: '最高连续得分', value: '7 分', desc: '不被对手打断的连续得分峰值' },
+    { label: '记录时间', value: '2026-12-20T08:20:49Z', desc: '本场总结生成时间' }
+  ]
+
+  assert.deepEqual(
+    resolveMatchStatRows(stats, [{ label: '最高连续得分', value: '7 分' }]).map(({ label, desc }) => [label, desc]),
+    [['总得分', '双方本场合计得分']]
+  )
+  assert.deepEqual(resolveMatchStatRows(stats, []).map((item) => item.label), ['总得分', '最高连续得分'])
+})
+
+test('resolveMatchStatRows keeps the wording that marks a snooker best break as a personal record', () => {
+  const rows = resolveMatchStatRows([
+    { label: '我的最高单杆', value: '72 分', desc: '当前个人单杆得分上限' },
+    { label: '对手最高单杆', value: '64 分', desc: '当前对手单杆得分上限' },
+    { label: '我的50+次数', value: '1 次', desc: '本场个人打出 50+ 的杆数' },
+    { label: '对手50+次数', value: '0 次', desc: '对手本场打出 50+ 的杆数' }
+  ], [{ label: '50+次数', value: '1 次' }])
+
+  assert.deepEqual(rows.map((item) => item.desc), ['当前个人单杆得分上限', '当前对手单杆得分上限', '', ''])
+})
+
+test('resolveMatchStatRows tolerates missing data', () => {
+  assert.deepEqual(resolveMatchStatRows(), [])
+  assert.deepEqual(resolveMatchStatRows(null, null), [])
+  assert.deepEqual(resolveMatchStatRows([null], [null]), [])
 })

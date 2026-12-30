@@ -470,7 +470,7 @@ enum SaiXunRules {
             avatar: homeWon ? finalMatch.homePlayerAvatar : finalMatch.awayPlayerAvatar,
             flag: homeWon ? finalMatch.homePlayerFlag : finalMatch.awayPlayerFlag,
             opponentName: homeWon ? finalMatch.awayPlayerName : finalMatch.homePlayerName,
-            scoreText: "\(max(finalMatch.homeScore, finalMatch.awayScore))-\(min(finalMatch.homeScore, finalMatch.awayScore))"
+            scoreText: "\(max(finalMatch.homeScore, finalMatch.awayScore)) : \(min(finalMatch.homeScore, finalMatch.awayScore))"
         )
     }
 
@@ -649,14 +649,14 @@ enum SaiXunRules {
                 type: .champion,
                 label: "冠军",
                 primary: winner,
-                secondary: "\(max(homeScore, awayScore))-\(min(homeScore, awayScore)) \(loser)"
+                secondary: "\(max(homeScore, awayScore)) : \(min(homeScore, awayScore)) \(loser)"
             )
         }
 
         guard status == 0 || status == 1 else { return nil }
         let primary: String
         if let homeScore = summary.homeScore, let awayScore = summary.awayScore {
-            primary = "\(summary.home) \(homeScore) - \(awayScore) \(summary.away)"
+            primary = "\(summary.home) \(homeScore) : \(awayScore) \(summary.away)"
         } else {
             primary = "\(summary.home) vs \(summary.away)"
         }

@@ -256,13 +256,13 @@ final class ScanConfirmModelTests: XCTestCase {
             "success": true,
             "action": "blocked",
             "block_reason": "opponent_ongoing",
-            "message": "对手还有未结束的对局，暂时无法开始新的 PK",
+            "message": "对手还有未结束的对局，暂时无法开始新的对局",
         ]))
         let model = makeModel(session, handoff: MatchStartFixtures.startHandoff(identity: session.identity!))
 
         await model.start()
 
-        XCTAssertEqual(model.toastMessage, "对手还有未结束的对局，暂时无法开始新的 PK")
+        XCTAssertEqual(model.toastMessage, "对手还有未结束的对局，暂时无法开始新的对局")
         XCTAssertNil(model.liveMatchId)
     }
 

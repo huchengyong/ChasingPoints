@@ -126,7 +126,7 @@ export const resolveStartMatchGuardAction = ({
   if (response.action === 'blocked' && response.block_reason === 'opponent_ongoing') {
     return {
       type: 'toast_opponent_ongoing',
-      message: response.message || '对手还有未结束的对局，暂时无法开始新的 PK'
+      message: response.message || '对手还有未结束的对局，暂时无法开始新的对局'
     }
   }
 

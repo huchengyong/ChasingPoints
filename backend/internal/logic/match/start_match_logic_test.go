@@ -44,7 +44,7 @@ func TestValidateStartMatchReqRejectsSelfMatch(t *testing.T) {
 		OpponentName: "自己",
 	})
 
-	if message != "不能和自己发起 PK" {
+	if message != "不能和自己发起对局" {
 		t.Fatalf("unexpected validation message: %q", message)
 	}
 }
@@ -241,7 +241,7 @@ func TestEvaluateStartMatchDecisionBlocksWhenOpponentHasAnotherOngoingMatch(t *t
 	if decision.BlockReason != startMatchBlockReasonOpponentOngoing {
 		t.Fatalf("expected block reason %q, got %q", startMatchBlockReasonOpponentOngoing, decision.BlockReason)
 	}
-	if decision.Message != "对手还有未结束的对局，暂时无法开始新的 PK" {
+	if decision.Message != "对手还有未结束的对局，暂时无法开始新的对局" {
 		t.Fatalf("unexpected opponent block message: %q", decision.Message)
 	}
 }

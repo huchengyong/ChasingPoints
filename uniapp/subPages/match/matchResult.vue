@@ -45,7 +45,7 @@
 
 						<view class="hero-copy">
 							<text class="hero-title">{{ resultTitle }}</text>
-							<text class="hero-subtitle">{{ resultSubtitle }}</text>
+							<text v-if="isReferee" class="hero-subtitle">你已完成本场执裁，对局结果已录入系统。</text>
 						</view>
 
 						<view class="versus-board">
@@ -149,7 +149,7 @@
 							>
 								<view class="reward-icon-shell">
 									<image v-if="reward.icon" class="reward-icon-image" :src="reward.icon" mode="aspectFit"></image>
-									<uni-icons v-else type="trophy" size="26" :color="rewardIconColor"></uni-icons>
+									<uni-icons v-else type="medal-filled" size="26" :color="rewardIconColor"></uni-icons>
 								</view>
 								<view class="reward-item-copy">
 									<text class="reward-item-label">新成就</text>
@@ -229,7 +229,7 @@
 				<!-- 九球追分：双方得分构成，明细在详情页看 -->
 				<matchChasingScoreCard v-if="scoreBreakdown" :view="scoreBreakdown" :show-events="false" />
 
-				<view class="stats-section info-card" v-if="refereeViewConfig.showPersonalInsights">
+				<view class="stats-section info-card" v-if="refereeViewConfig.showPersonalInsights && statsData.length">
 					<view class="section-head">
 						<view>
 							<text class="section-title">本场数据</text>
@@ -243,7 +243,7 @@
 								</view>
 								<view class="stat-copy">
 									<text class="stat-label">{{ stat.label }}</text>
-									<text class="stat-desc">{{ stat.desc }}</text>
+									<text v-if="stat.desc" class="stat-desc">{{ stat.desc }}</text>
 								</view>
 							</view>
 							<text class="stat-value">{{ stat.value }}</text>
@@ -293,11 +293,11 @@ import { resolveFinishMethodText } from '@/utils/finish-countdown.js'
 import { resolveRefereeIdentityCard, resolveRefereeResultViewConfig, resolveCompletionSourceLabel } from '@/utils/match-referee-view.js'
 import {
 	buildMatchRewardHonorWallUrl,
-	formatMatchSummaryStatValue,
 	MATCH_REWARD_MAX_ATTEMPTS,
 	MATCH_REWARD_RETRY_DELAY_MS,
 	resolveMatchRewardSummary,
 	resolveMatchScoreSummaryText,
+	resolveMatchStatRows,
 	resolveMatchViewerOutcome
 } from '@/utils/match-result-page.js'
 
@@ -408,7 +408,6 @@ const viewerOutcome = computed(() => resolveMatchViewerOutcome({
 }))
 const isWin = computed(() => !isReferee.value && viewerOutcome.value === 'win')
 const isDraw = computed(() => !isReferee.value && viewerOutcome.value === 'draw')
-const scoreGap = computed(() => Math.abs((matchData.value.my_score || 0) - (matchData.value.opponent_score || 0)))
 // 练习赛不结算排位，不展示排位变化；缺少 match_mode 的旧响应按排位赛处理。
 const showRankChange = computed(() => refereeViewConfig.value.showRankChange && (!matchData.value.match_mode || matchData.value.match_mode === 'ranked'))
 
@@ -437,27 +436,6 @@ const resultTagText = computed(() => {
 	if (isReferee.value) return '裁判视角'
 	if (isDraw.value) return '平局战报'
 	return isWin.value ? '胜利战报' : '复盘战报'
-})
-
-const resultSubtitle = computed(() => {
-	if (isReferee.value) return '你已完成本场执裁，对局结果已录入系统。'
-	if (isDraw.value) return '双方打成平手，下一场再分高下。'
-	// 整场认输按认输事件判定胜负，局分可能与胜负方向不一致，需要明确说明。
-	if (matchData.value.snooker_frame_end_reason === 'match_concession') {
-		return isWin.value ? '对手认输整场，本场判你获胜。' : '你已认输整场，本场记为失利。'
-	}
-	if (isWin.value) {
-		if (scoreGap.value >= 3) {
-			return '整场节奏控制稳定，关键分兑现得更彻底。'
-		}
-		return '比分咬得很紧，但你在收官阶段更稳。'
-	}
-
-	if (scoreGap.value <= 1) {
-		return '差距很小，下一场把关键球处理得更坚决。'
-	}
-
-	return '这场被对手带走节奏，回看数据后更容易找到突破口。'
 })
 
 // 接口只给开始时间；已完成且有时长时按「开始时间 + 时长」还原结束时刻。
@@ -542,14 +520,12 @@ const highlightItems = computed(() => {
 
 const rankingRightsSummary = computed(() => resolveMatchRankingRightsSummary(matchData.value))
 
-const statsData = computed(() => {
-	const stats = Array.isArray(matchData.value.summary_stats) ? matchData.value.summary_stats : []
-	return stats.map((item) => ({
+const statsData = computed(() => (
+	resolveMatchStatRows(matchData.value.summary_stats, matchData.value.summary_highlights).map((item) => ({
 		...item,
-		value: formatMatchSummaryStatValue(item?.value),
 		iconColor: getToneColor(item.tone)
 	}))
-})
+))
 
 const primaryActionText = computed(() => '再来一局')
 const secondaryActionText = computed(() => (fromHistory.value ? '生成战绩海报' : '分享战绩'))

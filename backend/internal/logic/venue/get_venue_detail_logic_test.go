@@ -192,7 +192,7 @@ func TestVenueDetailAndCheckinRejectUnpublishedOrDuplicateVenuesAndInvalidateCac
 		}
 
 		checkinCtx := context.WithValue(context.Background(), "user_id", int64(501))
-		checkinResp, err := NewCheckinVenueLogic(checkinCtx, svcCtx).CheckinVenue(&types.VenueIdReq{VenueId: tc.id})
+		checkinResp, err := NewCheckinVenueLogic(checkinCtx, svcCtx).CheckinVenue(&types.CheckinVenueReq{VenueId: tc.id})
 		if err != nil || checkinResp.Success {
 			t.Fatalf("unpublished/duplicate venue %d must reject checkin, got err=%v resp=%+v", tc.id, err, checkinResp)
 		}
@@ -220,7 +220,7 @@ func TestVenueDetailAndCheckinRejectUnpublishedOrDuplicateVenuesAndInvalidateCac
 	}
 
 	ctx601 := context.WithValue(context.Background(), "user_id", int64(601))
-	checkinResp, err := NewCheckinVenueLogic(ctx601, svcCtx).CheckinVenue(&types.VenueIdReq{VenueId: 30})
+	checkinResp, err := NewCheckinVenueLogic(ctx601, svcCtx).CheckinVenue(&types.CheckinVenueReq{VenueId: 30})
 	if err != nil || !checkinResp.Success {
 		t.Fatalf("checkin failed: err=%v resp=%+v", err, checkinResp)
 	}

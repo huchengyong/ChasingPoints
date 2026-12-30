@@ -36,7 +36,9 @@
 - 主题接入 `theme.json`、`App.vue` CSS 变量与 `store/theme.js` 的现有切换链路，不绕过用户主题偏好。
 - 优先系统导航栏；自定义导航栏需有明确需求，并保持正确高度与返回行为。
 - 主导航为「首页 / 赛讯 / 扫码 / 消息 / 我的」：小程序用自定义 TabBar（原生组件，不经 uni-app 编译，`uni.setTabBar*` / `hideTabBar` 对它不生效），鸿蒙用原生 `midButton`；新增或调整 Tab 时同步 `pages.json`、`custom-tab-bar/`、`utils/main-tab-bar.js` 的 `MAIN_TABS` 与 `theme.json` 图标。Tab 页用 `useMainTabBar` 接入，弹层隐藏 / 恢复 TabBar 只用 `setMainTabBarVisible`，不直接调用 `uni.hideTabBar` / `uni.showTabBar`。
-- 鸿蒙的欢迎页首次打开即弹协议确认并附收集与权限摘要（应用市场要求），「先逛逛」也须先同意；摘要在 [components/agreementConsentSheet.vue](components/agreementConsentSheet.vue)，改隐私政策时同步改。欢迎页不参与小程序编译。鸿蒙首页自动加载附近球馆时也不申请定位，未授权只显示「开启定位」，点了才申请（`wouldPromptForLocationOnLoad`）。
+- 鸿蒙的欢迎页首次打开即弹协议确认并附收集与权限摘要（应用市场要求），「先逛逛」也须先同意；摘要在 [components/agreementConsentSheet.vue](components/agreementConsentSheet.vue)，改隐私政策时同步改。欢迎页不参与小程序编译。
+- 首页和球馆列表页自动加载、下拉刷新时都不弹定位授权（微信小程序和鸿蒙一致）：未授权只显示「开启定位」，用户主动点了才申请（`wouldPromptForLocationOnLoad`）。
+- 微信小程序添加球馆只能到店提交：不提供地图选点，提交时才取当前精确位置作为球馆坐标（`on_site`），一律由后台人工审核；鸿蒙仍只提交文字地址。
 - 所有「扫对手码 / 裁判码」入口只调用 `startQuickScan`（先扫后选）；页面里不要再自带球种弹窗、扫码或开局代码，扫码凭证只经内存交接，不进路由、本地存储或日志。
 - `uni` 在小程序里是编译期注入的，`utils/` 中的纯逻辑不要依赖 `globalThis.uni`，由调用方显式传入 `uniApi`。
 - UniApp 目前只编译微信小程序和鸿蒙（iOS / Android 改为原生开发）。Node 测试（含 Vue SFC/jsdom 挂载）不替代微信小程序 / 鸿蒙的编译和真机 UI 验收；改动需注明实际覆盖的平台。

@@ -4,15 +4,15 @@
 		<view class="venue-top-area">
 			<view class="location-row">
 				<view class="location-left">
-					<view class="location-pin-badge" :class="{ muted: isLocationFailure }">
+					<view class="location-pin-badge" :class="{ muted: isLocationMissing }">
 						<uni-icons
 							type="location-filled"
 							size="14"
-							:color="isLocationFailure ? mutedIconColor : brandStrongColor"
+							:color="isLocationMissing ? mutedIconColor : brandStrongColor"
 						></uni-icons>
 					</view>
 					<view class="location-text-col">
-						<text class="location-title" :class="{ muted: isLocationFailure }">{{ locationTitle }}</text>
+						<text class="location-title" :class="{ muted: isLocationMissing }">{{ locationTitle }}</text>
 						<text v-if="locationDetail" class="location-detail">{{ locationDetail }}</text>
 					</view>
 					<view class="refresh-hit" aria-label="重新定位" @tap="refreshLocation">
@@ -177,7 +177,7 @@ import { onShareAppMessage } from '@dcloudio/uni-app'
 import { getVenueList, getNearbyVenues } from '@/api/venue.js'
 import { usePageTheme } from '@/utils/page-theme.js'
 import { buildPageShareCard } from '@/utils/share-card.js'
-import { getCurrentLocation, isLocationAuthorized } from '@/utils/permission-helper.js'
+import { getCurrentLocation, isLocationAuthorized, wouldPromptForLocationOnLoad } from '@/utils/permission-helper.js'
 import { buildVenueDetailUrl } from '@/utils/venue-detail.js'
 import {
 	ASYNC_PAGE_STATUS,
@@ -194,7 +194,7 @@ const { isDarkMode } = usePageTheme()
 
 const mode = ref('nearby')
 const list = ref([])
-const loading = ref(false)
+const loading = ref(true)
 const refreshing = ref(false)
 const page = ref(1)
 const hasMore = ref(true)
@@ -206,14 +206,15 @@ const venueState = ref(createAsyncPageState({ data: [] }))
 const brandStrongColor = computed(() => (isDarkMode.value ? '#F0C542' : '#C69200'))
 const mutedIconColor = computed(() => (isDarkMode.value ? '#9F926E' : '#9A8C67'))
 const secondaryTextColor = computed(() => (isDarkMode.value ? '#D7C89B' : '#6E6242'))
-const isLocationFailure = computed(() => (
-	locationStatus.value === 'denied' || locationStatus.value === 'unavailable'
+const isLocationMissing = computed(() => (
+	['not-requested', 'denied', 'unavailable'].includes(locationStatus.value)
 ))
 
 const locationTitle = computed(() => {
 	switch (locationStatus.value) {
 		case 'idle':
 			return '定位中…'
+		case 'not-requested':
 		case 'denied':
 			return '定位未开启'
 		case 'unavailable':
@@ -226,9 +227,7 @@ const locationTitle = computed(() => {
 })
 
 const locationDetail = computed(() => {
-	if (locationStatus.value === 'idle' || locationStatus.value === 'denied' || locationStatus.value === 'unavailable') {
-		return ''
-	}
+	if (locationStatus.value !== 'located') return ''
 	if (mode.value === 'nearby') {
 		if (venueState.value.status === ASYNC_PAGE_STATUS.READY && list.value.length > 0) {
 			return `10 公里内 · ${list.value.length} 家`
@@ -240,6 +239,9 @@ const locationDetail = computed(() => {
 
 const locationBanner = computed(() => {
 	if (mode.value !== 'list') return null
+	if (locationStatus.value === 'not-requested') {
+		return { text: '开启定位后可查看附近球馆', actionTitle: '开启定位' }
+	}
 	if (locationStatus.value === 'denied') {
 		return { text: '开启定位后可查看附近球馆', actionTitle: '去开启' }
 	}
@@ -440,7 +442,13 @@ const goSubmit = () => {
 	uni.navigateTo({ url: '/subPages/venue/submit' })
 }
 
-onMounted(() => {
+onMounted(async () => {
+	// 从未授权过时先展示全部球馆，用户点「开启定位」「附近」或重新定位才申请
+	const wouldPrompt = await wouldPromptForLocationOnLoad({ uniApi: uni })
+	if (wouldPrompt && locationStatus.value === 'idle') {
+		locationStatus.value = 'not-requested'
+		mode.value = 'list'
+	}
 	fetchList(true)
 })
 

@@ -119,7 +119,7 @@ class SaiXunDetailModelTest {
             val champion = model.detail?.champion
             assertEquals("Yuan Sijun", champion?.name)
             assertEquals("Wu Yize", champion?.opponentName)
-            assertEquals("18-14", champion?.scoreText)
+            assertEquals("18 : 14", champion?.scoreText)
         } finally {
             server.shutdown()
         }

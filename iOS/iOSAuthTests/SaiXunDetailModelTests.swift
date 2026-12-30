@@ -75,7 +75,7 @@ final class SaiXunDetailModelTests: XCTestCase {
         let champion = model.detail?.champion
         XCTAssertEqual(champion?.name, "Yuan Sijun")
         XCTAssertEqual(champion?.opponentName, "Wu Yize")
-        XCTAssertEqual(champion?.scoreText, "18-14")
+        XCTAssertEqual(champion?.scoreText, "18 : 14")
     }
 
     func testScheduleTabSwitchKeepsManualChoiceAndResetsRenderLimit() async {

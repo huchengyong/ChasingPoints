@@ -174,7 +174,6 @@
 				<view v-else>
 					<view
 						class="history-item"
-						:class="getResultClass(item.result)"
 						v-for="item in matchCards"
 						:key="item.id"
 						@click="goToMatchDetail(item.id)"

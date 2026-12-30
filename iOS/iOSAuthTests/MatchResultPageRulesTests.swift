@@ -219,15 +219,54 @@ final class MatchResultPageRulesTests: XCTestCase {
         )
     }
 
-    func testFormatSummaryStatValueFormatsRFC3339TimestampsInLocalTimeZone() throws {
-        let shanghai = try XCTUnwrap(TimeZone(identifier: "Asia/Shanghai"))
-        XCTAssertEqual(
-            MatchResultPage.formatSummaryStatValue("2026-12-20T08:20:49Z", timeZone: shanghai),
-            "2026年12月20日 16:20"
+    func testStatRowsDropHeroDataAndKeepOnlyUsefulDescriptions() {
+        let eightBall = MatchResultPage.statRows(
+            stats: [
+                stat("我的胜率", "55.0%", "当前历史胜率表现"),
+                stat("对手胜率", "48.0%", "用于感知本场对手强度"),
+                stat("总局数", "10 局", "本场已完成局数"),
+                stat("本场分差", "4 局", "以当前视角统计的领先/落后局差"),
+                stat("我的普胜局", "5 局", "常规胜局数量"),
+                stat("我的特殊胜局", "2 局", "炸清与接清合计"),
+                stat("结束时间", "2026-12-20T08:20:49Z", "本场对局结束时间"),
+            ],
+            highlights: [stat("炸清次数", "2 次", "直接清台收下胜局")]
         )
-        XCTAssertEqual(MatchResultPage.formatSummaryStatValue("232 分", timeZone: shanghai), "232 分")
-        XCTAssertEqual(MatchResultPage.formatSummaryStatValue("100%", timeZone: shanghai), "100%")
-        XCTAssertEqual(MatchResultPage.formatSummaryStatValue("", timeZone: shanghai), "")
+        XCTAssertEqual(eightBall, [
+            stat("总局数", "10 局", nil),
+            stat("我的普胜局", "5 局", nil),
+            stat("我的特殊胜局", "2 局", "炸清与接清合计"),
+        ])
+
+        let snooker = MatchResultPage.statRows(
+            stats: [
+                stat("我的最高单杆", "62 分", "当前个人单杆得分上限"),
+                stat("对手最高单杆", "31 分", "当前对手单杆得分上限"),
+                stat("我的50+次数", "1 次", "本场个人打出 50+ 的杆数"),
+            ],
+            highlights: []
+        )
+        XCTAssertEqual(snooker.map(\.desc), ["当前个人单杆得分上限", "当前对手单杆得分上限", nil])
+    }
+
+    func testStatRowsSkipLabelsAlreadyShownAsHighlights() {
+        let stats = [
+            stat("总得分", "12 分", "双方本场合计得分"),
+            stat("最高连续得分", "5 分", "不被对手打断的连续得分峰值"),
+            stat("记录时间", "2026-12-20T08:20:49Z", "本场总结生成时间"),
+        ]
+
+        XCTAssertEqual(
+            MatchResultPage.statRows(stats: stats, highlights: [stat("最高连续得分", "5 分", nil)]).map(\.label),
+            ["总得分"]
+        )
+        XCTAssertEqual(MatchResultPage.statRows(stats: stats, highlights: nil).map(\.label), ["总得分", "最高连续得分"])
+        XCTAssertEqual(MatchResultPage.statRows(stats: [stats[2]], highlights: nil), [], "没有剩余数据时整块隐藏")
+        XCTAssertEqual(MatchResultPage.statRows(stats: nil, highlights: nil), [])
+    }
+
+    private func stat(_ label: String, _ value: String, _ desc: String?) -> MatchSummaryItem {
+        MatchSummaryItem(label: label, value: value, desc: desc, tone: "blue")
     }
 }
 

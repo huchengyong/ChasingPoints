@@ -152,6 +152,7 @@ final class HonorWallRulesTests: XCTestCase {
             honorItem(
                 id: 1,
                 name: "十胜起步",
+                icon: "/static/images/achievements/wins_10.png",
                 sourceType: "achievement",
                 rewardTitleName: "胜场新星"
             )
@@ -161,6 +162,7 @@ final class HonorWallRulesTests: XCTestCase {
         XCTAssertEqual(item.name, "十胜起步")
         XCTAssertEqual(item.sourceLabel, "生涯成就")
         XCTAssertEqual(item.detailText, "同时获得称号「胜场新星」")
+        XCTAssertEqual(item.icon, "/static/images/achievements/wins_10.png", "最近荣誉优先显示成就图片")
 
         let fallback = HonorWallRules.recentHonor(honorItem(id: 2, description: "", sourceRefName: ""))
         XCTAssertEqual(fallback.detailText, "已永久记录")
@@ -337,6 +339,7 @@ final class HonorWallRulesTests: XCTestCase {
         id: Int64,
         name: String = "荣誉",
         description: String = "描述",
+        icon: String = "",
         sourceType: String = "achievement",
         sourceRefId: Int64? = nil,
         sourceRefName: String? = nil,
@@ -347,7 +350,7 @@ final class HonorWallRulesTests: XCTestCase {
             type: "achievement",
             name: name,
             description: description,
-            icon: "",
+            icon: icon,
             sourceType: sourceType,
             sourceRefId: sourceRefId,
             sourceRefName: sourceRefName,

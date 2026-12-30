@@ -455,21 +455,8 @@ $border-color-dark: #3A2E16;
     margin-bottom: 24rpx;
     background-color: $card-bg-light;
     border-radius: 24rpx;
-    border-left: 8rpx solid transparent;
     box-sizing: border-box;
     transition: background-color 0.3s ease, transform 0.2s ease;
-
-    &.win {
-        border-left-color: $success-green;
-    }
-
-    &.lose {
-        border-left-color: $loss-red;
-    }
-
-    &.draw {
-        border-left-color: $text-tertiary-light;
-    }
 
     &:active {
         transform: scale(0.98);
@@ -820,10 +807,6 @@ $border-color-dark: #3A2E16;
 
     .history-item {
         background-color: $card-bg-dark;
-
-        &.win {
-            border-left-color: $success-green-dark;
-        }
 
         .item-left {
             .match-date {

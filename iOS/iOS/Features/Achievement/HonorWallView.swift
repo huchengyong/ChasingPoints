@@ -246,10 +246,11 @@ struct HonorWallView: View {
                 VStack(spacing: 10) {
                     ForEach(model.recentHonors) { item in
                         HStack(alignment: .top, spacing: 10) {
-                            Text(AchievementPageRules.honorEmoji(item.sourceType))
-                                .font(.system(size: 20))
-                                .frame(width: 36, height: 36)
-                                .background(palette.subtle, in: RoundedRectangle(cornerRadius: 9))
+                            RemoteImage(url: CDNAsset.url(for: item.icon), contentMode: .fit) {
+                                honorIcon(item.sourceType)
+                            }
+                            .frame(width: 36, height: 36)
+                            .background(palette.subtle, in: RoundedRectangle(cornerRadius: 9))
                             VStack(alignment: .leading, spacing: 3) {
                                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                                     Text(item.name)
@@ -363,8 +364,10 @@ struct HonorWallView: View {
     private func groupCard(_ group: AchievementGroup) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 6) {
-                Text(AchievementPageRules.categoryEmoji(group.key))
-                    .font(.system(size: 16))
+                Image(systemName: AchievementPageRules.categoryIcon(group.key))
+                    .font(.system(size: 14))
+                    .foregroundStyle(palette.brandStrong)
+                    .accessibilityHidden(true)
                 Text(group.label)
                     .font(.system(size: 14, weight: .bold))
                     .foregroundStyle(palette.textPrimary)
@@ -727,8 +730,7 @@ struct HonorWallView: View {
             VStack(spacing: 10) {
                 ForEach(model.historyHonors) { item in
                     HStack(alignment: .top, spacing: 10) {
-                        Text(AchievementPageRules.honorEmoji(item.sourceType))
-                            .font(.system(size: 20))
+                        honorIcon(item.sourceType)
                             .frame(width: 36, height: 36)
                             .background(palette.subtle, in: RoundedRectangle(cornerRadius: 9))
                         VStack(alignment: .leading, spacing: 3) {
@@ -842,10 +844,19 @@ struct HonorWallView: View {
         .appCard(padding: 16)
     }
 
+    private func honorIcon(_ sourceType: String) -> some View {
+        Image(systemName: AchievementPageRules.honorIcon(sourceType))
+            .font(.system(size: 18))
+            .foregroundStyle(palette.brandStrong)
+            .accessibilityHidden(true)
+    }
+
     private func achievementIcon(_ item: AchievementDef) -> some View {
         RemoteImage(url: CDNAsset.url(for: item.icon), contentMode: .fit) {
-            Text(AchievementPageRules.fallbackEmoji(item))
-                .font(.system(size: 20))
+            Image(systemName: AchievementPageRules.categoryIcon(item.category))
+                .font(.system(size: 18))
+                .foregroundStyle(item.unlocked ? palette.brandStrong : palette.textMuted)
+                .accessibilityHidden(true)
         }
         .frame(width: 38, height: 38)
         .background(palette.subtle, in: RoundedRectangle(cornerRadius: 9))
@@ -854,8 +865,10 @@ struct HonorWallView: View {
 
     private func challengeIcon(_ item: HonorWallChallengeItem, size: CGFloat = 36) -> some View {
         RemoteImage(url: CDNAsset.url(for: item.iconPath), contentMode: .fit) {
-            Text(AchievementPageRules.challengeEmoji(item.key))
-                .font(.system(size: 18))
+            Image(systemName: AchievementPageRules.challengeIcon(item.key))
+                .font(.system(size: 16))
+                .foregroundStyle(palette.brandStrong)
+                .accessibilityHidden(true)
         }
         .frame(width: size, height: size)
         .background(palette.subtle, in: RoundedRectangle(cornerRadius: 9))

@@ -601,7 +601,7 @@ class SaiXunRulesTest {
         assertFalse(finished.isFeatured)
         assertEquals("9月28日 - 10月4日 · 中国 · Shenzhen", finished.metaText)
         assertEquals(
-            SaiXunCardHighlight(SaiXunCardHighlight.Kind.CHAMPION, "冠军", "Wu Yize", "10-5 Yuan Sijun"),
+            SaiXunCardHighlight(SaiXunCardHighlight.Kind.CHAMPION, "冠军", "Wu Yize", "10 : 5 Yuan Sijun"),
             finished.highlight,
         )
 
@@ -633,6 +633,16 @@ class SaiXunRulesTest {
             SaiXunCardHighlight(SaiXunCardHighlight.Kind.UPCOMING, "第1轮", "Jack Lisowski vs Huang Jiahao", ""),
             upcoming.highlight,
         )
+
+        val live = SaiXunRules.normalizeSaiXunCard(
+            EventNewsTestFixtures.eventNewsModel(
+                status = 1,
+                currentRoundText = "Semi Finals",
+                latestResultText = "Judd Trump 3 - 2 Mark Selby",
+            ),
+            now = time("2026-10-17T12:00:00+08:00"),
+        )
+        assertEquals("Judd Trump 3 : 2 Mark Selby", live.highlight?.primary)
     }
 
     @Test
@@ -696,7 +706,7 @@ class SaiXunRulesTest {
         assertEquals("赵心童", champion?.name)
         assertEquals("Zhao Xintong", champion?.subName)
         assertEquals("Mark Selby", champion?.opponentName)
-        assertEquals("10-8", champion?.scoreText)
+        assertEquals("10 : 8", champion?.scoreText)
     }
 
     @Test

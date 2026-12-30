@@ -40,13 +40,13 @@ enum AchievementPageRules {
         "social": "社交",
     ]
 
-    private static let categoryEmojiMap = [
-        "wins": "🏅",
-        "streak": "🔥",
-        "special": "⭐",
-        "match": "🎱",
-        "tournament": "🏆",
-        "social": "👥",
+    private static let categoryIconMap = [
+        "wins": "trophy.fill",
+        "streak": "flame.fill",
+        "special": "star.fill",
+        "match": "list.bullet",
+        "tournament": "flag.fill",
+        "social": "person.2.fill",
     ]
 
     private static let gameTypeLabelMap = [
@@ -55,13 +55,6 @@ enum AchievementPageRules {
         2: "九球追分",
         3: "中式八球",
         4: "美式九球",
-    ]
-
-    private static let gameTypeEmojiMap = [
-        1: "🔴",
-        2: "🎯",
-        3: "🎱",
-        4: "9️⃣",
     ]
 
     private static let titleSourceMap = [
@@ -97,16 +90,13 @@ enum AchievementPageRules {
         return text.isEmpty ? "其他" : text
     }
 
-    static func categoryEmoji(_ category: String?) -> String {
-        categoryEmojiMap[category ?? ""] ?? "🎯"
+    /// 分类图标（SF Symbols）：成就没有图片或图片加载失败时也用它。
+    static func categoryIcon(_ category: String?) -> String {
+        categoryIconMap[category ?? ""] ?? "trophy.fill"
     }
 
     static func gameTypeLabel(_ gameType: Int) -> String {
         gameTypeLabelMap[gameType] ?? "通用"
-    }
-
-    static func fallbackEmoji(_ achievement: AchievementDef) -> String {
-        gameTypeEmojiMap[achievement.gameType] ?? categoryEmoji(achievement.category)
     }
 
     /// 按后端分类分组：已知分类按固定顺序在前，未知分类保持首次出现顺序排在后面。
@@ -173,20 +163,16 @@ enum AchievementPageRules {
         return result
     }
 
-    /// 荣誉项图标：小程序只有这三类，其他类型按生涯成就处理。
-    static func honorEmoji(_ sourceType: String) -> String {
-        switch sourceType {
-        case "season": "👑"
-        case "tournament": "🏆"
-        default: "🏅"
-        }
+    /// 荣誉项图标：赛季荣誉用日历，生涯成就和赛事荣誉用奖杯。
+    static func honorIcon(_ sourceType: String) -> String {
+        sourceType == "season" ? "calendar" : "trophy.fill"
     }
 
-    /// 赛季挑战没有 CDN 图标时的兜底 emoji。
-    static func challengeEmoji(_ key: String) -> String {
-        if key.contains("wins") { return "🔥" }
-        if key.contains("tournament") { return "🏆" }
-        return "🎱"
+    /// 赛季挑战没有 CDN 图标时的兜底图标。
+    static func challengeIcon(_ key: String) -> String {
+        if key.contains("wins") { return categoryIcon("wins") }
+        if key.contains("tournament") { return categoryIcon("tournament") }
+        return categoryIcon("match")
     }
 
     /// 成就详情的进度：阈值缺失时按 1 计算，与小程序 `detail.vue` 一致。

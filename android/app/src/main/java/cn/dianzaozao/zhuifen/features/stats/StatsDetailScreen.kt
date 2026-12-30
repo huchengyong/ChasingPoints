@@ -74,7 +74,7 @@ import kotlinx.coroutines.launch
 
 /**
  * 竞技分析页，1:1 复刻 iOS `StatsDetailView.swift` 与小程序 `subPages/user/statsDetail.vue`。
- * 趋势日历与段位分变化柱状图全部使用原生 Compose 布局与 `Canvas` 绘制。
+ * 趋势日历与排位分变化柱状图全部使用原生 Compose 布局与 `Canvas` 绘制。
  */
 @Composable
 fun StatsDetailScreen(
@@ -716,7 +716,7 @@ private fun LegendDot(
     }
 }
 
-// MARK: - 段位分变化（原生 Canvas 双向柱状图）
+// MARK: - 排位分变化（原生 Canvas 双向柱状图）
 
 @Composable
 private fun RankDeltaSection(
@@ -736,7 +736,7 @@ private fun RankDeltaSection(
         modifier = Modifier.fillMaxWidth(),
         contentPadding = PaddingValues(14.dp),
     ) {
-        SectionTitle("段位分变化")
+        SectionTitle("排位分变化")
         Spacer(modifier = Modifier.height(12.dp))
 
         Row(
@@ -823,7 +823,7 @@ private fun RankDeltaCanvasChart(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .semantics { contentDescription = "段位分变化柱状图" },
+            .semantics { contentDescription = "排位分变化柱状图" },
     ) {
         Canvas(
             modifier = Modifier

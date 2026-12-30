@@ -135,7 +135,7 @@ object OngoingMatchGuard {
             }
             response.action == "blocked" && response.blockReason == "opponent_ongoing" -> {
                 StartMatchGuardOutcome.ToastOpponentOngoing(
-                    message = firstNonEmpty(response.message, "对手还有未结束的对局，暂时无法开始新的 PK"),
+                    message = firstNonEmpty(response.message, "对手还有未结束的对局，暂时无法开始新的对局"),
                 )
             }
             else -> StartMatchGuardOutcome.Error(message = firstNonEmpty(response.message, "创建对局失败"))

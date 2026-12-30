@@ -57,7 +57,7 @@ enum UserHomepageRules {
     private static let defaultRankIcon = "/static/images/ranks/rank_bronze.png"
     private static let loadingValue = "—"
 
-    /// 生涯数据统计全部球种；段位分随球种切换，只放在段位卡里。
+    /// 生涯数据统计全部球种；排位分随球种切换，只放在段位卡里。
     static func coreMetrics(stats: UserStats?, isLoading: Bool) -> [CoreMetric] {
         let winRate = stats?.winRate ?? 0
         return [

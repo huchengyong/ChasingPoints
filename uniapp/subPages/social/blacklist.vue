@@ -48,7 +48,7 @@
 		</view>
 
 		<view v-else-if="pageState.status === ASYNC_PAGE_STATUS.EMPTY" class="empty-state">
-			<text class="empty-icon" aria-hidden="true">🚫</text>
+			<view class="empty-icon" aria-hidden="true"><uni-icons type="minus" size="48" :color="isDarkMode ? '#d7c89b' : '#9A8C67'"></uni-icons></view>
 			<text class="empty-text">黑名单是空的</text>
 		</view>
 	</view>
@@ -353,7 +353,6 @@ onReachBottom(() => {
 	padding-top: 240rpx;
 
 	.empty-icon {
-		font-size: 80rpx;
 		margin-bottom: 24rpx;
 	}
 

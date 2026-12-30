@@ -1,5 +1,6 @@
 package cn.dianzaozao.zhuifen.features.achievement
 
+import androidx.compose.ui.graphics.vector.ImageVector
 import cn.dianzaozao.zhuifen.core.network.ApiError
 import cn.dianzaozao.zhuifen.core.session.SessionIdentity
 import cn.dianzaozao.zhuifen.core.session.SessionStore
@@ -55,8 +56,8 @@ data class AchievementDetailUiState(
     val gameTypeLabel: String
         get() = AchievementPageRules.gameTypeLabel(achievement?.gameType ?: 0)
 
-    val fallbackEmoji: String
-        get() = achievement?.let(AchievementPageRules::fallbackEmoji) ?: "🎯"
+    val categoryIcon: ImageVector
+        get() = AchievementPageRules.categoryIcon(achievement?.category)
 }
 
 /** 成就详情：一次直读，只采纳最新请求，结果绑定发起时的身份。 */
@@ -86,7 +87,7 @@ class AchievementDetailModel(
     val progressText: String get() = _state.value.progressText
     val categoryLabel: String get() = _state.value.categoryLabel
     val gameTypeLabel: String get() = _state.value.gameTypeLabel
-    val fallbackEmoji: String get() = _state.value.fallbackEmoji
+    val categoryIcon: ImageVector get() = _state.value.categoryIcon
 
     suspend fun loadIfNeeded() {
         syncIdentity()

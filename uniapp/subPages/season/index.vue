@@ -35,7 +35,7 @@
 			</view>
 
 			<view v-else class="no-season-card">
-				<text class="no-season-icon">🏆</text>
+				<view class="no-season-icon"><uni-icons type="calendar" size="48" :color="isDarkMode ? '#d7c89b' : '#9A8C67'"></uni-icons></view>
 				<text class="no-season-text">{{ seasonEmptyState.title }}</text>
 				<text class="no-season-description">{{ seasonEmptyState.description }}</text>
 			</view>
@@ -521,7 +521,7 @@ onShareAppMessage(() => buildHomeShareCard(userStore.isLoggedIn))
 	display: flex;
 	flex-direction: column;
 	align-items: center;
-	.no-season-icon { font-size: 64rpx; margin-bottom: 16rpx; }
+	.no-season-icon { margin-bottom: 16rpx; }
 	.no-season-text { font-size: 28rpx; color: #9A8C67; }
 	.no-season-description { margin-top: 12rpx; font-size: 24rpx; color: #9A8C67; text-align: center; line-height: 1.6; }
 }

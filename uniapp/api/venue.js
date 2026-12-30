@@ -45,7 +45,7 @@ export const getVenueRegionByLocation = (params, options = {}) => {
 
 /**
  * 创建/上传球馆
- * @param {Object} data { name, address, city, district }
+ * @param {Object} data { name, address, city, district, latitude, longitude, on_site }，on_site 表示坐标是用户在店内提交时的位置（GCJ-02）
  */
 export const createVenue = (data) => {
   return post('/api/venue/create', data)
@@ -53,7 +53,7 @@ export const createVenue = (data) => {
 
 /**
  * 球馆签到
- * @param {Object} data { venue_id }
+ * @param {Object} data { venue_id, latitude, longitude }，坐标为 GCJ-02 精确位置，传入时由后端核对是否到店
  */
 export const checkinVenue = (data) => {
   return post('/api/venue/checkin', data)

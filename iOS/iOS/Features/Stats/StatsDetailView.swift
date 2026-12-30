@@ -295,14 +295,14 @@ struct StatsDetailView: View {
         }
     }
 
-    // MARK: - 段位分变化
+    // MARK: - 排位分变化
 
     private var rankSection: some View {
         let chart = model.rankDeltaChart
         let trend = model.rankTrend
 
         return VStack(alignment: .leading, spacing: 12) {
-            sectionTitle("段位分变化")
+            sectionTitle("排位分变化")
 
             HStack(alignment: .center, spacing: 16) {
                 VStack(spacing: 2) {
@@ -386,7 +386,7 @@ struct StatsDetailView: View {
         .chartYAxis(.hidden)
         .chartLegend(.hidden)
         .frame(height: 170)
-        .accessibilityLabel("段位分变化柱状图")
+        .accessibilityLabel("排位分变化柱状图")
     }
 
     // MARK: - 单杆最高分 / 对局时长 / 强弱对手

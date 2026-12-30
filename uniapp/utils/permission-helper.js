@@ -1,14 +1,8 @@
 const CAMERA_SCOPE = 'scope.camera'
+// 微信不允许同时声明 getFuzzyLocation 与 getLocation；到店签到需要精确位置，因此全部定位统一用 getLocation。
+const LOCATION_SCOPE = 'scope.userLocation'
 
-let locationScope = 'scope.userLocation'
-let locationApi = 'getLocation'
-// #ifdef MP-WEIXIN
-// 微信未向本小程序类目开放精确定位，只能取模糊位置；地图选点 chooseLocation 仍由微信按 scope.userLocation 授权。
-locationScope = 'scope.userFuzzyLocation'
-locationApi = 'getFuzzyLocation'
-// #endif
-
-export const isLocationAuthorized = (authSetting) => authSetting?.[locationScope] === true
+export const isLocationAuthorized = (authSetting) => authSetting?.[LOCATION_SCOPE] === true
 
 const hasPermissionDenied = (error) => {
   const message = String(error?.errMsg || error?.message || '')
@@ -101,7 +95,8 @@ export const requestPermission = async ({
         }
 
         if (authSetting?.[scope] === false) {
-          resolve({ granted: false, reason: 'denied', message: `${permissionLabel}已被拒绝` })
+          // 此前已拒绝，系统不会再弹授权框，由调用方决定是否引导去设置。
+          resolve({ granted: false, reason: 'denied', alreadyDenied: true, message: `${permissionLabel}已被拒绝` })
           return
         }
 
@@ -151,7 +146,7 @@ export const requestCameraPermission = ({ uniApi = globalThis.uni } = {}) => req
 })
 
 export const requestLocationPermission = ({ uniApi = globalThis.uni } = {}) => requestPermission({
-  scope: locationScope,
+  scope: LOCATION_SCOPE,
   permissionLabel: '位置信息权限',
   action: '查看附近球房',
   uniApi
@@ -206,15 +201,15 @@ export const scanQrCode = async ({
 export const getCurrentLocation = async ({
   onPermissionDenied,
   uniApi = globalThis.uni,
-  action = '查看附近球房'
+  action = '查看附近球房',
+  highAccuracy = false
 } = {}) => {
-  // 模糊定位要求微信基础库 2.25.0+，低版本按无法获取位置处理。
-  if (typeof uniApi?.[locationApi] !== 'function') {
+  if (typeof uniApi?.getLocation !== 'function') {
     return { success: false, message: '当前端暂不支持定位' }
   }
 
   const permission = await requestPermission({
-    scope: locationScope,
+    scope: LOCATION_SCOPE,
     permissionLabel: '位置信息权限',
     action,
     uniApi
@@ -226,11 +221,14 @@ export const getCurrentLocation = async ({
   }
 
   return new Promise((resolve) => {
-    uniApi[locationApi]({
+    uniApi.getLocation({
       type: 'gcj02',
+      // 微信要求超时时间不低于 3000 毫秒，高精度定位才生效。
+      ...(highAccuracy ? { isHighAccuracy: true, highAccuracyExpireTime: 4000 } : {}),
       success: (res) => resolve({
         success: true,
-        location: { latitude: res.latitude, longitude: res.longitude }
+        location: { latitude: res.latitude, longitude: res.longitude },
+        accuracy: Number(res.accuracy) || 0
       }),
       fail: (error) => resolve({
         success: false,
@@ -241,11 +239,34 @@ export const getCurrentLocation = async ({
   })
 }
 
-// 鸿蒙上直接定位会弹系统授权框；页面自动加载时先查授权状态，未授权就不去定位。
-export const wouldPromptForLocationOnLoad = ({ uniApi = globalThis.uni } = {}) => {
+// 签到和到店添加球馆共用：取当前精确位置；取不到时返回 null，并已向用户说明原因。
+export const locateOnSite = async ({ action = '', uniApi = globalThis.uni } = {}) => {
+  const result = await getCurrentLocation({ uniApi, action, highAccuracy: true })
+  if (result.success) return result
+  if (result.permission?.alreadyDenied) {
+    await showPermissionGuide({ permissionLabel: '位置信息权限', action, uniApi })
+  } else if (result.permission?.reason !== 'denied') {
+    uniApi?.showToast?.({ title: '定位失败，请检查手机定位是否开启', icon: 'none' })
+  }
+  return null
+}
+
+// 页面自动加载时先查授权状态：会弹授权框就不去定位，等用户点击后再申请。
+export const wouldPromptForLocationOnLoad = async ({ uniApi = globalThis.uni } = {}) => {
   // #ifdef APP-HARMONY
   if (typeof uniApi?.getAppAuthorizeSetting === 'function') {
     return uniApi.getAppAuthorizeSetting()?.locationAuthorized !== 'authorized'
+  }
+  // #endif
+  // #ifdef MP-WEIXIN
+  if (typeof uniApi?.getSetting === 'function') {
+    // 只有从未选择过才会弹框；已拒绝时微信不再弹，由页面显示「去开启」。
+    return new Promise((resolve) => {
+      uniApi.getSetting({
+        success: ({ authSetting = {} } = {}) => resolve(typeof authSetting?.[LOCATION_SCOPE] !== 'boolean'),
+        fail: () => resolve(true)
+      })
+    })
   }
   // #endif
   return false
@@ -253,7 +274,7 @@ export const wouldPromptForLocationOnLoad = ({ uniApi = globalThis.uni } = {}) =
 
 // 只在已授权时读取，不弹授权框。
 export const getLocationIfAuthorized = async ({ uniApi = globalThis.uni } = {}) => {
-  if (!uniApi || typeof uniApi.getSetting !== 'function' || typeof uniApi[locationApi] !== 'function') {
+  if (!uniApi || typeof uniApi.getSetting !== 'function' || typeof uniApi.getLocation !== 'function') {
     return null
   }
 
@@ -269,7 +290,7 @@ export const getLocationIfAuthorized = async ({ uniApi = globalThis.uni } = {}) 
   }
 
   return new Promise((resolve) => {
-    uniApi[locationApi]({
+    uniApi.getLocation({
       type: 'gcj02',
       success: (res) => {
         const latitude = Number(res?.latitude)

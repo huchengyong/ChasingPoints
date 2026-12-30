@@ -94,8 +94,10 @@ struct AchievementDetailView: View {
     private func hero(_ achievement: AchievementDef) -> some View {
         VStack(spacing: 10) {
             RemoteImage(url: CDNAsset.url(for: achievement.icon), contentMode: .fit) {
-                Text(model.fallbackEmoji)
-                    .font(.system(size: 54))
+                Image(systemName: model.categoryIcon)
+                    .font(.system(size: 44))
+                    .foregroundStyle(achievement.unlocked ? palette.brandStrong : palette.textMuted)
+                    .accessibilityHidden(true)
             }
             .frame(width: 104, height: 104)
             .background(palette.card, in: Circle())

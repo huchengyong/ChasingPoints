@@ -287,8 +287,9 @@
 	background: #fff4c7;
 }
 
-.recent-icon text {
-	font-size: 32rpx;
+.recent-icon image {
+	width: 48rpx;
+	height: 48rpx;
 }
 
 .recent-title-row,
@@ -464,10 +465,6 @@
 	min-width: 0;
 }
 
-.group-emoji {
-	font-size: 30rpx;
-}
-
 .group-title {
 	font-size: 28rpx;
 	font-weight: 700;
@@ -494,9 +491,8 @@
 	background: #FAF8F2;
 }
 
-/* 只给图片 / 文字去色：滤镜放在容器上会把深色模式的暖色底也变成中性灰。 */
-.achievement-icon.locked image,
-.achievement-icon.locked text {
+/* 只给图片去色：滤镜放在容器上会把深色模式的暖色底也变成中性灰。 */
+.achievement-icon.locked image {
 	filter: grayscale(1);
 	opacity: 0.68;
 }
@@ -509,10 +505,6 @@
 .upcoming-card .achievement-icon.locked image {
 	width: 68rpx;
 	height: 68rpx;
-}
-
-.achievement-icon text {
-	font-size: 34rpx;
 }
 
 .progress-track {
@@ -624,10 +616,6 @@
 	background: #fff4c7;
 }
 
-.challenge-icon text {
-	font-size: 30rpx;
-}
-
 .challenge-icon.has-image {
 	border-radius: 0;
 	background: transparent;
@@ -716,10 +704,6 @@
 	height: 68rpx;
 	border-radius: 20rpx;
 	background: #fff4c7;
-}
-
-.history-icon text {
-	font-size: 31rpx;
 }
 
 .load-more {
@@ -871,10 +855,6 @@
 	height: 88rpx;
 	border-radius: 28rpx;
 	background: #fff7e1;
-}
-
-.title-selector-empty-icon text {
-	font-size: 42rpx;
 }
 
 .empty-title-options {

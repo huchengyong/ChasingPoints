@@ -179,7 +179,7 @@ test('resolveStatusCardContent aligns guest actions with PK entry intents', () =
   assert.equal(result.action, 'login')
   assert.equal(result.actionText, '登录/注册')
   assert.equal(result.secondaryAction, 'start_pk')
-  assert.equal(result.secondaryActionText, '登录后发起 PK')
+  assert.equal(result.secondaryActionText, '登录后发起对局')
 })
 
 test('resolveCompactRewardEntry keeps only actionable or pending reward states', () => {
@@ -412,7 +412,7 @@ test('tapping a live match follows the lobby rule: own match plays, others spect
 })
 
 test('home nearby venues load passively without repeated permission toasts', () => {
-  assert.match(homeIndexVueSource, /loadNearbyVenues\(\{ force, passive: !force \}\)/)
+  assert.match(homeIndexVueSource, /loadNearbyVenues\(\{ force, passive: true \}\)/)
   assert.match(homeIndexVueSource, /onPermissionDenied: \(permission\) => \{\s*if \(passive\) return/)
   assert.match(homeIndexVueSource, /shouldReloadHomeNearbyVenues\(\{ force, lastAttemptAt: nearbyVenueAttemptAt\.value \}\)/)
 })
@@ -434,7 +434,7 @@ test('home nearby venues defer locating until the section enters the viewport', 
   assert.match(homeIndexVueSource, /\.observe\('\.nearby-venue-section'/)
   assert.match(homeIndexVueSource, /nearbyVenueActivated\.value \? loadNearbyVenues\(/)
   assert.match(homeIndexVueSource, /nearbyVenueObserver\?\.disconnect\(\)/)
-  assert.match(homeIndexVueSource, /v-else-if="\(!nearbyVenueActivated \|\| nearbyVenueLoading\) && nearbyVenues\.length === 0"/)
+  assert.match(homeIndexVueSource, /v-else-if="\(!nearbyVenueAttemptAt \|\| nearbyVenueLoading\) && nearbyVenues\.length === 0"/)
 })
 
 test('home play buttons and QR modal follow block radius, accessibility, and dynamic copy contracts', () => {

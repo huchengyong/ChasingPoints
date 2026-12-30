@@ -62,7 +62,7 @@ data class HonorWallChallengeItem(
     val progress: Int,
     val threshold: Int,
     val completed: Boolean,
-    /** 小程序 static 目录里的挑战图标路径；空串表示用 emoji。 */
+    /** 小程序 static 目录里的挑战图标路径；空串表示用兜底图标。 */
     val iconPath: String,
     val progressPercent: Int,
     val progressText: String,
@@ -87,6 +87,7 @@ data class HonorWallSeasonState(
 data class HonorWallRecentHonor(
     val id: Long,
     val sourceType: String,
+    val icon: String,
     val name: String,
     val sourceLabel: String,
     val detailText: String,
@@ -375,6 +376,7 @@ object HonorWallRules {
         return HonorWallRecentHonor(
             id = item.id,
             sourceType = item.sourceType,
+            icon = item.icon.orEmpty(),
             name = item.name,
             sourceLabel = sourceLabel,
             detailText = detailText,

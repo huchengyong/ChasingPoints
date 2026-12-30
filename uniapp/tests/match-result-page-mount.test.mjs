@@ -355,8 +355,8 @@ test('settled draw shows a neutral banner without a winning side', async () => {
 	assert.equal(banner.classList.contains('is-lose'), false)
 	assert.match(text, /平局战报/)
 	assert.match(text, /握手言和/)
-	assert.match(text, /双方打成平手，下一场再分高下。/)
 	assert.match(text, /双方局数持平/)
+	assert.equal(wrapper.element.querySelector('.hero-subtitle'), null)
 	assert.equal(wrapper.element.querySelectorAll('.avatar-shell.is-winner').length, 0)
 	assert.equal(wrapper.element.querySelectorAll('.avatar-shell.is-neutral').length, 2)
 })
@@ -533,6 +533,81 @@ test('match result page keeps the header right side clear of the WeChat capsule'
 	const mpWeixinHeaderRight = headerRight.replace(/<!-- #ifndef MP-WEIXIN -->[\s\S]*?<!-- #endif -->/g, '')
 	assert.match(headerRight, /aria-label="关闭"/)
 	assert.doesNotMatch(mpWeixinHeaderRight, /<button/)
+})
+
+test('win and loss reports state the frame gap without commentary the data cannot back', async () => {
+	for (const [myScore, opponentScore, caption] of [
+		[7, 3, '领先 4 局收下对局'],
+		[7, 6, '领先 1 局收下对局'],
+		[4, 7, '落后 3 局结束对局'],
+		[6, 7, '落后 1 局结束对局']
+	]) {
+		const { wrapper } = await mountResultPage({
+			game_type: 3,
+			status: 2,
+			viewer_role: 'player1',
+			is_player1: true,
+			my_score: myScore,
+			opponent_score: opponentScore
+		})
+		assert.equal(wrapper.element.querySelector('.hero-subtitle'), null)
+		assert.equal(wrapper.element.querySelector('.score-caption').textContent.trim(), caption)
+	}
+})
+
+test('referee report keeps the line that confirms the result was recorded', async () => {
+	const { wrapper } = await mountResultPage({
+		game_type: 3,
+		status: 2,
+		viewer_role: 'referee',
+		is_player1: true,
+		my_score: 7,
+		opponent_score: 3
+	})
+	assert.equal(wrapper.element.querySelector('.hero-subtitle').textContent.trim(), '你已完成本场执裁，对局结果已录入系统。')
+})
+
+test('match report shows win rate, frame gap and end time only once', async () => {
+	const { wrapper, text } = await mountResultPage({
+		game_type: 3,
+		status: 2,
+		viewer_role: 'player1',
+		is_player1: true,
+		created_at: '2026-11-10 23:30:00',
+		duration_seconds: 3600,
+		my_score: 7,
+		opponent_score: 3,
+		my_win_rate: 58,
+		opponent_win_rate: 46,
+		summary_stats: [
+			{ label: '我的胜率', value: '58%', desc: '当前历史胜率表现' },
+			{ label: '对手胜率', value: '46%', desc: '用于感知本场对手强度' },
+			{ label: '总局数', value: '10 局', desc: '本场已完成局数' },
+			{ label: '本场分差', value: '4 局', desc: '以当前视角统计的领先/落后局差' },
+			{ label: '我的特殊胜局', value: '2 局', desc: '炸清与接清合计' },
+			{ label: '结束时间', value: '2026-11-10T16:30:00Z', desc: '本场对局结束时间' }
+		]
+	})
+
+	const labels = [...wrapper.element.querySelectorAll('.stat-label')].map((node) => node.textContent.trim())
+	assert.deepEqual(labels, ['总局数', '我的特殊胜局'])
+	const descs = [...wrapper.element.querySelectorAll('.stat-desc')].map((node) => node.textContent.trim())
+	assert.deepEqual(descs, ['炸清与接清合计'])
+	assert.equal(text.match(/胜率/g).length, 2)
+	assert.equal(text.match(/结束时间/g).length, 1)
+})
+
+test('match report hides the stats card when every row is already shown above', async () => {
+	const { text } = await mountResultPage({
+		game_type: 3,
+		status: 2,
+		viewer_role: 'player1',
+		is_player1: true,
+		my_score: 7,
+		opponent_score: 3,
+		summary_stats: [{ label: '我的胜率', value: '58%', desc: '当前历史胜率表现' }]
+	})
+	assert.doesNotMatch(text, /本场数据/)
 })
 
 test('match result page renders highlight descriptions to clarify career cap vs match stats', async () => {

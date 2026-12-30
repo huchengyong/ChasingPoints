@@ -146,7 +146,7 @@ fun RankingScreen(
                             StateMessageView(
                                 icon = Icons.Rounded.EmojiEvents,
                                 title = "暂无排行数据",
-                                actionTitle = "发起PK",
+                                actionTitle = "发起对局",
                                 onAction = { navigator.requestScan(isSignedIn = identity != null) },
                                 modifier = Modifier.weight(1f),
                             )

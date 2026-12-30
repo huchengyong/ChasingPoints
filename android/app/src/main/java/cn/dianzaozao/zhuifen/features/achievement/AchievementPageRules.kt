@@ -1,5 +1,14 @@
 package cn.dianzaozao.zhuifen.features.achievement
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.Flag
+import androidx.compose.material.icons.rounded.Group
+import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.ui.graphics.vector.ImageVector
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -39,28 +48,12 @@ object AchievementPageRules {
         "social" to "社交",
     )
 
-    private val categoryEmojiMap: Map<String, String> = mapOf(
-        "wins" to "🏅",
-        "streak" to "🔥",
-        "special" to "⭐",
-        "match" to "🎱",
-        "tournament" to "🏆",
-        "social" to "👥",
-    )
-
     private val gameTypeLabelMap: Map<Int, String> = mapOf(
         0 to "通用",
         1 to "斯诺克",
         2 to "九球追分",
         3 to "中式八球",
         4 to "美式九球",
-    )
-
-    private val gameTypeEmojiMap: Map<Int, String> = mapOf(
-        1 to "🔴",
-        2 to "🎯",
-        3 to "🎱",
-        4 to "9️⃣",
     )
 
     private val titleSourceMap: Map<String, String> = mapOf(
@@ -97,14 +90,18 @@ object AchievementPageRules {
         return text.ifEmpty { "其他" }
     }
 
-    fun categoryEmoji(category: String?): String =
-        categoryEmojiMap[category.orEmpty()] ?: "🎯"
+    /** 分类图标：成就没有图片或图片加载失败时也用它；胜场和未知分类用奖杯。 */
+    fun categoryIcon(category: String?): ImageVector = when (category) {
+        "streak" -> Icons.Rounded.LocalFireDepartment
+        "special" -> Icons.Rounded.Star
+        "match" -> Icons.AutoMirrored.Rounded.FormatListBulleted
+        "tournament" -> Icons.Rounded.Flag
+        "social" -> Icons.Rounded.Group
+        else -> Icons.Rounded.EmojiEvents
+    }
 
     fun gameTypeLabel(gameType: Int): String =
         gameTypeLabelMap[gameType] ?: "通用"
-
-    fun fallbackEmoji(achievement: AchievementDef): String =
-        gameTypeEmojiMap[achievement.gameType] ?: categoryEmoji(achievement.category)
 
     /** 按后端分类分组：已知分类按固定顺序在前，未知分类保持首次出现顺序排在后面。 */
     fun groupAchievementsByCategory(list: List<AchievementDef>): List<AchievementGroup> {
@@ -186,18 +183,15 @@ object AchievementPageRules {
         return result
     }
 
-    /** 荣誉项图标：小程序只有这三类，其他类型按生涯成就处理。 */
-    fun honorEmoji(sourceType: String): String = when (sourceType) {
-        "season" -> "👑"
-        "tournament" -> "🏆"
-        else -> "🏅"
-    }
+    /** 荣誉项图标：赛季荣誉用日历，生涯成就和赛事荣誉用奖杯。 */
+    fun honorIcon(sourceType: String): ImageVector =
+        if (sourceType == "season") Icons.Rounded.CalendarMonth else Icons.Rounded.EmojiEvents
 
-    /** 赛季挑战没有 CDN 图标时的兜底 emoji。 */
-    fun challengeEmoji(key: String): String = when {
-        key.contains("wins") -> "🔥"
-        key.contains("tournament") -> "🏆"
-        else -> "🎱"
+    /** 赛季挑战没有 CDN 图标时的兜底图标。 */
+    fun challengeIcon(key: String): ImageVector = when {
+        key.contains("wins") -> categoryIcon("wins")
+        key.contains("tournament") -> categoryIcon("tournament")
+        else -> categoryIcon("match")
     }
 
     /** 成就详情的进度：阈值缺失时按 1 计算，与小程序 `detail.vue` 一致。 */

@@ -68,7 +68,7 @@ object UserHomepageRules {
     private const val DEFAULT_RANK_ICON = "/static/images/ranks/rank_bronze.png"
     private const val LOADING_VALUE = "—"
 
-    /** 生涯数据统计全部球种；段位分随球种切换，只放在段位卡里。 */
+    /** 生涯数据统计全部球种；排位分随球种切换，只放在段位卡里。 */
     fun coreMetrics(stats: UserStats?, isLoading: Boolean): List<CoreMetric> {
         val winRate = stats?.winRate ?: 0.0
         return listOf(

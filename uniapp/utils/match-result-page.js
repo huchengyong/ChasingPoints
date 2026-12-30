@@ -1,8 +1,10 @@
 import { resolveCdnAssetUrl } from './cdn-asset.js'
-import { formatDateTime } from './format.js'
 import { buildHonorWallUrl } from './honor-wall.js'
 
-const RFC3339_INSTANT_RE = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})$/i
+// 战报顶部已经展示双方胜率、局差和对局时间，「本场数据」不再重复。
+const HERO_STAT_LABELS = new Set(['我的胜率', '对手胜率', '本场分差', '结束时间', '记录时间'])
+// 只有名字说不清统计口径的数据才保留说明。
+const EXPLAINED_STAT_LABELS = new Set(['我的特殊胜局', '总得分', '我的最高单杆', '对手最高单杆'])
 
 export const MATCH_REWARD_MAX_ATTEMPTS = 3
 export const MATCH_REWARD_RETRY_DELAY_MS = 800
@@ -61,11 +63,12 @@ export const resolveMatchRewardSummary = (response = {}, { attempt = 1, maxAttem
   }
 }
 
-export const formatMatchSummaryStatValue = (value) => {
-  if (typeof value !== 'string') return value ?? ''
-  const trimmed = value.trim()
-  if (!trimmed || !RFC3339_INSTANT_RE.test(trimmed)) return value
-  return formatDateTime(trimmed) || value
+// 「本场数据」只留战报其他位置没有的数据；「本场亮点」里已有的同名数据也不再列一遍。
+export const resolveMatchStatRows = (stats, highlights) => {
+  const highlightLabels = new Set((Array.isArray(highlights) ? highlights : []).map((item) => item?.label))
+  return (Array.isArray(stats) ? stats : [])
+    .filter((item) => item && !HERO_STAT_LABELS.has(item.label) && !highlightLabels.has(item.label))
+    .map((item) => ({ ...item, desc: EXPLAINED_STAT_LABELS.has(item.label) ? item.desc : '' }))
 }
 
 export const buildMatchRewardHonorWallUrl = (gameType) => buildHonorWallUrl({ gameType })

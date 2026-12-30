@@ -26,9 +26,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Circle
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.TextFormat
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -46,8 +48,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -279,10 +281,11 @@ private fun RulesCatalogContent(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text(
-                    text = "📚",
-                    fontSize = 24.sp,
-                    modifier = Modifier.clearAndSetSemantics {},
+                Icon(
+                    imageVector = Icons.Rounded.TextFormat,
+                    contentDescription = null,
+                    tint = palette.brandStrong,
+                    modifier = Modifier.size(28.dp),
                 )
                 Text(
                     text = "术语词典",
@@ -300,6 +303,15 @@ private fun RulesCatalogContent(
             }
         }
     }
+}
+
+/** 球种用对应颜色的圆点区分。 */
+@Composable
+private fun ballColor(category: String): Color = when (category) {
+    "chinese_eight" -> LocalAppPalette.current.textPrimary
+    "snooker" -> Color(0xFFEF4444)
+    "american_nine" -> AppTheme.warning
+    else -> AppTheme.primary
 }
 
 @Composable
@@ -320,10 +332,11 @@ private fun RuleCategoryCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text(
-                text = entry.emoji,
-                fontSize = 24.sp,
-                modifier = Modifier.clearAndSetSemantics {},
+            Icon(
+                imageVector = Icons.Rounded.Circle,
+                contentDescription = null,
+                tint = ballColor(entry.key),
+                modifier = Modifier.size(28.dp),
             )
             Column(
                 modifier = Modifier.weight(1f),

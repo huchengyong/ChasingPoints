@@ -174,7 +174,6 @@
 }
 
 .label-required,
-.label-optional,
 .label-complete {
 	font-size: 20rpx;
 	line-height: 1;
@@ -183,10 +182,6 @@
 
 .label-required {
 	color: #7c5b12;
-}
-
-.label-optional {
-	color: #6E6242;
 }
 
 .label-complete {
@@ -285,58 +280,6 @@
 	box-shadow: 0 0 0 4rpx rgba(239, 68, 68, 0.08);
 }
 
-.location-picker {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	padding: 24rpx;
-	border-radius: 20rpx;
-	background: linear-gradient(135deg, #fff7ed 0%, #fffbeb 100%);
-	border: 1rpx solid #fcd34d;
-}
-
-.location-copy {
-	flex: 1;
-	min-width: 0;
-	padding-right: 20rpx;
-}
-
-.location-title {
-	display: block;
-	font-size: 28rpx;
-	font-weight: 600;
-	color: #231C0B;
-}
-
-.location-placeholder {
-	color: var(--ui-brand-strong);
-}
-
-.location-subtitle {
-	display: block;
-	margin-top: 8rpx;
-	font-size: 22rpx;
-	line-height: 1.5;
-	color: #6E6242;
-	word-break: break-all;
-}
-
-.location-actions {
-	display: flex;
-	flex-shrink: 0;
-	align-items: center;
-	gap: 20rpx;
-}
-
-.location-action {
-	font-size: 24rpx;
-	color: #7c5b12;
-}
-
-.location-action.is-muted {
-	color: #6E6242;
-}
-
 .notice-card {
 	margin-bottom: 20rpx;
 	padding: 24rpx 28rpx;
@@ -433,25 +376,18 @@
 	.section-title,
 	.form-label,
 	.picker-value,
-	.location-title,
 	.submit-title {
 		color: #fff7e1;
 	}
 
 	.field-hint,
 	.field-count,
-	.location-subtitle,
 	.submit-tip {
 		color: #9f926e;
 	}
 
 	.form-group {
 		border-bottom-color: #3a2e16;
-	}
-
-	.label-optional {
-		background: #3a2e16;
-		color: #d7c89b;
 	}
 
 	.form-input,
@@ -470,24 +406,14 @@
 		border-color: rgba(248, 113, 113, 0.56);
 	}
 
-	.location-picker,
 	.notice-card {
 		background: linear-gradient(135deg, #2a2110 0%, #241d0f 100%);
 		border-color: rgba(224, 174, 18, 0.36);
 	}
 
 	.notice-title,
-	.notice-text,
-	.location-placeholder {
+	.notice-text {
 		color: #f7e7a8;
-	}
-
-	.location-action {
-		color: #f7e7a8;
-	}
-
-	.location-action.is-muted {
-		color: #9f926e;
 	}
 
 	.submit-bar {

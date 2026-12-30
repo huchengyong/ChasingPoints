@@ -107,7 +107,7 @@
 				<view class="section">
 					<view class="section-heading">
 						<view class="section-heading-copy">
-							<text class="section-title">段位分怎么算？</text>
+							<text class="section-title">排位分怎么算？</text>
 						</view>
 					</view>
 					<view v-if="rankRules.notice" class="rule-notice">

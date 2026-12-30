@@ -628,3 +628,25 @@ func TestVenueCheckinsRecentIndexMigrationGuardsIndexWithoutCharsetOverride(t *t
 		}
 	}
 }
+
+func TestVenueCheckinsOnSiteMigrationGuardsColumn(t *testing.T) {
+	content, err := os.ReadFile("20261229180000_add_venue_checkins_on_site.sql")
+	if err != nil {
+		t.Fatalf("read venue checkins on_site migration: %v", err)
+	}
+
+	upBlock, downBlock, found := strings.Cut(string(content), "-- +goose Down")
+	if !found {
+		t.Fatal("expected on_site migration to contain a goose Down block")
+	}
+	for _, snippet := range []string{"-- +goose Up", "information_schema.COLUMNS", "ADD COLUMN `on_site` TINYINT(1) NOT NULL DEFAULT 0"} {
+		if !strings.Contains(upBlock, snippet) {
+			t.Fatalf("expected up block to contain %q", snippet)
+		}
+	}
+	for _, snippet := range []string{"information_schema.COLUMNS", "DROP COLUMN `on_site`"} {
+		if !strings.Contains(downBlock, snippet) {
+			t.Fatalf("expected down block to contain %q", snippet)
+		}
+	}
+}

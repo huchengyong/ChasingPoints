@@ -10,30 +10,6 @@
 				</view>
 
 		<view class="form-section">
-			<!-- #ifdef MP-WEIXIN -->
-			<view class="form-group">
-				<view class="label-row">
-					<text class="form-label">地图选点</text>
-					<text v-if="!form.location" class="label-optional">推荐</text>
-				</view>
-				<view v-if="form.location" class="location-picker">
-					<view class="location-copy">
-						<text class="location-title">{{ form.location.name || '已选位置' }}</text>
-						<text v-if="form.location.address" class="location-subtitle">{{ form.location.address }}</text>
-					</view>
-					<view class="location-actions">
-						<text class="location-action" @tap="handleChooseLocation">重新选择</text>
-						<text class="location-action is-muted" @tap="handleClearLocation">清除</text>
-					</view>
-				</view>
-				<view v-else class="form-input form-picker is-placeholder" @tap="handleChooseLocation">
-					<text class="picker-value">选点后自动填充名称、地区和地址</text>
-					<text class="picker-arrow">›</text>
-				</view>
-				<text v-if="locationFieldHint" class="field-hint">{{ locationFieldHint }}</text>
-			</view>
-			<!-- #endif -->
-
 			<view class="form-group" :class="getFieldClass('name')">
 				<view class="label-row">
 					<text class="form-label">球馆名称</text>
@@ -100,17 +76,14 @@ import { usePublicReadStore } from '@/store/publicRead.js'
 import { useUserOverviewStore } from '@/store/userOverview.js'
 import { useUserStore } from '@/store/user.js'
 import { usePageTheme } from '@/utils/page-theme.js'
-import { getLocationIfAuthorized } from '@/utils/permission-helper.js'
+import { getLocationIfAuthorized, locateOnSite } from '@/utils/permission-helper.js'
 import {
+	MAX_VENUE_LOCATION_ERROR_METERS,
 	buildVenueRegionSelection,
 	buildVenueSubmitPayload,
-	normalizePickedLocation,
-	resolveLocationRegion,
-	resolvePickedDetailAddress,
 	resolveRegionIndexesByNames,
 	resolveVenueSubmitCopy,
-	resolveVenueSubmitIntro,
-	shouldAutoFillValue
+	resolveVenueSubmitIntro
 } from '@/utils/venue-submit.js'
 
 const { isDarkMode } = usePageTheme()
@@ -133,10 +106,6 @@ const createAreaPlaceholderOption = (name = '暂无数据') => ({
 const areaOptionsCache = new Map()
 let areaHydrateToken = 0
 let regionFillToken = 0
-const autoFilledValues = {
-	name: '',
-	address: ''
-}
 
 const form = ref({
 	name: '',
@@ -144,15 +113,13 @@ const form = ref({
 	areaIds: [],
 	city: '',
 	district: '',
-	address: '',
-	location: null
+	address: ''
 })
 
 const submitting = ref(false)
 const showValidation = ref(false)
 const areaLoading = ref(false)
 const areaReady = ref(false)
-const resolvingLocationRegion = ref(false)
 const regionAutoFillSource = ref('')
 const areaColumns = ref([
 	[createAreaPlaceholderOption('地区加载中...')],
@@ -174,17 +141,12 @@ const requiredFieldStatus = computed(() => ({
 const missingRequiredKeys = computed(() => requiredFieldOrder.filter(key => !requiredFieldStatus.value[key]))
 const missingRequiredLabels = computed(() => missingRequiredKeys.value.map(key => requiredFieldLabelMap[key]))
 const rewardStatus = computed(() => userOverviewStore.favoriteVenueRewardStatus || {})
-const introCopy = computed(() => resolveVenueSubmitIntro(rewardStatus.value))
+let requiresOnSite = false
+// #ifdef MP-WEIXIN
+requiresOnSite = true
+// #endif
+const introCopy = computed(() => resolveVenueSubmitIntro(rewardStatus.value, { requiresOnSite }))
 const submitBarCopy = computed(() => resolveVenueSubmitCopy(missingRequiredLabels.value, rewardStatus.value))
-const locationFieldHint = computed(() => {
-	if (resolvingLocationRegion.value) return '正在识别所选位置的省市区...'
-	if (form.value.location) {
-		return requiredFieldStatus.value.region
-			? ''
-			: '已记录地图位置，未能自动匹配地区，请手动选择地区。'
-	}
-	return ''
-})
 const regionFieldHint = computed(() => {
 	if (regionAutoFillSource.value === 'current-location') return '已按当前位置自动填写，可点击修改。'
 	return ''
@@ -309,7 +271,6 @@ const handleAreaColumnChange = async (event) => {
 
 const handleAreaConfirm = async (event) => {
 	++regionFillToken
-	resolvingLocationRegion.value = false
 	await hydrateAreaColumns(event.detail.value)
 	const selection = buildVenueRegionSelection(getCurrentAreaPath())
 
@@ -319,15 +280,6 @@ const handleAreaConfirm = async (event) => {
 
 	applyAreaSelection(selection)
 	regionAutoFillSource.value = ''
-
-	if (form.value.location && shouldAutoFillValue(form.value.address, autoFilledValues.address)) {
-		const regionNames = selection.regionText.split(' ').filter(Boolean)
-		const nextAddress = resolvePickedDetailAddress(form.value.location, regionNames).slice(0, 100)
-		if (nextAddress) {
-			form.value.address = nextAddress
-			autoFilledValues.address = nextAddress
-		}
-	}
 }
 
 // #ifdef MP-WEIXIN
@@ -337,7 +289,6 @@ const autoFillRegionFromLocation = async () => {
 	const token = ++regionFillToken
 	const identity = getReadIdentity()
 	const canApply = () => token === regionFillToken
-		&& !form.value.location
 		&& !form.value.regionText
 		&& userStore.userId === identity.userId
 		&& userStore.authGeneration === identity.authGeneration
@@ -355,114 +306,54 @@ const autoFillRegionFromLocation = async () => {
 	regionAutoFillSource.value = 'current-location'
 }
 
-const applyPickedDetailAddress = (picked, extraPrefixes = []) => {
-	if (!picked) return
-	const regionNames = form.value.regionText.split(' ').filter(Boolean)
-	const nextAddress = resolvePickedDetailAddress(picked, regionNames, extraPrefixes).slice(0, 100)
-	if (nextAddress && shouldAutoFillValue(form.value.address, autoFilledValues.address)) {
-		form.value.address = nextAddress
-		autoFilledValues.address = nextAddress
+const askInVenue = () => new Promise((resolve) => {
+	uni.showModal({
+		title: '你在球馆里吗？',
+		content: '提交后会把你现在的位置保存为球馆坐标。',
+		confirmText: '我在店里',
+		cancelText: '还没到店',
+		success: ({ confirm }) => resolve(confirm),
+		fail: () => resolve(false)
+	})
+})
+
+// 用户不在店里或取不到可用位置时返回 null，并已说明原因。
+const locateVenue = async () => {
+	if (!await askInVenue()) return null
+	const located = await locateOnSite({ uniApi: uni, action: '添加球馆' })
+	if (!located) return null
+	if (located.accuracy > MAX_VENUE_LOCATION_ERROR_METERS) {
+		uni.showModal({
+			title: '定位不够准',
+			content: `误差约 ${Math.round(located.accuracy)} 米。请到门口或窗边再试，并确认系统设置里微信的「精确位置」已打开。`,
+			showCancel: false
+		})
+		return null
 	}
-}
-
-const handleChooseLocation = () => {
-	if (submitting.value) return
-
-	const options = {
-		success: async (res) => {
-			const picked = normalizePickedLocation(res)
-			if (!picked) {
-				uni.showToast({ title: '没有获取到位置，请重新选点', icon: 'none' })
-				return
-			}
-
-			const token = ++regionFillToken
-			const identity = getReadIdentity()
-			const isPickCurrent = () => (
-				token === regionFillToken
-				&& userStore.userId === identity.userId
-				&& userStore.authGeneration === identity.authGeneration
-			)
-
-			form.value.location = picked
-
-			const nextName = picked.name.slice(0, 50)
-			if (nextName && shouldAutoFillValue(form.value.name, autoFilledValues.name)) {
-				form.value.name = nextName
-				autoFilledValues.name = nextName
-			}
-
-			resolvingLocationRegion.value = true
-			let matchedPrefixes = []
-			try {
-				const resolved = await resolveLocationRegion(picked, {
-					loadOptions: fetchAreaOptions,
-					reverseGeocode: userStore.isLoggedIn
-						? (coords) => getVenueRegionByLocation(coords, { silent: true }).catch(() => null)
-						: null
-				})
-				if (!isPickCurrent()) return
-
-				if (resolved?.indexes) {
-					matchedPrefixes = resolved.matchedPrefixes || []
-					await hydrateAreaColumns(resolved.indexes)
-					if (!isPickCurrent()) return
-					if (areaColumnIndexes.value.join(',') === resolved.indexes.join(',')) {
-						const selection = buildVenueRegionSelection(getCurrentAreaPath())
-						if (selection.city) {
-							applyAreaSelection(selection)
-							regionAutoFillSource.value = 'picked-location'
-						}
-					}
-				}
-
-				if (isPickCurrent()) {
-					applyPickedDetailAddress(picked, matchedPrefixes)
-				}
-			} finally {
-				if (token === regionFillToken) {
-					resolvingLocationRegion.value = false
-				}
-			}
-		},
-		fail: (err) => {
-			const errMsg = err?.errMsg || ''
-			if (errMsg.includes('cancel')) return
-			uni.showToast({ title: '选点失败，请稍后重试', icon: 'none' })
-		}
-	}
-
-	const current = form.value.location
-	if (current) {
-		options.latitude = current.latitude
-		options.longitude = current.longitude
-	}
-
-	uni.chooseLocation(options)
-}
-
-const handleClearLocation = () => {
-	if (submitting.value) return
-	++regionFillToken
-	resolvingLocationRegion.value = false
-	form.value.location = null
-	if (regionAutoFillSource.value === 'picked-location') {
-		regionAutoFillSource.value = ''
-	}
+	return located.location
 }
 // #endif
 
 const handleSubmit = async () => {
 	if (submitting.value) return
-	if (resolvingLocationRegion.value) {
-		return uni.showToast({ title: '正在识别位置地区，请稍候', icon: 'none' })
-	}
 	const errorMessage = validate()
 	if (errorMessage) return uni.showToast({ title: errorMessage, icon: 'none' })
 
+	// #ifdef MP-WEIXIN
+	if (!userStore.isLoggedIn) {
+		uni.navigateTo({ url: '/pages/login/login' })
+		return
+	}
+	// #endif
+
 	submitting.value = true
 	try {
-		const data = buildVenueSubmitPayload(form.value)
+		let location = null
+		// #ifdef MP-WEIXIN
+		location = await locateVenue()
+		if (!location) return
+		// #endif
+		const data = buildVenueSubmitPayload(form.value, location)
 		const res = await createVenue(data)
 		if (res.success) {
 			userOverviewStore.markDirty()

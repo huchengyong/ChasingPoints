@@ -62,6 +62,13 @@ test('venue detail page keeps card info-only and moves navigation and calling to
   assert.match(source, /暂未录入精确坐标，可复制地址导航/)
 })
 
+test('only the WeChat build sends a precise location with check-in, and only when the venue has coordinates', () => {
+  const checkin = source.match(/const doCheckin = async \(\) => \{[\s\S]*?\n\}\n/)[0]
+  const wechatOnly = checkin.match(/\/\/ #ifdef MP-WEIXIN\n([\s\S]*?)\/\/ #endif/)[1]
+  assert.match(wechatOnly, /if \(hasValidCoord\.value\) \{\s*const located = await locateOnSite\(\{ uniApi: uni, action: '签到' \}\)\s*if \(!located\) return/)
+  assert.doesNotMatch(checkin.replace(wechatOnly, ''), /locateOnSite|latitude|longitude/)
+})
+
 test('parseVenueDetailOptions and buildVenueDetailUrl handle coordinates safely', () => {
   assert.deepEqual(parseVenueDetailOptions({ id: '12', lat: '22.54', lng: '113.91' }), {
     venueId: 12,

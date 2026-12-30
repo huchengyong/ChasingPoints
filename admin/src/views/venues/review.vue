@@ -79,6 +79,7 @@
         <el-descriptions-item label="详细地址" :span="2">{{ currentVenue.address }}</el-descriptions-item>
         <el-descriptions-item label="经纬度">
           {{ currentVenue.latitude && currentVenue.longitude ? `${currentVenue.latitude}, ${currentVenue.longitude}` : '-' }}
+          <el-tag v-if="currentVenue.geo_source === 'on_site'" type="success" size="small">到店定位</el-tag>
         </el-descriptions-item>
         <el-descriptions-item label="联系电话">{{ currentVenue.phone || '-' }}</el-descriptions-item>
         <el-descriptions-item label="球桌数量">{{ currentVenue.table_count || 0 }}</el-descriptions-item>

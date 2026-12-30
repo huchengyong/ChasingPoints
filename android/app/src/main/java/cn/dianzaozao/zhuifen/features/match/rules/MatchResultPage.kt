@@ -27,10 +27,11 @@ object MatchResultPage {
     const val REWARD_RETRY_DELAY_MS: Int = 800
     const val REWARD_MESSAGE_FALLBACK: String = "本场荣誉奖励仍在处理中"
 
-    private val RFC3339_TIMESTAMP_REGEX = Regex(
-        "^\\d{4}-\\d{2}-\\d{2}[T ]\\d{2}:\\d{2}(?::\\d{2}(?:\\.\\d+)?)?(?:Z|[+-]\\d{2}:?\\d{2})$",
-        RegexOption.IGNORE_CASE,
-    )
+    /** 顶部已展示双方胜率、分差和时间，「本场数据」不再重复。 */
+    private val heroStatLabels = setOf("我的胜率", "对手胜率", "本场分差", "结束时间", "记录时间")
+
+    /** 只有这些数据的说明补充了标签没有的信息，其余说明只是复述标签。 */
+    private val explainedStatLabels = setOf("我的特殊胜局", "总得分", "我的最高单杆", "对手最高单杆")
 
     /** 已结算结果优先：整场认输时胜方可能局分较少；旧响应缺少 `result` 时按比分判断。 */
     fun outcome(result: Int?, myScore: Int, opponentScore: Int): MatchOutcome {
@@ -78,17 +79,15 @@ object MatchResultPage {
         return gameType
     }
 
-    /** 战报「本场数据」里的时间类字段（如结束时间、记录时间）按设备本地时区格式化，非时间文案原样返回。 */
-    fun formatSummaryStatValue(
-        value: String,
-        zoneId: ZoneId = AppFormat.currentZoneId,
-    ): String {
-        val trimmed = value.trim()
-        if (trimmed.isEmpty() || !RFC3339_TIMESTAMP_REGEX.matches(trimmed)) {
-            return value
-        }
-        val formatted = AppFormat.dateTime(trimmed, zoneId = zoneId)
-        return formatted.ifEmpty { value }
+    /** 「本场数据」要展示的行：去掉顶部和「本场亮点」已有的内容；为空时整块不渲染。 */
+    fun statRows(
+        stats: List<MatchSummaryItem>?,
+        highlights: List<MatchSummaryItem>?,
+    ): List<MatchSummaryItem> {
+        val highlightLabels = highlights.orEmpty().mapTo(HashSet()) { it.label }
+        return stats.orEmpty()
+            .filter { it.label !in heroStatLabels && it.label !in highlightLabels }
+            .map { if (it.label in explainedStatLabels) it else it.copy(desc = null) }
     }
 
     fun resolveRewardSummary(

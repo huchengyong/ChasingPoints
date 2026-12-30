@@ -96,13 +96,14 @@ func validateCreateVenueReq(req *types.CreateVenueReq) error {
 	if strings.TrimSpace(req.Address) == "" {
 		return errors.New("请输入详细地址")
 	}
-	if _, err := validateCreateVenueLocation(req.Latitude, req.Longitude); err != nil {
-		return err
+	hasLocation, err := validateCreateVenueLocation(req.Latitude, req.Longitude)
+	if req.OnSite && (err != nil || !hasLocation) {
+		return errors.New("当前位置无效，请重新定位")
 	}
-	return nil
+	return err
 }
 
-// validateCreateVenueLocation 判断小程序是否地图选点以及坐标是否可用。
+// validateCreateVenueLocation 判断请求是否带坐标以及坐标是否可用。
 func validateCreateVenueLocation(latitude, longitude float64) (bool, error) {
 	if latitude == 0 && longitude == 0 {
 		return false, nil
@@ -150,13 +151,19 @@ func buildVenueAndTaskFromReq(userId int64, req *types.CreateVenueReq, maxAttemp
 		return nil, nil, err
 	}
 	if hasLocation {
-		// 用户在地图上亲手选的点按最高精度处理，不再走后台地址解析。
+		// 用户在地图上亲手选的点或到店提交时的位置按最高精度处理，不再走后台地址解析。
 		venue.Latitude = req.Latitude
 		venue.Longitude = req.Longitude
 		venue.GeoStatus = model.VenueGeoStatusSuccess
+		venue.GeoUpdatedAt = &now
+		if req.OnSite {
+			// 服务端无法核实用户真的在店内，必须人工审核，不受自动发布开关影响。
+			venue.GeoSource = "on_site"
+			venue.GeoLevel = "到店定位"
+			return venue, nil, nil
+		}
 		venue.GeoSource = "user_pick"
 		venue.GeoLevel = "用户选点"
-		venue.GeoUpdatedAt = &now
 		if autoPublish {
 			venue.Status = model.VenueStatusPublished
 		}

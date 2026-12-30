@@ -251,7 +251,7 @@ struct RankingView: View {
         StateMessageView(
             icon: "medal",
             title: "暂无排行数据",
-            actionTitle: "发起PK"
+            actionTitle: "发起对局"
         ) {
             navigator.requestScan(isSignedIn: session.identity != nil)
         }

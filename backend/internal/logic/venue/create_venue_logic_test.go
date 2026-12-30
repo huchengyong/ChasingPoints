@@ -138,6 +138,60 @@ func TestBuildVenueAndTaskFromReqKeepsPickedLocationPendingWithoutAutoPublish(t 
 	}
 }
 
+func TestBuildVenueAndTaskFromReqKeepsOnSiteVenuePendingEvenWithAutoPublish(t *testing.T) {
+	req := &types.CreateVenueReq{
+		Name:      "UK台球",
+		City:      "上海市",
+		District:  "浦东新区",
+		Address:   "东明路街道新达汇",
+		Latitude:  31.234583,
+		Longitude: 121.507572,
+		OnSite:    true,
+	}
+
+	venue, task, err := buildVenueAndTaskFromReq(1001, req, 5, true, time.Now())
+	if err != nil {
+		t.Fatalf("expected nil error, got %v", err)
+	}
+	if task != nil {
+		t.Fatalf("expected no geocode task for on-site location, got %#v", task)
+	}
+	if venue.Status != model.VenueStatusPending {
+		t.Fatalf("on-site venue must wait for manual review, got status %d", venue.Status)
+	}
+	if venue.Latitude != req.Latitude || venue.Longitude != req.Longitude {
+		t.Fatalf("unexpected coordinates %v,%v", venue.Latitude, venue.Longitude)
+	}
+	if venue.GeoStatus != model.VenueGeoStatusSuccess || venue.GeoSource != "on_site" || venue.GeoUpdatedAt == nil {
+		t.Fatalf("unexpected geo state status=%d source=%q updatedAt=%v", venue.GeoStatus, venue.GeoSource, venue.GeoUpdatedAt)
+	}
+}
+
+func TestValidateCreateVenueReqRequiresUsableLocationOnSite(t *testing.T) {
+	for _, tc := range []struct {
+		name                string
+		latitude, longitude float64
+	}{
+		{name: "没有坐标"},
+		{name: "缺少经度", latitude: 31.23},
+		{name: "境外坐标", latitude: -33.8, longitude: 151.2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			req := &types.CreateVenueReq{
+				Name:      "UK台球",
+				City:      "上海市",
+				Address:   "东明路街道新达汇",
+				Latitude:  tc.latitude,
+				Longitude: tc.longitude,
+				OnSite:    true,
+			}
+			if err := validateCreateVenueReq(req); err == nil || err.Error() != "当前位置无效，请重新定位" {
+				t.Fatalf("unexpected error %v", err)
+			}
+		})
+	}
+}
+
 func TestValidateCreateVenueLocation(t *testing.T) {
 	cases := []struct {
 		name      string
