@@ -52,6 +52,13 @@ final class LocationProviderTests: XCTestCase {
         XCTAssertEqual(GCJ02.inverse(origin), origin)
     }
 
+    func testLocationFixDefaultsAccuracyToZero() {
+        let fix = LocationFix(coordinate: Coordinate(latitude: 31.2, longitude: 121.5))
+        XCTAssertEqual(fix.accuracyMeters, 0)
+        let precise = LocationFix(coordinate: Coordinate(latitude: 31.2, longitude: 121.5), accuracyMeters: 42.5)
+        XCTAssertEqual(precise.accuracyMeters, 42.5)
+    }
+
     private func assertTransform(
         _ source: Coordinate,
         equals expected: Coordinate,

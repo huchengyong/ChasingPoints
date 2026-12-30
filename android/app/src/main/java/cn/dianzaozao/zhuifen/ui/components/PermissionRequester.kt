@@ -45,9 +45,15 @@ enum class PermissionPurpose(
         permissions = LOCATION_PERMISSIONS,
         historyKey = "location",
     ),
+    VENUE_CHECKIN(
+        title = "开启位置权限",
+        message = "用于核对您是否在球馆附近，签到记录不会保存您的经纬度。",
+        permissions = LOCATION_PERMISSIONS,
+        historyKey = "location",
+    ),
     VENUE_POSITION(
         title = "开启位置权限",
-        message = "用于填写球馆所在位置。不开启也可以手动填写坐标。",
+        message = "用于在球馆内提交时记录当前精确位置作为球馆坐标，审核通过后随球馆信息展示。",
         permissions = LOCATION_PERMISSIONS,
         historyKey = "location",
     ),
@@ -209,7 +215,7 @@ private fun PermissionPurpose.shouldShowRationale(activity: Activity?): Boolean 
         ActivityCompat.shouldShowRequestPermissionRationale(activity, it)
     }
 
-private fun openAppSettings(context: Context) {
+internal fun openAppSettings(context: Context) {
     val intent = Intent(
         Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
         Uri.fromParts("package", context.packageName, null),

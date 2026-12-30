@@ -31,9 +31,18 @@ sealed class LocationError(message: String) : Exception(message) {
     data object Unavailable : LocationError("暂时无法获取当前位置")
 }
 
+/** 一次性定位结果，包含 GCJ-02 坐标与水平误差（米）。 */
+data class LocationFix(
+    val coordinate: Coordinate,
+    val accuracyMeters: Double = 0.0,
+)
+
 /** 一次性定位抽象；页面通过它读取当前 GCJ-02 位置，单测与快照可注入替身。 */
 interface LocationProviding {
     suspend fun currentLocation(): Coordinate
+
+    /** 请求新鲜的高精度定位结果，供到店签到核距与到店添加球馆使用。 */
+    suspend fun preciseLocation(): LocationFix = LocationFix(currentLocation(), 0.0)
 }
 
 /** WGS-84 ↔ GCJ-02 公开算法实现，1:1 对齐 iOS `GCJ02`；境外坐标不转换。 */
@@ -137,6 +146,40 @@ class SystemLocationProvider(
         return Gcj02.transform(raw)
     }
 
+    override suspend fun preciseLocation(): LocationFix {
+        if (!hasLocationPermission()) {
+            throw LocationError.Denied
+        }
+        val manager = appContext.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+            ?: throw LocationError.Unavailable
+
+        val providers = selectPreciseEnabledProviders(manager)
+        if (providers.isEmpty()) {
+            throw LocationError.Unavailable
+        }
+
+        val location = withContext(Dispatchers.Main.immediate) {
+            requestFreshLocation(manager, providers)
+        } ?: throw LocationError.Unavailable
+
+        val raw = Coordinate(latitude = location.latitude, longitude = location.longitude)
+        val accuracyMeters = if (location.hasAccuracy() && location.accuracy.isFinite() && location.accuracy > 0f) {
+            location.accuracy.toDouble()
+        } else {
+            0.0
+        }
+        return LocationFix(
+            coordinate = Gcj02.transform(raw),
+            accuracyMeters = accuracyMeters,
+        )
+    }
+
+    private fun hasFineLocationPermission(): Boolean =
+        ContextCompat.checkSelfPermission(
+            appContext,
+            Manifest.permission.ACCESS_FINE_LOCATION,
+        ) == PackageManager.PERMISSION_GRANTED
+
     private fun selectEnabledProviders(manager: LocationManager): List<String> {
         val preferred = buildList {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -152,6 +195,45 @@ class SystemLocationProvider(
         return runCatching { manager.getProviders(true) }
             .getOrDefault(emptyList())
             .filter { it != LocationManager.PASSIVE_PROVIDER }
+    }
+
+    private fun selectPreciseEnabledProviders(manager: LocationManager): List<String> {
+        val hasFine = hasFineLocationPermission()
+        val preferred = buildList {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                add(LocationManager.FUSED_PROVIDER)
+            }
+            if (hasFine) {
+                add(LocationManager.GPS_PROVIDER)
+            }
+            add(LocationManager.NETWORK_PROVIDER)
+        }
+        val enabled = preferred.filter { provider ->
+            runCatching { manager.isProviderEnabled(provider) }.getOrDefault(false)
+        }
+        if (enabled.isNotEmpty()) return enabled
+        return runCatching { manager.getProviders(true) }
+            .getOrDefault(emptyList())
+            .filter { it != LocationManager.PASSIVE_PROVIDER && (hasFine || it != LocationManager.GPS_PROVIDER) }
+    }
+
+    @SuppressLint("MissingPermission")
+    private suspend fun requestFreshLocation(
+        manager: LocationManager,
+        providers: List<String>,
+    ): Location? {
+        val perProviderTimeout = (timeoutMs / providers.size.coerceAtLeast(1)).coerceAtLeast(3_000L)
+        for (provider in providers) {
+            val fresh = try {
+                requestSingleLocation(manager, provider, perProviderTimeout)
+            } catch (e: SecurityException) {
+                throw LocationError.Denied
+            }
+            if (fresh != null && isUsableLocation(fresh)) {
+                return fresh
+            }
+        }
+        return null
     }
 
     @SuppressLint("MissingPermission")

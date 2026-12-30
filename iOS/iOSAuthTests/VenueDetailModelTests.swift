@@ -39,7 +39,8 @@ final class VenueDetailModelTests: XCTestCase {
             "venue": VenueFixtures.venueJSON(id: 7, checkinCount: 3),
         ]))
         server.stub("POST", "/api/venue/checkin", .json(["success": true, "message": "签到成功！"]))
-        let model = VenueDetailModel(session: session, venueId: 7)
+        let location = StubLocationProvider(result: .success(Coordinate(latitude: 22.541, longitude: 113.918)))
+        let model = VenueDetailModel(session: session, venueId: 7, location: location)
         await model.loadIfNeeded()
 
         let result = await model.checkin()
@@ -47,10 +48,71 @@ final class VenueDetailModelTests: XCTestCase {
         XCTAssertEqual(result, .success)
         XCTAssertTrue(model.hasCheckedIn)
         XCTAssertEqual(model.notice, "签到成功！")
+        XCTAssertEqual(location.preciseCallCount, 1)
         let request = server.requests("/api/venue/checkin").first
         XCTAssertEqual(request?.bodyJSON["venue_id"] as? Int, 7)
+        XCTAssertEqual(request?.bodyJSON["latitude"] as? Double, 22.541)
+        XCTAssertEqual(request?.bodyJSON["longitude"] as? Double, 113.918)
         XCTAssertEqual(request?.bearerToken, AuthFixtures.oldAccess)
         XCTAssertEqual(server.requestCount("/api/venue/detail"), 2, "成功后应刷新详情")
+    }
+
+    func testCheckinSkipsLocationWhenVenueHasNoCoordinates() async {
+        let server = MockHTTPServer()
+        let session = await makeSignedInVenueSession(server)
+        server.stub("GET", "/api/venue/detail", .json([
+            "success": true,
+            "venue": VenueFixtures.venueJSON(id: 7, latitude: 0, longitude: 0),
+        ]))
+        server.stub("POST", "/api/venue/checkin", .json(["success": true, "message": "签到成功！"]))
+        let location = StubLocationProvider(result: .failure(.denied))
+        let model = VenueDetailModel(session: session, venueId: 7, location: location)
+        await model.loadIfNeeded()
+
+        let result = await model.checkin()
+
+        XCTAssertEqual(result, .success)
+        XCTAssertEqual(location.preciseCallCount, 0)
+        XCTAssertFalse(model.showsLocationPermissionAlert)
+        let request = server.requests("/api/venue/checkin").first
+        XCTAssertEqual(request?.bodyJSON.keys.sorted(), ["venue_id"])
+    }
+
+    func testCheckinShowsPermissionAlertWhenLocationDenied() async {
+        let server = MockHTTPServer()
+        let session = await makeSignedInVenueSession(server)
+        server.stub("GET", "/api/venue/detail", .json([
+            "success": true,
+            "venue": VenueFixtures.venueJSON(id: 7),
+        ]))
+        let location = StubLocationProvider(result: .failure(.denied))
+        let model = VenueDetailModel(session: session, venueId: 7, location: location)
+        await model.loadIfNeeded()
+
+        let result = await model.checkin()
+
+        XCTAssertEqual(result, .failed)
+        XCTAssertTrue(model.showsLocationPermissionAlert)
+        XCTAssertEqual(server.requestCount("/api/venue/checkin"), 0)
+    }
+
+    func testCheckinShowsFailureToastWhenLocationUnavailable() async {
+        let server = MockHTTPServer()
+        let session = await makeSignedInVenueSession(server)
+        server.stub("GET", "/api/venue/detail", .json([
+            "success": true,
+            "venue": VenueFixtures.venueJSON(id: 7),
+        ]))
+        let location = StubLocationProvider(result: .failure(.unavailable))
+        let model = VenueDetailModel(session: session, venueId: 7, location: location)
+        await model.loadIfNeeded()
+
+        let result = await model.checkin()
+
+        XCTAssertEqual(result, .failed)
+        XCTAssertFalse(model.showsLocationPermissionAlert)
+        XCTAssertEqual(model.notice, "定位失败，请检查手机定位是否开启")
+        XCTAssertEqual(server.requestCount("/api/venue/checkin"), 0)
     }
 
     func testFailedCheckinKeepsStateAndShowsFailureCopy() async {
@@ -61,7 +123,8 @@ final class VenueDetailModelTests: XCTestCase {
             "venue": VenueFixtures.venueJSON(id: 7),
         ]))
         server.stub("POST", "/api/venue/checkin", .raw("down", status: 503))
-        let model = VenueDetailModel(session: session, venueId: 7)
+        let location = StubLocationProvider(result: .success(Coordinate(latitude: 22.54, longitude: 113.91)))
+        let model = VenueDetailModel(session: session, venueId: 7, location: location)
         await model.loadIfNeeded()
 
         let result = await model.checkin()
@@ -72,6 +135,28 @@ final class VenueDetailModelTests: XCTestCase {
         XCTAssertEqual(server.requestCount("/api/venue/detail"), 1)
     }
 
+    func testBusinessFailureSurfacesTooFarMessage() async {
+        let server = MockHTTPServer()
+        let session = await makeSignedInVenueSession(server)
+        server.stub("GET", "/api/venue/detail", .json([
+            "success": true,
+            "venue": VenueFixtures.venueJSON(id: 7),
+        ]))
+        server.stub("POST", "/api/venue/checkin", .json([
+            "success": false,
+            "message": "离球馆约 445 米，到店后再签到",
+        ]))
+        let location = StubLocationProvider(result: .success(Coordinate(latitude: 22.544, longitude: 113.91)))
+        let model = VenueDetailModel(session: session, venueId: 7, location: location)
+        await model.loadIfNeeded()
+
+        let result = await model.checkin()
+
+        XCTAssertEqual(result, .failed)
+        XCTAssertFalse(model.hasCheckedIn)
+        XCTAssertEqual(model.notice, "离球馆约 445 米，到店后再签到")
+    }
+
     func testSecondCheckinOnlyShowsAlreadyCheckedInNotice() async {
         let server = MockHTTPServer()
         let session = await makeSignedInVenueSession(server)
@@ -80,7 +165,8 @@ final class VenueDetailModelTests: XCTestCase {
             "venue": VenueFixtures.venueJSON(id: 7),
         ]))
         server.stub("POST", "/api/venue/checkin", .json(["success": true, "message": "签到成功！"]))
-        let model = VenueDetailModel(session: session, venueId: 7)
+        let location = StubLocationProvider(result: .success(Coordinate(latitude: 22.54, longitude: 113.91)))
+        let model = VenueDetailModel(session: session, venueId: 7, location: location)
         await model.loadIfNeeded()
 
         _ = await model.checkin()

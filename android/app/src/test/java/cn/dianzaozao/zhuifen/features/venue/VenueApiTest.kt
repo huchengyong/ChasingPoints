@@ -220,6 +220,7 @@ class VenueApiTest {
             address = "科苑路 8 号",
             latitude = 22.54,
             longitude = 113.91,
+            onSite = true,
         )
 
         val result = VenueApi(session).create(payload)
@@ -229,11 +230,12 @@ class VenueApiTest {
         assertEquals("POST", request.method)
         assertEquals(AuthFixtures.OLD_ACCESS, request.bearerToken)
         assertEquals(
-            listOf("address", "city", "district", "latitude", "longitude", "name"),
+            listOf("address", "city", "district", "latitude", "longitude", "name", "on_site"),
             request.bodyJson.keys().asSequence().toList().sorted(),
         )
         assertEquals("星轨台球", request.bodyJson.optString("name"))
         assertEquals("南山区", request.bodyJson.optString("district"))
+        assertEquals(true, request.bodyJson.optBoolean("on_site"))
     }
 
     @Test
@@ -251,6 +253,7 @@ class VenueApiTest {
             address = "科苑路 8 号",
             latitude = null,
             longitude = null,
+            onSite = null,
         )
 
         VenueApi(session).create(payload)
@@ -276,7 +279,32 @@ class VenueApiTest {
         assertEquals("签到成功！", message)
         val request = server.requests("/api/venue/checkin").first()
         assertEquals(AuthFixtures.OLD_ACCESS, request.bearerToken)
+        assertEquals(listOf("venue_id"), request.bodyJson.keys().asSequence().toList().sorted())
         assertEquals(7L, request.bodyJson.optLong("venue_id"))
+    }
+
+    @Test
+    fun checkinPostsCoordinatesWhenProvided() = runBlocking(Dispatchers.Default) {
+        val session = VenueFixtures.makeSignedInSession(server)
+        server.stub(
+            "POST",
+            "/api/venue/checkin",
+            StubHttpServer.json(JSONObject().put("success", true).put("message", "签到成功！").toString()),
+        )
+
+        val message = VenueApi(session).checkin(
+            venueId = 7L,
+            coordinate = Coordinate(22.54, 113.91),
+        )
+
+        assertEquals("签到成功！", message)
+        val request = server.requests("/api/venue/checkin").first()
+        assertEquals(
+            listOf("latitude", "longitude", "venue_id"),
+            request.bodyJson.keys().asSequence().toList().sorted(),
+        )
+        assertEquals(22.54, request.bodyJson.optDouble("latitude"), 1e-6)
+        assertEquals(113.91, request.bodyJson.optDouble("longitude"), 1e-6)
     }
 
     @Test

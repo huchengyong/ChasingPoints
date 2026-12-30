@@ -78,7 +78,10 @@ import cn.dianzaozao.zhuifen.app.AppRoute
 import cn.dianzaozao.zhuifen.core.domain.AppFormat
 import cn.dianzaozao.zhuifen.core.domain.CdnAsset
 import cn.dianzaozao.zhuifen.core.domain.Coordinate
+import cn.dianzaozao.zhuifen.core.platform.LocationProviding
 import cn.dianzaozao.zhuifen.core.session.SessionStore
+import cn.dianzaozao.zhuifen.ui.components.PermissionPurpose
+import cn.dianzaozao.zhuifen.ui.components.rememberPermissionRequester
 import cn.dianzaozao.zhuifen.core.state.ResourceLoader
 import cn.dianzaozao.zhuifen.ui.components.MemberAvatarView
 import cn.dianzaozao.zhuifen.ui.components.RemoteImage
@@ -103,6 +106,7 @@ fun VenueDetailScreen(
     toast: ToastCenter,
     navigator: AppNavigator,
     onBack: () -> Unit,
+    location: LocationProviding? = null,
     model: VenueDetailModel? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -110,12 +114,27 @@ fun VenueDetailScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    val activeModel = remember(session, venueId, coordinate, model) {
+    val activeModel = remember(session, venueId, coordinate, location, model) {
         model ?: VenueDetailModel(
             session = session,
             venueId = venueId,
             coordinate = coordinate,
+            location = location,
         )
+    }
+    val checkinPermissionRequester = rememberPermissionRequester(
+        purpose = PermissionPurpose.VENUE_CHECKIN,
+    ) { granted ->
+        if (granted) {
+            scope.launch {
+                val result = activeModel.checkin()
+                if (result == VenueDetailModel.CheckinResult.REQUIRES_LOGIN) {
+                    navigator.openLogin()
+                }
+            }
+        } else {
+            toast.show("位置信息权限未开启，无法签到")
+        }
     }
     val identity by session.identity.collectAsState()
     val loaderState by activeModel.loader.state.collectAsState()
@@ -268,10 +287,16 @@ fun VenueDetailScreen(
                     onCall = { dialPhone(context, venue.phone) },
                     onShare = { shareVenue(context, venue) },
                     onCheckin = {
-                        scope.launch {
-                            val result = activeModel.checkin()
-                            if (result == VenueDetailModel.CheckinResult.REQUIRES_LOGIN) {
-                                navigator.openLogin()
+                        if (identity == null) {
+                            navigator.openLogin()
+                        } else if (!hasCheckedIn && VenueDetailRules.hasValidCoordinate(venue)) {
+                            checkinPermissionRequester.request()
+                        } else {
+                            scope.launch {
+                                val result = activeModel.checkin()
+                                if (result == VenueDetailModel.CheckinResult.REQUIRES_LOGIN) {
+                                    navigator.openLogin()
+                                }
                             }
                         }
                     },

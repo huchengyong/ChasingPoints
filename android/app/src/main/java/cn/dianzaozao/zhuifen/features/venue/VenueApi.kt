@@ -94,10 +94,14 @@ class VenueApi(
         return session.authorizedRequest(path)
     }
 
-    suspend fun checkin(venueId: Long): String {
+    suspend fun checkin(venueId: Long, coordinate: Coordinate? = null): String {
         val response: VenueCheckinResponse = session.authorizedPost(
             path = "/api/venue/checkin",
-            body = VenueIdBody(venueId = venueId),
+            body = VenueCheckinBody(
+                venueId = venueId,
+                latitude = coordinate?.latitude,
+                longitude = coordinate?.longitude,
+            ),
         )
         return response.message
     }
@@ -132,8 +136,10 @@ class VenueApi(
     )
 
     @Serializable
-    private data class VenueIdBody(
+    private data class VenueCheckinBody(
         val venueId: Long,
+        val latitude: Double? = null,
+        val longitude: Double? = null,
     )
 
     companion object {

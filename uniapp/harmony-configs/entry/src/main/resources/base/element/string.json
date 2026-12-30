@@ -14,7 +14,7 @@
     },
 	{
 	  "name": "location_reason",
-	  "value": "用于查找附近球馆和添加球馆时定位"
+	  "value": "用于查找附近球馆、签到核对是否到店和添加球馆时定位"
 	},
 	{
 	  "name": "camera_reason",

@@ -20,18 +20,17 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.MyLocation
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -54,32 +53,28 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
 import cn.dianzaozao.zhuifen.app.AppNavigator
-import cn.dianzaozao.zhuifen.core.platform.LocationError
 import cn.dianzaozao.zhuifen.core.platform.LocationProviding
 import cn.dianzaozao.zhuifen.core.session.SessionStore
 import cn.dianzaozao.zhuifen.ui.components.AppCard
-import cn.dianzaozao.zhuifen.ui.components.AppPrimaryButton
-import cn.dianzaozao.zhuifen.ui.components.AppSecondaryButton
 import cn.dianzaozao.zhuifen.ui.components.PermissionPurpose
 import cn.dianzaozao.zhuifen.ui.components.StateMessageView
 import cn.dianzaozao.zhuifen.ui.components.ToastCenter
+import cn.dianzaozao.zhuifen.ui.components.openAppSettings
 import cn.dianzaozao.zhuifen.ui.components.rememberPermissionRequester
 import cn.dianzaozao.zhuifen.ui.theme.AppPalette
 import cn.dianzaozao.zhuifen.ui.theme.AppTheme
 import cn.dianzaozao.zhuifen.ui.theme.LocalAppPalette
-import java.util.Locale
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * 添加球馆页，1:1 复刻 iOS `VenueSubmitView.swift`。
- * 位置选择采用零第三方地图 SDK 方案：一键系统定位 + 后端 `/api/venue/reverse-region` 自动识别省市区 +
- * 三级 `/api/venue/areas` 联动选择 + 详细地址与 GCJ-02 坐标确认。
+ * 添加球馆页，1:1 复刻 iOS `VenueSubmitView.swift`：
+ * 表单只填名称、三级 `/api/venue/areas` 地区与详细地址，提交时确认在店内后取当前精确位置作为球馆坐标。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -93,16 +88,26 @@ fun VenueSubmitScreen(
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalAppPalette.current
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    val activeModel = remember(session, model) {
-        model ?: VenueSubmitModel(session = session)
+    val activeModel = remember(session, location, model) {
+        model ?: VenueSubmitModel(session = session, location = location)
     }
     val identity by session.identity.collectAsState()
     val uiState by activeModel.state.collectAsState()
 
     var isAreaPickerPresented by remember { mutableStateOf(false) }
-    var isLocationPickerPresented by remember { mutableStateOf(false) }
+
+    val positionPermissionRequester = rememberPermissionRequester(
+        purpose = PermissionPurpose.VENUE_POSITION,
+    ) { granted ->
+        if (granted) {
+            scope.launch { activeModel.confirmInVenueAndSubmit() }
+        } else {
+            toast.show("位置信息权限未开启，无法添加球馆")
+        }
+    }
 
     LaunchedEffect(activeModel) {
         activeModel.loadIfNeeded()
@@ -160,13 +165,6 @@ fun VenueSubmitScreen(
 
                 AppCard(modifier = Modifier.fillMaxWidth()) {
                     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        VenueSubmitLocationField(
-                            uiState = uiState,
-                            palette = palette,
-                            onPickLocation = { isLocationPickerPresented = true },
-                            onClearLocation = { activeModel.clearLocation() },
-                        )
-
                         VenueSubmitTextField(
                             title = "球馆名称",
                             value = uiState.form.name,
@@ -203,7 +201,7 @@ fun VenueSubmitScreen(
             VenueSubmitBottomBar(
                 uiState = uiState,
                 palette = palette,
-                onSubmit = { scope.launch { activeModel.submit() } },
+                onSubmit = { activeModel.requestSubmit() },
             )
         }
     }
@@ -215,17 +213,78 @@ fun VenueSubmitScreen(
         )
     }
 
-    if (isLocationPickerPresented) {
-        VenueLocationPickerSheet(
-            initial = uiState.form.location,
-            location = location,
-            toast = toast,
-            onDismiss = { isLocationPickerPresented = false },
-            onConfirm = { picked ->
-                isLocationPickerPresented = false
-                scope.launch { activeModel.applyPickedLocation(picked) }
-            },
-        )
+    when (val dialog = uiState.activeDialog) {
+        VenueSubmitModel.SubmitDialog.ConfirmInVenue -> {
+            AlertDialog(
+                onDismissRequest = { activeModel.dismissDialog() },
+                containerColor = palette.card,
+                title = {
+                    Text(
+                        text = "你在球馆里吗？",
+                        fontWeight = FontWeight.SemiBold,
+                        color = palette.textPrimary,
+                    )
+                },
+                text = {
+                    Text(
+                        text = "提交后会把你现在的位置保存为球馆坐标。",
+                        color = palette.textSecondary,
+                    )
+                },
+                dismissButton = {
+                    TextButton(onClick = { activeModel.dismissDialog() }) {
+                        Text("还没到店", color = palette.textSecondary)
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            activeModel.dismissDialog()
+                            positionPermissionRequester.request()
+                        },
+                    ) {
+                        Text("我在店里", fontWeight = FontWeight.SemiBold, color = palette.brandStrong)
+                    }
+                },
+            )
+        }
+
+        is VenueSubmitModel.SubmitDialog.InaccurateLocation -> {
+            AlertDialog(
+                onDismissRequest = { activeModel.dismissDialog() },
+                containerColor = palette.card,
+                title = {
+                    Text(
+                        text = "定位不够准",
+                        fontWeight = FontWeight.SemiBold,
+                        color = palette.textPrimary,
+                    )
+                },
+                text = {
+                    Text(
+                        text = "误差约 ${dialog.errorMeters} 米。请到门口或窗边再试，并确认系统设置里的「精确位置」已打开。",
+                        color = palette.textSecondary,
+                    )
+                },
+                dismissButton = {
+                    TextButton(onClick = { activeModel.dismissDialog() }) {
+                        Text("知道了", color = palette.textSecondary)
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            activeModel.dismissDialog()
+                            openAppSettings(context)
+                        },
+                    ) {
+                        Text("去设置", fontWeight = FontWeight.SemiBold, color = palette.brandStrong)
+                    }
+                },
+            )
+        }
+
+        null -> Unit
     }
 }
 
@@ -261,126 +320,6 @@ private fun VenueSubmitIntroCard(
             lineHeight = 19.sp,
             color = Color.White.copy(alpha = 0.82f),
         )
-    }
-}
-
-@Composable
-private fun VenueSubmitLocationField(
-    uiState: VenueSubmitModel.UiState,
-    palette: AppPalette,
-    onPickLocation: () -> Unit,
-    onClearLocation: () -> Unit,
-) {
-    val picked = uiState.form.location
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Text(
-                text = "定位选点",
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Medium,
-                color = palette.textPrimary,
-            )
-            if (picked == null) {
-                Text(
-                    text = "推荐",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = palette.textSecondary,
-                )
-            }
-        }
-
-        if (picked != null) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(palette.subtle)
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    Text(
-                        text = picked.name.ifEmpty { "已选位置" },
-                        fontSize = 13.sp,
-                        color = palette.textPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    val subtitle = picked.address.ifEmpty {
-                        String.format(Locale.US, "GCJ-02 %.5f, %.5f", picked.latitude, picked.longitude)
-                    }
-                    Text(
-                        text = subtitle,
-                        fontSize = 11.sp,
-                        color = palette.textMuted,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-
-                Text(
-                    text = "重新选择",
-                    fontSize = 12.sp,
-                    color = palette.brandStrong,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .clickable(enabled = !uiState.isSubmitting, role = Role.Button, onClick = onPickLocation)
-                        .padding(horizontal = 4.dp, vertical = 2.dp),
-                )
-                Text(
-                    text = "清除",
-                    fontSize = 12.sp,
-                    color = palette.textMuted,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .clickable(enabled = !uiState.isSubmitting, role = Role.Button, onClick = onClearLocation)
-                        .padding(horizontal = 4.dp, vertical = 2.dp),
-                )
-            }
-        } else {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(40.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(palette.subtle)
-                    .clickable(enabled = !uiState.isSubmitting, role = Role.Button, onClick = onPickLocation)
-                    .padding(horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    text = "获取定位后自动识别地区并记录坐标",
-                    fontSize = 14.sp,
-                    color = palette.textMuted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    text = "›",
-                    fontSize = 16.sp,
-                    color = palette.textMuted,
-                )
-            }
-        }
-
-        if (uiState.locationFieldHint.isNotEmpty()) {
-            Text(
-                text = uiState.locationFieldHint,
-                fontSize = 11.sp,
-                color = if (uiState.isResolvingLocationRegion) palette.brandStrong else palette.textMuted,
-            )
-        }
     }
 }
 
@@ -719,246 +658,6 @@ private fun VenueAreaPickerSheet(
                         }
                     }
                 }
-            }
-        }
-    }
-}
-
-/**
- * 零第三方地图 SDK 的球馆位置选择弹层：
- * 支持一键获取当前系统定位（自动转换 GCJ-02），并可补充地点名称、详细地址或手动调整经纬度；
- * 确认后交由 [VenueSubmitModel.applyPickedLocation] 自动经 `/api/venue/reverse-region` 与 `/api/venue/areas` 识别省市区。
- */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun VenueLocationPickerSheet(
-    initial: PickedLocation?,
-    location: LocationProviding,
-    toast: ToastCenter,
-    onDismiss: () -> Unit,
-    onConfirm: (PickedLocation) -> Unit,
-) {
-    val palette = LocalAppPalette.current
-    val scope = rememberCoroutineScope()
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-
-    var nameText by remember(initial) { mutableStateOf(initial?.name.orEmpty()) }
-    var addressText by remember(initial) { mutableStateOf(initial?.address.orEmpty()) }
-    var latText by remember(initial) {
-        mutableStateOf(initial?.let { String.format(Locale.US, "%.6f", it.latitude) }.orEmpty())
-    }
-    var lonText by remember(initial) {
-        mutableStateOf(initial?.let { String.format(Locale.US, "%.6f", it.longitude) }.orEmpty())
-    }
-    var isLocating by remember { mutableStateOf(false) }
-    var locationHint by remember { mutableStateOf("") }
-
-    val doLocate: () -> Unit = {
-        scope.launch {
-            isLocating = true
-            locationHint = "正在获取当前定位..."
-            try {
-                val coord = location.currentLocation()
-                latText = String.format(Locale.US, "%.6f", coord.latitude)
-                lonText = String.format(Locale.US, "%.6f", coord.longitude)
-                locationHint = "已获取当前 GCJ-02 坐标，确认后将自动识别省市区"
-            } catch (error: LocationError) {
-                locationHint = when (error) {
-                    LocationError.Denied -> "未授予系统定位权限，请开启权限或手动填写坐标"
-                    LocationError.Unavailable -> "暂时无法获取当前位置，请稍后重试"
-                }
-            } catch (_: Throwable) {
-                locationHint = "暂时无法获取当前位置，请稍后重试"
-            } finally {
-                isLocating = false
-            }
-        }
-    }
-
-    val locationPermission = rememberPermissionRequester(PermissionPurpose.VENUE_POSITION) { doLocate() }
-
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = palette.card,
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(
-                text = "确认球馆位置（GCJ-02）",
-                fontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = palette.textPrimary,
-            )
-
-            AppSecondaryButton(
-                onClick = locationPermission::request,
-                enabled = !isLocating,
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    if (isLocating) {
-                        CircularProgressIndicator(
-                            color = palette.brandStrong,
-                            strokeWidth = 2.dp,
-                            modifier = Modifier.size(16.dp),
-                        )
-                    } else {
-                        Icon(
-                            imageVector = Icons.Rounded.MyLocation,
-                            contentDescription = null,
-                            tint = palette.brandStrong,
-                            modifier = Modifier.size(16.dp),
-                        )
-                    }
-                    Text(
-                        text = if (isLocating) "定位中..." else "一键获取当前定位",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = palette.brandStrong,
-                    )
-                }
-            }
-
-            if (locationHint.isNotEmpty()) {
-                Text(
-                    text = locationHint,
-                    fontSize = 12.sp,
-                    color = palette.textSecondary,
-                )
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                VenuePickerInput(
-                    label = "纬度（GCJ-02）",
-                    value = latText,
-                    placeholder = "如 22.540796",
-                    keyboardType = KeyboardType.Decimal,
-                    palette = palette,
-                    onValueChange = { latText = it },
-                    modifier = Modifier.weight(1f),
-                )
-                VenuePickerInput(
-                    label = "经度（GCJ-02）",
-                    value = lonText,
-                    placeholder = "如 113.917176",
-                    keyboardType = KeyboardType.Decimal,
-                    palette = palette,
-                    onValueChange = { lonText = it },
-                    modifier = Modifier.weight(1f),
-                )
-            }
-
-            VenuePickerInput(
-                label = "地点名称（可选）",
-                value = nameText,
-                placeholder = "如 星轨台球俱乐部",
-                keyboardType = KeyboardType.Text,
-                palette = palette,
-                onValueChange = { nameText = it },
-                modifier = Modifier.fillMaxWidth(),
-            )
-
-            VenuePickerInput(
-                label = "详细地址（可选）",
-                value = addressText,
-                placeholder = "可含省市区，确认后自动识别地区",
-                keyboardType = KeyboardType.Text,
-                palette = palette,
-                onValueChange = { addressText = it },
-                modifier = Modifier.fillMaxWidth(),
-            )
-
-            Spacer(modifier = Modifier.height(4.dp))
-
-            AppPrimaryButton(
-                text = "确认位置",
-                onClick = {
-                    val lat = latText.trim().toDoubleOrNull()
-                    val lon = lonText.trim().toDoubleOrNull()
-                    val picked = VenueSubmitRules.normalizePickedLocation(
-                        latitude = lat,
-                        longitude = lon,
-                        name = nameText,
-                        address = addressText,
-                    )
-                    if (picked == null) {
-                        toast.show("请先获取定位或输入有效的经纬度")
-                    } else {
-                        onConfirm(picked)
-                    }
-                },
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
-        }
-    }
-}
-
-@Composable
-private fun VenuePickerInput(
-    label: String,
-    value: String,
-    placeholder: String,
-    keyboardType: KeyboardType,
-    palette: AppPalette,
-    onValueChange: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Text(
-            text = label,
-            fontSize = 12.sp,
-            color = palette.textSecondary,
-        )
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(40.dp),
-            shape = RoundedCornerShape(8.dp),
-            color = palette.subtle,
-            border = BorderStroke(1.dp, palette.border),
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 10.dp),
-                contentAlignment = Alignment.CenterStart,
-            ) {
-                if (value.isEmpty()) {
-                    Text(
-                        text = placeholder,
-                        fontSize = 13.sp,
-                        color = palette.textMuted,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                BasicTextField(
-                    value = value,
-                    onValueChange = onValueChange,
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
-                    textStyle = TextStyle(
-                        fontSize = 13.sp,
-                        color = palette.textPrimary,
-                    ),
-                    cursorBrush = SolidColor(palette.brandStrong),
-                    modifier = Modifier.fillMaxWidth(),
-                )
             }
         }
     }

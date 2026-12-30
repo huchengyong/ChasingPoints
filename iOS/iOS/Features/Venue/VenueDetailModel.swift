@@ -18,17 +18,26 @@ final class VenueDetailModel: ObservableObject {
     @Published private(set) var localCheckedIn = false
     @Published private(set) var isCheckingIn = false
     @Published private(set) var notice: String?
+    @Published private(set) var showsLocationPermissionAlert = false
 
     private let session: SessionStore
     private let api: VenueAPI
+    private let location: LocationProviding
     private var owner: SessionIdentity?
 
-    init(session: SessionStore, venueId: Int64, coordinate: Coordinate? = nil, api: VenueAPI? = nil) {
+    init(
+        session: SessionStore,
+        venueId: Int64,
+        coordinate: Coordinate? = nil,
+        api: VenueAPI? = nil,
+        location: LocationProviding? = nil
+    ) {
         self.venueId = venueId
         self.coordinate = coordinate
         let api = api ?? VenueAPI(session: session)
         self.api = api
         self.session = session
+        self.location = location ?? SystemLocationProvider()
         loader = ResourceLoader(session: session, access: .anyone) {
             try await api.detail(id: venueId, coordinate: coordinate)
         }
@@ -73,8 +82,26 @@ final class VenueDetailModel: ObservableObject {
         isCheckingIn = true
         defer { isCheckingIn = false }
 
+        var checkinCoordinate: Coordinate?
+        // 球馆未录入坐标时无法核对距离，不索取位置。
+        if venue.map(VenueDetailRules.hasValidCoordinate) ?? false {
+            do {
+                let fix = try await location.preciseLocation()
+                guard session.identity == requestOwner else { return .ignored }
+                checkinCoordinate = fix.coordinate
+            } catch LocationError.denied {
+                guard session.identity == requestOwner else { return .ignored }
+                showsLocationPermissionAlert = true
+                return .failed
+            } catch {
+                guard session.identity == requestOwner else { return .ignored }
+                notice = "定位失败，请检查手机定位是否开启"
+                return .failed
+            }
+        }
+
         do {
-            _ = try await api.checkin(venueId: venueId)
+            _ = try await api.checkin(venueId: venueId, coordinate: checkinCoordinate)
             guard session.identity == requestOwner else { return .ignored }
             localCheckedIn = true
             notice = "签到成功！"
@@ -89,6 +116,10 @@ final class VenueDetailModel: ObservableObject {
             }
             return .failed
         }
+    }
+
+    func dismissLocationPermissionAlert() {
+        showsLocationPermissionAlert = false
     }
 
     func clearNotice() {

@@ -38,7 +38,6 @@ import cn.dianzaozao.zhuifen.features.spectate.SpectatorLobbyModel
 import cn.dianzaozao.zhuifen.features.spectate.SpectatorLobbyScreen
 import cn.dianzaozao.zhuifen.features.spectate.SpectatorLobbyTab
 import cn.dianzaozao.zhuifen.features.spectate.SpectatorMatch
-import cn.dianzaozao.zhuifen.features.venue.PickedLocation
 import cn.dianzaozao.zhuifen.features.venue.VenueDetailModel
 import cn.dianzaozao.zhuifen.features.venue.VenueDetailPayload
 import cn.dianzaozao.zhuifen.features.venue.VenueDetailScreen
@@ -486,6 +485,7 @@ class Phase3SnapshotTest {
                 session = session,
                 payload = payload,
                 coordinate = fixedCoord,
+                location = staticLocation,
             )
 
             captureLightAndDarkSnapshots(composeRule, "VenueDetail") {
@@ -493,6 +493,7 @@ class Phase3SnapshotTest {
                     session = session,
                     venueId = venue.id,
                     coordinate = fixedCoord,
+                    location = staticLocation,
                     toast = ToastCenter(scope = toastScope),
                     navigator = AppNavigator(),
                     onBack = {},
@@ -528,15 +529,10 @@ class Phase3SnapshotTest {
                     city = "深圳市",
                     district = "南山区",
                     address = "科苑北路 15 号科兴科学园 B 栋 3 楼",
-                    location = PickedLocation(
-                        latitude = 22.5489,
-                        longitude = 113.9462,
-                        name = "科兴科学园 B 栋",
-                        address = "广东省深圳市南山区科苑北路 15 号",
-                    ),
                 ),
                 rewardStatus = rewardStatus,
                 isAreaReady = true,
+                location = staticLocation,
             )
 
             captureLightAndDarkSnapshots(composeRule, "VenueSubmit") {

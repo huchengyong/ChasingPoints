@@ -208,3 +208,28 @@ test('automatic loading in the mini program skips location only while WeChat wou
   assert.equal(await wouldPromptForLocationOnLoad(withSetting({ 'scope.userLocation': false })), false)
   assert.equal(await wouldPromptForLocationOnLoad({ uniApi: { getSetting: ({ fail }) => fail() } }), true)
 })
+
+test('locateOnSite on HarmonyOS opens app authorize settings when permission is denied', async () => {
+  let openedAppSettings = 0
+  const shown = []
+  const result = await locateOnSite({
+    action: '签到',
+    uniApi: {
+      getAppAuthorizeSetting: () => ({ locationAuthorized: 'denied' }),
+      getLocation: ({ fail }) => fail({ errMsg: 'getLocation:fail system permission denied' }),
+      showToast: ({ title }) => shown.push(title),
+      showModal: ({ content, success }) => {
+        shown.push(content)
+        success({ confirm: true })
+      },
+      openAppAuthorizeSetting: ({ success }) => {
+        openedAppSettings += 1
+        success?.()
+      }
+    }
+  })
+
+  assert.equal(result, null)
+  assert.equal(openedAppSettings, 1)
+  assert.deepEqual(shown, ['位置信息权限未开启，无法签到，请到设置中打开后重试。'])
+})

@@ -2,6 +2,9 @@ package cn.dianzaozao.zhuifen.features.venue
 
 import cn.dianzaozao.zhuifen.core.AuthFixtures
 import cn.dianzaozao.zhuifen.core.StubHttpServer
+import cn.dianzaozao.zhuifen.core.domain.Coordinate
+import cn.dianzaozao.zhuifen.core.platform.LocationError
+import cn.dianzaozao.zhuifen.core.platform.LocationProviding
 import cn.dianzaozao.zhuifen.core.session.SessionStore
 import cn.dianzaozao.zhuifen.core.waitUntil
 import cn.dianzaozao.zhuifen.features.profile.FavoriteVenueRewardStatus
@@ -55,20 +58,25 @@ class VenueSubmitModelTest {
     }
 
     @Test
-    fun submitRequiresLoginWithoutSendingRequest() = runBlocking(Dispatchers.Default) {
+    fun requestSubmitChecksFieldsAndLoginBeforeConfirmingInVenue() {
         val session = VenueFixtures.makeGuestSession(server)
-        val model = makeModel(session)
+        val location = StubLocationProvider(StubLocationProvider.Outcome.Success(Coordinate(22.54, 113.91)))
+        val model = makeModel(session, location = location)
+
+        model.requestSubmit()
+        assertEquals("请输入球馆名称", model.notice)
+        assertNull(model.activeDialog)
+        assertEquals(0, location.preciseCallCount)
+
         fill(model)
-
-        model.submit()
-
+        model.requestSubmit()
         assertEquals("请先登录", model.notice)
-        assertFalse(model.didSubmit)
-        assertEquals(0, server.requestCount("/api/venue/create"))
+        assertNull(model.activeDialog)
+        assertEquals(0, location.preciseCallCount)
     }
 
     @Test
-    fun successfulSubmitSendsBasicFieldsAndLocation() = runBlocking(Dispatchers.Default) {
+    fun confirmInVenueSubmitsOnSiteCoordinates() = runBlocking(Dispatchers.Default) {
         val session = VenueFixtures.makeSignedInSession(server)
         server.stub(
             "POST",
@@ -81,29 +89,98 @@ class VenueSubmitModelTest {
                     .toString(),
             ),
         )
-        val model = makeModel(session)
+        val location = StubLocationProvider(
+            StubLocationProvider.Outcome.Success(Coordinate(31.210445, 121.62593)),
+            accuracyMeters = 35.0,
+        )
+        val model = makeModel(session, location = location)
         fill(model)
 
-        model.submit()
+        model.requestSubmit()
+        assertEquals(VenueSubmitModel.SubmitDialog.ConfirmInVenue, model.activeDialog)
 
+        model.confirmInVenueAndSubmit()
+
+        assertNull(model.activeDialog)
         assertTrue(model.didSubmit)
         assertFalse(model.isSubmitting)
         assertEquals("提交成功，等待审核", model.notice)
+        assertEquals(1, location.preciseCallCount)
         val request = server.requests("/api/venue/create").first()
         assertEquals(AuthFixtures.OLD_ACCESS, request.bearerToken)
         assertEquals(
-            listOf("address", "city", "district", "latitude", "longitude", "name"),
+            listOf("address", "city", "district", "latitude", "longitude", "name", "on_site"),
             request.bodyJson.keys().asSequence().toList().sorted(),
         )
-        assertEquals("深圳市", request.bodyJson.optString("city"))
-        assertEquals(22.54, request.bodyJson.optDouble("latitude"), 0.0001)
+        assertEquals(31.210445, request.bodyJson.optDouble("latitude"), 1e-6)
+        assertEquals(121.62593, request.bodyJson.optDouble("longitude"), 1e-6)
+        assertEquals(true, request.bodyJson.optBoolean("on_site"))
+    }
+
+    @Test
+    fun accuracyLimitIsAcceptedAndAboveLimitIsRejected() = runBlocking(Dispatchers.Default) {
+        val session = VenueFixtures.makeSignedInSession(server)
+        server.stub(
+            "POST",
+            "/api/venue/create",
+            StubHttpServer.json(JSONObject().put("success", true).put("venue_id", 42L).put("message", "").toString()),
+        )
+
+        val badModel = makeModel(
+            session,
+            location = StubLocationProvider(
+                StubLocationProvider.Outcome.Success(Coordinate(31.21, 121.62)),
+                accuracyMeters = 1500.0,
+            ),
+        )
+        fill(badModel)
+        badModel.confirmInVenueAndSubmit()
+        assertEquals(VenueSubmitModel.SubmitDialog.InaccurateLocation(1500), badModel.activeDialog)
+        assertFalse(badModel.didSubmit)
+        assertEquals(0, server.requestCount("/api/venue/create"))
+
+        val okModel = makeModel(
+            session,
+            location = StubLocationProvider(
+                StubLocationProvider.Outcome.Success(Coordinate(31.21, 121.62)),
+                accuracyMeters = 100.0,
+            ),
+        )
+        fill(okModel)
+        okModel.confirmInVenueAndSubmit()
+        assertTrue(okModel.didSubmit)
+        assertEquals("已提交，待审核", okModel.notice)
+        assertEquals(1, server.requestCount("/api/venue/create"))
+    }
+
+    @Test
+    fun permissionDeniedAndUnavailableBlockSubmit() = runBlocking(Dispatchers.Default) {
+        val session = VenueFixtures.makeSignedInSession(server)
+
+        val deniedModel = makeModel(
+            session,
+            location = StubLocationProvider(StubLocationProvider.Outcome.Failure(LocationError.Denied)),
+        )
+        fill(deniedModel)
+        deniedModel.confirmInVenueAndSubmit()
+        assertEquals("位置信息权限未开启，无法添加球馆，请到设置中打开后重试。", deniedModel.notice)
+        assertEquals(0, server.requestCount("/api/venue/create"))
+
+        val unavailableModel = makeModel(
+            session,
+            location = StubLocationProvider(StubLocationProvider.Outcome.Failure(LocationError.Unavailable)),
+        )
+        fill(unavailableModel)
+        unavailableModel.confirmInVenueAndSubmit()
+        assertEquals("定位失败，请检查手机定位是否开启", unavailableModel.notice)
+        assertEquals(0, server.requestCount("/api/venue/create"))
     }
 
     @Test
     fun failedSubmitKeepsFormAndCanRetry() = runBlocking(Dispatchers.Default) {
         val session = VenueFixtures.makeSignedInSession(server)
         val attempts = AtomicInteger(0)
-        server.stub("POST", "/api/venue/create") {
+        server.stub("POST", "/api/venue/create") { _ ->
             if (attempts.incrementAndGet() == 1) {
                 StubHttpServer.raw("down", status = 503)
             } else {
@@ -113,18 +190,15 @@ class VenueSubmitModelTest {
         val model = makeModel(session)
         fill(model)
 
-        model.submit()
-
+        model.confirmInVenueAndSubmit()
         assertFalse(model.didSubmit)
         assertFalse(model.isSubmitting)
         assertEquals("提交失败，请稍后重试", model.notice)
         assertEquals("星轨台球", model.form.name)
-        assertEquals("科苑路 8 号", model.form.address)
 
-        model.submit()
-
+        model.confirmInVenueAndSubmit()
         assertTrue(model.didSubmit)
-        assertEquals("已提交，审核通过后会展示给附近球友", model.notice)
+        assertEquals("已提交，待审核", model.notice)
         assertEquals(2, server.requestCount("/api/venue/create"))
     }
 
@@ -134,17 +208,12 @@ class VenueSubmitModelTest {
         server.stub(
             "POST",
             "/api/venue/create",
-            StubHttpServer.json(
-                JSONObject()
-                    .put("success", false)
-                    .put("message", "该地址已存在，请勿重复上传")
-                    .toString(),
-            ),
+            StubHttpServer.json(JSONObject().put("success", false).put("message", "该地址已存在，请勿重复上传").toString()),
         )
         val model = makeModel(session)
         fill(model)
 
-        model.submit()
+        model.confirmInVenueAndSubmit()
 
         assertFalse(model.didSubmit)
         assertEquals("该地址已存在，请勿重复上传", model.notice)
@@ -154,17 +223,17 @@ class VenueSubmitModelTest {
     fun submittingBlocksDuplicateRequests() = runBlocking(Dispatchers.Default) {
         val session = VenueFixtures.makeSignedInSession(server)
         val gate = CountDownLatch(1)
-        server.stub("POST", "/api/venue/create") {
+        server.stub("POST", "/api/venue/create") { _ ->
             gate.await(5, TimeUnit.SECONDS)
             StubHttpServer.json(JSONObject().put("success", true).put("venue_id", 42L).put("message", "已提交").toString())
         }
         val model = makeModel(session)
         fill(model)
 
-        val first = async { model.submit() }
+        val first = async(Dispatchers.Default) { model.confirmInVenueAndSubmit() }
         waitUntil { server.requestCount("/api/venue/create") == 1 }
 
-        model.submit()
+        model.confirmInVenueAndSubmit()
         assertEquals(1, server.requestCount("/api/venue/create"))
 
         gate.countDown()
@@ -191,37 +260,6 @@ class VenueSubmitModelTest {
     }
 
     @Test
-    fun confirmWithoutCityShowsIncompleteRegionCopy() = runBlocking(Dispatchers.Default) {
-        val session = VenueFixtures.makeGuestSession(server)
-        server.stub(
-            "GET",
-            "/api/venue/areas",
-            StubHttpServer.json(JSONObject().put("success", true).put("list", JSONArray()).toString()),
-        )
-        val model = makeModel(session)
-
-        model.loadIfNeeded()
-        val confirmed = model.confirmAreaSelection()
-
-        assertFalse(confirmed)
-        assertFalse(model.isAreaReady)
-        assertEquals("请选择完整地区", model.notice)
-        assertEquals("", model.form.regionText)
-    }
-
-    @Test
-    fun areaLoadFailureShowsCopy() = runBlocking(Dispatchers.Default) {
-        val session = VenueFixtures.makeGuestSession(server)
-        server.stub("GET", "/api/venue/areas", StubHttpServer.raw("down", status = 503))
-        val model = makeModel(session)
-
-        model.loadIfNeeded()
-
-        assertFalse(model.isAreaReady)
-        assertEquals("地区数据加载失败", model.notice)
-    }
-
-    @Test
     fun rewardStatusDrivesIntroCopy() = runBlocking(Dispatchers.Default) {
         val session = VenueFixtures.makeGuestSession(server)
         val status = FavoriteVenueRewardStatus(
@@ -231,10 +269,6 @@ class VenueSubmitModelTest {
             rewardDays = 30,
             newUserWindowDays = 7,
             status = "not_started",
-            memberExpiresAt = null,
-            submittedVenueId = null,
-            submittedVenueName = null,
-            rejectReason = null,
         )
         val model = VenueSubmitModel(session = session, rewardStatusLoader = { status })
         stubAreas()
@@ -242,260 +276,56 @@ class VenueSubmitModelTest {
         model.loadIfNeeded()
 
         assertEquals("免费领取 1 个月VIP", model.intro.title)
-        assertTrue(model.intro.desc.contains("VIP"))
-        fill(model)
-        assertEquals("", model.barCopy.tip)
+        assertTrue(model.intro.desc.startsWith("请在球馆里提交，你当时的位置会保存为球馆坐标"))
     }
 
     @Test
-    fun accountChangeClearsDraft() = runBlocking(Dispatchers.Default) {
+    fun accountChangeClearsDraftAndDialog() = runBlocking(Dispatchers.Default) {
         val session = VenueFixtures.makeSignedInSession(server)
         val model = makeModel(session)
         fill(model)
-        assertFalse(model.form.name.isEmpty())
+        model.requestSubmit()
+        assertEquals(VenueSubmitModel.SubmitDialog.ConfirmInVenue, model.activeDialog)
 
         session.logout()
         model.syncIdentity()
 
         assertEquals(VenueSubmitForm(), model.form)
+        assertNull(model.activeDialog)
         assertFalse(model.showValidation)
         assertFalse(model.didSubmit)
     }
 
-    @Test
-    fun applyPickedLocationAutoFillsNameRegionAndStrippedAddress() = runBlocking(Dispatchers.Default) {
-        val session = VenueFixtures.makeSignedInSession(server)
-        stubAreas()
-        val model = makeModel(session)
-
-        model.applyPickedLocation(
-            PickedLocation(
-                latitude = 22.54,
-                longitude = 113.91,
-                name = "星轨台球俱乐部",
-                address = "广东省深圳市南山区科苑路 8 号",
-            ),
-        )
-
-        assertEquals("星轨台球俱乐部", model.form.name)
-        assertEquals("广东省 深圳市 南山区", model.form.regionText)
-        assertEquals("深圳市", model.form.city)
-        assertEquals("南山区", model.form.district)
-        assertEquals("科苑路 8 号", model.form.address)
-        assertEquals(0, server.requestCount("/api/venue/reverse-region"))
-    }
-
-    @Test
-    fun applyPickedLocationFallsBackToReverseRegionWhenAddressLacksPrefix() = runBlocking(Dispatchers.Default) {
-        val session = VenueFixtures.makeSignedInSession(server)
-        stubAreas()
-        server.stub(
-            "GET",
-            "/api/venue/reverse-region",
-            StubHttpServer.json(
-                JSONObject()
-                    .put("success", true)
-                    .put("province", "广东省")
-                    .put("city", "深圳市")
-                    .put("district", "南山区")
-                    .toString(),
-            ),
-        )
-        val model = makeModel(session)
-
-        model.applyPickedLocation(
-            PickedLocation(
-                latitude = 22.54,
-                longitude = 113.91,
-                name = "",
-                address = "科苑路 8 号",
-            ),
-        )
-
-        assertEquals("", model.form.name)
-        assertEquals("广东省 深圳市 南山区", model.form.regionText)
-        assertEquals("科苑路 8 号", model.form.address)
-        assertEquals(1, server.requestCount("/api/venue/reverse-region"))
-    }
-
-    @Test
-    fun applyPickedLocationPreservesManualNameAndAddressEdits() = runBlocking(Dispatchers.Default) {
-        val session = VenueFixtures.makeSignedInSession(server)
-        stubAreas()
-        val model = makeModel(session)
-
-        model.applyPickedLocation(
-            PickedLocation(22.54, 113.91, "第一家球馆", "广东省深圳市南山区科苑路 8 号"),
-        )
-        model.updateName("我的自定义球馆")
-        model.updateAddress("科苑路 8 号 3 楼")
-
-        model.applyPickedLocation(
-            PickedLocation(22.55, 113.92, "第二家球馆", "广东省深圳市南山区海德三道 100 号"),
-        )
-
-        assertEquals("我的自定义球馆", model.form.name)
-        assertEquals("科苑路 8 号 3 楼", model.form.address)
-    }
-
-    @Test
-    fun submitBlockedWhileResolvingLocationRegion() = runBlocking(Dispatchers.Default) {
-        val session = VenueFixtures.makeSignedInSession(server)
-        stubAreas()
-        val gate = CountDownLatch(1)
-        server.stub("GET", "/api/venue/reverse-region") {
-            gate.await(5, TimeUnit.SECONDS)
-            StubHttpServer.json(
-                JSONObject()
-                    .put("success", true)
-                    .put("province", "广东省")
-                    .put("city", "深圳市")
-                    .put("district", "南山区")
-                    .toString(),
-            )
-        }
-        val model = makeModel(session)
-        fill(model)
-
-        val job = async {
-            model.applyPickedLocation(PickedLocation(22.54, 113.91, "星轨台球", "科苑路 8 号"))
-        }
-        waitUntil { model.isResolvingLocationRegion }
-
-        model.submit()
-        assertEquals("正在识别位置地区，请稍候", model.notice)
-        assertEquals(0, server.requestCount("/api/venue/create"))
-
-        gate.countDown()
-        job.await()
-        assertFalse(model.isResolvingLocationRegion)
-    }
-
-    @Test
-    fun clearLocationAndAccountChangeInvalidateInFlightRegionResolution() = runBlocking(Dispatchers.Default) {
-        val session = VenueFixtures.makeSignedInSession(server)
-        stubAreas()
-        val gate = CountDownLatch(1)
-        server.stub("GET", "/api/venue/reverse-region") {
-            gate.await(5, TimeUnit.SECONDS)
-            StubHttpServer.json(
-                JSONObject()
-                    .put("success", true)
-                    .put("province", "广东省")
-                    .put("city", "深圳市")
-                    .put("district", "南山区")
-                    .toString(),
-            )
-        }
-        val model = makeModel(session)
-
-        val job1 = async {
-            model.applyPickedLocation(PickedLocation(22.54, 113.91, "", "科苑路 8 号"))
-        }
-        waitUntil { model.isResolvingLocationRegion && server.requestCount("/api/venue/reverse-region") == 1 }
-
-        model.clearLocation()
-        assertNull(model.form.location)
-        assertFalse(model.isResolvingLocationRegion)
-
-        gate.countDown()
-        job1.await()
-        assertEquals("", model.form.regionText)
-
-        // 切号也必须丢弃迟到的地区识别结果
-        val gate2 = CountDownLatch(1)
-        server.stub("GET", "/api/venue/reverse-region") {
-            gate2.await(5, TimeUnit.SECONDS)
-            StubHttpServer.json(
-                JSONObject()
-                    .put("success", true)
-                    .put("province", "广东省")
-                    .put("city", "深圳市")
-                    .put("district", "南山区")
-                    .toString(),
-            )
-        }
-        val job2 = async {
-            model.applyPickedLocation(PickedLocation(22.54, 113.91, "星轨台球", "科苑路 8 号"))
-        }
-        waitUntil { model.isResolvingLocationRegion && server.requestCount("/api/venue/reverse-region") == 2 }
-
-        session.logout()
-        model.syncIdentity()
-        gate2.countDown()
-        job2.await()
-
-        assertEquals(VenueSubmitForm(), model.form)
-        assertFalse(model.isResolvingLocationRegion)
-    }
-
-    @Test
-    fun locationAndRegionFieldHintsAlignWithUniApp() = runBlocking(Dispatchers.Default) {
-        val session = VenueFixtures.makeSignedInSession(server)
-        stubAreas()
-        val model = makeModel(session)
-
-        assertEquals("", model.locationFieldHint)
-        assertEquals("", model.regionFieldHint)
-
-        model.applyPickedLocation(PickedLocation(22.54, 113.91, "星轨台球", "广东省深圳市南山区科苑路 8 号"))
-        assertEquals("", model.locationFieldHint)
-        assertEquals("", model.regionFieldHint)
-
-        model.clearLocation()
-        assertEquals("", model.locationFieldHint)
-        assertEquals("", model.regionFieldHint)
-
-        server.stub("GET", "/api/venue/reverse-region", StubHttpServer.raw("down", status = 503))
-        model.updateForm { it.copy(regionText = "") }
-        model.applyPickedLocation(PickedLocation(22.54, 113.91, "星轨台球", "未知路 1 号"))
-        assertEquals("已记录地图位置，未能自动匹配地区，请手动选择地区。", model.locationFieldHint)
-        assertEquals("", model.regionFieldHint)
-
-        model.loadIfNeeded()
-        model.confirmAreaSelection()
-        assertEquals("", model.locationFieldHint)
-        assertEquals("", model.regionFieldHint)
-    }
-
-    @Test
-    fun preloadedModelDoesNotRequestNetwork() = runBlocking(Dispatchers.Default) {
-        val session = VenueFixtures.makeSignedInSession(server)
-        val model = VenueSubmitModel.preloaded(
-            session = session,
-            form = VenueSubmitForm(name = "星轨台球", regionText = "广东省 深圳市 南山区", city = "深圳市", district = "南山区", address = "科苑路 8 号"),
-        )
-
-        model.loadIfNeeded()
-
-        assertEquals(0, server.requestCount("/api/venue/areas"))
-        assertEquals("星轨台球", model.form.name)
-    }
-
-    private fun makeModel(session: SessionStore): VenueSubmitModel =
-        VenueSubmitModel(session = session, rewardStatusLoader = { null })
+    private fun makeModel(
+        session: SessionStore,
+        location: LocationProviding = StubLocationProvider(StubLocationProvider.Outcome.Success(Coordinate(22.54, 113.91))),
+    ): VenueSubmitModel = VenueSubmitModel(
+        session = session,
+        location = location,
+        rewardStatusLoader = { null },
+    )
 
     private fun fill(model: VenueSubmitModel) {
         model.updateForm {
-            VenueSubmitForm(
+            it.copy(
                 name = "星轨台球",
                 regionText = "广东省 深圳市 南山区",
                 areaIds = listOf(19L, 321L, 2723L),
                 city = "深圳市",
                 district = "南山区",
                 address = "科苑路 8 号",
-                location = PickedLocation(22.54, 113.91, "", ""),
             )
         }
     }
 
     private fun stubAreas() {
         server.stub("GET", "/api/venue/areas") { request ->
-            when (request.query["parent_id"]) {
-                "0" -> StubHttpServer.json(VenueFixtures.areaJson(listOf(Triple(19L, 0L, "广东省"))))
-                "19" -> StubHttpServer.json(VenueFixtures.areaJson(listOf(Triple(321L, 19L, "深圳市"))))
-                else -> StubHttpServer.json(VenueFixtures.areaJson(listOf(Triple(2723L, 321L, "南山区"))))
+            val rows = when (request.query["parent_id"]) {
+                "0" -> JSONArray().put(JSONObject().put("area_id", 19L).put("parent_id", 0L).put("name", "广东省"))
+                "19" -> JSONArray().put(JSONObject().put("area_id", 321L).put("parent_id", 19L).put("name", "深圳市"))
+                else -> JSONArray().put(JSONObject().put("area_id", 2723L).put("parent_id", 321L).put("name", "南山区"))
             }
+            StubHttpServer.json(JSONObject().put("success", true).put("list", rows).toString())
         }
     }
 }
