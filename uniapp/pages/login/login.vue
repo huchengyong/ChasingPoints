@@ -223,7 +223,7 @@ import {
 	resolveWechatPostLoginState,
 	resolveWelcomeHeaderLayout
 } from '@/utils/entry-funnel.js'
-import { buildHuaweiOAuthLoginPayload } from '@/utils/oauth-login.js'
+import { buildHuaweiOAuthLoginPayload, requestHuaweiOAuthCredentials } from '@/utils/oauth-login.js'
 
 const WELCOME_PAGE_VIEWED_KEY = 'welcome_page_viewed'
 
@@ -521,38 +521,10 @@ const handleHuaweiLogin = async () => {
 	startAuthFeedback()
 
 	try {
-		const loginRes = await new Promise((resolve, reject) => {
-			uni.login({
-				provider: 'huawei',
-				success: resolve,
-				fail: reject
-			})
-		})
-		if (!authGate.value.shouldHandleResult) return
+		const credentials = await requestHuaweiOAuthCredentials(uni, () => authGate.value.shouldHandleResult)
+		if (!credentials) return
 
-		// 昵称头像属于非必需资料，获取失败时降级为空，由后端生成默认昵称，避免阻断登录。
-		let userInfo = null
-		try {
-			userInfo = await new Promise((resolve, reject) => {
-				uni.getUserInfo({
-					provider: 'huawei',
-					success: resolve,
-					fail: reject
-				})
-			})
-		} catch (_) {
-			userInfo = null
-		}
-		if (!authGate.value.shouldHandleResult) return
-
-		const systemInfo = uni.getSystemInfoSync()
-		const platform = systemInfo?.uniPlatform || 'app-plus'
-
-		const loginResult = await loginByOauth(buildHuaweiOAuthLoginPayload({
-			loginResult: loginRes,
-			userInfo,
-			platform
-		}))
+		const loginResult = await loginByOauth(buildHuaweiOAuthLoginPayload(credentials))
 		if (!authGate.value.shouldHandleResult) return
 
 		userStore.login(loginResult)

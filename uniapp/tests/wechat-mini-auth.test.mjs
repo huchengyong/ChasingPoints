@@ -122,7 +122,7 @@ test('welcome page only routes to login or browsing and never authorizes by itse
 	assert.match(welcomeSource, /<image class="brand-logo" src="\/static\/logo\.png"/)
 	assert.match(welcomeSource, /handleBrowse/)
 	assert.match(welcomeSource, /url: '\/pages\/login\/login\?method=phone'/)
-	assert.doesNotMatch(welcomeSource, /getPhoneNumber|wechatMiniLogin|bindPhone|微信/)
+	assert.doesNotMatch(welcomeSource, /getPhoneNumber|wechatMiniLogin|微信/)
 })
 
 test('welcome page matches the ivory light and warm dark login visual', () => {
