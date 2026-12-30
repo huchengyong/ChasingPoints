@@ -27,8 +27,10 @@ object MatchResultPage {
     const val REWARD_RETRY_DELAY_MS: Int = 800
     const val REWARD_MESSAGE_FALLBACK: String = "本场荣誉奖励仍在处理中"
 
+    private val timeStatLabels = setOf("结束时间", "记录时间")
+
     /** 顶部已展示双方胜率、分差和时间，「本场数据」不再重复。 */
-    private val heroStatLabels = setOf("我的胜率", "对手胜率", "本场分差", "结束时间", "记录时间")
+    private val heroStatLabels = timeStatLabels + setOf("我的胜率", "对手胜率", "本场分差")
 
     /** 只有这些数据的说明补充了标签没有的信息，其余说明只是复述标签。 */
     private val explainedStatLabels = setOf("我的特殊胜局", "总得分", "我的最高单杆", "对手最高单杆")
@@ -87,8 +89,17 @@ object MatchResultPage {
         val highlightLabels = highlights.orEmpty().mapTo(HashSet()) { it.label }
         return stats.orEmpty()
             .filter { it.label !in heroStatLabels && it.label !in highlightLabels }
-            .map { if (it.label in explainedStatLabels) it else it.copy(desc = null) }
+            .map(::keepingUsefulDesc)
     }
+
+    /** 战绩海报的「本场数据」：顶部已有对局时间，不再放时间卡；说明的取舍与战报页一致。 */
+    fun posterStats(stats: List<MatchSummaryItem>?): List<MatchSummaryItem> =
+        stats.orEmpty()
+            .filter { it.label !in timeStatLabels }
+            .map(::keepingUsefulDesc)
+
+    private fun keepingUsefulDesc(item: MatchSummaryItem): MatchSummaryItem =
+        if (item.label in explainedStatLabels) item else item.copy(desc = null)
 
     fun resolveRewardSummary(
         summary: MatchRewardSummary,

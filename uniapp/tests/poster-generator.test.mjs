@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs'
 import {
   drawPosterQrCode,
   generateMatchPoster,
+  generatePkReportPoster,
   resolveMatchPosterTemplate,
   resolvePkSummaryLayout,
   resolvePosterQrTarget
@@ -42,7 +43,7 @@ const shareData = {
 }
 
 // 记录全部画布调用；imageResult 控制 getImageInfo 成功或失败，exportFails 控制导出失败。
-async function drawPoster(data, { failImages = false, exportFails = false } = {}) {
+async function drawPoster(data, { failImages = false, exportFails = false, generate = generateMatchPoster } = {}) {
   const calls = []
   const ctx = new Proxy({}, {
     get: (_, name) => {
@@ -67,7 +68,7 @@ async function drawPoster(data, { failImages = false, exportFails = false } = {}
     }
   }
   try {
-    const path = await generateMatchPoster('poster', data)
+    const path = await generate('poster', data)
     return { calls, exported, path }
   } finally {
     globalThis.uni = previous
@@ -87,7 +88,7 @@ test('resolveMatchPosterTemplate picks the member template only for an active sh
   for (const data of [undefined, null, {}, { my_vip_level: 0 }, { my_vip_level: 'x' }, { my_vip_level: -1 }]) {
     const template = resolveMatchPosterTemplate(data)
     assert.equal(template.member, false, JSON.stringify(data))
-    assert.equal(template.theme, null)
+    assert.deepEqual(template.theme.background, ['#1E180D', '#141109'], 'free sharers use the warm black base too')
     assert.equal(template.headerExtra, 0)
     assert.equal(template.myBadge, null)
     assert.equal(template.frameUrl, '')
@@ -109,13 +110,33 @@ test('resolveMatchPosterTemplate marks the opponent badge independently of the s
   assert.equal(unranked.frameUrl, '')
 })
 
-test('free sharer keeps the standard poster: no avatar, no frame, no VIP text, slate background', async () => {
+test('free sharer keeps the standard poster: no avatar, no frame, no VIP text, warm black background', async () => {
   const { calls, exported } = await drawPoster({ ...shareData, my_vip_level: 0, opponent_vip_level: 0 })
   assert.deepEqual(images(calls), [])
   assert.ok(!texts(calls).some((text) => /^VIP/.test(text)))
   const gradient = calls.filter(([name]) => name === 'addColorStop').slice(0, 2).map(([, , color]) => color)
-  assert.deepEqual(gradient, ['#0f172a', '#111827'])
-  assert.equal(exported[0].height, 1320)
+  assert.deepEqual(gradient, ['#1E180D', '#141109'])
+  assert.equal(exported[0].height, 1284)
+})
+
+test('the free poster carries the brand gold on the name only and leaves gold titles to members', async () => {
+  const colorOf = (calls, wanted) => {
+    let color = ''
+    for (const [name, value] of calls) {
+      if (name === 'setFillStyle') color = value
+      if (name === 'fillText' && value === wanted) return color
+    }
+    return ''
+  }
+  const free = await drawPoster({ ...shareData })
+  const member = await drawPoster({ ...shareData, my_vip_level: 1, my_rank_level: 3 })
+  assert.equal(colorOf(free.calls, '追分'), '#F0C542')
+  assert.notEqual(colorOf(free.calls, '追分 · 对局战报'), colorOf(member.calls, '追分 · 对局战报'))
+  // 旧的藏青与蓝绿光晕、蓝色标签不再出现。
+  const fills = free.calls.filter(([name]) => name === 'setFillStyle').map(([, color]) => color)
+  for (const cold of ['rgba(59,130,246,0.12)', 'rgba(16,185,129,0.10)', 'rgba(15,23,42,0.72)', 'rgba(59,130,246,0.14)', '#93c5fd', '#60a5fa']) {
+    assert.ok(!fills.includes(cold), `${cold} 不应再用于普通用户海报`)
+  }
 })
 
 test('free sharer against a member shows only the opponent VIP badge on the standard template', async () => {
@@ -125,7 +146,7 @@ test('free sharer against a member shows only the opponent VIP badge on the stan
   assert.deepEqual(images(calls), [], 'the standard template never draws avatars or frames')
   assert.equal(exported[0].height, standard.exported[0].height, 'the standard layout must not move')
   const gradient = calls.filter(([name]) => name === 'addColorStop').slice(0, 2).map(([, , color]) => color)
-  assert.deepEqual(gradient, ['#0f172a', '#111827'])
+  assert.deepEqual(gradient, ['#1E180D', '#141109'])
 })
 
 test('Lv5 member gets the premium template with own frame and VIP badge', async () => {
@@ -138,7 +159,7 @@ test('Lv5 member gets the premium template with own frame and VIP badge', async 
   assert.ok(images(calls).includes('local:https://img.example/op.png'), 'opponent avatar is drawn without a frame')
   assert.equal(images(calls).filter((src) => src.includes('avatar-frames')).length, 1, 'only the sharer gets a frame')
   assert.deepEqual(texts(calls).filter((text) => /^VIP/.test(text)), ['VIP5'])
-  assert.equal(exported[0].height, 1320 + resolveMatchPosterTemplate({ my_vip_level: 5 }).headerExtra, 'the header grows to fit the avatar row and everything below moves down')
+  assert.equal(exported[0].height, 1284 + resolveMatchPosterTemplate({ my_vip_level: 5 }).headerExtra, 'the header grows to fit the avatar row and everything below moves down')
 })
 
 test('member template moves every section below the header by the same offset', async () => {
@@ -150,7 +171,7 @@ test('member template moves every section below the header by the same offset', 
   const headerBottom = 306 // 名字基线及以下的内容都属于要下移的部分；标题与结果标签在它上方
   let checked = 0
   for (const [name, text, x, y] of standard.calls) {
-    if (name !== 'fillText' || y < headerBottom || ['追分', '真实对局数据生成，仅供复盘与分享'].includes(text)) continue
+    if (name !== 'fillText' || y < headerBottom || text === '追分') continue
     checked += 1
     assert.ok(memberPlaced.has(`${text}@${x},${y + extra}`), `${text} must move down by ${extra}`)
   }
@@ -158,6 +179,83 @@ test('member template moves every section below the header by the same offset', 
   // 页脚跟着总高度走，同样下移。
   const footer = (calls) => calls.find(([name, text]) => name === 'fillText' && text === '追分')[3]
   assert.equal(footer(member.calls) - footer(standard.calls), extra)
+})
+
+test('posters print results only, never how the numbers are counted', async () => {
+  const data = {
+    ...shareData,
+    summary_highlights: [{ label: '炸清次数', value: '1 次', desc: '直接清台收下胜局', tone: 'gold' }],
+    summary_stats: [
+      { label: '对手胜率', value: '63%', desc: '用于感知本场对手强度', tone: 'purple' },
+      { label: '本场分差', value: '4 局', desc: '以当前视角统计的领先/落后局差', tone: 'slate' },
+      { label: '我的特殊胜局', value: '2 局', desc: '炸清与接清合计', tone: 'gold' }
+    ]
+  }
+  for (const vip of [0, 1, 3, 5]) {
+    const { calls } = await drawPoster({ ...data, my_vip_level: vip, my_rank_level: 3 })
+    const printed = texts(calls).join('\n')
+    assert.doesNotMatch(printed, /口径|感知|视角|提炼|仅供|模式/, `VIP${vip}`)
+    // 名字说不清的数据仍保留说明，与战报页一致。
+    assert.match(printed, /炸清与接清合计/)
+    assert.match(printed, /直接清台收下胜局/)
+  }
+})
+
+test('the nine-ball poster has no time card: the match time is already at the top', async () => {
+  const data = {
+    ...shareData,
+    game_type: 2,
+    game_type_name: '九球追分',
+    match_time: '2026-12-30T11:40:00Z',
+    summary_stats: [
+      { label: '我的胜率', value: '59%', tone: 'blue' },
+      { label: '对手胜率', value: '63%', tone: 'purple' },
+      { label: '总得分', value: '54 分', desc: '双方本场合计得分', tone: 'cyan' },
+      { label: '最高连续得分', value: '18 分', tone: 'red' }
+    ]
+  }
+  const expected = await drawPoster(data)
+  for (const label of ['结束时间', '记录时间']) {
+    const { calls, exported } = await drawPoster({
+      ...data,
+      summary_stats: [...data.summary_stats, { label, value: '2026-12-30T12:29:00Z', desc: '本场对局结束时间', tone: 'slate' }]
+    })
+    assert.deepEqual(texts(calls), texts(expected.calls), `${label} 不再占一张卡`)
+    assert.equal(exported[0].height, expected.exported[0].height)
+    // 接口给的是带 T 和 Z 的原始时间，海报上任何位置都不应直接印出来。
+    assert.ok(texts(calls).every((text) => !/\dT\d{2}:|Z$/.test(text)))
+  }
+})
+
+test('the PK poster shares the warm black look, without the old navy and blue', async () => {
+  const { calls } = await drawPoster({
+    myName: '张三', opponentName: '李四', gameTypeLabel: '中式八球', myWins: 7, opponentWins: 5, totalMatches: 12,
+    winRateLabel: '58%', avgScoreDiffLabel: '+1.8', maxWinStreak: 3, summaryText: '你对李四略占上风'
+  }, { generate: generatePkReportPoster })
+  assert.deepEqual(calls.filter(([name]) => name === 'addColorStop').map(([, , color]) => color), ['#1E180D', '#141109'])
+  const fills = calls.filter(([name]) => name === 'setFillStyle').map(([, color]) => color)
+  for (const cold of ['#94a3b8', '#64748b', '#bfdbfe', 'rgba(59,130,246,0.12)']) {
+    assert.ok(!fills.includes(cold), `${cold} 不应再用于 PK 海报`)
+  }
+  // 我方胜场仍是绿色，数据一项不少。
+  assert.ok(fills.includes('#22c55e'))
+  for (const text of ['张三', '李四', '7', '5', '12', '58%', '+1.8', '3', '你对李四略占上风']) {
+    assert.ok(texts(calls).includes(text), text)
+  }
+})
+
+test('a section without data is left out instead of explaining why it is empty', async () => {
+  const at = (calls, wanted) => calls.find(([name, text]) => name === 'fillText' && text === wanted)?.[3]
+  const full = await drawPoster({ ...shareData })
+  const noHighlights = await drawPoster({ ...shareData, summary_highlights: [] })
+  assert.equal(texts(noHighlights.calls).includes('本场亮点'), false)
+  assert.equal(at(noHighlights.calls, '本场数据'), at(full.calls, '本场亮点'), '数据区顶到原来亮点的位置')
+  assert.equal(noHighlights.exported[0].height, full.exported[0].height - 246)
+
+  // 读取失败时的降级海报两段都没有数据，只留比分与二维码。
+  const fallback = await drawPoster({ ...shareData, summary_highlights: [], summary_stats: [] })
+  assert.equal(texts(fallback.calls).some((text) => text.startsWith('本场')), false)
+  assert.equal(fallback.exported[0].height, 812)
 })
 
 test('member against a member shows both VIP badges, member against free shows only their own', async () => {
@@ -242,7 +340,7 @@ const textBoxes = (calls) => {
 
 const overlaps = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
 
-test('the poster QR block does not overlap the brand line, footnote or data cards', async () => {
+test('the poster QR block does not overlap the brand line or data cards', async () => {
   for (const data of [
     { ...shareData, visibility: 'public', match_id: 501 },
     { ...shareData, visibility: 'public', match_id: 501, summary_stats: Array.from({ length: 6 }, (_, i) => ({ label: `项${i}`, value: '1', tone: 'blue' })) }

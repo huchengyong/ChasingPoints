@@ -1,19 +1,19 @@
 import SwiftUI
 
-/// PK 报表海报，布局与文案复刻 `uniapp/utils/posterGenerator.js` 的 `generatePkReportPoster`。
+/// PK 报表海报，布局、文案与配色复刻 `uniapp/utils/posterGenerator.js` 的 `generatePkReportPoster`。
 struct PKReportPoster: View {
     static let size = CGSize(width: 750, height: 1080)
 
     let payload: PKPosterPayload
     let qrImage: UIImage?
 
-    private let titleColor = Color(hex: 0x94A3B8)
-    private let hintColor = Color(hex: 0x64748B)
+    private let titleColor = Color(hex: 0xD7C89B)
+    private let hintColor = Color(hex: 0x9F926E)
 
     var body: some View {
         ZStack(alignment: .topLeading) {
             LinearGradient(
-                colors: [Color(hex: 0x0F172A), Color(hex: 0x1E3A5F)],
+                colors: [Color(hex: 0x1E180D), Color(hex: 0x141109)],
                 startPoint: .top,
                 endPoint: .bottom
             )
@@ -141,7 +141,7 @@ struct PKReportPoster: View {
         VStack(alignment: .leading, spacing: 18) {
             Text("系统结论")
                 .font(.system(size: 24))
-                .foregroundStyle(Color(hex: 0xBFDBFE))
+                .foregroundStyle(Color(hex: 0xF0C542))
             Text(payload.summaryText)
                 .font(.system(size: 28))
                 .foregroundStyle(.white)
@@ -151,7 +151,7 @@ struct PKReportPoster: View {
         .padding(.horizontal, 40)
         .padding(.vertical, 30)
         .frame(width: 630, height: 180, alignment: .topLeading)
-        .background(Color(hex: 0x3B82F6, opacity: 0.12), in: RoundedRectangle(cornerRadius: 24))
+        .background(Color(hex: 0xE0AE12, opacity: 0.12), in: RoundedRectangle(cornerRadius: 24))
         .position(x: 375, y: 880)
     }
 }

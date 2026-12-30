@@ -426,7 +426,12 @@ class ShareResultModelAndPosterTest {
         )
         assertEquals(750, standardBitmap.width)
         assertEquals(standardPayload.height.roundToInt(), standardBitmap.height)
-        assertNotEquals(0, standardBitmap.getPixel(10, 10))
+        // 普通用户海报上下两端都是暖黑底，不再是藏青。
+        for (y in listOf(10, standardBitmap.height - 10)) {
+            val base = standardBitmap.getPixel(10, y)
+            assertEquals(255, Color.alpha(base))
+            assertTrue("y=$y 应为暖黑", Color.red(base) > Color.blue(base))
+        }
         // 二维码区域白底与背景有明显像素差
         val qrTopY = (standardPayload.height - 216f).roundToInt() + 2
         assertEquals(Color.WHITE, standardBitmap.getPixel(62, qrTopY))

@@ -1,10 +1,12 @@
 package cn.dianzaozao.zhuifen.features.pkreport
 
+import android.graphics.Color
 import cn.dianzaozao.zhuifen.core.platform.PosterExporter
 import cn.dianzaozao.zhuifen.core.platform.QrCodeGenerator
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -40,8 +42,12 @@ class PKReportPosterTest {
 
         assertEquals(PKReportPosterRenderer.WIDTH, bitmap.width)
         assertEquals(PKReportPosterRenderer.HEIGHT, bitmap.height)
-        // 验证渐变背景与二维码白底均已真实绘制
-        assertNotEquals(0, bitmap.getPixel(10, 10))
+        // 验证渐变背景与二维码白底均已真实绘制；上下两端都是暖黑底，不再是藏青
+        for (y in listOf(10, bitmap.height - 10)) {
+            val base = bitmap.getPixel(10, y)
+            assertEquals(255, Color.alpha(base))
+            assertTrue("y=$y 应为暖黑", Color.red(base) > Color.blue(base) && Color.red(base) < 60)
+        }
         assertNotEquals(bitmap.getPixel(10, 10), bitmap.getPixel(610, 40))
     }
 

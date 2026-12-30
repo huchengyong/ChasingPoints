@@ -54,20 +54,12 @@ enum ShareResultRules {
     static let practiceLabel = "练习赛"
     static let myScoreLabel = "我的得分"
     static let opponentScoreLabel = "对手得分"
-    static let summaryNote = "总结口径与战报页一致"
     static let highlightsTitle = "本场亮点"
     static let statsTitle = "本场数据"
-    static let statsSubtitle = "海报展示项与对局总结页保持同一统计口径"
-    static let emptyHighlights = "当前模式暂无可展示亮点，但战绩已完成记录"
     static let qrHint = "扫码进入追分"
     static let brand = "追分"
-    static let footnote = "真实对局数据生成，仅供复盘与分享"
     static let matchQrCaption = "扫码查看这场比赛"
     static let homeQrCaption = "扫码打开追分"
-
-    static func highlightsSubtitle(gameTypeName: String) -> String {
-        "按\(gameTypeName)模式提炼这场最值得记住的表现"
-    }
 
     static func matchTimeText(_ matchTime: String) -> String {
         guard !matchTime.isEmpty else { return "对局时间 --" }
@@ -123,7 +115,7 @@ enum ShareResultRules {
             opponentScore: data.opponentScore,
             matchTime: data.matchTime,
             highlights: cards(from: data.summaryHighlights, limit: 4),
-            stats: cards(from: data.summaryStats, limit: 6),
+            stats: cards(from: MatchResultPage.posterStats(data.summaryStats), limit: 6),
             myIdentity: myIdentity,
             myAvatar: data.myAvatar,
             opponentAvatar: data.opponentAvatar,
@@ -160,17 +152,23 @@ enum ShareResultRules {
         )
     }
 
+    /// 没有亮点时整段不画，数据区顶到亮点的位置。
     static func statsTop(highlightCount: Int, headerExtra: CGFloat = 0) -> CGFloat {
-        let rows = max((highlightCount + 1) / 2, 1)
-        return 572 + headerExtra + 56 + CGFloat(rows * 170) + 20
+        let rows = (highlightCount + 1) / 2
+        return 572 + headerExtra + (rows > 0 ? 56 + CGFloat(rows * 170) + 20 : 0)
     }
 
     static func posterHeight(highlightCount: Int, statCount: Int, headerExtra: CGFloat = 0) -> CGFloat {
-        let statRows = (statCount + 1) / 2
-        let statsEnd = statsTop(highlightCount: highlightCount, headerExtra: headerExtra)
-            + 56
-            + CGFloat(statRows * 170)
-        return max(1320 + headerExtra, statsEnd + 240)
+        let rows = (statCount + 1) / 2
+        return statsTop(highlightCount: highlightCount, headerExtra: headerExtra)
+            + (rows > 0 ? 56 + CGFloat(rows * 170) : 0)
+            + 240
+    }
+
+    /// 整行都没有说明时文字下移居中，卡片下半截不留空；同一行保持对齐。
+    static func cardTextShift(index: Int, in cards: [SharePosterCard]) -> CGFloat {
+        let start = index / 2 * 2
+        return cards[start..<min(start + 2, cards.count)].contains { $0.desc != nil } ? 0 : 12
     }
 
     private static func cards(from items: [MatchSummaryItem]?, limit: Int) -> [SharePosterCard] {

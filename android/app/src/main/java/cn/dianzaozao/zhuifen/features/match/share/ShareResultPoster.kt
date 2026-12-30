@@ -28,7 +28,7 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * 会员模板配色，逐项对齐 `uniapp/utils/posterGenerator.js` 的 `MEMBER_POSTER_THEMES`
+ * 海报配色，逐项对齐 `uniapp/utils/posterGenerator.js` 的 `FREE_POSTER_THEME`、`MEMBER_POSTER_THEMES`
  * 与 iOS `SharePosterTheme`。
  */
 data class SharePosterTheme(
@@ -46,9 +46,26 @@ data class SharePosterTheme(
     val chipBackgroundOpacity: Double,
     val chipText: Int,
     val brand: Int,
-    val footnote: Int,
 ) {
     companion object {
+        /** 普通用户同样用暖黑底，只配中性暖色；金色标题与光晕留给会员档位，品牌名始终是品牌金。 */
+        val FREE: SharePosterTheme = SharePosterTheme(
+            backgroundTop = 0x1E180D,
+            backgroundBottom = 0x141109,
+            card = 0x1E180D,
+            cardOpacity = 0.78,
+            glowPrimary = 0xFFF7E1,
+            glowPrimaryOpacity = 0.05,
+            glowSecondary = 0xFFF7E1,
+            glowSecondaryOpacity = 0.03,
+            title = 0xD7C89B,
+            subtitle = 0x9F926E,
+            chipBackground = 0xFFF7E1,
+            chipBackgroundOpacity = 0.08,
+            chipText = 0xD7C89B,
+            brand = 0xF0C542,
+        )
+
         fun resolve(tier: String?): SharePosterTheme = when (tier) {
             "advanced" -> SharePosterTheme(
                 backgroundTop = 0x2E2209,
@@ -65,7 +82,6 @@ data class SharePosterTheme(
                 chipBackgroundOpacity = 0.20,
                 chipText = 0xF5CF5A,
                 brand = 0xF5CF5A,
-                footnote = 0xA89A74,
             )
             "premium" -> SharePosterTheme(
                 backgroundTop = 0x3C2B08,
@@ -82,7 +98,6 @@ data class SharePosterTheme(
                 chipBackgroundOpacity = 0.20,
                 chipText = 0xFDE9A6,
                 brand = 0xFDE9A6,
-                footnote = 0xD9C48A,
             )
             else -> SharePosterTheme(
                 backgroundTop = 0x1E180D,
@@ -99,7 +114,6 @@ data class SharePosterTheme(
                 chipBackgroundOpacity = 0.16,
                 chipText = 0xF0C542,
                 brand = 0xF0C542,
-                footnote = 0x9F926E,
             )
         }
     }
@@ -187,20 +201,18 @@ object ShareResultPosterRenderer {
             canvas.scale(safeScale, safeScale)
         }
 
-        val theme = if (payload.isMember) SharePosterTheme.resolve(payload.myIdentity.tier) else null
+        val theme = if (payload.isMember) SharePosterTheme.resolve(payload.myIdentity.tier) else SharePosterTheme.FREE
         val dy = payload.headerExtra
 
         // 1. 对角渐变背景
-        val bgTop = if (theme != null) rgb(theme.backgroundTop) else rgb(0x0F172A)
-        val bgBottom = if (theme != null) rgb(theme.backgroundBottom) else rgb(0x111827)
         val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = LinearGradient(
                 0f,
                 0f,
                 WIDTH.toFloat(),
                 logicalHeight,
-                bgTop,
-                bgBottom,
+                rgb(theme.backgroundTop),
+                rgb(theme.backgroundBottom),
                 Shader.TileMode.CLAMP,
             )
         }
@@ -208,20 +220,12 @@ object ShareResultPosterRenderer {
 
         // 2. 右上与左中柔光圆
         val glowPrimaryPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = if (theme != null) {
-                rgba(theme.glowPrimary, theme.glowPrimaryOpacity)
-            } else {
-                rgba(0x3B82F6, 0.12)
-            }
+            color = rgba(theme.glowPrimary, theme.glowPrimaryOpacity)
         }
         canvas.drawCircle(640f, 110f, 180f, glowPrimaryPaint)
 
         val glowSecondaryPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = if (theme != null) {
-                rgba(theme.glowSecondary, theme.glowSecondaryOpacity)
-            } else {
-                rgba(0x10B981, 0.10)
-            }
+            color = rgba(theme.glowSecondary, theme.glowSecondaryOpacity)
         }
         canvas.drawCircle(80f, 220f, 140f, glowSecondaryPaint)
 
@@ -232,7 +236,7 @@ object ShareResultPosterRenderer {
             centerX = 375f,
             baseline = 84f,
             textSize = 30f,
-            color = if (theme != null) rgb(theme.title) else rgb(0xCBD5E1),
+            color = rgb(theme.title),
         )
         drawBaselineCenteredText(
             canvas = canvas,
@@ -240,16 +244,12 @@ object ShareResultPosterRenderer {
             centerX = 375f,
             baseline = 126f,
             textSize = 24f,
-            color = if (theme != null) rgb(theme.subtitle) else rgb(0x94A3B8),
+            color = rgb(theme.subtitle),
         )
 
         // 4. 主比分卡片
         val scoreCardPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = if (theme != null) {
-                rgba(theme.card, theme.cardOpacity)
-            } else {
-                rgba(0x0F172A, 0.72)
-            }
+            color = rgba(theme.card, theme.cardOpacity)
         }
         canvas.drawRoundRect(
             RectF(40f, 170f, 710f, 470f + dy),
@@ -273,21 +273,16 @@ object ShareResultPosterRenderer {
         )
 
         // 6. 右上排位变化 / 练习赛胶囊
-        val chipTextColor = if (theme != null) rgb(theme.chipText) else rgb(0x93C5FD)
         val chipTextPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             textSize = 24f
-            color = chipTextColor
+            color = rgb(theme.chipText)
             textAlign = Paint.Align.CENTER
         }
         val chipWidth = max(112f, chipTextPaint.measureText(payload.rankChangeLabel) + 32f)
         val chipRight = 670f
         val chipLeft = chipRight - chipWidth
         val chipBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = if (theme != null) {
-                rgba(theme.chipBackground, theme.chipBackgroundOpacity)
-            } else {
-                rgba(0x3B82F6, 0.14)
-            }
+            color = rgba(theme.chipBackground, theme.chipBackgroundOpacity)
         }
         canvas.drawRoundRect(RectF(chipLeft, 194f, chipRight, 242f), 24f, 24f, chipBgPaint)
         drawVerticallyCenteredText(
@@ -418,79 +413,31 @@ object ShareResultPosterRenderer {
         }
         canvas.drawLine(70f, 452f + dy, 680f, 452f + dy, dividerPaint)
 
-        // 11. 对局时间与口径说明
-        val metaLeftPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            textSize = 22f
-            color = rgb(0xCBD5E1)
-            textAlign = Paint.Align.LEFT
-        }
-        canvas.drawText(
-            ShareResultRules.matchTimeText(payload.matchTime),
-            80f,
-            510f + dy,
-            metaLeftPaint,
-        )
-        val metaRightPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            textSize = 22f
-            color = rgb(0xCBD5E1)
-            textAlign = Paint.Align.RIGHT
-        }
-        canvas.drawText(
-            ShareResultRules.SUMMARY_NOTE,
-            670f,
-            510f + dy,
-            metaRightPaint,
+        // 11. 对局时间
+        drawBaselineCenteredText(
+            canvas = canvas,
+            text = ShareResultRules.matchTimeText(payload.matchTime),
+            centerX = 375f,
+            baseline = 510f + dy,
+            textSize = 22f,
+            color = rgb(0xCBD5E1),
         )
 
         // 12. 本场亮点
-        drawSectionHeader(
+        drawCardSection(
             canvas = canvas,
             title = ShareResultRules.HIGHLIGHTS_TITLE,
-            subtitle = ShareResultRules.highlightsSubtitle(payload.gameTypeName),
-            baselineY = 572f + dy,
+            cards = payload.highlights,
+            top = 572f + dy,
         )
-        if (payload.highlights.isEmpty()) {
-            val emptyBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = rgba(0xFFFFFF, 0.05)
-            }
-            canvas.drawRoundRect(
-                RectF(60f, 628f + dy, 690f, 628f + dy + CARD_HEIGHT),
-                24f,
-                24f,
-                emptyBgPaint,
-            )
-            drawBaselineCenteredText(
-                canvas = canvas,
-                text = ShareResultRules.EMPTY_HIGHLIGHTS,
-                centerX = 375f,
-                baseline = 710f + dy,
-                textSize = 24f,
-                color = rgb(0x94A3B8),
-            )
-        } else {
-            payload.highlights.forEachIndexed { index, card ->
-                val col = index % 2
-                val row = index / 2
-                val left = CARD_LEFT + col * (CARD_WIDTH + CARD_GAP)
-                val top = 628f + dy + row * 170f
-                drawSummaryCard(canvas = canvas, card = card, left = left, top = top)
-            }
-        }
 
         // 13. 本场数据
-        drawSectionHeader(
+        drawCardSection(
             canvas = canvas,
             title = ShareResultRules.STATS_TITLE,
-            subtitle = ShareResultRules.STATS_SUBTITLE,
-            baselineY = payload.statsTop,
+            cards = payload.stats,
+            top = payload.statsTop,
         )
-        payload.stats.forEachIndexed { index, card ->
-            val col = index % 2
-            val row = index / 2
-            val left = CARD_LEFT + col * (CARD_WIDTH + CARD_GAP)
-            val top = payload.statsTop + 56f + row * 170f
-            drawSummaryCard(canvas = canvas, card = card, left = left, top = top)
-        }
 
         // 14. 底部二维码区
         if (qrBitmap != null) {
@@ -524,22 +471,14 @@ object ShareResultPosterRenderer {
             canvas.drawText(ShareResultRules.QR_HINT, 204f, logicalHeight - 140f, qrHintPaint)
         }
 
-        // 15. 底部品牌与免责说明
+        // 15. 底部品牌
         drawBaselineCenteredText(
             canvas = canvas,
             text = ShareResultRules.BRAND,
             centerX = 375f,
-            baseline = logicalHeight - 92f,
-            textSize = 30f,
-            color = if (theme != null) rgb(theme.brand) else rgb(0x60A5FA),
-        )
-        drawBaselineCenteredText(
-            canvas = canvas,
-            text = ShareResultRules.FOOTNOTE,
-            centerX = 375f,
             baseline = logicalHeight - 54f,
-            textSize = 20f,
-            color = if (theme != null) rgb(theme.footnote) else rgb(0x64748B),
+            textSize = 30f,
+            color = rgb(theme.brand),
         )
 
         return bitmap
@@ -551,25 +490,30 @@ object ShareResultPosterRenderer {
         else -> rgb(0xCBD5E1)
     }
 
-    private fun drawSectionHeader(
+    /** 一段数据：标题紧贴下方两列卡片；没有数据时整段不画。 */
+    private fun drawCardSection(
         canvas: Canvas,
         title: String,
-        subtitle: String,
-        baselineY: Float,
+        cards: List<SharePosterCard>,
+        top: Float,
     ) {
+        if (cards.isEmpty()) return
         val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             textSize = 30f
             color = rgb(0xF8FAFC)
             textAlign = Paint.Align.LEFT
         }
-        canvas.drawText(title, 60f, baselineY, titlePaint)
+        canvas.drawText(title, CARD_LEFT, top + 28f, titlePaint)
 
-        val subtitlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            textSize = 20f
-            color = rgb(0x94A3B8)
-            textAlign = Paint.Align.LEFT
+        cards.forEachIndexed { index, card ->
+            drawSummaryCard(
+                canvas = canvas,
+                card = card,
+                left = CARD_LEFT + index % 2 * (CARD_WIDTH + CARD_GAP),
+                top = top + 56f + index / 2 * 170f,
+                textShift = ShareResultRules.cardTextShift(index = index, cards = cards),
+            )
         }
-        canvas.drawText(subtitle, 60f, baselineY + 34f, subtitlePaint)
     }
 
     private fun drawSummaryCard(
@@ -577,6 +521,7 @@ object ShareResultPosterRenderer {
         card: SharePosterCard,
         left: Float,
         top: Float,
+        textShift: Float,
     ) {
         val tone = SharePosterTone.resolve(card.tone)
         val rect = RectF(left, top, left + CARD_WIDTH, top + CARD_HEIGHT)
@@ -599,14 +544,14 @@ object ShareResultPosterRenderer {
             color = rgb(0x94A3B8)
         }
         val labelText = TextUtils.ellipsize(card.label, labelPaint, maxTextWidth, TextUtils.TruncateAt.END).toString()
-        canvas.drawText(labelText, left + 28f, top + 42f, labelPaint)
+        canvas.drawText(labelText, left + 28f, top + 42f + textShift, labelPaint)
 
         val valuePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             textSize = 34f
             color = rgb(0xF8FAFC)
         }
         val valueText = TextUtils.ellipsize(card.value, valuePaint, maxTextWidth, TextUtils.TruncateAt.END).toString()
-        canvas.drawText(valueText, left + 28f, top + 94f, valuePaint)
+        canvas.drawText(valueText, left + 28f, top + 94f + textShift, valuePaint)
 
         val desc = card.desc
         if (!desc.isNullOrEmpty()) {

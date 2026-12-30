@@ -1,10 +1,13 @@
 import { resolveCdnAssetUrl } from './cdn-asset.js'
 import { buildHonorWallUrl } from './honor-wall.js'
 
+const TIME_STAT_LABELS = ['结束时间', '记录时间']
 // 战报顶部已经展示双方胜率、局差和对局时间，「本场数据」不再重复。
-const HERO_STAT_LABELS = new Set(['我的胜率', '对手胜率', '本场分差', '结束时间', '记录时间'])
+const HERO_STAT_LABELS = new Set(['我的胜率', '对手胜率', '本场分差', ...TIME_STAT_LABELS])
 // 只有名字说不清统计口径的数据才保留说明。
 const EXPLAINED_STAT_LABELS = new Set(['我的特殊胜局', '总得分', '我的最高单杆', '对手最高单杆'])
+
+const resolveStatDesc = (item) => (EXPLAINED_STAT_LABELS.has(item.label) ? item.desc : '')
 
 export const MATCH_REWARD_MAX_ATTEMPTS = 3
 export const MATCH_REWARD_RETRY_DELAY_MS = 800
@@ -68,8 +71,13 @@ export const resolveMatchStatRows = (stats, highlights) => {
   const highlightLabels = new Set((Array.isArray(highlights) ? highlights : []).map((item) => item?.label))
   return (Array.isArray(stats) ? stats : [])
     .filter((item) => item && !HERO_STAT_LABELS.has(item.label) && !highlightLabels.has(item.label))
-    .map((item) => ({ ...item, desc: EXPLAINED_STAT_LABELS.has(item.label) ? item.desc : '' }))
+    .map((item) => ({ ...item, desc: resolveStatDesc(item) }))
 }
+
+// 战绩海报的「本场数据」：顶部已有对局时间，不再放时间卡；说明的取舍与战报页一致。
+export const resolvePosterStats = (stats) => (Array.isArray(stats) ? stats : [])
+  .filter((item) => item && !TIME_STAT_LABELS.includes(item.label))
+  .map((item) => ({ ...item, desc: resolveStatDesc(item) }))
 
 export const buildMatchRewardHonorWallUrl = (gameType) => buildHonorWallUrl({ gameType })
 

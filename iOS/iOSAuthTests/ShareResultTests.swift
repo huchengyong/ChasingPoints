@@ -68,7 +68,13 @@ final class ShareResultTests: XCTestCase {
     }
 
     func testPayloadSwitchesToMemberTemplateWhenSharerIsMember() {
-        let data = makeShareData(myVipLevel: 3, opponentVipLevel: 1, myRankLevel: 4)
+        let data = makeShareData(
+            myVipLevel: 3,
+            opponentVipLevel: 1,
+            myRankLevel: 4,
+            highlights: [item("清台")],
+            stats: [item("进球")]
+        )
 
         let payload = ShareResultRules.payload(from: data)
 
@@ -94,7 +100,6 @@ final class ShareResultTests: XCTestCase {
         XCTAssertEqual(standard.subtitle, 0xD7C89B)
         XCTAssertEqual(standard.chipBackgroundOpacity, 0.16)
         XCTAssertEqual(standard.brand, 0xF0C542)
-        XCTAssertEqual(standard.footnote, 0x9F926E)
 
         let advanced = SharePosterTheme.resolve("advanced")
         XCTAssertEqual(advanced.backgroundTop, 0x2E2209)
@@ -105,7 +110,6 @@ final class ShareResultTests: XCTestCase {
         XCTAssertEqual(advanced.glowSecondaryOpacity, 0.10)
         XCTAssertEqual(advanced.title, 0xF5CF5A)
         XCTAssertEqual(advanced.subtitle, 0xE2D3A5)
-        XCTAssertEqual(advanced.footnote, 0xA89A74)
 
         let premium = SharePosterTheme.resolve("premium")
         XCTAssertEqual(premium.backgroundTop, 0x3C2B08)
@@ -116,11 +120,69 @@ final class ShareResultTests: XCTestCase {
         XCTAssertEqual(premium.glowPrimaryOpacity, 0.18)
         XCTAssertEqual(premium.title, 0xFDE9A6)
         XCTAssertEqual(premium.subtitle, 0xF0DEB0)
-        XCTAssertEqual(premium.footnote, 0xD9C48A)
 
-        // 非会员没有主题配色，回落到标准模板。
+        // 档位缺失时回落到标准档。
         XCTAssertEqual(SharePosterTheme.resolve(""), SharePosterTheme.resolve("standard"))
         XCTAssertEqual(SharePosterTheme.resolve(nil), SharePosterTheme.resolve("standard"))
+    }
+
+    func testFreePosterUsesWarmBlackAndLeavesGoldTitlesToMembers() {
+        let free = SharePosterTheme.free
+        XCTAssertEqual(free.backgroundTop, 0x1E180D)
+        XCTAssertEqual(free.backgroundBottom, 0x141109)
+        XCTAssertEqual(free.card, 0x1E180D)
+        XCTAssertEqual(free.cardOpacity, 0.78)
+        XCTAssertEqual(free.glowPrimary, 0xFFF7E1)
+        XCTAssertEqual(free.glowPrimaryOpacity, 0.05)
+        XCTAssertEqual(free.glowSecondary, 0xFFF7E1)
+        XCTAssertEqual(free.glowSecondaryOpacity, 0.03)
+        XCTAssertEqual(free.title, 0xD7C89B)
+        XCTAssertEqual(free.subtitle, 0x9F926E)
+        XCTAssertEqual(free.chipBackground, 0xFFF7E1)
+        XCTAssertEqual(free.chipBackgroundOpacity, 0.08)
+        XCTAssertEqual(free.chipText, 0xD7C89B)
+        XCTAssertEqual(free.brand, 0xF0C542)
+        XCTAssertNotEqual(free.title, SharePosterTheme.resolve("standard").title)
+    }
+
+    /// 海报只留名字说不清的说明，与战报页「本场数据」同一规则；亮点的说明照常保留。
+    func testPayloadKeepsOnlyExplainedStatCaptions() {
+        let data = makeShareData(
+            highlights: [MatchSummaryItem(label: "炸清次数", value: "1 次", desc: "直接清台收下胜局", tone: "gold")],
+            stats: [
+                MatchSummaryItem(label: "对手胜率", value: "63%", desc: "用于感知本场对手强度", tone: "purple"),
+                MatchSummaryItem(label: "本场分差", value: "4 局", desc: "以当前视角统计的领先/落后局差", tone: "slate"),
+                MatchSummaryItem(label: "我的特殊胜局", value: "2 局", desc: "炸清与接清合计", tone: "gold"),
+            ]
+        )
+
+        let payload = ShareResultRules.payload(from: data)
+
+        XCTAssertEqual(payload.highlights.map(\.desc), ["直接清台收下胜局"])
+        XCTAssertEqual(payload.stats.map(\.desc), [nil, nil, "炸清与接清合计"])
+    }
+
+    /// 顶部已有对局时间；时间卡先去掉再取前 6 张，不挤占其他数据。
+    func testPayloadHasNoTimeCard() {
+        let labels = ["我的胜率", "对手胜率", "总得分", "最高连续得分"]
+        for timeLabel in ["结束时间", "记录时间"] {
+            let time = MatchSummaryItem(label: timeLabel, value: "2026-12-30T12:29:00Z", desc: "本场对局结束时间", tone: "slate")
+
+            let nineBall = ShareResultRules.payload(from: makeShareData(stats: labels.map(item) + [time]))
+            XCTAssertEqual(nineBall.stats.map(\.label), labels)
+
+            let timeFirst = ShareResultRules.payload(from: makeShareData(stats: [time] + (1...7).map { item("数据\($0)") }))
+            XCTAssertEqual(timeFirst.stats.map(\.label), ["数据1", "数据2", "数据3", "数据4", "数据5", "数据6"])
+        }
+    }
+
+    /// 整行都没有说明才下移，同一行两张卡片始终对齐。
+    func testCardTextShiftsOnlyWhenTheWholeRowHasNoCaption() {
+        let plain = SharePosterCard(label: "总局数", value: "10 局", desc: nil, tone: nil)
+        let explained = SharePosterCard(label: "我的特殊胜局", value: "2 局", desc: "炸清与接清合计", tone: nil)
+        let cards = [plain, plain, plain, explained, plain]
+
+        XCTAssertEqual(cards.indices.map { ShareResultRules.cardTextShift(index: $0, in: cards) }, [12, 12, 0, 0, 12])
     }
 
     func testPayloadNormalizesEmptyCardFieldsAndKeepsTone() {
@@ -153,10 +215,11 @@ final class ShareResultTests: XCTestCase {
         XCTAssertEqual(payload.qrCaption, "扫码打开追分")
     }
 
-    func testPosterHeightGrowsWithRowsAndNeverBelowMinimum() {
-        XCTAssertEqual(ShareResultRules.statsTop(highlightCount: 0), 818)
+    func testPosterHeightFollowsContentAndSkipsEmptySections() {
+        XCTAssertEqual(ShareResultRules.statsTop(highlightCount: 0), 572)
         XCTAssertEqual(ShareResultRules.statsTop(highlightCount: 4), 988)
-        XCTAssertEqual(ShareResultRules.posterHeight(highlightCount: 0, statCount: 0), 1320)
+        XCTAssertEqual(ShareResultRules.posterHeight(highlightCount: 0, statCount: 0), 812)
+        XCTAssertEqual(ShareResultRules.posterHeight(highlightCount: 1, statCount: 1), 1284)
         XCTAssertEqual(ShareResultRules.posterHeight(highlightCount: 4, statCount: 6), 1794)
     }
 
