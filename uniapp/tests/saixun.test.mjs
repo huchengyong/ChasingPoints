@@ -624,7 +624,7 @@ test('normalizeSaiXunCard derives champion highlight only from a finished final'
     type: 'champion',
     label: '冠军',
     primary: 'Wu Yize',
-    secondary: '10-5 Yuan Sijun'
+    secondary: '10 : 5 Yuan Sijun'
   })
 
   const qualifier = normalizeSaiXunCard({
@@ -654,7 +654,7 @@ test('normalizeSaiXunCard derives champion highlight only from a finished final'
 
   const live = normalizeSaiXunCard({ status: 1, current_round_text: 'Semi Finals', latest_result_text: 'Judd Trump 3 - 2 Mark Selby' })
   assert.equal(live.statusLabel, '进行中')
-  assert.equal(live.highlight.primary, 'Judd Trump 3 - 2 Mark Selby')
+  assert.equal(live.highlight.primary, 'Judd Trump 3 : 2 Mark Selby')
   assert.equal(live.highlight.label, '半决赛')
 })
 
@@ -740,7 +740,7 @@ test('resolveSaiXunChampion reads the finished final from detail rounds', () => 
     avatar: 'https://cdn.example.com/wst/players/wu.png',
     flag: { type: 'emoji', value: '🇨🇳' },
     opponentName: 'Yuan Sijun',
-    scoreText: '10-5'
+    scoreText: '10 : 5'
   })
 })
 
@@ -785,7 +785,7 @@ test('players with a Chinese name show it first and keep the English name as a s
     avatar: final.homePlayerAvatar,
     flag: final.homePlayerFlag,
     opponentName: 'Mark Selby',
-    scoreText: '10-8'
+    scoreText: '10 : 8'
   })
 })
 

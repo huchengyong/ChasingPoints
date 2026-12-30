@@ -1,9 +1,11 @@
 .opponent-record-container {
-  min-height: 100vh;
+  height: 100vh;
   background-color: #F7F4EC;
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
+  // 页面本身不滚动，只滚列表；否则搜索框会滑出屏幕，触底加载也不会触发
+  overflow: hidden;
 }
 
 .search-section {
@@ -76,6 +78,8 @@
 
 .opponent-list {
   flex: 1;
+  height: 0;
+  min-height: 0;
   padding: 0 32rpx;
   box-sizing: border-box;
 }

@@ -2,6 +2,8 @@
 
 // 主色调
 $primary-color: #E0AE12;
+$win-green: #18B05B;
+$win-green-dark: #22C55E;
 $loss-red: #E57373;
 
 // 颜色与 DESIGN.md 的语义 Token 保持一致
@@ -23,10 +25,11 @@ $border-color-dark: #3A2E16;
 
 // 页面容器
 .match-history-container {
-    min-height: 100vh;
+    height: 100vh;
     width: 100%;
     box-sizing: border-box;
-    overflow-x: hidden;
+    // 页面本身不滚动，只滚列表；否则分栏会滑出屏幕，触底加载也不会触发
+    overflow: hidden;
     background-color: $bg-light;
     display: flex;
     flex-direction: column;
@@ -36,6 +39,8 @@ $border-color-dark: #3A2E16;
 // 列表区域
 .match-list {
     flex: 1;
+    height: 0;
+    min-height: 0;
     width: 100%;
     padding: 0 32rpx;
     box-sizing: border-box;
@@ -201,10 +206,10 @@ $border-color-dark: #3A2E16;
         border-radius: 8rpx;
 
         &.win {
-            background-color: rgba($primary-color, 0.1);
+            background-color: rgba($win-green, 0.1);
 
             .result-text {
-                color: $primary-color;
+                color: $win-green;
             }
         }
 
@@ -609,7 +614,11 @@ $border-color-dark: #3A2E16;
     .match-result {
         .result-badge {
             &.win {
-                background-color: rgba($primary-color, 0.15);
+                background-color: rgba($win-green-dark, 0.15);
+
+                .result-text {
+                    color: $win-green-dark;
+                }
             }
 
             &.lose {

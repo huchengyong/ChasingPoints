@@ -58,7 +58,7 @@
 			<view class="section-title"><text>选择球种</text></view>
 			<view class="game-cards">
 				<view class="game-card chinese-eight" @tap="goToDetail('chinese_eight')">
-					<text class="card-emoji">⚫</text>
+					<uni-icons type="smallcircle" size="28" :color="isDarkMode ? '#F7F4EC' : '#231C0B'"></uni-icons>
 					<view class="card-info">
 						<text class="card-name">中式八球</text>
 						<text class="card-desc">中国流行的花色球比赛</text>
@@ -66,7 +66,7 @@
 					<uni-icons type="right" size="18" color="#9A8C67"></uni-icons>
 				</view>
 				<view class="game-card nine-ball" @tap="goToDetail('nine_ball')">
-					<text class="card-emoji">🟡</text>
+					<uni-icons type="smallcircle" size="28" color="#E0AE12"></uni-icons>
 					<view class="card-info">
 						<text class="card-name">九球追分</text>
 						<text class="card-desc">9球制，必须按顺序击球</text>
@@ -74,7 +74,7 @@
 					<uni-icons type="right" size="18" color="#9A8C67"></uni-icons>
 				</view>
 				<view class="game-card snooker" @tap="goToDetail('snooker')">
-					<text class="card-emoji">🔴</text>
+					<uni-icons type="smallcircle-filled" size="28" color="#EF4444"></uni-icons>
 					<view class="card-info">
 						<text class="card-name">斯诺克</text>
 						<text class="card-desc">22球制台球，得分制比赛</text>
@@ -82,7 +82,7 @@
 					<uni-icons type="right" size="18" color="#9A8C67"></uni-icons>
 				</view>
 				<view class="game-card nine-ball" @tap="goToDetail('american_nine')">
-					<text class="card-emoji">🟠</text>
+					<uni-icons type="smallcircle" size="28" color="#F97316"></uni-icons>
 					<view class="card-info">
 						<text class="card-name">美式九球</text>
 						<text class="card-desc">赛局制九球，支持普胜、小金和大金</text>
@@ -94,7 +94,7 @@
 			<!-- 术语词典入口 -->
 			<view class="glossary-entry" @tap="goToGlossary">
 				<view class="glossary-left">
-					<text class="glossary-emoji">📚</text>
+					<uni-icons type="font" size="28" :color="isDarkMode ? '#F0C542' : '#C69200'"></uni-icons>
 					<view class="glossary-info">
 						<text class="glossary-name">术语词典</text>
 					</view>
@@ -250,10 +250,6 @@ onShareAppMessage(() => buildPageShareCard('台球规则百科', '/subPages/rule
 		margin-bottom: 16rpx;
 		gap: 20rpx;
 
-		.card-emoji {
-			font-size: 48rpx;
-		}
-
 		.card-info {
 			flex: 1;
 			.card-name {
@@ -285,9 +281,6 @@ onShareAppMessage(() => buildPageShareCard('台球规则百科', '/subPages/rule
 		align-items: center;
 		gap: 20rpx;
 
-		.glossary-emoji {
-			font-size: 48rpx;
-		}
 		.glossary-info {
 			.glossary-name {
 				font-size: 30rpx;

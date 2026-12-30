@@ -99,7 +99,7 @@
 
 		<!-- 空状态 -->
 		<view v-else-if="friendState.status === ASYNC_PAGE_STATUS.EMPTY" class="empty-state">
-			<text class="empty-icon" aria-hidden="true">👥</text>
+			<view class="empty-icon" aria-hidden="true"><uni-icons type="staff" size="48" :color="isDarkMode ? '#d7c89b' : '#9A8C67'"></uni-icons></view>
 			<text class="empty-title">还没有好友</text>
 			<button class="add-btn" @tap="goToAddFriend">
 				<text>添加好友</text>
@@ -693,7 +693,6 @@ onPullDownRefresh(() => {
 	padding-top: 200rpx;
 
 	.empty-icon {
-		font-size: 80rpx;
 		margin-bottom: 24rpx;
 	}
 	.empty-title {

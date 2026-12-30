@@ -50,7 +50,7 @@
 			<view class="empty-wrapper" v-else-if="playerState.status === ASYNC_PAGE_STATUS.EMPTY">
 				<uni-icons type="list" size="64" :color="isDarkMode ? '#9F926E' : '#9A8C67'"></uni-icons>
 				<text class="empty-text">暂无对局记录</text>
-				<text class="empty-hint">快去发起一场PK吧！</text>
+				<text class="empty-hint">快去发起一场对局吧！</text>
 			</view>
 
 			<view class="match-items" v-else>
@@ -75,7 +75,7 @@
 						<view class="result-badge" :class="getResultClass(match.result)">
 							<text class="result-text">{{ getResultText(match.result) }}</text>
 						</view>
-						<text class="score">{{ match.my_score }} - {{ match.opponent_score }}</text>
+						<text class="score">{{ match.my_score }} : {{ match.opponent_score }}</text>
 					</view>
 					<view class="arrow-wrapper">
 						<uni-icons type="right" size="20" :color="isDarkMode ? '#9F926E' : '#9A8C67'"></uni-icons>
@@ -119,12 +119,12 @@
 			<!-- 继续执裁卡片 -->
 			<view class="continue-referee-card" v-if="ongoingRefereeMatch" @click="handleContinueReferee">
 				<view class="continue-left">
-					<uni-icons type="refreshicon" size="36" color="#E0AE12"></uni-icons>
+					<uni-icons type="loop" size="26" color="#E0AE12"></uni-icons>
 					<text class="continue-text">继续执裁</text>
 				</view>
 				<view class="continue-right">
 					<text class="continue-players">{{ ongoingRefereeMatch.player1_name }} VS {{ ongoingRefereeMatch.player2_name }}</text>
-					<text class="continue-score">{{ ongoingRefereeMatch.player1_score }} - {{ ongoingRefereeMatch.player2_score }}</text>
+					<text class="continue-score">{{ ongoingRefereeMatch.player1_score }} : {{ ongoingRefereeMatch.player2_score }}</text>
 				</view>
 			</view>
 
@@ -151,7 +151,7 @@
 							<text class="referee-name">{{ item.player1_name }}</text>
 						</view>
 						<view class="referee-vs">
-							<text class="vs-score">{{ item.player1_score }} - {{ item.player2_score }}</text>
+							<text class="vs-score">{{ item.player1_score }} : {{ item.player2_score }}</text>
 						</view>
 						<view class="referee-player">
 							<image class="referee-avatar" :src="resolveAvatarUrl(item.player2_avatar, item.player2_id)" mode="aspectFill"/>
@@ -329,7 +329,9 @@ const switchTab = (tab) => {
 }
 
 const fetchMatchList = async (isRefresh = false, isLoadMore = false) => {
-	if (isLoading.value || isLoadingMore.value || (isLoadMore && !hasMore.value)) return
+	// 翻页让位于刷新：刷新未返回时不翻页（否则下一页会接在旧列表后面造成重复），刷新则直接取代进行中的翻页
+	if (isLoading.value || (isLoadingMore.value && !isRefresh)) return
+	if (isLoadMore && (isRefreshing.value || !hasMore.value)) return
 	const requestId = latestMatchRequestId.value + 1
 	const requestIdentityKey = currentIdentityKey()
 	const requestScopeVersion = userDataInvalidationStore.versionOf('history')
@@ -342,6 +344,7 @@ const fetchMatchList = async (isRefresh = false, isLoadMore = false) => {
 	playerState.value = nextState
 	if (isRefresh) {
 		isRefreshing.value = true
+		isLoadingMore.value = false
 		currentPage.value = 1
 		hasMore.value = true
 	} else if (isLoadMore) {
@@ -388,7 +391,8 @@ const handlePlayerErrorAction = () => {
 
 // Referee history
 const fetchRefereeList = async (isRefresh = false, isLoadMore = false) => {
-	if (isRefereeLoading.value || isRefereeLoadingMore.value || (isLoadMore && !hasRefereeMore.value)) return
+	if (isRefereeLoading.value || (isRefereeLoadingMore.value && !isRefresh)) return
+	if (isLoadMore && (isRefereeRefreshing.value || !hasRefereeMore.value)) return
 	const requestId = latestRefereeRequestId.value + 1
 	const requestIdentityKey = currentIdentityKey()
 	const requestScopeVersion = userDataInvalidationStore.versionOf('history')
@@ -401,6 +405,7 @@ const fetchRefereeList = async (isRefresh = false, isLoadMore = false) => {
 	refereeState.value = nextState
 	if (isRefresh) {
 		isRefereeRefreshing.value = true
+		isRefereeLoadingMore.value = false
 		refereePage.value = 1
 		hasRefereeMore.value = true
 	} else if (isLoadMore) {

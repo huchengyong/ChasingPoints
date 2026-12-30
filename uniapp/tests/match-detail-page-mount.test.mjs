@@ -254,7 +254,7 @@ test('match detail page replaces nine ball round stats with a silently refreshed
 		assert.doesNotMatch(poolText, /当前局/)
 		assert.match(poolText, /局记录/)
 		assert.match(poolText, /第 1 局/)
-		assert.match(poolText, /21 - 10/)
+		assert.match(poolText, /21 : 10/)
 		assert.doesNotMatch(poolText, /得分构成/)
 		const poolRound = wrapper.find('.round-card')
 		assert.equal(poolRound.find('.round-win-type').text(), '小金')
@@ -289,7 +289,6 @@ test('match detail page replaces nine ball round stats with a silently refreshed
 		const refereeRound = wrapper.find('.round-card')
 		assert.equal(refereeRound.find('.result-text').text(), '甲 胜')
 		assert.ok(refereeRound.find('.result-text').classes().includes('neutral'))
-		assert.ok(refereeRound.classes().includes('neutral-round'))
 
 		// 时长为 0 时副标题只留球种名。
 		globalThis.__DETAIL_PAGE__.hooks.onLoad.forEach((hook) => hook({ match_id: '9' }))
@@ -325,7 +324,7 @@ test('match detail page replaces nine ball round stats with a silently refreshed
 		await settle()
 		assert.match(wrapper.text(), /当前局/)
 		const player2Round = wrapper.find('.round-card')
-		assert.match(player2Round.text(), /10 - 21/)
+		assert.match(player2Round.text(), /10 : 21/)
 		assert.match(player2Round.text(), /负/)
 		// 没有胜法时不渲染多余标签。
 		assert.equal(player2Round.find('.round-win-type').exists(), false)
@@ -339,7 +338,7 @@ test('match detail page replaces nine ball round stats with a silently refreshed
 			rounds: [{ round_number: 1, player1_score: 21, player2_score: 10, winner: 1 }]
 		})
 		await settle()
-		assert.match(wrapper.find('.round-card').text(), /10 - 21/)
+		assert.match(wrapper.find('.round-card').text(), /10 : 21/)
 		assert.match(wrapper.find('.round-card').text(), /负/)
 		// 进行中不展示「再约一场」，局记录不重复球种名。
 		assert.doesNotMatch(wrapper.text(), /再约一场/)

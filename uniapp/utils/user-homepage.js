@@ -147,7 +147,7 @@ export const resolveStatusCardContent = ({ mode, currentMatch = null, currentUse
       action: 'login',
       actionText: '登录/注册',
       secondaryAction: 'start_pk',
-      secondaryActionText: '登录后发起 PK'
+      secondaryActionText: '登录后发起对局'
     }
   }
 
@@ -158,18 +158,18 @@ export const resolveStatusCardContent = ({ mode, currentMatch = null, currentUse
     title: isNewcomer ? '从第一场比赛开始' : '今天还没开杆',
     statusText: '',
     description: isNewcomer
-      ? '发起一场 PK，建立你的第一份竞技记录。'
+      ? '发起一场对局，建立你的第一份竞技记录。'
       : '来打一场找回节奏，继续积累你的竞技状态。',
     players: [],
     scoreText: '',
     action: 'start',
-    actionText: '发起 PK',
+    actionText: '发起对局',
     secondaryAction: 'show_pk_code',
     secondaryActionText: '出示二维码'
   }
 }
 
-// 生涯数据统计全部球种；段位分随球种切换，只放在段位卡里，不在这里重复。
+// 生涯数据统计全部球种；排位分随球种切换，只放在段位卡里，不在这里重复。
 export const resolveCoreMetrics = ({ stats = {}, isLoading = false } = {}) => {
   const safeStats = stats || {}
   const loadingValue = isLoading ? '—' : null

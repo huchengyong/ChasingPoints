@@ -164,18 +164,6 @@ $loss-color: #EF4444;
             background-color: $card-bg-dark;
             border-color: $border-color-dark;
             box-shadow: none;
-
-            &.win-round {
-                border-left-color: $win-color-dark;
-            }
-
-            &.loss-round {
-                border-left-color: $loss-color;
-            }
-
-            &.neutral-round {
-                border-left-color: $text-muted-dark;
-            }
         }
 
         .round-info {
@@ -513,21 +501,8 @@ $loss-color: #EF4444;
     padding: 28rpx 24rpx;
     background-color: $card-bg-light;
     border: 1rpx solid $border-color-light;
-    border-left-width: 8rpx;
     box-sizing: border-box;
     border-radius: 20rpx;
-
-    &.win-round {
-        border-left-color: $win-color;
-    }
-
-    &.loss-round {
-        border-left-color: $loss-color;
-    }
-
-    &.neutral-round {
-        border-left-color: $text-muted-light;
-    }
 }
 
 .round-info {

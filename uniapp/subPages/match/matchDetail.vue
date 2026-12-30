@@ -129,7 +129,7 @@
 				<view 
 					v-for="(round, index) in roundRecords" 
 					:key="index"
-					:class="['round-card', getRoundResultClass(round)]"
+					class="round-card"
 				>
 					<view class="round-info">
 						<text class="round-date">第 {{ round.round_number }} 局</text>
@@ -138,7 +138,7 @@
 						</view>
 					</view>
 					<view class="round-result">
-						<text class="round-score">{{ round.player1_score }} - {{ round.player2_score }}</text>
+						<text class="round-score">{{ round.player1_score }} : {{ round.player2_score }}</text>
 						<view class="result-badge">
 							<text :class="['result-text', getRoundResultTone(round)]">
 								{{ getRoundResultText(round) }}
@@ -625,15 +625,6 @@ const formatDuration = (durationSeconds) => {
 		return `${days}天${remainHours}小时`
 	}
 	return `${days}天`
-}
-
-/**
- * 获取局结果样式类
- */
-const getRoundResultClass = (round) => {
-	if (roundRecordsNeutral.value) return 'neutral-round'
-	if (round.result === 'win' || round.winner === 1) return 'win-round'
-	return 'loss-round'
 }
 
 const getRoundResultTone = (round) => {

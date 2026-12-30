@@ -3118,7 +3118,7 @@ const handleSettleLegacyFrame = () => {
 	const winnerLabel = resolveScoringParticipantLabel({ viewerRole: viewerRole.value, uiActor: winner })
 	uni.showModal({
 		title: '结算本局',
-		content: `按当前局比分 ${currentFrameMyScore.value}:${currentFrameOpponentScore.value}，判定${winnerLabel}赢下本局。`,
+		content: `按当前局比分 ${currentFrameMyScore.value} : ${currentFrameOpponentScore.value}，判定${winnerLabel}赢下本局。`,
 		success: async ({ confirm }) => {
 			if (!confirm) return
 			showSyncLoading()

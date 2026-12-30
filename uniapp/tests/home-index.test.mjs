@@ -179,7 +179,7 @@ test('resolveStatusCardContent aligns guest actions with PK entry intents', () =
   assert.equal(result.action, 'login')
   assert.equal(result.actionText, '登录/注册')
   assert.equal(result.secondaryAction, 'start_pk')
-  assert.equal(result.secondaryActionText, '登录后发起 PK')
+  assert.equal(result.secondaryActionText, '登录后发起对局')
 })
 
 test('resolveCompactRewardEntry keeps only actionable or pending reward states', () => {

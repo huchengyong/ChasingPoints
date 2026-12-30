@@ -37,7 +37,7 @@
 			    <uni-icons type="medal" size="128" :color="isDarkMode ? '#9F926E' : '#9A8C67'" class="empty-icon"></uni-icons>
 			    <text class="empty-title">暂无排行数据</text>
 			    <button class="start-button" @click="handleStartMatch">
-			        <text>发起PK</text>
+			        <text>发起对局</text>
 			    </button>
 			</view>
 
@@ -45,6 +45,7 @@
 				class="ranking-scroll"
 				scroll-y
 				v-else
+				:scroll-top="listScrollTop"
 				:refresher-enabled="true"
 				:refresher-triggered="isRefreshing"
 				@refresherrefresh="onRefresh"
@@ -172,6 +173,7 @@ import {
 	beginAsyncPageLoad,
 	createAsyncPageState,
 	getAsyncPageRequest,
+	isAsyncPageRequestCurrent,
 	rejectAsyncPageLoad,
 	resolveAsyncPageErrorFeedback,
 	resolveAsyncPageLoad
@@ -211,6 +213,7 @@ const currentPage = ref(1)
 const pageSize = 20
 const total = ref(0)
 const currentGameType = ref(3)
+const listScrollTop = ref(0)
 const gameTypeTabs = GAME_TYPE_TABS
 const podiumSlots = computed(() => buildLeaderboardPodiumSlots(topThree.value))
 
@@ -232,7 +235,12 @@ onShow(() => {
  * 获取排行榜数据
  */
 const fetchLeaderboard = async (isRefresh = false, isLoadMore = false) => {
-	if ((isLoading.value && !isRefresh) || isLoadingMore.value || (isLoadMore && !hasMore.value)) return
+	// 翻页让位于刷新：刷新未返回时不翻页（否则下一页会接在旧列表后面造成重复），刷新和切换球种则直接取代进行中的翻页
+	if (!isRefresh && (isLoading.value || isLoadingMore.value)) return
+	if (isLoadMore && (isRefreshing.value || !hasMore.value)) return
+	// 回到页面时如果已翻页，保留已加载的名次：重新读取只会拿到当前这一页，前面的名次会丢
+	const isReentry = !isRefresh && !isLoadMore
+	if (isReentry && currentPage.value > 1 && leaderboardState.value.authGeneration === userStore.authGeneration) return
 	const previousPage = currentPage.value
 	const previousHasMore = hasMore.value
 	const currentGeneration = userStore.authGeneration
@@ -243,6 +251,7 @@ const fetchLeaderboard = async (isRefresh = false, isLoadMore = false) => {
 	const request = getAsyncPageRequest(nextState)
 	const identityChanged = leaderboardState.value.authGeneration !== currentGeneration
 	if (identityChanged) {
+		currentPage.value = 1
 		topThree.value = []
 		myRanking.value = null
 		rankList.value = []
@@ -252,6 +261,7 @@ const fetchLeaderboard = async (isRefresh = false, isLoadMore = false) => {
 	leaderboardState.value = nextState
 	
 	if (isRefresh) {
+		isLoadingMore.value = false
 		currentPage.value = 1
 		hasMore.value = true
 	} else if (isLoadMore) {
@@ -310,7 +320,7 @@ const fetchLeaderboard = async (isRefresh = false, isLoadMore = false) => {
 		}
 		leaderboardState.value = nextErrorState
 	} finally {
-		isLoadingMore.value = false
+		if (isAsyncPageRequestCurrent(leaderboardState.value, request)) isLoadingMore.value = false
 	}
 }
 
@@ -341,6 +351,8 @@ const onLoadMore = () => {
 const handleGameTypeChange = (gameType) => {
 	if (currentGameType.value === gameType) return
 	currentGameType.value = gameType
+	// 回到顶部。scroll-top 的值不变时不会滚动，因此在 0 和 0.1 之间交替
+	listScrollTop.value = listScrollTop.value === 0 ? 0.1 : 0
 	currentPage.value = 1
 	hasMore.value = true
 	fetchLeaderboard(true, false)
@@ -358,7 +370,7 @@ const handleUserClick = (user) => {
 }
 
 /**
- * 发起PK：走统一扫码流程，先扫对手二维码，再在确认页选球种和对局类型
+ * 发起对局：走统一扫码流程，先扫对手二维码，再在确认页选球种和对局类型
  */
 const handleStartMatch = () => {
 	startQuickScan()

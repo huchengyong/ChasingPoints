@@ -1,16 +1,23 @@
 // 排行榜页面样式
 .ranking-container {
-    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
     background-color: #ffffff;
     box-sizing: border-box;
+    // 页面本身不滚动，只滚列表；否则球种 tab 会随页面滑出且拉不回来
+    overflow: hidden;
 }
 
 .ranking-scroll {
-    height: 100vh;
+    flex: 1;
+    height: 0;
+    min-height: 0;
     box-sizing: border-box;
 }
 
 .game-type-tabs {
+    flex-shrink: 0;
     white-space: nowrap;
     padding: 24rpx 24rpx 0;
     box-sizing: border-box;

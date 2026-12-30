@@ -115,7 +115,7 @@
 						<text v-if="rankView.hint" class="rank-hint">{{ rankView.hint }}</text>
 					</view>
 					<view v-if="showRankGamePicker" class="rank-picker">
-						<text class="rank-picker-title">你主要打哪种？选好后发起 PK 也会默认选中</text>
+						<text class="rank-picker-title">你主要打哪种？选好后发起对局也会默认选中</text>
 						<view class="rank-picker-options">
 							<view
 								v-for="item in rankGameTabs"

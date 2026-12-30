@@ -81,7 +81,7 @@
 
 		<!-- 初始引导 -->
 		<view v-else class="guide-state">
-			<text class="guide-icon" aria-hidden="true">🔍</text>
+			<view class="guide-icon" aria-hidden="true"><uni-icons type="search" size="48" :color="isDarkMode ? '#d7c89b' : '#9A8C67'"></uni-icons></view>
 		</view>
 	</view>
 </template>
@@ -392,7 +392,6 @@ const handleAdd = async (item) => {
 	padding-top: 240rpx;
 
 	.guide-icon {
-		font-size: 80rpx;
 		margin-bottom: 24rpx;
 	}
 }

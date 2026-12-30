@@ -7,7 +7,7 @@ const source = readFileSync(new URL('../pages/ranking/index.vue', import.meta.ur
 test('ranking empty state keeps only the title and the start-match action', () => {
   assert.match(source, /暂无排行数据/)
   assert.doesNotMatch(source, /快去对战提升排名/)
-  assert.match(source, /发起PK/)
+  assert.match(source, /发起对局/)
 })
 
 test('unranked my-ranking card says it once and matches the home wording', () => {
