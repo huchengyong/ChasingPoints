@@ -22,9 +22,9 @@
         <el-table-column type="index" width="60" label="序号" />
         <el-table-column prop="name" label="球馆名称" min-width="150" />
         <el-table-column prop="city" label="城市" width="100" />
-        <el-table-column prop="district" label="区域" width="120" />
-        <el-table-column prop="address" label="详细地址" min-width="200" show-overflow-tooltip />
-        <el-table-column prop="table_count" label="球桌数" width="80" align="center" />
+        <el-table-column prop="district" label="区域" width="100" />
+        <el-table-column prop="address" label="详细地址" min-width="140" show-overflow-tooltip />
+        <el-table-column prop="table_count" label="球桌数" width="70" align="center" />
         <el-table-column prop="status" label="状态" width="150">
           <template #default="{ row }">
             <el-tag :type="getStatusType(row.status)">
@@ -36,7 +36,7 @@
         <el-table-column prop="created_at" label="提交时间" width="170">
           <template #default="{ row }">{{ formatLocalDateTime(row.created_at) }}</template>
         </el-table-column>
-        <el-table-column label="操作" width="240" fixed="right">
+        <el-table-column label="操作" width="210" fixed="right">
           <template #default="{ row }">
             <el-button
               v-if="row.status === 2"
