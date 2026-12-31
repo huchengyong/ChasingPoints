@@ -249,6 +249,35 @@
       </template>
     </el-dialog>
 
+    <el-dialog v-model="rejectVisible" :title="`拒绝「${rejectingVenue?.name || ''}」`" width="520px">
+      <p class="reject-warning">原因会展示给提交用户，拒绝后不能在后台撤回。</p>
+      <div class="reject-reasons">
+        <el-check-tag
+          v-for="reason in VENUE_REJECT_REASONS"
+          :key="reason"
+          :checked="selectedRejectReasons.includes(reason)"
+          @change="rejectReason = toggleVenueRejectReason(rejectReason, reason)"
+        >
+          {{ reason }}
+        </el-check-tag>
+      </div>
+      <el-input
+        v-model="rejectReason"
+        type="textarea"
+        :rows="3"
+        :maxlength="VENUE_REJECT_REASON_MAX_LENGTH"
+        show-word-limit
+        placeholder="请填写拒绝原因"
+        aria-label="拒绝原因"
+      />
+      <template #footer>
+        <el-button @click="rejectVisible = false">取消</el-button>
+        <el-button type="danger" :loading="rejecting" :disabled="!rejectReason.trim()" @click="submitReject">
+          确认拒绝
+        </el-button>
+      </template>
+    </el-dialog>
+
     <venue-import-dialog v-model="importVisible" @imported="showLatest" />
   </div>
 </template>
@@ -273,8 +302,12 @@ import {
   createEmptyVenueForm,
   parseImageLines,
   parseVenueImages,
+  splitVenueRejectReason,
+  toggleVenueRejectReason,
   validateVenueEditForm,
   venueToEditForm,
+  VENUE_REJECT_REASON_MAX_LENGTH,
+  VENUE_REJECT_REASONS,
   type VenueEditForm
 } from '@/utils/venue-form'
 import VenueImportDialog from './import-dialog.vue'
@@ -290,6 +323,11 @@ const currentVenue = ref<Venue | null>(null)
 const editVisible = ref(false)
 const savingEdit = ref(false)
 const importVisible = ref(false)
+const rejectVisible = ref(false)
+const rejecting = ref(false)
+const rejectingVenue = ref<Venue | null>(null)
+const rejectReason = ref('')
+const selectedRejectReasons = computed(() => splitVenueRejectReason(rejectReason.value))
 const editForm = ref<VenueEditForm>(createEmptyVenueForm())
 
 const detailImages = computed(() => parseVenueImages(currentVenue.value?.images))
@@ -343,57 +381,69 @@ const handlePageChange = (val: number) => {
   fetchVenueList()
 }
 
-const handleReview = async (venue: Venue, status: number) => {
-  const action = status === 1 ? '通过' : '拒绝'
+const submitReview = async (venue: Venue, status: number, reason?: string) => {
+  const res = await reviewVenue({ venue_id: venue.id, status, reject_reason: reason })
+  if (res.success) {
+    ElMessage.success(res.message || `审核${status === 1 ? '通过' : '拒绝'}成功`)
+    detailVisible.value = false
+    rejectVisible.value = false
+    fetchVenueList()
+  } else {
+    ElMessage.error(res.message || '操作失败')
+  }
+}
+
+const openReject = (venue: Venue) => {
+  rejectingVenue.value = venue
+  rejectReason.value = venue.reject_reason || ''
+  rejectVisible.value = true
+}
+
+const submitReject = async () => {
+  const venue = rejectingVenue.value
+  const reason = rejectReason.value.trim()
+  if (!venue || !reason) return
+  if (reason.length > VENUE_REJECT_REASON_MAX_LENGTH) {
+    ElMessage.warning(`拒绝原因最多 ${VENUE_REJECT_REASON_MAX_LENGTH} 字`)
+    return
+  }
+
+  rejecting.value = true
   try {
-    let rejectReason = ''
-    if (status === 3) {
-      const prompt = await ElMessageBox.prompt(
-        `请填写拒绝"${venue.name}"的原因（必填，将展示给提交用户，拒绝后不能在后台撤回）`,
-        '审核拒绝',
-        {
-          confirmButtonText: '确认拒绝',
-          cancelButtonText: '取消',
-          inputPlaceholder: '例如：地址信息不完整',
-          inputValue: venue.reject_reason || '',
-          inputValidator: (value: string) => (String(value || '').trim() ? true : '请填写拒绝原因'),
-          inputErrorMessage: '请填写拒绝原因'
-        }
-      )
-      rejectReason = prompt.value.trim()
-    } else {
-      let rewardConfig: VenueRewardConfig | null = null
-      try {
-        const cfg = await getVenueRewardConfig()
-        rewardConfig = cfg?.success ? cfg : null
-      } catch {
-        rewardConfig = null
+    await submitReview(venue, 3, reason)
+  } catch (error: any) {
+    ElMessage.error(error.message || '操作失败')
+  } finally {
+    rejecting.value = false
+  }
+}
+
+const handleReview = async (venue: Venue, status: number) => {
+  if (status === 3) {
+    openReject(venue)
+    return
+  }
+
+  try {
+    let rewardConfig: VenueRewardConfig | null = null
+    try {
+      const cfg = await getVenueRewardConfig()
+      rewardConfig = cfg?.success ? cfg : null
+    } catch {
+      rewardConfig = null
+    }
+
+    await ElMessageBox.confirm(
+      buildVenueApproveConfirmMessage(venue.name, rewardConfig),
+      '确认审核',
+      {
+        confirmButtonText: '确定',
+        cancelButtonText: '取消',
+        type: 'success'
       }
+    )
 
-      await ElMessageBox.confirm(
-        buildVenueApproveConfirmMessage(venue.name, rewardConfig),
-        '确认审核',
-        {
-          confirmButtonText: '确定',
-          cancelButtonText: '取消',
-          type: 'success'
-        }
-      )
-    }
-
-    const res = await reviewVenue({
-      venue_id: venue.id,
-      status,
-      reject_reason: rejectReason || undefined
-    })
-
-    if (res.success) {
-      ElMessage.success(res.message || `审核${action}成功`)
-      detailVisible.value = false
-      fetchVenueList()
-    } else {
-      ElMessage.error(res.message || '操作失败')
-    }
+    await submitReview(venue, status)
   } catch (error: any) {
     if (error !== 'cancel' && error !== 'close') {
       ElMessage.error(error.message || '操作失败')
@@ -521,6 +571,18 @@ onMounted(() => {
 
 .no-location-tag {
   margin-left: 6px;
+}
+
+.reject-warning {
+  margin: 0 0 12px;
+  color: var(--el-text-color-secondary);
+}
+
+.reject-reasons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
 }
 
 .form-hint {

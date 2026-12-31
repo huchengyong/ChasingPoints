@@ -194,3 +194,26 @@ export const buildVenueApproveConfirmMessage = (
   }
   return generic
 }
+
+// 拒绝原因会原样展示给提交球馆的用户（「常玩球馆未通过」），所以按写给用户看的口吻写。
+export const VENUE_REJECT_REASONS = [
+  '球馆名称与门头招牌不一致',
+  '详细地址不完整，请补充门牌号或楼层',
+  '定位与实际地址不符',
+  '该球馆已收录，无需重复提交',
+  '该地点不是台球馆',
+  '球馆已停业或搬迁',
+  '无法核实该球馆信息'
+]
+
+export const VENUE_REJECT_REASON_MAX_LENGTH = 200
+
+export const splitVenueRejectReason = (text: string): string[] =>
+  text.split('；').map((part) => part.trim()).filter(Boolean)
+
+/** 点选常用原因：没选过就追加，选过就去掉；手写的内容保留。 */
+export const toggleVenueRejectReason = (text: string, reason: string): string => {
+  const parts = splitVenueRejectReason(text)
+  const next = parts.includes(reason) ? parts.filter((part) => part !== reason) : [...parts, reason]
+  return next.join('；')
+}

@@ -7,6 +7,7 @@ import {
   isVenueRewardConfigActive,
   parseImageLines,
   parseVenueImages,
+  toggleVenueRejectReason,
   validateVenueEditForm,
   venueToEditForm
 } from '../src/utils/venue-form.ts'
@@ -104,4 +105,13 @@ test('buildVenueApproveConfirmMessage reflects reward config status and window',
   )
   assert.equal(isVenueRewardConfigActive({ ...baseConfig, reward_days: 0 }, now), true)
   assert.match(buildVenueApproveConfirmMessage('星轨球馆', { ...baseConfig, reward_days: 0 }, now), /以奖励配置为准/)
+})
+
+test('常用拒绝原因可多选、可取消，手写内容保留', () => {
+  const one = toggleVenueRejectReason('', '该地点不是台球馆')
+  assert.equal(one, '该地点不是台球馆')
+  const two = toggleVenueRejectReason(`${one}； 二楼招牌已拆 `, '定位与实际地址不符')
+  assert.equal(two, '该地点不是台球馆；二楼招牌已拆；定位与实际地址不符')
+  assert.equal(toggleVenueRejectReason(two, '该地点不是台球馆'), '二楼招牌已拆；定位与实际地址不符')
+  assert.equal(toggleVenueRejectReason('该地点不是台球馆', '该地点不是台球馆'), '')
 })
