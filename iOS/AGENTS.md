@@ -6,6 +6,7 @@
 | 任务 | 位置 |
 | --- | --- |
 | 应用入口与测试宿主隔离 | [iOS/iOSApp.swift](iOS/iOSApp.swift) |
+| 启动页 | [iOS/LaunchScreen.storyboard](iOS/LaunchScreen.storyboard)，图片与底色为 `LaunchPoster` / `LaunchBackground`，亮、暗各一份；图上不放文案 |
 | Tab 与“我的”导航 | [iOS/ContentView.swift](iOS/ContentView.swift) |
 | 会话、Keychain 与认证请求 | [iOS/SessionStore.swift](iOS/SessionStore.swift) |
 | HTTP 解析、错误反馈与构建环境 | [iOS/APIClient.swift](iOS/APIClient.swift) 中的 `APIClient` / `AppConfiguration` |
