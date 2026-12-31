@@ -12,6 +12,8 @@
               <el-option label="已拒绝" :value="3" />
               <el-option label="隐藏" :value="0" />
             </el-select>
+            <el-button @click="importVisible = true">导入 Excel</el-button>
+            <el-button type="primary" @click="openCreate">新增球馆</el-button>
           </div>
         </div>
       </template>
@@ -20,20 +22,21 @@
         <el-table-column type="index" width="60" label="序号" />
         <el-table-column prop="name" label="球馆名称" min-width="150" />
         <el-table-column prop="city" label="城市" width="100" />
-        <el-table-column prop="district" label="区域" width="120" />
-        <el-table-column prop="address" label="详细地址" min-width="200" show-overflow-tooltip />
-        <el-table-column prop="table_count" label="球桌数" width="80" align="center" />
-        <el-table-column prop="status" label="状态" width="100">
+        <el-table-column prop="district" label="区域" width="100" />
+        <el-table-column prop="address" label="详细地址" min-width="140" show-overflow-tooltip />
+        <el-table-column prop="table_count" label="球桌数" width="70" align="center" />
+        <el-table-column prop="status" label="状态" width="150">
           <template #default="{ row }">
             <el-tag :type="getStatusType(row.status)">
               {{ getStatusLabel(row.status) }}
             </el-tag>
+            <el-tag v-if="row.status === 1 && row.geo_status !== 1" type="warning" class="no-location-tag">无坐标</el-tag>
           </template>
         </el-table-column>
         <el-table-column prop="created_at" label="提交时间" width="170">
           <template #default="{ row }">{{ formatLocalDateTime(row.created_at) }}</template>
         </el-table-column>
-        <el-table-column label="操作" width="240" fixed="right">
+        <el-table-column label="操作" width="210" fixed="right">
           <template #default="{ row }">
             <el-button
               v-if="row.status === 2"
@@ -135,7 +138,7 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="editVisible" title="编辑球馆资料" width="680px" destroy-on-close>
+    <el-dialog v-model="editVisible" :title="editForm.venue_id ? '编辑球馆资料' : '新增球馆'" width="680px" destroy-on-close>
       <el-form :model="editForm" label-width="96px">
         <el-form-item label="球馆名称" required>
           <el-input v-model="editForm.name" maxlength="128" placeholder="请输入球馆名称" />
@@ -167,7 +170,9 @@
             </el-form-item>
           </el-col>
         </el-row>
-        <div class="form-hint">GCJ-02 坐标系；填 0 表示暂不录入精确坐标。</div>
+        <div class="form-hint">
+          GCJ-02 坐标系；{{ editForm.venue_id ? '填 0 表示暂不录入精确坐标。' : '填 0 表示没有坐标，用户端不显示该球馆。' }}
+        </div>
         <el-row :gutter="12">
           <el-col :span="12">
             <el-form-item label="联系电话">
@@ -243,23 +248,69 @@
         <el-button type="primary" :loading="savingEdit" @click="submitEdit">保存资料</el-button>
       </template>
     </el-dialog>
+
+    <el-dialog v-model="rejectVisible" :title="`拒绝「${rejectingVenue?.name || ''}」`" width="520px">
+      <p class="reject-warning">原因会展示给提交用户，拒绝后不能在后台撤回。</p>
+      <div class="reject-reasons">
+        <el-check-tag
+          v-for="reason in VENUE_REJECT_REASONS"
+          :key="reason"
+          :checked="selectedRejectReasons.includes(reason)"
+          @change="rejectReason = toggleVenueRejectReason(rejectReason, reason)"
+        >
+          {{ reason }}
+        </el-check-tag>
+      </div>
+      <el-input
+        v-model="rejectReason"
+        type="textarea"
+        :rows="3"
+        :maxlength="VENUE_REJECT_REASON_MAX_LENGTH"
+        show-word-limit
+        placeholder="请填写拒绝原因"
+        aria-label="拒绝原因"
+      />
+      <template #footer>
+        <el-button @click="rejectVisible = false">取消</el-button>
+        <el-button type="danger" :loading="rejecting" :disabled="!rejectReason.trim()" @click="submitReject">
+          确认拒绝
+        </el-button>
+      </template>
+    </el-dialog>
+
+    <venue-import-dialog v-model="importVisible" @imported="showLatest" />
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { getVenueList, getVenueRewardConfig, reviewVenue, updateVenue, type Venue, type VenueRewardConfig } from '@/api/venue'
+import {
+  batchCreateVenues,
+  getVenueList,
+  getVenueRewardConfig,
+  reviewVenue,
+  updateVenue,
+  type Venue,
+  type VenueRewardConfig
+} from '@/api/venue'
 import { formatLocalDateTime } from '@/utils/datetime'
 import {
   buildVenueApproveConfirmMessage,
+  buildVenueCreateItem,
   buildVenueUpdatePayload,
+  createEmptyVenueForm,
   parseImageLines,
   parseVenueImages,
+  splitVenueRejectReason,
+  toggleVenueRejectReason,
   validateVenueEditForm,
   venueToEditForm,
+  VENUE_REJECT_REASON_MAX_LENGTH,
+  VENUE_REJECT_REASONS,
   type VenueEditForm
 } from '@/utils/venue-form'
+import VenueImportDialog from './import-dialog.vue'
 
 const loading = ref(false)
 const venueList = ref<Venue[]>([])
@@ -271,23 +322,13 @@ const detailVisible = ref(false)
 const currentVenue = ref<Venue | null>(null)
 const editVisible = ref(false)
 const savingEdit = ref(false)
-const editForm = ref<VenueEditForm>({
-  venue_id: 0,
-  name: '',
-  city: '',
-  district: '',
-  address: '',
-  latitude: 0,
-  longitude: 0,
-  phone: '',
-  imagesText: '',
-  business_hours: '',
-  table_count: 0,
-  price_range: '',
-  description: '',
-  status: 1,
-  originalStatus: 1
-})
+const importVisible = ref(false)
+const rejectVisible = ref(false)
+const rejecting = ref(false)
+const rejectingVenue = ref<Venue | null>(null)
+const rejectReason = ref('')
+const selectedRejectReasons = computed(() => splitVenueRejectReason(rejectReason.value))
+const editForm = ref<VenueEditForm>(createEmptyVenueForm())
 
 const detailImages = computed(() => parseVenueImages(currentVenue.value?.images))
 const previewEditImages = computed(() => parseImageLines(editForm.value.imagesText).filter((url) => /^(https?:\/\/|\/)/.test(url)))
@@ -340,57 +381,69 @@ const handlePageChange = (val: number) => {
   fetchVenueList()
 }
 
-const handleReview = async (venue: Venue, status: number) => {
-  const action = status === 1 ? '通过' : '拒绝'
+const submitReview = async (venue: Venue, status: number, reason?: string) => {
+  const res = await reviewVenue({ venue_id: venue.id, status, reject_reason: reason })
+  if (res.success) {
+    ElMessage.success(res.message || `审核${status === 1 ? '通过' : '拒绝'}成功`)
+    detailVisible.value = false
+    rejectVisible.value = false
+    fetchVenueList()
+  } else {
+    ElMessage.error(res.message || '操作失败')
+  }
+}
+
+const openReject = (venue: Venue) => {
+  rejectingVenue.value = venue
+  rejectReason.value = venue.reject_reason || ''
+  rejectVisible.value = true
+}
+
+const submitReject = async () => {
+  const venue = rejectingVenue.value
+  const reason = rejectReason.value.trim()
+  if (!venue || !reason) return
+  if (reason.length > VENUE_REJECT_REASON_MAX_LENGTH) {
+    ElMessage.warning(`拒绝原因最多 ${VENUE_REJECT_REASON_MAX_LENGTH} 字`)
+    return
+  }
+
+  rejecting.value = true
   try {
-    let rejectReason = ''
-    if (status === 3) {
-      const prompt = await ElMessageBox.prompt(
-        `请填写拒绝"${venue.name}"的原因（必填，将展示给提交用户，拒绝后不能在后台撤回）`,
-        '审核拒绝',
-        {
-          confirmButtonText: '确认拒绝',
-          cancelButtonText: '取消',
-          inputPlaceholder: '例如：地址信息不完整',
-          inputValue: venue.reject_reason || '',
-          inputValidator: (value: string) => (String(value || '').trim() ? true : '请填写拒绝原因'),
-          inputErrorMessage: '请填写拒绝原因'
-        }
-      )
-      rejectReason = prompt.value.trim()
-    } else {
-      let rewardConfig: VenueRewardConfig | null = null
-      try {
-        const cfg = await getVenueRewardConfig()
-        rewardConfig = cfg?.success ? cfg : null
-      } catch {
-        rewardConfig = null
+    await submitReview(venue, 3, reason)
+  } catch (error: any) {
+    ElMessage.error(error.message || '操作失败')
+  } finally {
+    rejecting.value = false
+  }
+}
+
+const handleReview = async (venue: Venue, status: number) => {
+  if (status === 3) {
+    openReject(venue)
+    return
+  }
+
+  try {
+    let rewardConfig: VenueRewardConfig | null = null
+    try {
+      const cfg = await getVenueRewardConfig()
+      rewardConfig = cfg?.success ? cfg : null
+    } catch {
+      rewardConfig = null
+    }
+
+    await ElMessageBox.confirm(
+      buildVenueApproveConfirmMessage(venue.name, rewardConfig),
+      '确认审核',
+      {
+        confirmButtonText: '确定',
+        cancelButtonText: '取消',
+        type: 'success'
       }
+    )
 
-      await ElMessageBox.confirm(
-        buildVenueApproveConfirmMessage(venue.name, rewardConfig),
-        '确认审核',
-        {
-          confirmButtonText: '确定',
-          cancelButtonText: '取消',
-          type: 'success'
-        }
-      )
-    }
-
-    const res = await reviewVenue({
-      venue_id: venue.id,
-      status,
-      reject_reason: rejectReason || undefined
-    })
-
-    if (res.success) {
-      ElMessage.success(res.message || `审核${action}成功`)
-      detailVisible.value = false
-      fetchVenueList()
-    } else {
-      ElMessage.error(res.message || '操作失败')
-    }
+    await submitReview(venue, status)
   } catch (error: any) {
     if (error !== 'cancel' && error !== 'close') {
       ElMessage.error(error.message || '操作失败')
@@ -413,6 +466,18 @@ const openEdit = (venue: Venue) => {
   editVisible.value = true
 }
 
+const openCreate = () => {
+  editForm.value = createEmptyVenueForm()
+  editVisible.value = true
+}
+
+// 新录入的球馆排在最前面，回到第一页并清掉筛选才能看到
+const showLatest = () => {
+  filterStatus.value = -1
+  page.value = 1
+  fetchVenueList()
+}
+
 const openEditFromDetail = () => {
   if (!currentVenue.value) return
   const target = currentVenue.value
@@ -420,11 +485,33 @@ const openEditFromDetail = () => {
   openEdit(target)
 }
 
+const submitCreate = async () => {
+  savingEdit.value = true
+  try {
+    const res = await batchCreateVenues({ status: editForm.value.status, venues: [buildVenueCreateItem(editForm.value)] })
+    if (res.failures.length > 0) {
+      ElMessage.error(res.failures[0].message)
+      return
+    }
+    ElMessage.success('球馆已录入')
+    editVisible.value = false
+    showLatest()
+  } catch {
+    // 请求层已提示原因，保留表单内容方便重试
+  } finally {
+    savingEdit.value = false
+  }
+}
+
 const submitEdit = async () => {
   if (savingEdit.value) return
   const errorMessage = validateVenueEditForm(editForm.value)
   if (errorMessage) {
     ElMessage.warning(errorMessage)
+    return
+  }
+  if (!editForm.value.venue_id) {
+    await submitCreate()
     return
   }
 
@@ -466,12 +553,36 @@ onMounted(() => {
 .header-filters {
   display: flex;
   gap: 12px;
+
+  .el-select {
+    width: 140px;
+  }
+
+  .el-button + .el-button {
+    margin-left: 0;
+  }
 }
 
 .pagination {
   margin-top: 20px;
   display: flex;
   justify-content: flex-end;
+}
+
+.no-location-tag {
+  margin-left: 6px;
+}
+
+.reject-warning {
+  margin: 0 0 12px;
+  color: var(--el-text-color-secondary);
+}
+
+.reject-reasons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
 }
 
 .form-hint {

@@ -838,6 +838,39 @@ type AdminUserUpdateStatusReq struct {
 	Status int   `json:"status"`
 }
 
+type AdminVenueBatchCreateFailure struct {
+	Index   int    `json:"index"` // 对应请求 venues 的下标，从 0 开始
+	Message string `json:"message"`
+}
+
+type AdminVenueBatchCreateItem struct {
+	Name          string   `json:"name"`
+	City          string   `json:"city"`
+	District      string   `json:"district,optional"`
+	Address       string   `json:"address"`
+	Latitude      float64  `json:"latitude,optional"`
+	Longitude     float64  `json:"longitude,optional"`
+	Phone         string   `json:"phone,optional"`
+	Images        []string `json:"images,optional"`
+	BusinessHours string   `json:"business_hours,optional"`
+	TableCount    int      `json:"table_count,optional"`
+	PriceRange    string   `json:"price_range,optional"`
+	Description   string   `json:"description,optional"`
+}
+
+type AdminVenueBatchCreateReq struct {
+	Status int                         `json:"status"` // 0:隐藏 1:已发布
+	Venues []AdminVenueBatchCreateItem `json:"venues"` // 每次最多 100 家
+}
+
+type AdminVenueBatchCreateResp struct {
+	Code         int                            `json:"code"`
+	Success      bool                           `json:"success"`
+	Message      string                         `json:"message"`
+	CreatedCount int                            `json:"created_count"`
+	Failures     []AdminVenueBatchCreateFailure `json:"failures"` // 未录入的球馆及原因，其余均已录入
+}
+
 type AdminVenueInfo struct {
 	Id            int64   `json:"id"`
 	Name          string  `json:"name"`

@@ -4236,6 +4236,39 @@ type AdminVenueUpdateReq {
 	Status        int      `json:"status,optional,default=-1"` // -1:保持原状态 0:隐藏 1:已发布 2:待审核 3:已拒绝
 }
 
+type AdminVenueBatchCreateItem {
+	Name          string   `json:"name"`
+	City          string   `json:"city"`
+	District      string   `json:"district,optional"`
+	Address       string   `json:"address"`
+	Latitude      float64  `json:"latitude,optional"`
+	Longitude     float64  `json:"longitude,optional"`
+	Phone         string   `json:"phone,optional"`
+	Images        []string `json:"images,optional"`
+	BusinessHours string   `json:"business_hours,optional"`
+	TableCount    int      `json:"table_count,optional"`
+	PriceRange    string   `json:"price_range,optional"`
+	Description   string   `json:"description,optional"`
+}
+
+type AdminVenueBatchCreateReq {
+	Status int                         `json:"status"` // 0:隐藏 1:已发布
+	Venues []AdminVenueBatchCreateItem `json:"venues"` // 每次最多 100 家
+}
+
+type AdminVenueBatchCreateFailure {
+	Index   int    `json:"index"` // 对应请求 venues 的下标，从 0 开始
+	Message string `json:"message"`
+}
+
+type AdminVenueBatchCreateResp {
+	Code         int                            `json:"code"`
+	Success      bool                           `json:"success"`
+	Message      string                         `json:"message"`
+	CreatedCount int                            `json:"created_count"`
+	Failures     []AdminVenueBatchCreateFailure `json:"failures"` // 未录入的球馆及原因，其余均已录入
+}
+
 type AdminVenueRewardConfigResp {
 	Code                 int    `json:"code"`
 	Success              bool   `json:"success"`
@@ -4545,6 +4578,10 @@ service chasing_points-api {
 	@doc "更新球馆资料（管理员）"
 	@handler AdminUpdateVenue
 	post /update (AdminVenueUpdateReq) returns (AdminWriteResp)
+
+	@doc "录入球馆（管理员），单个录入与 Excel 导入共用"
+	@handler AdminBatchCreateVenue
+	post /batch-create (AdminVenueBatchCreateReq) returns (AdminVenueBatchCreateResp)
 }
 
 @server (

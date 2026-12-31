@@ -1,4 +1,4 @@
-import type { Venue, VenueRewardConfig, VenueUpdateParams } from '@/api/venue'
+import type { Venue, VenueCreateItem, VenueRewardConfig, VenueUpdateParams } from '@/api/venue'
 
 export interface VenueEditForm {
   venue_id: number
@@ -46,6 +46,24 @@ export const parseImageLines = (imagesText: string): string[] => {
   }
   return result
 }
+
+export const createEmptyVenueForm = (): VenueEditForm => ({
+  venue_id: 0,
+  name: '',
+  city: '',
+  district: '',
+  address: '',
+  latitude: 0,
+  longitude: 0,
+  phone: '',
+  imagesText: '',
+  business_hours: '',
+  table_count: 0,
+  price_range: '',
+  description: '',
+  status: 1,
+  originalStatus: 1
+})
 
 export const venueToEditForm = (venue: Venue): VenueEditForm => {
   const images = parseVenueImages(venue.images)
@@ -117,25 +135,25 @@ export const validateVenueEditForm = (form: VenueEditForm): string => {
   return ''
 }
 
+export const buildVenueCreateItem = (form: VenueEditForm): VenueCreateItem => ({
+  name: String(form.name || '').trim(),
+  city: String(form.city || '').trim(),
+  district: String(form.district || '').trim(),
+  address: String(form.address || '').trim(),
+  latitude: Number(form.latitude) || 0,
+  longitude: Number(form.longitude) || 0,
+  phone: String(form.phone || '').trim(),
+  images: parseImageLines(form.imagesText),
+  business_hours: String(form.business_hours || '').trim(),
+  table_count: Math.trunc(Number(form.table_count) || 0),
+  price_range: String(form.price_range || '').trim(),
+  description: String(form.description || '').trim()
+})
+
 export const buildVenueUpdatePayload = (form: VenueEditForm): VenueUpdateParams => {
   const canToggleStatus = form.originalStatus === 0 || form.originalStatus === 1
   const status = canToggleStatus && (form.status === 0 || form.status === 1) ? form.status : -1
-  return {
-    venue_id: form.venue_id,
-    name: String(form.name || '').trim(),
-    city: String(form.city || '').trim(),
-    district: String(form.district || '').trim(),
-    address: String(form.address || '').trim(),
-    latitude: Number(form.latitude) || 0,
-    longitude: Number(form.longitude) || 0,
-    phone: String(form.phone || '').trim(),
-    images: parseImageLines(form.imagesText),
-    business_hours: String(form.business_hours || '').trim(),
-    table_count: Math.trunc(Number(form.table_count) || 0),
-    price_range: String(form.price_range || '').trim(),
-    description: String(form.description || '').trim(),
-    status
-  }
+  return { venue_id: form.venue_id, ...buildVenueCreateItem(form), status }
 }
 
 const DATETIME_LOCAL_PATTERN = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}(:\d{2})?$/
@@ -175,4 +193,27 @@ export const buildVenueApproveConfirmMessage = (
     return `确定要通过"${venueName}"的审核吗？若提交人未领过常玩球馆奖励，将自动发放 ${rewardDays} 天 VIP。`
   }
   return generic
+}
+
+// 拒绝原因会原样展示给提交球馆的用户（「常玩球馆未通过」），所以按写给用户看的口吻写。
+export const VENUE_REJECT_REASONS = [
+  '球馆名称与门头招牌不一致',
+  '详细地址不完整，请补充门牌号或楼层',
+  '定位与实际地址不符',
+  '该球馆已收录，无需重复提交',
+  '该地点不是台球馆',
+  '球馆已停业或搬迁',
+  '无法核实该球馆信息'
+]
+
+export const VENUE_REJECT_REASON_MAX_LENGTH = 200
+
+export const splitVenueRejectReason = (text: string): string[] =>
+  text.split('；').map((part) => part.trim()).filter(Boolean)
+
+/** 点选常用原因：没选过就追加，选过就去掉；手写的内容保留。 */
+export const toggleVenueRejectReason = (text: string, reason: string): string => {
+  const parts = splitVenueRejectReason(text)
+  const next = parts.includes(reason) ? parts.filter((part) => part !== reason) : [...parts, reason]
+  return next.join('；')
 }
