@@ -103,11 +103,10 @@ test('Harmony native icon and splash resources should be complete', () => {
 	})
 	assert.ok(colors.color.some((color) => color.name === 'start_window_background'), '缺少 Harmony 启动页背景色')
 
-	// 2026-08-26 品牌资产升级：分层图标采用 DevEco 标准的 1024×1024，启动图为定制尺寸
+	// 2026-08-26 品牌资产升级：分层图标采用 DevEco 标准的 1024×1024
 	const expectedDimensions = {
 		[`${resourceRoot}/media/icon_background.png`]: [1024, 1024],
-		[`${resourceRoot}/media/icon_foreground.png`]: [1024, 1024],
-		[`${resourceRoot}/media/startIcon.png`]: [1316, 2832]
+		[`${resourceRoot}/media/icon_foreground.png`]: [1024, 1024]
 	}
 	for (const [relativePath, [expectedWidth, expectedHeight]] of Object.entries(expectedDimensions)) {
 		assert.equal(existsSync(new URL(`../${relativePath}`, import.meta.url)), true, `缺少 Harmony 资源：${relativePath}`)
@@ -126,6 +125,19 @@ test('Harmony native icon and splash resources should be complete', () => {
 	assert.equal(fgBytes[25], 6, `${fgPath} 必须是带透明通道的 RGBA PNG`)
 	assert.equal(bgBytes[25], 2, `${bgPath} 必须是不透明的 RGB PNG`)
 	assert.equal(Buffer.compare(fgBytes, bgBytes) === 0, false, '前景图与后景图不能相同')
+})
+
+test('Harmony full-screen start window should reference bundled resources', () => {
+	const mainRoot = new URL('../harmony-configs/entry/src/main/', import.meta.url)
+	const moduleJson5 = readFileSync(new URL('module.json5', mainRoot), 'utf8')
+	assert.match(moduleJson5, /"startWindow":\s*"\$profile:start_window"/)
+
+	const startWindow = JSON.parse(readFileSync(new URL('resources/base/profile/start_window.json', mainRoot), 'utf8'))
+	assert.equal(startWindow.startWindowBackgroundColor, '$color:start_window_background')
+	assert.equal(startWindow.startWindowBackgroundImage, '$media:start_window_poster')
+	assert.equal(existsSync(new URL('resources/base/media/start_window_poster.jpg', mainRoot)), true, '缺少 Harmony 全屏启动图')
+	// 同名文件会被 manifest 的 splashScreens 图标覆盖，放在这里不会生效
+	assert.equal(existsSync(new URL('resources/base/media/startIcon.png', mainRoot)), false, 'startIcon.png 应由 manifest 提供')
 })
 
 test('Harmony module.json5 client_id matches manifest Huawei OAuth client_id', () => {
