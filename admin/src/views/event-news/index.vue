@@ -4,7 +4,7 @@
       <template #header>
         <div class="card-header">
           <div class="title-block">
-            <span class="title">赛事情报管理</span>
+            <span class="title">赛程管理</span>
             <span class="subtitle">按赛事维护基础信息，并在赛事下管理比赛列表</span>
           </div>
           <div class="header-actions">
@@ -171,8 +171,8 @@
             </el-form-item>
           </el-col>
           <el-col :span="24">
-            <el-form-item label="赛讯正文">
-              <el-input v-model="eventFormModel.content" type="textarea" :rows="5" placeholder="展示在赛讯详情页的正文内容" />
+            <el-form-item label="赛程正文">
+              <el-input v-model="eventFormModel.content" type="textarea" :rows="5" placeholder="展示在赛程详情页的正文内容" />
             </el-form-item>
           </el-col>
           <el-col :span="24">
@@ -726,10 +726,10 @@ const loadList = async () => {
         currentEvent.value = refreshed || currentEvent.value
       }
     } else {
-      console.error('获取赛事情报列表失败', res.message)
+      console.error('获取赛程列表失败', res.message)
     }
   } catch (error) {
-    console.error('获取赛事情报列表失败', error)
+    console.error('获取赛程列表失败', error)
   } finally {
     loading.value = false
   }

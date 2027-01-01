@@ -3,7 +3,7 @@
     <el-card>
       <template #header>
         <div class="card-header">
-          <span>赛讯球员中文名</span>
+          <span>赛程球员中文名</span>
           <span class="header-hint">WST 只提供英文名；这里填写的中文名显示在小程序赛程卡片上（英文名小字保留），留空则只显示英文名。</span>
         </div>
       </template>
