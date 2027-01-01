@@ -313,7 +313,7 @@ const fetchDetail = async ({ force = false } = {}) => {
 	loading.value = nextState.status === ASYNC_PAGE_STATUS.LOADING
 	if (!eventNewsId.value) {
 		eventDetailState.value = rejectAsyncPageLoad(eventDetailState.value, pageRequest, createRequestError({
-			message: '未找到该赛讯，请返回赛事列表后重试。',
+			message: '未找到该赛程，请返回赛事列表后重试。',
 			category: 'not-found'
 		}))
 		loading.value = false

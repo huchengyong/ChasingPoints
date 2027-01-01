@@ -144,7 +144,7 @@ final class SaiXunListModelTests: XCTestCase {
         await model.loadIfNeeded()
 
         XCTAssertEqual(model.phase, .empty)
-        XCTAssertEqual(model.emptyTitle, "这一年还没有赛讯")
+        XCTAssertEqual(model.emptyTitle, "这一年还没有赛程")
         XCTAssertEqual(model.emptyDescription, "换个年份看看，或稍后下拉刷新。")
 
         await model.selectStatus(1)
@@ -174,7 +174,7 @@ final class SaiXunListModelTests: XCTestCase {
             return XCTFail("首次加载失败应进入失败态")
         }
         XCTAssertEqual(failure.category, .server)
-        XCTAssertEqual(failure.feedback(resource: "赛讯").title, "服务暂不可用")
+        XCTAssertEqual(failure.feedback(resource: "赛程").title, "服务暂不可用")
 
         server.stub("GET", listPath, .json(EventNewsFixtures.listResponse(total: 1)))
         await model.retry()

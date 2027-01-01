@@ -18,8 +18,8 @@ test('guest view keeps a single login action, public entries, and direct feedbac
   assert.match(source, /title: '规则百科'/)
   assert.match(source, /title: '设置'[\s\S]*handler: \(\) => handleSettings\(\)/)
   assert.match(source, /title: '帮助、投诉与举报'[\s\S]*handler: \(\) => handleHelp\(\)/)
-  // 赛讯、观赛已是 Tab，不在游客列表里重复。
-  assert.doesNotMatch(source, /正在进行的对局|title: '赛讯'/)
+  // 赛程、观赛已是 Tab，不在游客列表里重复。
+  assert.doesNotMatch(source, /正在进行的对局|title: '赛讯'|title: '赛程'/)
 })
 
 test('logged-in header opens profile editing and keeps the QR and settings buttons', () => {

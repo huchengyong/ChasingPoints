@@ -147,7 +147,7 @@
             <view class="section-header">
               <text class="section-title">赛事</text>
               <view class="section-more" @tap="goTo('/pages/tournament/index', true)">
-                <text>全部赛讯</text>
+                <text>全部赛程</text>
                 <uni-icons type="right" size="14" :color="mutedIconColor"></uni-icons>
               </view>
             </view>
@@ -178,7 +178,7 @@
             </view>
             <view v-else-if="homeLoading" class="skeleton-card skeleton-card--event"></view>
             <view v-else class="section-empty section-empty--inline">
-              <text class="empty-inline-text">暂时没有赛讯</text>
+              <text class="empty-inline-text">暂时没有赛程</text>
             </view>
           </view>
 
@@ -428,7 +428,7 @@ const leaderboardError = computed(() => (
 ))
 const eventNewsError = computed(() => (
   homeSectionErrors.value.eventNews
-    ? resolveAsyncPageErrorFeedback(homeSectionErrors.value.eventNews, { resource: '赛事情报' })
+    ? resolveAsyncPageErrorFeedback(homeSectionErrors.value.eventNews, { resource: '赛程' })
     : null
 ))
 const liveMatchError = computed(() => (
@@ -544,7 +544,7 @@ const loadData = async ({ force = false } = {}) => {
     const eventNewsResult = results[resultIndex++]
     const liveMatchResult = results[resultIndex++]
     const leaderboardLoadError = resolveHomeResponseError(leaderboardResult, '加载排行榜失败')
-    const eventNewsLoadError = resolveHomeResponseError(eventNewsResult, '加载赛事情报失败')
+    const eventNewsLoadError = resolveHomeResponseError(eventNewsResult, '加载赛程失败')
     const liveMatchLoadError = resolveHomeResponseError(liveMatchResult, '加载正在进行的对局失败')
     homeSectionErrors.value = {
       leaderboard: leaderboardLoadError,

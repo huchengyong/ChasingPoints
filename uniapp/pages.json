@@ -44,7 +44,7 @@
 		{
 			"path": "pages/tournament/index",
 			"style": {
-				"navigationBarTitleText": "赛讯"
+				"navigationBarTitleText": "赛程"
 			}
 		},
 		{
@@ -57,7 +57,7 @@
 		{
 			"path": "pages/social/index",
 			"style": {
-				"navigationBarTitleText": "赛讯"
+				"navigationBarTitleText": "赛程"
 			}
 		},
 			{
@@ -93,7 +93,7 @@
 			},
 			{
 				"pagePath": "pages/tournament/index",
-				"text": "赛讯",
+				"text": "赛程",
 				"iconPath": "@tournamentIconPath",
 				"selectedIconPath": "@selectedTournamentIconPath"
 			},

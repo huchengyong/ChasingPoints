@@ -192,7 +192,7 @@ enum SaiXunRules {
     static let schedulePageSize = 30
 
     private static let matchLiveFallbackWindow: TimeInterval = 12 * 60 * 60
-    private static let defaultStatusFallback = "赛讯更新中"
+    private static let defaultStatusFallback = "赛程更新中"
 
     // MARK: - 列表卡片
 
@@ -212,7 +212,7 @@ enum SaiXunRules {
         } else if !item.title.isEmpty {
             rawTitle = item.title
         } else {
-            rawTitle = "赛事情报"
+            rawTitle = "台球赛事"
         }
         let localizedTitle = localizeTournamentTitle(rawTitle)
         let title = localizedTitle.isEmpty ? rawTitle : localizedTitle
@@ -231,7 +231,7 @@ enum SaiXunRules {
         } else if !item.latestResultText.isEmpty {
             summary = item.latestResultText
         } else {
-            summary = "官方赛讯持续更新中"
+            summary = "官方赛程持续更新中"
         }
 
         return SaiXunCard(

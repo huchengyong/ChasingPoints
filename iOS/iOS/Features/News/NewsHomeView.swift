@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 赛讯 Tab：状态筛选、年份 / 球种选择、分区赛事卡片与分页，逐条对应 `pages/tournament/index.vue`。
+/// 赛程 Tab：状态筛选、年份 / 球种选择、分区赛事卡片与分页，逐条对应 `pages/tournament/index.vue`。
 struct NewsHomeView: View {
     @EnvironmentObject private var session: SessionStore
     @Environment(\.colorScheme) private var colorScheme
@@ -20,7 +20,7 @@ struct NewsHomeView: View {
             content
         }
         .background(palette.page.ignoresSafeArea())
-        .navigationTitle("赛讯")
+        .navigationTitle("赛程")
         .navigationBarTitleDisplayMode(.inline)
         .task { await model.loadIfNeeded() }
         .onChange(of: session.identity) { _, _ in
@@ -459,7 +459,7 @@ struct NewsHomeView: View {
     }
 
     private func failureState(_ failure: LoadFailure) -> some View {
-        let feedback = failure.feedback(resource: "赛讯")
+        let feedback = failure.feedback(resource: "赛程")
 
         return VStack(spacing: 12) {
             ZStack {

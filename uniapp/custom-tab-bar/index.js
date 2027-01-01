@@ -2,7 +2,7 @@
 // 选中态、主题、角标、显隐和扫码回调由各 Tab 页在 onShow / 计数变化时下发，见 utils/main-tab-bar.js。
 const TABS = [
   { key: 'index', pagePath: '/pages/index/index', text: '首页' },
-  { key: 'tournament', pagePath: '/pages/tournament/index', text: '赛讯' },
+  { key: 'tournament', pagePath: '/pages/tournament/index', text: '赛程' },
   { key: 'message', pagePath: '/pages/message/index', text: '消息' },
   { key: 'user', pagePath: '/pages/user/index', text: '我的' }
 ]

@@ -3,6 +3,10 @@ import XCTest
 
 @MainActor
 final class AppNavigatorTests: XCTestCase {
+    func testMainTabTitlesMatchSpec() {
+        XCTAssertEqual(MainTab.allCases.map(\.title), ["首页", "赛程", "扫码", "消息", "我的"])
+    }
+
     func testSelectScanWhileSignedInOnlyPresentsScanner() {
         let navigator = AppNavigator()
 

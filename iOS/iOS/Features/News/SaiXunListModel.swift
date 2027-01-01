@@ -128,7 +128,7 @@ final class SaiXunListModel: ObservableObject {
         case 1: "当前没有进行中的赛事"
         case 0: "暂无即将开始的赛事"
         case 2: "暂无已结束的赛事"
-        default: "这一年还没有赛讯"
+        default: "这一年还没有赛程"
         }
     }
 

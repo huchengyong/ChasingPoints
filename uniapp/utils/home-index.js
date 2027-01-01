@@ -20,7 +20,7 @@ const formatTimestamp = (dateTime) => {
   return Number.isNaN(parsed) ? Number.POSITIVE_INFINITY : parsed
 }
 
-export const getEventNewsStatusText = (status, fallback = '赛事情报') => {
+export const getEventNewsStatusText = (status, fallback = '赛程更新中') => {
   return EVENT_NEWS_STATUS_MAP[Number(status)] || fallback
 }
 

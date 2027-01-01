@@ -951,14 +951,14 @@ private fun HomeEventSection(
     ) {
         SectionHeader(
             title = "赛事",
-            moreTitle = "全部赛讯",
+            moreTitle = "全部赛程",
             onMoreClick = onMoreNews,
         )
 
         when {
             phase is HomeSectionPhase.Failed -> {
                 HomeSectionErrorCard(
-                    feedback = phase.failure.feedback(resource = "赛事情报"),
+                    feedback = phase.failure.feedback(resource = "赛程"),
                     onRetry = onRetry,
                 )
             }
@@ -972,7 +972,7 @@ private fun HomeEventSection(
                 HomeSkeletonBlock(height = 190.dp)
             }
             else -> {
-                HomeInlineEmpty(text = "暂时没有赛讯")
+                HomeInlineEmpty(text = "暂时没有赛程")
             }
         }
     }

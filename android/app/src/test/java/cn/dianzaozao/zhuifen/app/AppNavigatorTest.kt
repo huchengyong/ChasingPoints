@@ -12,7 +12,7 @@ class AppNavigatorTest {
     @Test
     fun mainTabTitlesMatchSpec() {
         assertEquals(
-            listOf("首页", "赛讯", "扫码", "消息", "我的"),
+            listOf("首页", "赛程", "扫码", "消息", "我的"),
             MainTab.entries.map { it.title },
         )
     }

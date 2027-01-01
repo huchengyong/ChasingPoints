@@ -214,8 +214,8 @@ test('venue share card falls back when venue id or name is missing and includes 
 })
 
 test('public page cards keep the page path', () => {
-  assert.deepEqual(buildPageShareCard('台球赛讯', '/pages/tournament/index'), {
-    title: '台球赛讯 · 追分',
+  assert.deepEqual(buildPageShareCard('台球赛程', '/pages/tournament/index'), {
+    title: '台球赛程 · 追分',
     path: '/pages/tournament/index',
     imageUrl: BRAND_COVER
   })
