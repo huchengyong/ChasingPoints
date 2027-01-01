@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"chasing_points/internal/config"
 	"chasing_points/internal/model"
 	"chasing_points/internal/svc"
 	"chasing_points/internal/testsupport"
@@ -27,7 +28,12 @@ func newEventNewsTestSvc(t *testing.T) *svc.ServiceContext {
 		t.Fatalf("prepare event news schema: %v", err)
 	}
 
+	var cfg config.Config
+	cfg.WSTSync.MediaAuthorized = true
+	cfg.Qiniu.PublicDomain = "https://cdn.zhuifen.cn"
+
 	return &svc.ServiceContext{
+		Config:               cfg,
 		DB:                   db,
 		EventNewsModel:       model.NewEventNewsModel(db),
 		TournamentModel:      model.NewTournamentModel(db),
@@ -755,11 +761,12 @@ func TestFormatEventNewsDisplayTimePreservesInstantAcrossDriverLocations(t *test
 		t.Run(tc.name, func(t *testing.T) {
 			localized := instant.In(tc.loc)
 
+			policy := wstMediaPolicy{authorized: true, publicDomain: "https://cdn.zhuifen.cn"}
 			matchInfo := mapEventNewsMatchInfo(1, model.TournamentMatch{
-				Id:        10,
+				Id:         10,
 				SourceType: "official",
-				StartTime: &localized,
-			}, nil)
+				StartTime:  &localized,
+			}, nil, true, policy)
 			if matchInfo.StartTime != wantDisplay {
 				t.Fatalf("match StartTime = %q, want %q", matchInfo.StartTime, wantDisplay)
 			}
@@ -769,7 +776,7 @@ func TestFormatEventNewsDisplayTimePreservesInstantAcrossDriverLocations(t *test
 				SourceType: "official",
 				StartTime:  &localized,
 				EndTime:    &localized,
-			}, nil, nil, nil)
+			}, nil, nil, nil, policy)
 			if eventInfo.StartTime != wantDisplay || eventInfo.EndTime != wantDisplay {
 				t.Fatalf("event times = (%q, %q), want %q", eventInfo.StartTime, eventInfo.EndTime, wantDisplay)
 			}
@@ -779,7 +786,7 @@ func TestFormatEventNewsDisplayTimePreservesInstantAcrossDriverLocations(t *test
 				SourceType: "official",
 				StartTime:  &localized,
 				EndTime:    &localized,
-			})
+			}, true, policy)
 			if tournamentInfo.StartTime != wantDisplay || tournamentInfo.EndTime != wantDisplay {
 				t.Fatalf("tournament times = (%q, %q), want %q", tournamentInfo.StartTime, tournamentInfo.EndTime, wantDisplay)
 			}

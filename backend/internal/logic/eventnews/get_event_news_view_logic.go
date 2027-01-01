@@ -71,19 +71,21 @@ func (l *GetEventNewsViewLogic) GetEventNewsView(req *types.GetEventNewsViewReq)
 		}
 	}
 
+	mediaPolicy := newWSTMediaPolicy(l.svcCtx)
+	eventOfficial := isOfficialEventNews(*item, tournament)
 	matchItems := make([]types.EventNewsMatchInfo, 0, len(matches))
 	for _, match := range matches {
-		matchItems = append(matchItems, mapEventNewsMatchInfo(item.Id, match, playerMap))
+		matchItems = append(matchItems, mapEventNewsMatchInfo(item.Id, match, playerMap, eventOfficial, mediaPolicy))
 	}
 	if matchItems == nil {
 		matchItems = []types.EventNewsMatchInfo{}
 	}
 
-	eventInfo := mapEventNewsInfo(*item, tournament, matches, playerMap)
+	eventInfo := mapEventNewsInfo(*item, tournament, matches, playerMap, mediaPolicy)
 	resp = &types.GetEventNewsViewResp{
 		Success:    true,
 		EventNews:  &eventInfo,
-		Tournament: mapTournamentInfo(tournament),
+		Tournament: mapTournamentInfo(tournament, eventOfficial, mediaPolicy),
 		Matches:    matchItems,
 	}
 	storeCachedEventNewsViewResp(l.ctx, l.svcCtx, req.EventId, resp)

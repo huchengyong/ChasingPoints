@@ -62,10 +62,11 @@ func (l *GetEventNewsListLogic) GetEventNewsList(req *types.GetEventNewsListReq)
 		return &types.GetEventNewsListResp{Success: false, List: []types.EventNewsInfo{}}, nil
 	}
 
+	mediaPolicy := newWSTMediaPolicy(l.svcCtx)
 	respItems := make([]types.EventNewsInfo, 0, len(pageItems))
 	for _, item := range pageItems {
 		tournament := tournamentMap[item.TournamentId]
-		respItems = append(respItems, mapEventNewsInfo(item, tournament, matchMap[item.TournamentId], summaryPlayers))
+		respItems = append(respItems, mapEventNewsInfo(item, tournament, matchMap[item.TournamentId], summaryPlayers, mediaPolicy))
 	}
 	if respItems == nil {
 		respItems = []types.EventNewsInfo{}
