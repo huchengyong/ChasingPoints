@@ -19,6 +19,25 @@ final class VenueDetailModelTests: XCTestCase {
         XCTAssertEqual(server.requests("/api/venue/detail").first?.query, ["venue_id": "7"])
     }
 
+    /// 页面只观察 model：读取结果必须经 model 通知，否则一直停在骨架屏。
+    func testLoadedDetailNotifiesPage() async {
+        let server = MockHTTPServer()
+        let session = makeGuestVenueSession(server)
+        server.stub("GET", "/api/venue/detail", .json([
+            "success": true,
+            "venue": VenueFixtures.venueJSON(id: 7, name: "南山台球会"),
+        ]))
+        let model = VenueDetailModel(session: session, venueId: 7)
+        var loadingBeforeChange: [Bool] = []
+        let observation = model.objectWillChange.sink { loadingBeforeChange.append(model.loader.isLoading) }
+
+        await model.loadIfNeeded()
+
+        XCTAssertNotNil(model.venue)
+        XCTAssertTrue(loadingBeforeChange.contains(true), "从加载中变为已加载时要通知页面")
+        withExtendedLifetime(observation) {}
+    }
+
     func testCheckinRequiresLoginWithoutSendingRequest() async {
         let server = MockHTTPServer()
         let session = makeGuestVenueSession(server)

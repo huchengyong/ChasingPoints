@@ -24,6 +24,7 @@ final class VenueDetailModel: ObservableObject {
     private let api: VenueAPI
     private let location: LocationProviding
     private var owner: SessionIdentity?
+    private var cancellables = Set<AnyCancellable>()
 
     init(
         session: SessionStore,
@@ -41,6 +42,11 @@ final class VenueDetailModel: ObservableObject {
         loader = ResourceLoader(session: session, access: .anyone) {
             try await api.detail(id: venueId, coordinate: coordinate)
         }
+
+        // 子状态机不是本对象的 @Published 属性，需要把变更转给页面。
+        loader.objectWillChange
+            .sink { [weak self] in self?.objectWillChange.send() }
+            .store(in: &cancellables)
     }
 
     var venue: VenueInfo? { loader.value?.venue }

@@ -62,6 +62,12 @@ enum VenueDetailRules {
         return "【球馆信息纠错】球馆：\(name)\(idSuffix)\n需更正的内容："
     }
 
+    static func reportPrefill(for venue: VenueInfo) -> String {
+        let name = venue.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let idSuffix = venue.id > 0 ? "（ID:\(String(venue.id))）" : ""
+        return "【球馆举报】球馆：\(name)\(idSuffix)\n举报原因："
+    }
+
     static func shareText(for venue: VenueInfo) -> String {
         let name = venue.name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { return "追分 · 发现身边好球馆" }

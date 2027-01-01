@@ -56,6 +56,8 @@ struct SettingsView: View {
                             .background(AppTheme.danger.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
                     }
                 }
+
+                icpRecordLink
             }
             .padding(16)
         }
@@ -85,6 +87,22 @@ struct SettingsView: View {
             Button("取消", role: .cancel) {}
         } message: {
             Text("退出后需重新登录，主题偏好会保留")
+        }
+    }
+
+    /// App 备案号，点按打开工信部备案系统供公众核对。
+    private var icpRecordLink: some View {
+        Link(destination: URL(string: "https://\(AppConfiguration.icpQueryHost)/")!) {
+            VStack(spacing: 2) {
+                Text(AppConfiguration.icpRecordNumber)
+                    .foregroundStyle(palette.textSecondary)
+                Text(AppConfiguration.icpQueryHost)
+                    .foregroundStyle(palette.brandStrong)
+            }
+            .font(.system(size: 12))
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .contentShape(Rectangle())
         }
     }
 

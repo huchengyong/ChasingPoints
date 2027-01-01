@@ -203,6 +203,9 @@ private struct ResponseStatus: Decodable {
 }
 
 enum AppConfiguration {
+    /// 本 App 的 ICP 备案号（与官网备案号不同），须在应用内展示并链接到备案系统。
+    static let icpRecordNumber = "沪ICP备2021037913号-12A"
+    static let icpQueryHost = "beian.miit.gov.cn"
     static let cdnBaseURL = "https://cdn.zhuifen.cn"
     nonisolated static let imageUserAgent: String = {
         let raw = (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String)?

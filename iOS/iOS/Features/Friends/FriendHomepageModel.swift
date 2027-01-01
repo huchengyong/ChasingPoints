@@ -12,6 +12,7 @@ final class FriendHomepageModel: ObservableObject {
     private let session: SessionStore
     private let api: FriendAPI
     private let now: () -> Date
+    private var cancellables = Set<AnyCancellable>()
 
     init(
         session: SessionStore,
@@ -27,6 +28,11 @@ final class FriendHomepageModel: ObservableObject {
         loader = ResourceLoader(session: session, now: now) {
             try await api.homepage(userId: target.userId)
         }
+
+        // 子状态机不是本对象的 @Published 属性，需要把变更转给页面。
+        loader.objectWillChange
+            .sink { [weak self] in self?.objectWillChange.send() }
+            .store(in: &cancellables)
     }
 
     var data: FriendHomepageData? { loader.value }
