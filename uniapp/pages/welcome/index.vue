@@ -151,6 +151,7 @@ const headerLayout = resolveWelcomeHeaderLayout({
 const { isDarkMode } = usePageTheme()
 const userStore = useUserStore()
 const shouldShow = ref(false)
+const hasAcceptedLaunchConsent = ref(false)
 const isAgreed = ref(false)
 const isHuaweiLogging = ref(false)
 const isSlowLogging = ref(false)
@@ -197,7 +198,7 @@ onShow(() => {
 	shouldShow.value = true
 
 	// 首次打开即弹协议确认（国内应用商店要求首次运行时弹窗提示）；同一次打开只自动弹一次。
-	if (!isAgreed.value && !hasPromptedOnOpen) {
+	if (!hasAcceptedLaunchConsent.value && !isAgreed.value && !hasPromptedOnOpen) {
 		hasPromptedOnOpen = true
 		showAgreementSheet.value = true
 	}
@@ -240,7 +241,7 @@ const markAsViewedAndNavigate = () => {
 
 const handleBrowse = () => {
 	if (!authGate.value.canStart) return
-	if (!isAgreed.value) {
+	if (!hasAcceptedLaunchConsent.value && !isAgreed.value) {
 		requestAgreementFor('browse')
 		return
 	}
@@ -342,11 +343,12 @@ const handleBindPhoneClose = () => {
 }
 
 const handleAgreementAccepted = () => {
-	isAgreed.value = true
+	hasAcceptedLaunchConsent.value = true
 	const action = pendingAgreementAction.value
 	closeAgreementSheet()
 
 	if (action === 'huawei') {
+		isAgreed.value = true
 		handleHuaweiLogin()
 		return
 	}
@@ -354,8 +356,9 @@ const handleAgreementAccepted = () => {
 		handleBrowse()
 		return
 	}
-	// 打开时自动弹出的那次没有后续动作，只记录同意，停在欢迎页。
+	// 打开时自动弹出的那次只记录首次启动同意，不预勾选欢迎页底部的登录协议复选框。
 	if (action === 'primary') {
+		isAgreed.value = true
 		handlePrimaryEntry()
 	}
 }
