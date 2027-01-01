@@ -11,11 +11,55 @@ import (
 
 	logicx "chasing_points/internal/logic"
 	"chasing_points/internal/model"
+	qiniuupload "chasing_points/internal/pkg/qiniu"
+	"chasing_points/internal/svc"
 	"chasing_points/internal/types"
 )
 
 const eventNewsDateLayout = "2006-01-02"
-const wstImageHost = "images.gc.wstservices.co.uk"
+const (
+	wstImageHost                    = "images.gc.wstservices.co.uk"
+	defaultCDNPublicDomain          = "https://cdn.zhuifen.cn"
+	wstFallbackEventCoverKey        = "static/images/wst-fallback/default-event-cover.png"
+	wstFallbackPlayerAvatarKey      = "static/images/wst-fallback/wst-player-placeholder.png"
+	wstMirroredPlayerPathPrefix     = "/wst/players/"
+	wstMirroredTournamentPathPrefix = "/wst/tournaments/"
+	wstDefaultCoverSuffix           = "/wst-default-event-cover.png"
+)
+
+type wstMediaPolicy struct {
+	authorized   bool
+	publicDomain string
+}
+
+func newWSTMediaPolicy(svcCtx *svc.ServiceContext) wstMediaPolicy {
+	policy := wstMediaPolicy{
+		publicDomain: defaultCDNPublicDomain,
+	}
+	if svcCtx == nil {
+		return policy
+	}
+	policy.authorized = svcCtx.Config.WSTMediaAuthorized()
+	if domain := strings.TrimSpace(svcCtx.Config.Qiniu.PublicDomain); domain != "" {
+		policy.publicDomain = domain
+	}
+	return policy
+}
+
+func (p wstMediaPolicy) resolvedPublicDomain() string {
+	if domain := strings.TrimSpace(p.publicDomain); domain != "" {
+		return domain
+	}
+	return defaultCDNPublicDomain
+}
+
+func (p wstMediaPolicy) fallbackEventCoverURL() string {
+	return qiniuupload.JoinPublicURL(p.resolvedPublicDomain(), wstFallbackEventCoverKey)
+}
+
+func (p wstMediaPolicy) fallbackPlayerAvatarURL() string {
+	return qiniuupload.JoinPublicURL(p.resolvedPublicDomain(), wstFallbackPlayerAvatarKey)
+}
 
 var eventNewsNow = time.Now
 var shanghaiLocation = time.FixedZone("UTC+8", 8*60*60)
@@ -169,7 +213,12 @@ func eventNewsDateWindowOverlaps(window eventNewsDateWindow, startDate, endDate 
 }
 
 // players 用于把摘要比分里的球员名换成中文名，可为 nil。
-func mapEventNewsInfo(item model.EventNews, tournament *model.Tournament, matches []model.TournamentMatch, players map[int64]model.Player) types.EventNewsInfo {
+func mapEventNewsInfo(item model.EventNews, tournament *model.Tournament, matches []model.TournamentMatch, players map[int64]model.Player, mediaPolicy wstMediaPolicy) types.EventNewsInfo {
+	official := isOfficialEventNews(item, tournament)
+	tournamentCover := ""
+	if tournament != nil {
+		tournamentCover = tournament.CoverImage
+	}
 	resp := types.EventNewsInfo{
 		Id:          item.Id,
 		Title:       item.Title,
@@ -177,7 +226,7 @@ func mapEventNewsInfo(item model.EventNews, tournament *model.Tournament, matche
 		SourceType:  item.SourceType,
 		SourceName:  item.SourceName,
 		SourceUrl:   item.SourceUrl,
-		CoverImage:  sanitizePublicImageURL(item.CoverImage),
+		CoverImage:  resolveEventCoverImage(item.CoverImage, tournamentCover, official, mediaPolicy),
 		Summary:     item.Summary,
 		Content:     item.Content,
 		Description: "",
@@ -213,9 +262,6 @@ func mapEventNewsInfo(item model.EventNews, tournament *model.Tournament, matche
 		resp.TournamentId = tournament.Id
 		resp.TournamentName = tournament.Name
 		resp.Description = strings.TrimSpace(tournament.Description)
-		if resp.CoverImage == "" {
-			resp.CoverImage = sanitizePublicImageURL(tournament.CoverImage)
-		}
 		if resp.GameType == 0 {
 			resp.GameType = tournament.GameType
 		}
@@ -257,7 +303,8 @@ func mapEventNewsInfo(item model.EventNews, tournament *model.Tournament, matche
 	return resp
 }
 
-func mapEventNewsMatchInfo(eventID int64, item model.TournamentMatch, players map[int64]model.Player) types.EventNewsMatchInfo {
+func mapEventNewsMatchInfo(eventID int64, item model.TournamentMatch, players map[int64]model.Player, eventOfficial bool, mediaPolicy wstMediaPolicy) types.EventNewsMatchInfo {
+	officialMatch := isOfficialMatch(item, eventOfficial)
 	homePlayerID := firstNonZeroInt64(item.HomePlayerId, item.Player1Id)
 	awayPlayerID := firstNonZeroInt64(item.AwayPlayerId, item.Player2Id)
 	homePlayer := players[homePlayerID]
@@ -284,7 +331,7 @@ func mapEventNewsMatchInfo(eventID int64, item model.TournamentMatch, players ma
 		HomePlayerLastName:    homeLastName,
 		HomePlayerFlagEmoji:   strings.TrimSpace(homePlayer.FlagEmoji),
 		HomePlayerCountryCode: strings.TrimSpace(homePlayer.CountryCode),
-		HomePlayerAvatar:      resolvePlayerAvatar(players, homePlayerID),
+		HomePlayerAvatar:      resolvePlayerAvatarWithPolicy(players, homePlayerID, officialMatch, mediaPolicy),
 		AwayPlayerId:          awayPlayerID,
 		AwayPlayerName:        awayPlayerName,
 		AwayPlayerNameZh:      strings.TrimSpace(awayPlayer.NameZh),
@@ -292,7 +339,7 @@ func mapEventNewsMatchInfo(eventID int64, item model.TournamentMatch, players ma
 		AwayPlayerLastName:    awayLastName,
 		AwayPlayerFlagEmoji:   strings.TrimSpace(awayPlayer.FlagEmoji),
 		AwayPlayerCountryCode: strings.TrimSpace(awayPlayer.CountryCode),
-		AwayPlayerAvatar:      resolvePlayerAvatar(players, awayPlayerID),
+		AwayPlayerAvatar:      resolvePlayerAvatarWithPolicy(players, awayPlayerID, officialMatch, mediaPolicy),
 		HomeScore:             item.HomeScore,
 		AwayScore:             item.AwayScore,
 		WinnerSide:            normalizeWinnerSide(item),
@@ -389,17 +436,18 @@ func paginateEventNewsItems(items []model.EventNews, page, pageSize int) []model
 	return pageItems
 }
 
-func mapTournamentInfo(item *model.Tournament) *types.TournamentInfo {
+func mapTournamentInfo(item *model.Tournament, eventOfficial bool, mediaPolicy wstMediaPolicy) *types.TournamentInfo {
 	if item == nil {
 		return nil
 	}
 
+	official := eventOfficial || strings.EqualFold(strings.TrimSpace(item.SourceType), "official")
 	info := &types.TournamentInfo{
 		Id:             item.Id,
 		CreatorId:      item.CreatorId,
 		Name:           item.Name,
 		Description:    item.Description,
-		CoverImage:     sanitizePublicImageURL(item.CoverImage),
+		CoverImage:     resolveTournamentCoverImage(item.CoverImage, official, mediaPolicy),
 		GameType:       item.GameType,
 		Format:         item.Format,
 		MaxPlayers:     item.MaxPlayers,
@@ -551,11 +599,69 @@ func collectMatchPlayerIDs(matches []model.TournamentMatch) []int64 {
 	return ids
 }
 
-func resolvePlayerAvatar(players map[int64]model.Player, playerID int64) string {
+func isOfficialEventNews(item model.EventNews, tournament *model.Tournament) bool {
+	if strings.EqualFold(strings.TrimSpace(item.SourceType), "official") ||
+		strings.EqualFold(strings.TrimSpace(item.SourceName), "WST") {
+		return true
+	}
+	return tournament != nil && strings.EqualFold(strings.TrimSpace(tournament.SourceType), "official")
+}
+
+func isOfficialMatch(match model.TournamentMatch, eventOfficial bool) bool {
+	return eventOfficial || strings.EqualFold(strings.TrimSpace(match.SourceType), "official")
+}
+
+func isWSTImageURL(rawURL string) bool {
+	value := strings.TrimSpace(rawURL)
+	if value == "" {
+		return false
+	}
+	parsed, err := url.Parse(value)
+	if err != nil {
+		return false
+	}
+	if strings.EqualFold(parsed.Hostname(), wstImageHost) {
+		return true
+	}
+	lowerPath := strings.ToLower(parsed.Path)
+	return strings.Contains(lowerPath, wstMirroredPlayerPathPrefix) ||
+		strings.Contains(lowerPath, wstMirroredTournamentPathPrefix) ||
+		strings.HasSuffix(lowerPath, wstDefaultCoverSuffix)
+}
+
+func resolveEventCoverImage(rawEventCover, rawTournamentCover string, official bool, policy wstMediaPolicy) string {
+	if !policy.authorized {
+		if official || isWSTImageURL(rawEventCover) || isWSTImageURL(rawTournamentCover) {
+			return policy.fallbackEventCoverURL()
+		}
+	}
+	if cover := sanitizePublicImageURL(rawEventCover); cover != "" {
+		return cover
+	}
+	return sanitizePublicImageURL(rawTournamentCover)
+}
+
+func resolveTournamentCoverImage(rawCover string, official bool, policy wstMediaPolicy) string {
+	if !policy.authorized {
+		if official || isWSTImageURL(rawCover) {
+			return policy.fallbackEventCoverURL()
+		}
+	}
+	return sanitizePublicImageURL(rawCover)
+}
+
+func resolvePlayerAvatarWithPolicy(players map[int64]model.Player, playerID int64, officialMatch bool, policy wstMediaPolicy) string {
 	if playerID <= 0 {
 		return ""
 	}
 	player, ok := players[playerID]
+	if !policy.authorized {
+		if officialMatch ||
+			(ok && strings.EqualFold(strings.TrimSpace(player.SourceType), "official")) ||
+			(ok && isWSTImageURL(player.Avatar)) {
+			return policy.fallbackPlayerAvatarURL()
+		}
+	}
 	if !ok {
 		return ""
 	}

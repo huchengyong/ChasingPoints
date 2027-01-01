@@ -134,6 +134,13 @@ type WSTSyncConfig struct {
 	HotIntervalMinutes int  `json:",env=WST_SYNC_HOT_INTERVAL_MINUTES,default=15"`
 	HotLookbackDays    int  `json:",env=WST_SYNC_HOT_LOOKBACK_DAYS,default=2"`
 	HotLookaheadDays   int  `json:",env=WST_SYNC_HOT_LOOKAHEAD_DAYS,default=7"`
+	// MediaAuthorized 控制公开赛程接口是否允许返回官方 WST 封面图与球员头像。
+	// 默认 false（未授权时返回无侵权默认图），取得授权后改为 true 即刻生效。
+	MediaAuthorized bool `json:",env=WST_MEDIA_AUTHORIZED,default=false"`
+}
+
+func (c Config) WSTMediaAuthorized() bool {
+	return c.WSTSync.MediaAuthorized
 }
 
 type SeasonLifecycleConfig struct {

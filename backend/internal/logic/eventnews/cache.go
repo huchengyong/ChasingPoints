@@ -36,18 +36,19 @@ func ResetEventNewsCacheMetricsForTest() {
 }
 
 type eventNewsListCacheParams struct {
-	Page     int    `json:"page"`
-	PageSize int    `json:"page_size"`
-	GameType int    `json:"game_type"`
-	Status   int    `json:"status"`
-	City     string `json:"city"`
-	From     string `json:"from"`
-	To       string `json:"to"`
+	Page               int    `json:"page"`
+	PageSize           int    `json:"page_size"`
+	GameType           int    `json:"game_type"`
+	Status             int    `json:"status"`
+	City               string `json:"city"`
+	From               string `json:"from"`
+	To                 string `json:"to"`
+	WSTMediaAuthorized bool   `json:"wst_media_authorized"`
 }
 
 func loadCachedEventNewsListResp(ctx context.Context, svcCtx *svc.ServiceContext, req *types.GetEventNewsListReq, window eventNewsDateWindow) (*types.GetEventNewsListResp, bool) {
 	version := getEventNewsCacheVersion(ctx, svcCtx)
-	key := buildEventNewsListCacheKey(req, window, version)
+	key := buildEventNewsListCacheKey(req, window, version, isWSTMediaAuthorized(svcCtx))
 
 	var resp types.GetEventNewsListResp
 	if !loadCachedJSON(ctx, svcCtx, key, &resp) {
@@ -62,13 +63,13 @@ func storeCachedEventNewsListResp(ctx context.Context, svcCtx *svc.ServiceContex
 	}
 
 	version := getEventNewsCacheVersion(ctx, svcCtx)
-	key := buildEventNewsListCacheKey(req, window, version)
+	key := buildEventNewsListCacheKey(req, window, version, isWSTMediaAuthorized(svcCtx))
 	storeCachedJSON(ctx, svcCtx, key, resp, eventNewsListCacheTTL)
 }
 
 func loadCachedEventNewsViewResp(ctx context.Context, svcCtx *svc.ServiceContext, eventID int64) (*types.GetEventNewsViewResp, bool) {
 	version := getEventNewsCacheVersion(ctx, svcCtx)
-	key := buildEventNewsViewCacheKey(eventID, version)
+	key := buildEventNewsViewCacheKey(eventID, version, isWSTMediaAuthorized(svcCtx))
 
 	var resp types.GetEventNewsViewResp
 	if !loadCachedJSON(ctx, svcCtx, key, &resp) {
@@ -83,8 +84,15 @@ func storeCachedEventNewsViewResp(ctx context.Context, svcCtx *svc.ServiceContex
 	}
 
 	version := getEventNewsCacheVersion(ctx, svcCtx)
-	key := buildEventNewsViewCacheKey(eventID, version)
+	key := buildEventNewsViewCacheKey(eventID, version, isWSTMediaAuthorized(svcCtx))
 	storeCachedJSON(ctx, svcCtx, key, resp, eventNewsViewCacheTTL)
+}
+
+func isWSTMediaAuthorized(svcCtx *svc.ServiceContext) bool {
+	if svcCtx == nil {
+		return false
+	}
+	return svcCtx.Config.WSTMediaAuthorized()
 }
 
 func BumpEventNewsCacheVersion(ctx context.Context, svcCtx *svc.ServiceContext) error {
@@ -117,22 +125,27 @@ func getEventNewsCacheVersion(ctx context.Context, svcCtx *svc.ServiceContext) i
 	return 0
 }
 
-func buildEventNewsListCacheKey(req *types.GetEventNewsListReq, window eventNewsDateWindow, version int64) string {
+func buildEventNewsListCacheKey(req *types.GetEventNewsListReq, window eventNewsDateWindow, version int64, wstMediaAuthorized bool) string {
 	page, pageSize := normalizeEventNewsPage(req.Page, req.PageSize)
 	payload := eventNewsListCacheParams{
-		Page:     page,
-		PageSize: pageSize,
-		GameType: req.GameType,
-		Status:   req.Status,
-		City:     strings.TrimSpace(req.City),
-		From:     strings.TrimSpace(window.From),
-		To:       strings.TrimSpace(window.To),
+		Page:               page,
+		PageSize:           pageSize,
+		GameType:           req.GameType,
+		Status:             req.Status,
+		City:               strings.TrimSpace(req.City),
+		From:               strings.TrimSpace(window.From),
+		To:                 strings.TrimSpace(window.To),
+		WSTMediaAuthorized: wstMediaAuthorized,
 	}
 	return fmt.Sprintf("%s:v%d:%s", eventNewsListCachePrefix, version, hashEventNewsCachePayload(payload))
 }
 
-func buildEventNewsViewCacheKey(eventID, version int64) string {
-	return fmt.Sprintf("%s:v%d:%d", eventNewsViewCachePrefix, version, eventID)
+func buildEventNewsViewCacheKey(eventID, version int64, wstMediaAuthorized bool) string {
+	authFlag := 0
+	if wstMediaAuthorized {
+		authFlag = 1
+	}
+	return fmt.Sprintf("%s:v%d:m%d:%d", eventNewsViewCachePrefix, version, authFlag, eventID)
 }
 
 func hashEventNewsCachePayload(value any) string {
