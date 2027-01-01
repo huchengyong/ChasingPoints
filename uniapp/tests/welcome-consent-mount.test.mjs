@@ -52,13 +52,37 @@ export default {
 `
 }
 
-test('welcome page asks for agreement as soon as it first opens, and agreeing stays on the page', async () => {
+test('welcome page asks for agreement as soon as it first opens, and agreeing keeps login checkbox unchecked while allowing browse', async () => {
   const page = await mountWelcomePage()
   try {
     assert.ok(page.has('.sheet-stub'))
     await page.click('.stub-agree')
     assert.equal(page.has('.sheet-stub'), false)
+    assert.equal(page.has('.checkbox.checked'), false)
     assert.deepEqual(page.context.routes, [])
+
+    await page.click('.btn-tertiary')
+    assert.equal(page.has('.sheet-stub'), false)
+    assert.deepEqual(page.context.routes, ['/pages/index/index'])
+  } finally {
+    await page.cleanup()
+  }
+})
+
+test('after accepting first-launch sheet, tapping login still requires explicit checkbox or prompt confirmation', async () => {
+  const page = await mountWelcomePage()
+  try {
+    await page.click('.stub-agree')
+    assert.equal(page.has('.checkbox.checked'), false)
+
+    await page.click('.btn-secondary')
+    assert.equal(page.has('.sheet-stub'), true)
+    assert.equal(page.context.uniCalls.login, 0)
+
+    await page.click('.stub-agree')
+    await page.flush()
+    assert.equal(page.context.uniCalls.login, 1)
+    assert.deepEqual(page.context.routes, ['/pages/index/index'])
   } finally {
     await page.cleanup()
   }
@@ -86,6 +110,8 @@ test('welcome page Huawei button signs in directly and enters home without visit
   const page = await mountWelcomePage()
   try {
     await page.click('.stub-agree')
+    await page.click('.agreement-row')
+    assert.equal(page.has('.checkbox.checked'), true)
     await page.click('.btn-secondary')
     await page.flush()
 
@@ -116,6 +142,7 @@ test('welcome page opens bind-phone sheet when Huawei login needs phone binding 
   })
   try {
     await page.click('.stub-agree')
+    await page.click('.agreement-row')
     await page.click('.btn-secondary')
     await page.flush()
 
@@ -162,6 +189,7 @@ test('welcome page maps raw HTTP Error 400 to readable Chinese message without n
   })
   try {
     await page.click('.stub-agree')
+    await page.click('.agreement-row')
     await page.click('.btn-secondary')
     await page.flush()
 
