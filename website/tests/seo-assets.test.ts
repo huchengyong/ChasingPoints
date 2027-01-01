@@ -43,4 +43,23 @@ describe('seo assets', () => {
       },
     ])
   })
+
+  it('declares iOS Universal Links for the registered bundle ID', () => {
+    const raw = readFileSync(resolve(import.meta.dirname, '../public/.well-known/apple-app-site-association'), 'utf8')
+    const association = JSON.parse(raw)
+
+    expect(association).toEqual({
+      applinks: {
+        details: [
+          {
+            appIDs: ['BBFNTFR58V.ios.dianzaozao.zhuifen'],
+            components: [
+              { '/': '/go' },
+              { '/': '/go/*' },
+            ],
+          },
+        ],
+      },
+    })
+  })
 })
