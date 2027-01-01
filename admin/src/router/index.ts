@@ -58,13 +58,13 @@ const routes = [
         path: 'event-news',
         name: 'EventNews',
         component: () => import('@/views/event-news/index.vue'),
-        meta: { title: '赛事情报', icon: 'Calendar' }
+        meta: { title: '赛程管理', icon: 'Calendar' }
       },
       {
         path: 'event-news-players',
         name: 'EventNewsPlayers',
         component: () => import('@/views/event-news/players.vue'),
-        meta: { title: '赛讯球员', icon: 'User' }
+        meta: { title: '赛程球员', icon: 'User' }
       },
       {
         path: 'venues',
