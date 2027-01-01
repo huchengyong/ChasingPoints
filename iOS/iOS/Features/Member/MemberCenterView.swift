@@ -310,7 +310,7 @@ struct MemberCenterView: View {
             list.append("如果你当前VIP仍在有效期内，续费会在现有到期时间基础上顺延。")
         }
         list.append("VIP成长只统计真实完赛对局，每天最多计入 \(String(model.growthCard.dailyCap)) 场。")
-        list.append("VIP到期后成长会冻结但保留，续开VIP后会从原进度继续成长。")
+        list.append("VIP到期后成长会冻结但保留，\(AppFlags.complianceMode ? "权益恢复" : "续开VIP")后会从原进度继续成长。")
         list.append("VIP不影响排位分：排位分只看胜负、对手实力与赛制长度，会员与普通用户规则相同；高光仍会记录在战报和成就里。")
         list.append("对局的基本流程对所有用户完整开放，VIP只提供身份展示与深度分析。")
         return list

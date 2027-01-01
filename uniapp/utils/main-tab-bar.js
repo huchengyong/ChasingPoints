@@ -1,4 +1,4 @@
-// 主导航（首页 | 赛讯 | 扫码 | 消息 | 我的）的纯逻辑：Tab 清单、消息角标规则，以及两种实现的状态同步。
+// 主导航（首页 | 赛程 | 扫码 | 消息 | 我的）的纯逻辑：Tab 清单、消息角标规则，以及两种实现的状态同步。
 // - 微信小程序：原生自定义 TabBar（custom-tab-bar/），每个 Tab 页各有一个实例，状态由当前页经 getTabBar().setData 下发。
 // - 鸿蒙（H5 仅用于本地截图预览）：uni 原生 TabBar，角标与显隐走 uni.* 接口；选中态和主题由运行时负责。
 // 本文件不引用 store，避免与 theme-application.js 形成循环依赖；与 store 的衔接见 use-main-tab-bar.js。

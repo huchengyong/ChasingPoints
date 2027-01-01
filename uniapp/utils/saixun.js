@@ -425,7 +425,7 @@ export const normalizeSaiXunCard = (item = {}, now = Date.now()) => {
   const currentRoundText = standardizeRoundText(item.current_round_text)
   const matchCount = Number(item.match_count || 0)
   const timeText = formatEventTimeRange(item.start_time, item.end_time, now)
-  const rawTitle = item.tournament_name || item.title || '赛事情报'
+  const rawTitle = item.tournament_name || item.title || '台球赛事'
   const title = localizeTournamentTitle(rawTitle) || rawTitle
   const dateText = formatEventDateRange(item.start_date, item.end_date)
   const regionText = buildEventRegionText(item)
@@ -437,10 +437,10 @@ export const normalizeSaiXunCard = (item = {}, now = Date.now()) => {
     id: item.id,
     title,
     originalTitle: title !== rawTitle ? rawTitle : '',
-    summary: item.summary || item.latest_result_text || '官方赛讯持续更新中',
-    statusText: getEventNewsStatusText(item.status, '赛讯更新中'),
+    summary: item.summary || item.latest_result_text || '官方赛程持续更新中',
+    statusText: getEventNewsStatusText(item.status, '赛程更新中'),
     statusTone: SAIXUN_STATUS_TONES[status] || 'ended',
-    statusLabel: status === 0 ? formatEventCountdownText(item.start_date, now, item.start_time) : getEventNewsStatusText(item.status, '赛讯更新中'),
+    statusLabel: status === 0 ? formatEventCountdownText(item.start_date, now, item.start_time) : getEventNewsStatusText(item.status, '赛程更新中'),
     isFeatured: status === 0 || status === 1,
     gameTypeText: getGameTypeLabel(item.game_type, '台球'),
     dateText,

@@ -147,6 +147,35 @@ final class FriendRulesTests: XCTestCase {
         )
     }
 
+    /// 页面只观察 model：读取结果必须经 model 通知，否则一直停在加载状态。
+    func testFriendHomepageLoadedDataNotifiesPage() async throws {
+        let server = MockHTTPServer()
+        let session = await makeRestoredAccountSession(server)
+        defer { MockURLProtocol.server = nil }
+        server.stub("GET", "/api/opponent/list", .json(SubPageFixtures.opponentList(
+            items: [SubPageFixtures.opponentItem(id: 18, name: "阿杰")],
+            totalOpponents: 1,
+            totalWins: 3,
+            total: 1
+        )))
+        let model = FriendHomepageModel(session: session, target: FriendHomepageTarget(
+            userId: 88,
+            name: "对手甲",
+            avatar: "",
+            rankName: "",
+            vipLevel: 0,
+            rankLevel: 0
+        ))
+        var loadingBeforeChange: [Bool] = []
+        let observation = model.objectWillChange.sink { loadingBeforeChange.append(model.loader.isLoading) }
+
+        await model.onAppear()
+
+        XCTAssertNotNil(model.data)
+        XCTAssertTrue(loadingBeforeChange.contains(true), "从加载中变为已加载时要通知页面")
+        withExtendedLifetime(observation) {}
+    }
+
     func testFriendHomepageModelAddToBlacklistHandlesSuccessAndFailure() async throws {
         let server = MockHTTPServer()
         let session = await makeRestoredAccountSession(server)

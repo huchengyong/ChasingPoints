@@ -61,6 +61,7 @@ final class VenueDetailRulesTests: XCTestCase {
 
         let venue = makeVenue()
         XCTAssertTrue(VenueDetailRules.feedbackPrefill(for: venue).contains("星轨台球（ID:7）"))
+        XCTAssertEqual(VenueDetailRules.reportPrefill(for: venue), "【球馆举报】球馆：星轨台球（ID:7）\n举报原因：")
         let share = VenueDetailRules.shareText(for: venue)
         XCTAssertTrue(share.contains("星轨台球（深圳市 · 南山区）"))
         XCTAssertTrue(share.contains("地址：深圳市南山区科苑路 8 号"))

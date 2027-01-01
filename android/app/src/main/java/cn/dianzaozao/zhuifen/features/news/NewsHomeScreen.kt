@@ -73,7 +73,7 @@ import cn.dianzaozao.zhuifen.ui.theme.LocalAppPalette
 import kotlinx.coroutines.launch
 
 /**
- * 赛讯 Tab：状态筛选、年份 / 球种选择、分区赛事卡片与分页，逐条对应 `pages/tournament/index.vue` 与 iOS `NewsHomeView.swift`。
+ * 赛程 Tab：状态筛选、年份 / 球种选择、分区赛事卡片与分页，逐条对应 `pages/tournament/index.vue` 与 iOS `NewsHomeView.swift`。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -117,7 +117,7 @@ fun NewsHomeScreen(
                 .padding(horizontal = 16.dp, vertical = 10.dp),
         ) {
             Text(
-                text = "赛讯",
+                text = "赛程",
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
                 color = palette.textPrimary,
@@ -838,7 +838,7 @@ private fun NewsFailureState(
     onRetry: () -> Unit,
 ) {
     val palette = LocalAppPalette.current
-    val feedback = failure.feedback(resource = "赛讯")
+    val feedback = failure.feedback(resource = "赛程")
 
     Column(
         modifier = Modifier

@@ -470,12 +470,12 @@ struct HomeView: View {
 
     private var eventSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            SectionHeader(title: "赛事", moreTitle: "全部赛讯") {
+            SectionHeader(title: "赛事", moreTitle: "全部赛程") {
                 navigator.select(.news, isSignedIn: isLoggedIn)
             }
 
             if case .failed(let failure) = model.eventPhase {
-                sectionError(failure.feedback(resource: "赛事情报")) {
+                sectionError(failure.feedback(resource: "赛程")) {
                     Task { await model.retryEventNews() }
                 }
             } else if let card = model.topEventNews {
@@ -483,7 +483,7 @@ struct HomeView: View {
             } else if model.eventPhase.isInitialLoading {
                 skeleton(height: 190)
             } else {
-                inlineEmpty("暂时没有赛讯")
+                inlineEmpty("暂时没有赛程")
             }
         }
         .padding(.top, 20)

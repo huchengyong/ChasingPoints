@@ -23,7 +23,13 @@ struct MemberGrowthCard: Equatable {
     ]
 
     /// `status` 为 nil 等同 JS 传入 `{}`。
-    static func resolve(_ status: MemberStatus?, now: Date) -> MemberGrowthCard {
+    static func resolve(
+        _ status: MemberStatus?,
+        now: Date,
+        complianceMode: Bool = AppFlags.complianceMode
+    ) -> MemberGrowthCard {
+        // 合规模式没有购买入口，文案不出现“开通 / 续开”。
+        let resumeText = complianceMode ? "权益恢复后" : "续开后"
         let expiresAtText = (status?.memberExpiresAt ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         let expiresAt = ServerTime.utc8(expiresAtText)
         let isActive = status?.isActive == true && expiresAt.map { $0 > now } == true
@@ -42,7 +48,7 @@ struct MemberGrowthCard: Equatable {
 
         var statusText = "待开启"
         var description = ""
-        var nextLevelText = "开通VIP后，完成真实对局可累计成长"
+        var nextLevelText = "\(complianceMode ? "获得VIP权益后" : "开通VIP后")，完成真实对局可累计成长"
 
         if isActive {
             statusText = "成长中"
@@ -51,9 +57,9 @@ struct MemberGrowthCard: Equatable {
                 ?? "当前已达到最高成长等级"
         } else if frozen && hasGrowthProfile {
             statusText = "成长已冻结"
-            description = "VIP已于 \(expiresAtText) 到期，当前成长已冻结，续开后恢复继续成长。"
-            nextLevelText = nextLevel.map { "续开后，再完成 \(remainingPoints) 场可升到 Lv\($0.level)" }
-                ?? "续开后继续保留当前最高成长等级"
+            description = "VIP已于 \(expiresAtText) 到期，当前成长已冻结，\(resumeText)恢复继续成长。"
+            nextLevelText = nextLevel.map { "\(resumeText)，再完成 \(remainingPoints) 场可升到 Lv\($0.level)" }
+                ?? "\(resumeText)继续保留当前最高成长等级"
         }
 
         return MemberGrowthCard(

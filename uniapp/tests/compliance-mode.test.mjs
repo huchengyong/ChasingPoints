@@ -18,6 +18,6 @@ test('compliance mode disables high-risk launch features by default', () => {
 })
 
 test('compliance mode exposes saixun naming helpers', () => {
-  assert.equal(getSaiXunTabLabel(), '赛讯')
-  assert.equal(getSaiXunNavigationTitle(), '赛讯')
+  assert.equal(getSaiXunTabLabel(), '赛程')
+  assert.equal(getSaiXunNavigationTitle(), '赛程')
 })

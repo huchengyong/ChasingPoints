@@ -260,7 +260,7 @@ class SaiXunDetailModel(
                 phase = Phase.Failed(
                     LoadFailure(
                         category = LoadFailure.Category.NOT_FOUND,
-                        message = "未找到该赛讯，请返回赛事列表后重试。",
+                        message = "未找到该赛程，请返回赛事列表后重试。",
                     ),
                 ),
             )

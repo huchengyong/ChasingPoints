@@ -439,7 +439,12 @@ final class MessageCenterTests: XCTestCase {
         await model.onAppear()
 
         XCTAssertTrue(model.hasMore)
+        // 页面只观察 model：翻页的加载状态和结果必须经 model 通知。
+        var notifications = 0
+        let observation = model.objectWillChange.sink { notifications += 1 }
         await model.loadMore()
+        XCTAssertGreaterThan(notifications, 0)
+        withExtendedLifetime(observation) {}
 
         XCTAssertEqual(model.items.count, 40)
         XCTAssertFalse(model.hasMore)

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 五个主 Tab：首页 / 赛讯 / 扫码 / 消息 / 我的；扫码只触发流程，不切换 Tab。
+/// 五个主 Tab：首页 / 赛程 / 扫码 / 消息 / 我的；扫码只触发流程，不切换 Tab。
 struct MainTabView: View {
     @EnvironmentObject private var session: SessionStore
     @EnvironmentObject private var navigator: AppNavigator

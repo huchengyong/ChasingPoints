@@ -210,7 +210,7 @@ object SaiXunRules {
         get() = SCHEDULE_PAGE_SIZE
 
     private const val MATCH_LIVE_FALLBACK_WINDOW_SECONDS: Long = 12L * 60L * 60L
-    private const val DEFAULT_STATUS_FALLBACK = "赛讯更新中"
+    private const val DEFAULT_STATUS_FALLBACK = "赛程更新中"
 
     // 本地化转发方法（与 iOS `extension SaiXunRules` 一致）
 
@@ -247,7 +247,7 @@ object SaiXunRules {
         val rawTitle = when {
             item.tournamentName.isNotEmpty() -> item.tournamentName
             item.title.isNotEmpty() -> item.title
-            else -> "赛事情报"
+            else -> "台球赛事"
         }
         val localizedTitle = localizeTournamentTitle(rawTitle)
         val title = localizedTitle.ifEmpty { rawTitle }
@@ -263,7 +263,7 @@ object SaiXunRules {
         val summary = when {
             item.summary.isNotEmpty() -> item.summary
             item.latestResultText.isNotEmpty() -> item.latestResultText
-            else -> "官方赛讯持续更新中"
+            else -> "官方赛程持续更新中"
         }
 
         return SaiXunCard(

@@ -24,6 +24,7 @@ final class MessageCenterModel: ObservableObject {
     private var loadedIdentityKey = ""
     private var requestedIdentityKey = ""
     private var loadedScopeVersion = -1
+    private var cancellables = Set<AnyCancellable>()
 
     init(session: SessionStore, activity: ActivityStore) {
         self.session = session
@@ -38,6 +39,11 @@ final class MessageCenterModel: ObservableObject {
             }
             return (response.list, Int(response.total))
         }
+
+        // 子状态机不是本对象的 @Published 属性，需要把变更转给页面。
+        list.objectWillChange
+            .sink { [weak self] in self?.objectWillChange.send() }
+            .store(in: &cancellables)
     }
 
     // MARK: - 展示值

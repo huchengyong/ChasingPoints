@@ -270,7 +270,7 @@ test('memberCenter shows error banner with retry and hides fake empty/unopened c
           memberStatus: {
             success: true,
             is_active: true,
-            member_expires_at: '2026-12-31 10:00:00',
+            member_expires_at: formatFullDateTime(new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)),
             growth_points: 12,
             today_growth_count: 1
           }

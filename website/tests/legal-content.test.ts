@@ -5,7 +5,7 @@ import { privacyPolicy, userAgreement } from '../data/legal'
 
 describe('legal content', () => {
   it('keeps updated dates for both legal documents', () => {
-    expect(privacyPolicy.updatedAt).toBe('2026年12月30日')
+    expect(privacyPolicy.updatedAt).toBe('2027年1月1日')
     expect(userAgreement.updatedAt).toBe('2026年12月22日')
   })
 
@@ -16,6 +16,8 @@ describe('legal content', () => {
     expect(privacyText).toContain('上海点早早互联网络科技有限公司')
     expect(privacyText).toContain('service@dianzaozao.com')
     expect(privacyText).toContain('位置权限')
+    expect(privacyText).toContain('最近到访')
+    expect(privacyText).toContain('不公开经纬度和实时位置')
     expect(privacyText).toContain('相机权限')
     expect(privacyText).toContain('相册权限')
     expect(privacyText).toContain('阿里云短信服务')

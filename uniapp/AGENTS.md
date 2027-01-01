@@ -35,7 +35,7 @@
 - 品牌、主题、按钮、WXSS 选择器和安全区规则统一维护在 [DESIGN.md](../DESIGN.md)；修改 UI 时按该文档的 UniApp 细则与验收清单核对，不复制另一套规范。
 - 主题接入 `theme.json`、`App.vue` CSS 变量与 `store/theme.js` 的现有切换链路，不绕过用户主题偏好。
 - 优先系统导航栏；自定义导航栏需有明确需求，并保持正确高度与返回行为。
-- 主导航为「首页 / 赛讯 / 扫码 / 消息 / 我的」：小程序用自定义 TabBar（原生组件，不经 uni-app 编译，`uni.setTabBar*` / `hideTabBar` 对它不生效），鸿蒙用原生 `midButton`；新增或调整 Tab 时同步 `pages.json`、`custom-tab-bar/`、`utils/main-tab-bar.js` 的 `MAIN_TABS` 与 `theme.json` 图标。Tab 页用 `useMainTabBar` 接入，弹层隐藏 / 恢复 TabBar 只用 `setMainTabBarVisible`，不直接调用 `uni.hideTabBar` / `uni.showTabBar`。
+- 主导航为「首页 / 赛程 / 扫码 / 消息 / 我的」：小程序用自定义 TabBar（原生组件，不经 uni-app 编译，`uni.setTabBar*` / `hideTabBar` 对它不生效），鸿蒙用原生 `midButton`；新增或调整 Tab 时同步 `pages.json`、`custom-tab-bar/`、`utils/main-tab-bar.js` 的 `MAIN_TABS` 与 `theme.json` 图标。Tab 页用 `useMainTabBar` 接入，弹层隐藏 / 恢复 TabBar 只用 `setMainTabBarVisible`，不直接调用 `uni.hideTabBar` / `uni.showTabBar`。
 - 鸿蒙的欢迎页首次打开即弹协议确认并附收集与权限摘要（应用市场要求），「先逛逛」也须先同意；摘要在 [components/agreementConsentSheet.vue](components/agreementConsentSheet.vue)，改隐私政策时同步改。欢迎页不参与小程序编译。
 - 首页和球馆列表页自动加载、下拉刷新时都不弹定位授权（微信小程序和鸿蒙一致）：未授权只显示「开启定位」，用户主动点了才申请（`wouldPromptForLocationOnLoad`）。
 - 微信小程序和鸿蒙添加球馆都只能到店提交：不提供地图选点，提交时才取当前精确位置作为球馆坐标（`on_site`），一律由后台人工审核；有坐标的球馆签到时均获取精确位置核对是否到店。

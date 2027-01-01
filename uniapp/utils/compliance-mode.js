@@ -8,6 +8,6 @@ export const canShowPaidMembershipEntry = () => !APP_COMPLIANCE_MODE
 
 export const canShowUserTournamentActions = () => !APP_COMPLIANCE_MODE
 
-export const getSaiXunTabLabel = () => '赛讯'
+export const getSaiXunTabLabel = () => '赛程'
 
-export const getSaiXunNavigationTitle = () => '赛讯'
+export const getSaiXunNavigationTitle = () => '赛程'

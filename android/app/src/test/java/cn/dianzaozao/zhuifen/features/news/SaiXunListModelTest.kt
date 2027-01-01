@@ -212,7 +212,7 @@ class SaiXunListModelTest {
             model.loadIfNeeded()
 
             assertEquals(SaiXunListModel.Phase.Empty, model.phase)
-            assertEquals("这一年还没有赛讯", model.emptyTitle)
+            assertEquals("这一年还没有赛程", model.emptyTitle)
             assertEquals("换个年份看看，或稍后下拉刷新。", model.emptyDescription)
 
             model.selectStatus(1)
@@ -242,7 +242,7 @@ class SaiXunListModelTest {
 
             val failed = model.phase as SaiXunListModel.Phase.Failed
             assertEquals(LoadFailure.Category.SERVER, failed.failure.category)
-            assertEquals("服务暂不可用", failed.failure.feedback(resource = "赛讯").title)
+            assertEquals("服务暂不可用", failed.failure.feedback(resource = "赛程").title)
 
             server.stub("GET", listPath, StubHttpServer.json(EventNewsTestFixtures.listResponseJson(total = 1)))
             model.retry()
@@ -397,7 +397,7 @@ class SaiXunListModelTest {
             )
 
             assertFalse(model.hasNarrowFilter)
-            assertEquals("这一年还没有赛讯", model.emptyTitle)
+            assertEquals("这一年还没有赛程", model.emptyTitle)
             // status == null 等同于全部（-1），点击全部不重复请求。
             model.selectStatus(-1)
             assertEquals(0, server.requestCount(listPath))

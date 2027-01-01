@@ -138,10 +138,10 @@
 				};
 			};
 			buildConfigurationList = 1E8142D93062977B00CBDCAD /* Build configuration list for PBXProject "iOS" */;
-			developmentRegion = en;
+			developmentRegion = "zh-Hans";
 			hasScannedForEncodings = 0;
 			knownRegions = (
-				en,
+				"zh-Hans",
 				Base,
 			);
 			mainGroup = 1E8142D53062977B00CBDCAD;
@@ -349,7 +349,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = ios.dianzaozao.zhuifen.iOS;
+				PRODUCT_BUNDLE_IDENTIFIER = ios.dianzaozao.zhuifen;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
@@ -387,7 +387,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = ios.dianzaozao.zhuifen.iOS;
+				PRODUCT_BUNDLE_IDENTIFIER = ios.dianzaozao.zhuifen;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;

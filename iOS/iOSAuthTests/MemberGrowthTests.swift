@@ -38,7 +38,8 @@ final class MemberGrowthTests: XCTestCase {
                 growthPoints: 78,
                 todayGrowthCount: 1
             ),
-            now: now
+            now: now,
+            complianceMode: false
         )
 
         XCTAssertEqual(card.levelLabel, "Lv3")
@@ -48,8 +49,37 @@ final class MemberGrowthTests: XCTestCase {
         XCTAssertEqual(card.nextLevelText, "续开后，再完成 42 场可升到 Lv4")
     }
 
+    func testComplianceGrowthCardAvoidsPurchaseWording() {
+        let expired = MemberGrowthCard.resolve(
+            ProfileFixtures.memberStatusModel(
+                isActive: false,
+                memberExpiresAt: "2026-03-31 10:00:00",
+                growthPoints: 78
+            ),
+            now: now,
+            complianceMode: true
+        )
+        let never = MemberGrowthCard.resolve(
+            ProfileFixtures.memberStatusModel(memberExpiresAt: nil),
+            now: now,
+            complianceMode: true
+        )
+
+        XCTAssertEqual(expired.nextLevelText, "权益恢复后，再完成 42 场可升到 Lv4")
+        XCTAssertEqual(never.nextLevelText, "获得VIP权益后，完成真实对局可累计成长")
+        for text in [expired.description, expired.nextLevelText, never.nextLevelText] {
+            for word in ["开通", "订阅", "续开", "续费", "支付"] {
+                XCTAssertFalse(text.contains(word), text)
+            }
+        }
+    }
+
     func testUnopenedMemberSeesGuidance() {
-        let card = MemberGrowthCard.resolve(ProfileFixtures.memberStatusModel(memberExpiresAt: nil), now: now)
+        let card = MemberGrowthCard.resolve(
+            ProfileFixtures.memberStatusModel(memberExpiresAt: nil),
+            now: now,
+            complianceMode: false
+        )
 
         XCTAssertEqual(card.levelLabel, "Lv1")
         XCTAssertEqual(card.growthPointsText, "成长值 0")

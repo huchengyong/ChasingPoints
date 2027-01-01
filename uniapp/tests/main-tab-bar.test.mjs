@@ -63,7 +63,7 @@ test('main tabs follow the pages.json tabBar list and keep the message tab at th
   assert.deepEqual(MAIN_TABS.map((tab) => tab.key), ['index', 'tournament', 'message', 'user'])
   // 鸿蒙原生 TabBar 的 midButton 不占下标，角标下标就是 list 中的位置。
   assert.equal(MAIN_TABS.findIndex((tab) => tab.key === 'message'), 2)
-  // midButton 位于 list.length / 2 项之后，也就是赛讯与消息之间。
+  // midButton 位于 list.length / 2 项之后，也就是赛程与消息之间。
   assert.equal(tabBar.list.length / 2, 2)
 })
 

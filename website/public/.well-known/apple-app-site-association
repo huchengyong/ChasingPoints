@@ -2,7 +2,7 @@
   "applinks": {
     "details": [
       {
-        "appIDs": ["BBFNTFR58V.ios.dianzaozao.zhuifen.iOS"],
+        "appIDs": ["BBFNTFR58V.ios.dianzaozao.zhuifen"],
         "components": [
           { "/": "/go" },
           { "/": "/go/*" }

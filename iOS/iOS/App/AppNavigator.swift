@@ -7,7 +7,7 @@ enum MainTab: Int, CaseIterable, Hashable {
     var title: String {
         switch self {
         case .home: "首页"
-        case .news: "赛讯"
+        case .news: "赛程"
         case .scan: "扫码"
         case .messages: "消息"
         case .me: "我的"

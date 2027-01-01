@@ -181,7 +181,7 @@ const GAME_TYPE_OPTIONS = [
   { label: '中式九球', value: 2 }
 ]
 const EMPTY_COPY = {
-  [-1]: { title: '这一年还没有赛讯', desc: '换个年份看看，或稍后下拉刷新。' },
+  [-1]: { title: '这一年还没有赛程', desc: '换个年份看看，或稍后下拉刷新。' },
   // 说明只写原因或下一步；没有可说的就只留标题，下一步交给「查看全部赛事」按钮
   1: { title: '当前没有进行中的赛事', desc: '' },
   0: { title: '暂无即将开始的赛事', desc: '' },
@@ -221,12 +221,12 @@ const hasNarrowFilter = computed(() => (
 const emptyCopy = computed(() => EMPTY_COPY[filter.value.status] || EMPTY_COPY[-1])
 const eventNewsPageError = computed(() => (
   eventNewsState.value.status === ASYNC_PAGE_STATUS.ERROR
-    ? resolveAsyncPageErrorFeedback(eventNewsState.value.error, { resource: '赛讯' })
+    ? resolveAsyncPageErrorFeedback(eventNewsState.value.error, { resource: '赛程' })
     : null
 ))
 const eventNewsRefreshError = computed(() => (
   eventNewsState.value.refreshError
-    ? resolveAsyncPageErrorFeedback(eventNewsState.value.refreshError, { resource: '赛讯' })
+    ? resolveAsyncPageErrorFeedback(eventNewsState.value.refreshError, { resource: '赛程' })
     : null
 ))
 
@@ -243,7 +243,7 @@ const fetchData = async ({ replace = false, force = false } = {}) => {
       { force }
     )
     if (eventNewsState.value.requestId !== pageRequest.requestId) return
-    if (!listRes?.success) throw createRequestError({ message: listRes?.message || '加载赛讯失败', category: 'business' })
+    if (!listRes?.success) throw createRequestError({ message: listRes?.message || '加载赛程失败', category: 'business' })
     const nextList = Array.isArray(listRes.list) ? listRes.list.map((item) => normalizeSaiXunCard(item)) : []
     list.value = replace ? nextList : [...list.value, ...nextList]
     total.value = Number(listRes.total || 0)
@@ -358,7 +358,7 @@ onShow(() => {
   if (!hasLoadedOnce.value) refreshData()
 })
 
-onShareAppMessage(() => buildPageShareCard('台球赛讯', '/pages/tournament/index'))
+onShareAppMessage(() => buildPageShareCard('台球赛程', '/pages/tournament/index'))
 </script>
 
 <style lang="scss" scoped>

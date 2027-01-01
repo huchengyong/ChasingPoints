@@ -41,6 +41,20 @@ struct VenueDetailView: View {
             .navigationTitle("球馆详情")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar(.hidden, for: .tabBar)
+            .toolbar {
+                if let venue = model.venue {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Menu {
+                            Button("举报球馆") {
+                                navigator.open(.feedback(prefill: VenueDetailRules.reportPrefill(for: venue)))
+                            }
+                        } label: {
+                            Image(systemName: "ellipsis.circle")
+                        }
+                        .accessibilityLabel("更多操作")
+                    }
+                }
+            }
             .task { await model.loadIfNeeded() }
             .onChange(of: session.identity) { _, _ in
                 model.syncIdentity()

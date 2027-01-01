@@ -14,7 +14,7 @@
 | 快照走查 | 通过（有限） | 170 个页面状态各导出亮 / 暗两张，共 340 张，已逐模块人工查看；快照只断言能渲染，不做像素比对 |
 | 真实后端只读验收 | 通过 | 测试环境、两个专用开发账号，11 个用例 10 过 1 跳过（测试库无球馆），见第 5 节 |
 | 真机 | 未执行 | 需要真机人工验收 |
-| Universal Links | 已配置，待真机验证 | 签名团队改为 `BBFNTFR58V`，entitlements 声明 `applinks:www.zhuifen.cn`；官网 `/.well-known/apple-app-site-association` 已上线（200、`application/json`），苹果 CDN 已抓取 |
+| Universal Links | 已配置，待真机验证 | 签名团队改为 `BBFNTFR58V`，entitlements 声明 `applinks:www.zhuifen.cn`；官网 `/.well-known/apple-app-site-association` 已上线（200、`application/json`），苹果 CDN 已抓取。2026-12-30 Bundle ID 按备案改为 `ios.dianzaozao.zhuifen`，2027-01-01 线上文件已同步更新（200、`application/json`） |
 
 ## 2. 页面对应
 

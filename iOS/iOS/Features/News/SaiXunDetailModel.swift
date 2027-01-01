@@ -234,7 +234,7 @@ final class SaiXunDetailModel: ObservableObject {
 
     private func fetch() async {
         guard eventId > 0 else {
-            phase = .failed(LoadFailure(category: .notFound, message: "未找到该赛讯，请返回赛事列表后重试。"))
+            phase = .failed(LoadFailure(category: .notFound, message: "未找到该赛程，请返回赛事列表后重试。"))
             return
         }
 

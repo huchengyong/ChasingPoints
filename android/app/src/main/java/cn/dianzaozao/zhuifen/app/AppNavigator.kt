@@ -7,11 +7,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
 /**
- * 五个主 Tab：首页 / 赛讯 / 扫码 / 消息 / 我的。扫码不对应页面，仅触发扫码流程。
+ * 五个主 Tab：首页 / 赛程 / 扫码 / 消息 / 我的。扫码不对应页面，仅触发扫码流程。
  */
 enum class MainTab(val title: String) {
     HOME("首页"),
-    NEWS("赛讯"),
+    NEWS("赛程"),
     SCAN("扫码"),
     MESSAGES("消息"),
     ME("我的"),

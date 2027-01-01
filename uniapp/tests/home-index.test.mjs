@@ -418,7 +418,7 @@ test('home nearby venues load passively without repeated permission toasts', () 
 })
 
 test('home empty states use compact inline copy for tournament and ranking, keeping muted icon for nearby venue', () => {
-  assert.match(homeIndexVueSource, /class="section-empty section-empty--inline">\s*<text class="empty-inline-text">暂时没有赛讯<\/text>/)
+  assert.match(homeIndexVueSource, /class="section-empty section-empty--inline">\s*<text class="empty-inline-text">暂时没有赛程<\/text>/)
   assert.match(homeIndexVueSource, /class="section-empty section-empty--inline">\s*<text class="empty-inline-text">暂无排名，打一场排位赛即可上榜<\/text>/)
   assert.match(homeIndexVueSource, /<uni-icons type="map-pin-ellipse"/)
 })
