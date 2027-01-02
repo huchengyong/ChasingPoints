@@ -176,6 +176,7 @@ func TestFinishMatchMemberGetsAchievementRankingScoreByLevelMultiplier(t *testin
 func TestFinishMatchMemberAchievementRankingScoreHonorsDailyCap(t *testing.T) {
 	svcCtx := newFinishMatchRightsTestSvc(t)
 	now := time.Now().In(time.FixedZone("UTC+8", 8*3600))
+	todayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
 	expiresAt := time.Date(2099, 4, 12, 12, 0, 0, 0, time.FixedZone("UTC+8", 8*3600))
 	seedFinishRightsUser(t, svcCtx, model.User{Id: 1001, Nickname: "会员玩家", MemberExpiresAt: &expiresAt})
 	if err := svcCtx.MemberGrowthProfileModel.Create(&model.MemberGrowthProfile{UserId: 1001, GrowthPoints: 760, GrowthLevel: 5}); err != nil {
@@ -197,7 +198,7 @@ func TestFinishMatchMemberAchievementRankingScoreHonorsDailyCap(t *testing.T) {
 		BeforeLevel:      1,
 		AfterLevel:       1,
 		Remark:           "{}",
-		EffectiveAt:      now.Add(-time.Hour),
+		EffectiveAt:      todayStart.Add(time.Second),
 	}).Error; err != nil {
 		t.Fatalf("seed prior rank log: %v", err)
 	}
