@@ -20,12 +20,32 @@ enum class FeedbackCategory(
     }
 }
 
+enum class FeedbackTargetType(val rawValue: String) {
+    VENUE("venue"),
+    USER("user"),
+}
+
+data class FeedbackTarget(
+    val type: FeedbackTargetType,
+    val id: Long,
+) {
+    companion object {
+        fun venue(id: Long): FeedbackTarget? =
+            if (id > 0L) FeedbackTarget(type = FeedbackTargetType.VENUE, id = id) else null
+
+        fun user(id: Long): FeedbackTarget? =
+            if (id > 0L) FeedbackTarget(type = FeedbackTargetType.USER, id = id) else null
+    }
+}
+
 @Serializable
 data class FeedbackTicketPayload(
     val source: String,
     val category: String,
     val content: String,
     val contact: String,
+    val targetType: String? = null,
+    val targetId: Long? = null,
 )
 
 object FeedbackRules {
@@ -35,10 +55,16 @@ object FeedbackRules {
         category: FeedbackCategory,
         content: String,
         contact: String,
-    ): FeedbackTicketPayload = FeedbackTicketPayload(
-        source = "app",
-        category = category.rawValue,
-        content = content.trim(),
-        contact = contact.trim(),
-    )
+        target: FeedbackTarget? = null,
+    ): FeedbackTicketPayload {
+        val validTarget = target?.takeIf { it.id > 0L }
+        return FeedbackTicketPayload(
+            source = "app",
+            category = category.rawValue,
+            content = content.trim(),
+            contact = contact.trim(),
+            targetType = validTarget?.type?.rawValue,
+            targetId = validTarget?.id,
+        )
+    }
 }

@@ -60,7 +60,9 @@ import kotlinx.coroutines.launch
 fun FeedbackScreen(
     session: SessionStore,
     toast: ToastCenter,
+    initialCategory: FeedbackCategory = FeedbackCategory.FEEDBACK,
     initialContent: String? = null,
+    target: FeedbackTarget? = null,
     onBack: () -> Unit,
     onOpenLogin: () -> Unit,
     model: FeedbackModel? = null,
@@ -69,8 +71,13 @@ fun FeedbackScreen(
     val palette = LocalAppPalette.current
     val focusManager = LocalFocusManager.current
     val scope = rememberCoroutineScope()
-    val resolvedModel = remember(model, session, initialContent) {
-        model ?: FeedbackModel(session = session, initialContent = initialContent)
+    val resolvedModel = remember(model, session, initialCategory, initialContent, target) {
+        model ?: FeedbackModel(
+            session = session,
+            initialCategory = initialCategory,
+            initialContent = initialContent,
+            target = target,
+        )
     }
     val state by resolvedModel.state.collectAsState()
     var categoryExpanded by remember { mutableStateOf(false) }

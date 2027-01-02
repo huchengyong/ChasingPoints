@@ -93,8 +93,54 @@ final class FeedbackModelTests: XCTestCase {
     func testInitialContentPrefillsAndClampsToMaxLength() {
         let server = MockHTTPServer()
         let session = makeSessionStore(server, credentialStore: InMemoryCredentialStore())
-        let model = FeedbackModel(session: session, initialContent: "【球馆信息纠错】球馆：星轨台球（ID:7）\n需更正的内容：")
+        let model = FeedbackModel(session: session, initialContent: "【球馆信息纠错】球馆：星轨台球\n需更正的内容：")
 
-        XCTAssertTrue(model.content.contains("星轨台球（ID:7）"))
+        XCTAssertTrue(model.content.contains("星轨台球"))
+        XCTAssertFalse(model.content.contains("ID:"))
+    }
+
+    func testSignedInSubmissionSendsTargetEvenAfterContentEdited() async {
+        let server = MockHTTPServer()
+        let session = await makeRestoredAccountSession(server)
+        server.stub("POST", "/api/user/feedback/create", .json(["success": true, "ticket_id": 15]))
+        let model = FeedbackModel(
+            session: session,
+            initialCategory: .feedback,
+            initialContent: "【球馆信息纠错】球馆：星轨台球\n需更正的内容：",
+            target: .venue(7)
+        )
+        model.content = "电话已更换为 0755-88888888"
+
+        let outcome = await model.submit()
+
+        XCTAssertEqual(outcome, .success)
+        XCTAssertNil(model.target)
+        let request = server.requests("/api/user/feedback/create").first
+        XCTAssertEqual(request?.bodyJSON["target_type"] as? String, "venue")
+        XCTAssertEqual(request?.bodyJSON["target_id"] as? Int, 7)
+        XCTAssertEqual(request?.bodyJSON["content"] as? String, "电话已更换为 0755-88888888")
+    }
+
+    func testGuestSubmissionSendsTargetAndNoTargetOmitsFields() async {
+        let server = MockHTTPServer()
+        let session = makeSessionStore(server, credentialStore: InMemoryCredentialStore())
+        server.stub("POST", "/api/feedback/create", .json(["success": true]))
+
+        let targeted = FeedbackModel(session: session, initialCategory: .report, target: .venue(9))
+        targeted.content = "地址不准确"
+        let targetedOutcome = await targeted.submit()
+        XCTAssertEqual(targetedOutcome, .success)
+        let firstReq = server.requests("/api/feedback/create").first
+        XCTAssertEqual(firstReq?.bodyJSON["category"] as? String, "report")
+        XCTAssertEqual(firstReq?.bodyJSON["target_type"] as? String, "venue")
+        XCTAssertEqual(firstReq?.bodyJSON["target_id"] as? Int, 9)
+
+        let plain = FeedbackModel(session: session)
+        plain.content = "普通建议"
+        let plainOutcome = await plain.submit()
+        XCTAssertEqual(plainOutcome, .success)
+        let secondReq = server.requests("/api/feedback/create").last
+        XCTAssertNil(secondReq?.bodyJSON["target_type"])
+        XCTAssertNil(secondReq?.bodyJSON["target_id"])
     }
 }

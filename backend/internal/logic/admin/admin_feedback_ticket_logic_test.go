@@ -22,10 +22,15 @@ func newAdminFeedbackTicketTestSvc(t *testing.T) *svc.ServiceContext {
 	if err := testsupport.PrepareFeedbackSchema(db); err != nil {
 		t.Fatalf("prepare feedback schema: %v", err)
 	}
+	if err := db.AutoMigrate(&model.Venue{}, &model.User{}); err != nil {
+		t.Fatalf("prepare venue/user schema: %v", err)
+	}
 
 	return &svc.ServiceContext{
 		DB:                  db,
 		FeedbackTicketModel: model.NewFeedbackTicketModel(db),
+		VenueModel:          model.NewVenueModel(db),
+		UserModel:           model.NewUserModel(db),
 	}
 }
 
@@ -101,5 +106,81 @@ func TestAdminProcessFeedbackTicketStoresHandlerAndResult(t *testing.T) {
 	}
 	if stored.ProcessResult != "已封禁冒充账号" || stored.ProcessedAt == nil {
 		t.Fatalf("expected process result and time, got %#v", stored)
+	}
+}
+
+func TestAdminGetFeedbackTicketListResolvesTargetsAndFilters(t *testing.T) {
+	svcCtx := newAdminFeedbackTicketTestSvc(t)
+	if err := svcCtx.VenueModel.Create(&model.Venue{Id: 7, Name: "星轨台球", City: "深圳市", Address: "科苑路 8 号", Status: 1}); err != nil {
+		t.Fatalf("seed venue: %v", err)
+	}
+	if err := svcCtx.UserModel.Create(&model.User{Id: 66, Nickname: "球友 D", Status: 1}); err != nil {
+		t.Fatalf("seed user: %v", err)
+	}
+
+	seedAdminFeedbackTicket(t, svcCtx, &model.FeedbackTicket{
+		Source:     model.FeedbackTicketSourceApp,
+		Category:   model.FeedbackTicketCategoryFeedback,
+		TargetType: model.FeedbackTicketTargetTypeVenue,
+		TargetId:   7,
+		Content:    "营业时间有误",
+		Status:     model.FeedbackTicketStatusPending,
+	})
+	seedAdminFeedbackTicket(t, svcCtx, &model.FeedbackTicket{
+		Source:     model.FeedbackTicketSourceApp,
+		Category:   model.FeedbackTicketCategoryReport,
+		TargetType: model.FeedbackTicketTargetTypeUser,
+		TargetId:   66,
+		Content:    "恶意骚扰",
+		Status:     model.FeedbackTicketStatusPending,
+	})
+	seedAdminFeedbackTicket(t, svcCtx, &model.FeedbackTicket{
+		Source:     model.FeedbackTicketSourceApp,
+		Category:   model.FeedbackTicketCategoryReport,
+		TargetType: model.FeedbackTicketTargetTypeVenue,
+		TargetId:   999,
+		Content:    "已删除球馆",
+		Status:     model.FeedbackTicketStatusPending,
+	})
+
+	logic := NewAdminGetFeedbackTicketListLogic(adminCtx(9103), svcCtx)
+	allResp, err := logic.AdminGetFeedbackTicketList(&types.AdminFeedbackTicketListReq{
+		Page:     1,
+		PageSize: 20,
+		Status:   -1,
+	})
+	if err != nil {
+		t.Fatalf("admin list all tickets: %v", err)
+	}
+	if !allResp.Success || allResp.Total != 3 || len(allResp.List) != 3 {
+		t.Fatalf("expected 3 tickets, got %#v", allResp)
+	}
+
+	byContent := make(map[string]types.AdminFeedbackTicketInfo, len(allResp.List))
+	for _, item := range allResp.List {
+		byContent[item.Content] = item
+	}
+	if item := byContent["营业时间有误"]; item.TargetType != "venue" || item.TargetTypeText != "球馆" || item.TargetId != 7 || item.TargetName != "星轨台球" {
+		t.Fatalf("unexpected venue ticket info: %#v", item)
+	}
+	if item := byContent["恶意骚扰"]; item.TargetType != "user" || item.TargetTypeText != "用户" || item.TargetId != 66 || item.TargetName != "球友 D" {
+		t.Fatalf("unexpected user ticket info: %#v", item)
+	}
+	if item := byContent["已删除球馆"]; item.TargetType != "venue" || item.TargetTypeText != "球馆" || item.TargetId != 999 || item.TargetName != "" {
+		t.Fatalf("expected missing target to keep id with empty name, got %#v", item)
+	}
+
+	filteredResp, err := logic.AdminGetFeedbackTicketList(&types.AdminFeedbackTicketListReq{
+		Page:       1,
+		PageSize:   20,
+		Status:     -1,
+		TargetType: model.FeedbackTicketTargetTypeVenue,
+		TargetId:   7,
+	})
+	if err != nil {
+		t.Fatalf("admin filter venue 7 tickets: %v", err)
+	}
+	if filteredResp.Total != 1 || len(filteredResp.List) != 1 || filteredResp.List[0].TargetName != "星轨台球" {
+		t.Fatalf("expected only venue 7 ticket, got %#v", filteredResp)
 	}
 }

@@ -98,6 +98,14 @@ enum FriendRules {
     }
 
     static func reportFeedbackPrefill(target: FriendHomepageTarget) -> String {
-        "【用户举报】用户：\(displayName(target.name))（ID:\(String(target.userId))）\n举报原因："
+        "【用户举报】用户：\(displayName(target.name))\n举报原因："
+    }
+
+    static func reportFeedbackRoute(target: FriendHomepageTarget) -> AppRoute {
+        .feedback(
+            prefill: reportFeedbackPrefill(target: target),
+            category: .report,
+            target: .user(target.userId)
+        )
     }
 }

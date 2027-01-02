@@ -11,6 +11,8 @@ type feedbackTicketSchema struct {
 	UserId        *int64 `gorm:"index"`
 	Source        string `gorm:"size:32;not null;index"`
 	Category      string `gorm:"size:32;not null;index"`
+	TargetType    string `gorm:"size:32;not null;default:'';index:idx_feedback_target,priority:1"`
+	TargetId      int64  `gorm:"not null;default:0;index:idx_feedback_target,priority:2"`
 	Content       string `gorm:"type:text;not null"`
 	Contact       string `gorm:"size:128;not null;default:''"`
 	Status        int    `gorm:"not null;default:1;index"`

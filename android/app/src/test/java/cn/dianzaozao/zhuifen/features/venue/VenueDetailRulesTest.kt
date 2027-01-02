@@ -1,5 +1,8 @@
 package cn.dianzaozao.zhuifen.features.venue
 
+import cn.dianzaozao.zhuifen.app.AppRoute
+import cn.dianzaozao.zhuifen.features.help.FeedbackCategory
+import cn.dianzaozao.zhuifen.features.help.FeedbackTarget
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -66,7 +69,16 @@ class VenueDetailRulesTest {
         assertFalse(VenueDetailRules.hasValidCoordinate(makeVenue(latitude = 0.0, longitude = 113.91)))
 
         val venue = makeVenue()
-        assertTrue(VenueDetailRules.feedbackPrefill(venue).contains("星轨台球（ID:7）"))
+        assertEquals("【球馆信息纠错】球馆：星轨台球\n需更正的内容：", VenueDetailRules.feedbackPrefill(venue))
+        assertFalse(VenueDetailRules.feedbackPrefill(venue).contains("ID:"))
+        assertEquals(
+            AppRoute.Feedback(
+                prefill = "【球馆信息纠错】球馆：星轨台球\n需更正的内容：",
+                category = FeedbackCategory.FEEDBACK,
+                target = FeedbackTarget.venue(7L),
+            ),
+            VenueDetailRules.feedbackRoute(venue),
+        )
         val share = VenueDetailRules.shareText(venue)
         assertTrue(share.contains("星轨台球（深圳市 · 南山区）"))
         assertTrue(share.contains("地址：深圳市南山区科苑路 8 号"))

@@ -4,6 +4,8 @@ import cn.dianzaozao.zhuifen.app.AppRoute
 import cn.dianzaozao.zhuifen.core.domain.AppFormat
 import cn.dianzaozao.zhuifen.core.domain.FriendHomepageTarget
 import cn.dianzaozao.zhuifen.core.domain.OpponentRecordTarget
+import cn.dianzaozao.zhuifen.features.help.FeedbackCategory
+import cn.dianzaozao.zhuifen.features.help.FeedbackTarget
 import java.time.Instant
 import kotlin.math.max
 
@@ -91,5 +93,11 @@ object FriendRules {
         AppRoute.OpponentRecord(target = opponentRecordTarget(friend))
 
     fun reportFeedbackPrefill(target: FriendHomepageTarget): String =
-        "【用户举报】用户：${displayName(target.name)}（ID:${target.userId}）\n举报原因："
+        "【用户举报】用户：${displayName(target.name)}\n举报原因："
+
+    fun reportFeedbackRoute(target: FriendHomepageTarget): AppRoute = AppRoute.Feedback(
+        prefill = reportFeedbackPrefill(target),
+        category = FeedbackCategory.REPORT,
+        target = FeedbackTarget.user(target.userId),
+    )
 }

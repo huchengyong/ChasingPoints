@@ -15,11 +15,13 @@ const (
 )
 
 type FeedbackTicketSubmission struct {
-	UserId   int64
-	Source   string
-	Category string
-	Content  string
-	Contact  string
+	UserId     int64
+	Source     string
+	Category   string
+	TargetType string
+	TargetId   int64
+	Content    string
+	Contact    string
 }
 
 func CreateFeedbackTicket(ctx context.Context, svcCtx *svc.ServiceContext, input FeedbackTicketSubmission) (*types.CreateFeedbackTicketResp, error) {
@@ -36,6 +38,11 @@ func CreateFeedbackTicket(ctx context.Context, svcCtx *svc.ServiceContext, input
 		return &types.CreateFeedbackTicketResp{Success: false, Message: "联系方式不能超过128字"}, nil
 	}
 
+	targetType, ok := model.NormalizeFeedbackTicketTargetType(input.TargetType)
+	if !ok || (targetType == "" && input.TargetId != 0) || (targetType != "" && input.TargetId <= 0) {
+		return &types.CreateFeedbackTicketResp{Success: false, Message: "关联对象参数无效"}, nil
+	}
+
 	var userID *int64
 	if input.UserId > 0 {
 		value := input.UserId
@@ -43,12 +50,14 @@ func CreateFeedbackTicket(ctx context.Context, svcCtx *svc.ServiceContext, input
 	}
 
 	ticket := &model.FeedbackTicket{
-		UserId:   userID,
-		Source:   model.NormalizeFeedbackTicketSource(input.Source),
-		Category: model.NormalizeFeedbackTicketCategory(input.Category),
-		Content:  content,
-		Contact:  contact,
-		Status:   model.FeedbackTicketStatusPending,
+		UserId:     userID,
+		Source:     model.NormalizeFeedbackTicketSource(input.Source),
+		Category:   model.NormalizeFeedbackTicketCategory(input.Category),
+		TargetType: targetType,
+		TargetId:   input.TargetId,
+		Content:    content,
+		Contact:    contact,
+		Status:     model.FeedbackTicketStatusPending,
 	}
 	if err := svcCtx.FeedbackTicketModel.Create(ticket); err != nil {
 		return nil, err

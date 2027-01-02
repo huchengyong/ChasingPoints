@@ -36,7 +36,7 @@ struct FriendHomepageView: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         Button("举报用户") {
-                            navigator.open(.feedback(prefill: FriendRules.reportFeedbackPrefill(target: model.target)))
+                            navigator.open(FriendRules.reportFeedbackRoute(target: model.target))
                         }
                         Button("拉黑该用户", role: .destructive) {
                             showBlockConfirm = true

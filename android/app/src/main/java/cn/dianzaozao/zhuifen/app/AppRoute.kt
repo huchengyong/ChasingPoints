@@ -30,7 +30,9 @@ import cn.dianzaozao.zhuifen.features.gear.GearIndexScreen
 import cn.dianzaozao.zhuifen.features.gear.GearItemScreen
 import cn.dianzaozao.zhuifen.features.gear.GearStore
 import cn.dianzaozao.zhuifen.features.h2h.H2HRecordScreen
+import cn.dianzaozao.zhuifen.features.help.FeedbackCategory
 import cn.dianzaozao.zhuifen.features.help.FeedbackScreen
+import cn.dianzaozao.zhuifen.features.help.FeedbackTarget
 import cn.dianzaozao.zhuifen.features.linkentry.LinkEntryScreen
 import cn.dianzaozao.zhuifen.features.match.detail.MatchDetailScreen
 import cn.dianzaozao.zhuifen.features.match.history.MatchHistoryScreen
@@ -118,7 +120,11 @@ sealed interface AppRoute {
     data class ChallengeCompose(val target: ChallengeComposeTarget? = null) : AppRoute
     data class ChallengeWaiting(val challengeId: Long) : AppRoute
     data class Challenges(val tab: ChallengeTab) : AppRoute
-    data class Feedback(val prefill: String? = null) : AppRoute
+    data class Feedback(
+        val prefill: String? = null,
+        val category: FeedbackCategory = FeedbackCategory.FEEDBACK,
+        val target: FeedbackTarget? = null,
+    ) : AppRoute
     data object UserAgreement : AppRoute
     data object PrivacyPolicy : AppRoute
     data object CollectedInfoList : AppRoute
@@ -302,7 +308,9 @@ fun AppRouteDestination(
         is AppRoute.Feedback -> FeedbackScreen(
             session = session,
             toast = toastCenter,
+            initialCategory = route.category,
             initialContent = route.prefill,
+            target = route.target,
             onBack = onBack,
             onOpenLogin = { navigator.openLogin() },
         )

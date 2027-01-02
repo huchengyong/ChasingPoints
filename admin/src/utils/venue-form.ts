@@ -253,3 +253,17 @@ export const buildVenueListQueryParams = (input: VenueListQueryInput): VenueList
   if (input.geoFilter) params.geo_filter = input.geoFilter
   return params
 }
+
+export const parseVenueListRouteQuery = (
+  query: Record<string, unknown> = {}
+): { keyword: string; status: number } => {
+  const rawKeyword = Array.isArray(query.keyword) ? query.keyword[0] : query.keyword
+  const rawStatus = Array.isArray(query.status) ? query.status[0] : query.status
+  const keyword = typeof rawKeyword === 'string' ? rawKeyword.trim() : ''
+  const parsedStatus =
+    typeof rawStatus === 'string' || typeof rawStatus === 'number'
+      ? Number.parseInt(String(rawStatus), 10)
+      : Number.NaN
+  const status = parsedStatus === -1 || parsedStatus === 0 || parsedStatus === 1 ? parsedStatus : 1
+  return { keyword, status }
+}

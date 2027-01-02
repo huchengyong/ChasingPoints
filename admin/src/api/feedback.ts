@@ -7,6 +7,10 @@ export interface AdminFeedbackTicket {
   source_text: string
   category: string
   category_text: string
+  target_type?: string
+  target_type_text?: string
+  target_id?: number
+  target_name?: string
   content: string
   contact: string
   status: number
@@ -24,6 +28,8 @@ export interface AdminFeedbackTicketListParams {
   status?: number
   category?: string
   source?: string
+  target_type?: string
+  target_id?: number
 }
 
 export interface AdminFeedbackTicketListResult {

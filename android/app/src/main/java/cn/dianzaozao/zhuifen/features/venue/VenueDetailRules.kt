@@ -1,5 +1,9 @@
 package cn.dianzaozao.zhuifen.features.venue
 
+import cn.dianzaozao.zhuifen.app.AppRoute
+import cn.dianzaozao.zhuifen.features.help.FeedbackCategory
+import cn.dianzaozao.zhuifen.features.help.FeedbackTarget
+
 /** 球馆详情的展示与分享规则，1:1 对齐 iOS `VenueDetailRules.swift` 与小程序 `utils/venue-detail.js`。 */
 object VenueDetailRules {
     data class Highlight(
@@ -60,9 +64,14 @@ object VenueDetailRules {
     fun feedbackPrefill(venue: VenueInfo): String {
         val name = venue.name.trim()
         if (name.isEmpty()) return ""
-        val idSuffix = if (venue.id > 0L) "（ID:${venue.id}）" else ""
-        return "【球馆信息纠错】球馆：$name$idSuffix\n需更正的内容："
+        return "【球馆信息纠错】球馆：$name\n需更正的内容："
     }
+
+    fun feedbackRoute(venue: VenueInfo): AppRoute = AppRoute.Feedback(
+        prefill = feedbackPrefill(venue),
+        category = FeedbackCategory.FEEDBACK,
+        target = FeedbackTarget.venue(venue.id),
+    )
 
     fun shareText(venue: VenueInfo): String {
         val name = venue.name.trim()

@@ -255,9 +255,7 @@ fun VenueDetailScreen(
                             venue = venue,
                             palette = palette,
                             onFeedback = {
-                                navigator.open(
-                                    AppRoute.Feedback(prefill = VenueDetailRules.feedbackPrefill(venue)),
-                                )
+                                navigator.open(VenueDetailRules.feedbackRoute(venue))
                             },
                             onCopyAddress = { fullAddress ->
                                 copyToClipboard(context, "球馆地址", fullAddress)

@@ -115,18 +115,22 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { getVenueCities, getVenueList, type Venue, type VenueGeoFilter } from '@/api/venue'
 import { formatLocalDateTime } from '@/utils/datetime'
 import {
   buildVenueListQueryParams,
   getVenueStatusLabel,
-  getVenueStatusType
+  getVenueStatusType,
+  parseVenueListRouteQuery
 } from '@/utils/venue-form'
 import VenueDetailDialog from './detail-dialog.vue'
 import VenueEditDialog from './edit-dialog.vue'
 import VenueImportDialog from './import-dialog.vue'
 
+const route = useRoute()
+const router = useRouter()
 const loading = ref(false)
 const venueList = ref<Venue[]>([])
 const page = ref(1)
@@ -183,12 +187,23 @@ const handleFilterChange = () => {
   fetchVenueList()
 }
 
+const applyRouteQuery = () => {
+  const parsed = parseVenueListRouteQuery(route.query)
+  filterStatus.value = parsed.status
+  filterKeyword.value = parsed.keyword
+  page.value = 1
+}
+
 const handleReset = () => {
   filterStatus.value = 1
   filterCity.value = ''
   filterGeo.value = ''
   filterKeyword.value = ''
   page.value = 1
+  if (Object.keys(route.query).length > 0) {
+    void router.replace({ path: '/venues/list' })
+    return
+  }
   fetchVenueList()
 }
 
@@ -235,7 +250,16 @@ const handleEditSaved = (payload: { created: boolean; status: number }) => {
   fetchVenueList()
 }
 
+watch(
+  () => [route.query.keyword, route.query.status],
+  () => {
+    applyRouteQuery()
+    fetchVenueList()
+  }
+)
+
 onMounted(() => {
+  applyRouteQuery()
   void loadCities()
   fetchVenueList()
 })

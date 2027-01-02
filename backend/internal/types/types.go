@@ -269,29 +269,35 @@ type AdminExistsResp struct {
 }
 
 type AdminFeedbackTicketInfo struct {
-	Id            int64  `json:"id"`
-	UserId        int64  `json:"user_id,optional"`
-	Source        string `json:"source"`
-	SourceText    string `json:"source_text"`
-	Category      string `json:"category"`
-	CategoryText  string `json:"category_text"`
-	Content       string `json:"content"`
-	Contact       string `json:"contact"`
-	Status        int    `json:"status"`
-	StatusText    string `json:"status_text"`
-	HandlerId     int64  `json:"handler_id,optional"`
-	ProcessResult string `json:"process_result,optional"`
-	ProcessedAt   string `json:"processed_at,optional"`
-	CreatedAt     string `json:"created_at"`
-	UpdatedAt     string `json:"updated_at"`
+	Id             int64  `json:"id"`
+	UserId         int64  `json:"user_id,optional"`
+	Source         string `json:"source"`
+	SourceText     string `json:"source_text"`
+	Category       string `json:"category"`
+	CategoryText   string `json:"category_text"`
+	TargetType     string `json:"target_type,optional"`
+	TargetTypeText string `json:"target_type_text,optional"`
+	TargetId       int64  `json:"target_id,optional"`
+	TargetName     string `json:"target_name,optional"`
+	Content        string `json:"content"`
+	Contact        string `json:"contact"`
+	Status         int    `json:"status"`
+	StatusText     string `json:"status_text"`
+	HandlerId      int64  `json:"handler_id,optional"`
+	ProcessResult  string `json:"process_result,optional"`
+	ProcessedAt    string `json:"processed_at,optional"`
+	CreatedAt      string `json:"created_at"`
+	UpdatedAt      string `json:"updated_at"`
 }
 
 type AdminFeedbackTicketListReq struct {
-	Page     int    `form:"page,default=1"`
-	PageSize int    `form:"page_size,default=20"`
-	Status   int    `form:"status,optional,default=-1"` // -1:全部 1:待处理 2:处理中 3:已办结 4:已关闭
-	Category string `form:"category,optional"`
-	Source   string `form:"source,optional"`
+	Page       int    `form:"page,default=1"`
+	PageSize   int    `form:"page_size,default=20"`
+	Status     int    `form:"status,optional,default=-1"` // -1:全部 1:待处理 2:处理中 3:已办结 4:已关闭
+	Category   string `form:"category,optional"`
+	Source     string `form:"source,optional"`
+	TargetType string `form:"target_type,optional"` // venue/user
+	TargetId   int64  `form:"target_id,optional"`
 }
 
 type AdminFeedbackTicketListResp struct {
@@ -1221,10 +1227,12 @@ type ConcedeMatchReq struct {
 }
 
 type CreateFeedbackTicketReq struct {
-	Source   string `json:"source,optional,default=app"`        // app/website
-	Category string `json:"category,optional,default=feedback"` // feedback/complaint/report
-	Content  string `json:"content"`
-	Contact  string `json:"contact,optional"`
+	Source     string `json:"source,optional,default=app"`        // app/website
+	Category   string `json:"category,optional,default=feedback"` // feedback/complaint/report
+	TargetType string `json:"target_type,optional"`               // venue/user
+	TargetId   int64  `json:"target_id,optional"`                 // 关联对象ID
+	Content    string `json:"content"`
+	Contact    string `json:"contact,optional"`
 }
 
 type CreateFeedbackTicketResp struct {

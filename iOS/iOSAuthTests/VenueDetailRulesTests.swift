@@ -60,8 +60,17 @@ final class VenueDetailRulesTests: XCTestCase {
         XCTAssertFalse(VenueDetailRules.hasValidCoordinate(makeVenue(latitude: 0, longitude: 113.91)))
 
         let venue = makeVenue()
-        XCTAssertTrue(VenueDetailRules.feedbackPrefill(for: venue).contains("星轨台球（ID:7）"))
-        XCTAssertEqual(VenueDetailRules.reportPrefill(for: venue), "【球馆举报】球馆：星轨台球（ID:7）\n举报原因：")
+        XCTAssertEqual(VenueDetailRules.feedbackPrefill(for: venue), "【球馆信息纠错】球馆：星轨台球\n需更正的内容：")
+        XCTAssertFalse(VenueDetailRules.feedbackPrefill(for: venue).contains("ID:"))
+        XCTAssertEqual(VenueDetailRules.reportPrefill(for: venue), "【球馆举报】球馆：星轨台球\n举报原因：")
+        XCTAssertEqual(
+            VenueDetailRules.feedbackRoute(for: venue),
+            .feedback(prefill: "【球馆信息纠错】球馆：星轨台球\n需更正的内容：", category: .feedback, target: .venue(7))
+        )
+        XCTAssertEqual(
+            VenueDetailRules.reportRoute(for: venue),
+            .feedback(prefill: "【球馆举报】球馆：星轨台球\n举报原因：", category: .report, target: .venue(7))
+        )
         let share = VenueDetailRules.shareText(for: venue)
         XCTAssertTrue(share.contains("星轨台球（深圳市 · 南山区）"))
         XCTAssertTrue(share.contains("地址：深圳市南山区科苑路 8 号"))

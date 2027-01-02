@@ -35,11 +35,13 @@ func (l *CreateUserFeedbackTicketLogic) CreateUserFeedbackTicket(req *types.Crea
 	}
 
 	resp, err = sharedlogic.CreateFeedbackTicket(l.ctx, l.svcCtx, sharedlogic.FeedbackTicketSubmission{
-		UserId:   userID,
-		Source:   model.FeedbackTicketSourceApp,
-		Category: req.Category,
-		Content:  req.Content,
-		Contact:  req.Contact,
+		UserId:     userID,
+		Source:     model.FeedbackTicketSourceApp,
+		Category:   req.Category,
+		TargetType: req.TargetType,
+		TargetId:   req.TargetId,
+		Content:    req.Content,
+		Contact:    req.Contact,
 	})
 	if err != nil {
 		l.Logger.Errorf("创建用户反馈工单失败: userId=%d err=%v", userID, err)
