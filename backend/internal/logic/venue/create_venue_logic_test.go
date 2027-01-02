@@ -367,3 +367,65 @@ func TestCreateVenueBlocksDuplicateActiveFullAddress(t *testing.T) {
 		})
 	}
 }
+
+func TestCreateVenueBumpsCacheOnlyWhenPublished(t *testing.T) {
+	cases := []struct {
+		name        string
+		autoPublish bool
+		req         types.CreateVenueReq
+		wantBump    bool
+	}{
+		{
+			name:        "待审核_无坐标",
+			autoPublish: true,
+			req:         types.CreateVenueReq{Name: "无坐标馆", City: "上海市", Address: "南京路1号"},
+			wantBump:    false,
+		},
+		{
+			name:        "待审核_到店定位",
+			autoPublish: true,
+			req:         types.CreateVenueReq{Name: "到店馆", City: "上海市", Address: "南京路2号", Latitude: 31.23, Longitude: 121.47, OnSite: true},
+			wantBump:    false,
+		},
+		{
+			name:        "待审核_关闭自动发布",
+			autoPublish: false,
+			req:         types.CreateVenueReq{Name: "选点待审馆", City: "上海市", Address: "南京路3号", Latitude: 31.23, Longitude: 121.47},
+			wantBump:    false,
+		},
+		{
+			name:        "直接发布_选点且开启自动发布",
+			autoPublish: true,
+			req:         types.CreateVenueReq{Name: "选点直发馆", City: "上海市", Address: "南京路4号", Latitude: 31.23, Longitude: 121.47},
+			wantBump:    true,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			svcCtx := newCreateVenueTestSvc(t)
+			svcCtx.Config.Geocode.AutoPublish = tc.autoPublish
+			if err := svcCtx.Redis.Set(context.Background(), "venue:version", "10", 0).Err(); err != nil {
+				t.Fatalf("seed venue:version: %v", err)
+			}
+
+			ctx := context.WithValue(context.Background(), "user_id", int64(301))
+			resp, err := NewCreateVenueLogic(ctx, svcCtx).CreateVenue(&tc.req)
+			if err != nil || !resp.Success {
+				t.Fatalf("create venue unexpected: resp=%+v err=%v", resp, err)
+			}
+
+			gotVersion, err := svcCtx.Redis.Get(context.Background(), "venue:version").Int64()
+			if err != nil {
+				t.Fatalf("read venue:version: %v", err)
+			}
+			wantVersion := int64(10)
+			if tc.wantBump {
+				wantVersion = 11
+			}
+			if gotVersion != wantVersion {
+				t.Fatalf("venue:version = %d, want %d", gotVersion, wantVersion)
+			}
+		})
+	}
+}
