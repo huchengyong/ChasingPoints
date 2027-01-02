@@ -110,6 +110,18 @@ func TestMySQLHotReadPlans(t *testing.T) {
 			query: "SELECT id,(6371000*acos(cos(radians(31.2304))*cos(radians(latitude))*cos(radians(longitude)-radians(121.4737))+sin(radians(31.2304))*sin(radians(latitude)))) AS distance FROM venues FORCE INDEX (idx_venues_nearby_candidates) WHERE status=1 AND geo_status=1 AND duplicate_of_venue_id IS NULL AND latitude<>0 AND longitude<>0 AND latitude BETWEEN 31.18 AND 31.28 AND longitude BETWEEN 121.42 AND 121.53 HAVING distance<5000 ORDER BY distance LIMIT 20",
 		},
 		{
+			name: "public venue list", table: "venues", expectedKey: "idx_venues_public_list", rejectFilesort: true,
+			query: "SELECT id FROM venues WHERE status=1 AND geo_status=1 AND duplicate_of_venue_id IS NULL ORDER BY id DESC LIMIT 20 OFFSET 0",
+		},
+		{
+			name: "city venue list", table: "venues", expectedKey: "idx_venues_city_list", rejectFilesort: true,
+			query: "SELECT id FROM venues WHERE status=1 AND geo_status=1 AND duplicate_of_venue_id IS NULL AND city='北京' ORDER BY id DESC LIMIT 20 OFFSET 0",
+		},
+		{
+			name: "user venue checkins", table: "venue_checkins", expectedKey: "idx_venue_checkins_user_created_id", rejectFilesort: true,
+			query: "SELECT id FROM venue_checkins WHERE user_id=1 ORDER BY created_at DESC,id DESC LIMIT 20 OFFSET 0",
+		},
+		{
 			name: "referee history", table: "m", expectedKey: "idx_matches_referee_history", rejectFilesort: true,
 			query: "SELECT m.id FROM matches m WHERE m.referee_user_id=1 AND m.deleted_at IS NULL AND m.status IN (2,3) ORDER BY m.end_time DESC,m.id DESC LIMIT 20",
 		},
@@ -209,14 +221,15 @@ func seedMySQLExplainData(t *testing.T, db *sql.DB) {
 		"INSERT INTO season_records (season_id,user_id,game_type,start_rank_score,end_rank_score,peak_rank_score,matches_played,wins,distinct_opponents,qualified,final_rank) SELECT 1,n,3,1000,1000+MOD(n,3000),1100+MOD(n,3000),20,MOD(n,20),MOD(n,6),IF(MOD(n,4)=0,0,1),0 FROM verify_numbers WHERE n<=10000",
 		"INSERT INTO user_ranking (user_id,game_type,rank_score,rank_level,rating_version,rated_matches) SELECT n,3,1250,3,IF(MOD(n,1000)=0,1,2),MOD(n,30) FROM verify_numbers WHERE n<=10000",
 		"INSERT INTO achievement_progress_events (id,user_id,source_type,source_id,game_type,metric_key,metric_value,occurred_at) SELECT n,MOD(n,10000)+1,'match',n,3,CASE MOD(n,3) WHEN 0 THEN 'matches_total' WHEN 1 THEN 'wins_total' ELSE 'tournament_finish_total' END,1,DATE_ADD('2025-01-01',INTERVAL n MINUTE) FROM verify_numbers",
-		"INSERT INTO venues (id,name,address,city,district,full_address,latitude,longitude,phone,business_hours,price_range,status,geo_status,geo_source,geo_level,geo_error,reject_reason) SELECT n,CONCAT('venue-',n),'address','上海','浦东',CONCAT('上海浦东address-',n),31.2304+(MOD(n,200)-100)/1000.0,121.4737+(MOD(n,200)-100)/1000.0,'','','',IF(MOD(n,5)=0,0,1),1,'seed','','','' FROM verify_numbers",
+		"INSERT INTO venues (id,name,address,city,district,full_address,latitude,longitude,phone,business_hours,price_range,status,geo_status,geo_source,geo_level,geo_error,reject_reason) SELECT n,CONCAT('venue-',n),'address',IF(MOD(n,4)=0,'北京','上海'),'浦东',CONCAT(IF(MOD(n,4)=0,'北京','上海'),'浦东address-',n),31.2304+(MOD(n,200)-100)/1000.0,121.4737+(MOD(n,200)-100)/1000.0,'','','',IF(MOD(n,5)=0,0,1),1,'seed','','','' FROM verify_numbers",
+		"INSERT INTO venue_checkins (id,venue_id,user_id,on_site,created_at) SELECT n,MOD(n,5000)+1,IF(MOD(n,10)=0,1,MOD(n,10000)+1),1,DATE_ADD('2025-01-01',INTERVAL n MINUTE) FROM verify_numbers",
 		"INSERT INTO gear_brands (id,name,aliases,sort,status) SELECT n,CONCAT('brand-',n),'',MOD(n,20),IF(MOD(n,50)=0,0,1) FROM verify_numbers WHERE n<=200",
 		"INSERT INTO gear_products (id,category,brand_id,name,house,cue_style,roles,sort,status) SELECT n+100,ELT(MOD(n,4)+1,'cue','break_jump','tip','chalk'),MOD(n,200)+1,CONCAT('model-',n),0,IF(MOD(n,4)=0,'pool',''),IF(MOD(n,4)=1,'break',''),MOD(n,50),IF(MOD(n,13)=0,0,1) FROM verify_numbers WHERE n<=5000",
 		"INSERT INTO user_gear_items (id,user_id,category,product_id,custom_brand_name,custom_model_name,custom_key,cue_style,status) SELECT n,MOD(n,10000)+1,IF(MOD(n,5)=0,'break_jump','cue'),IF(MOD(n,4)=0,0,MOD(n,5000)+1),IF(MOD(n,4)=0,CONCAT('brand-',MOD(n,300)),''),IF(MOD(n,4)=0,CONCAT('model-',MOD(n,700)),''),IF(MOD(n,4)=0,CONCAT('cue|nbrand-',MOD(n,300),'|model-',MOD(n,700)),''),'pool',IF(MOD(n,17)=0,2,IF(MOD(n,29)=0,3,1)) FROM verify_numbers",
 		"INSERT INTO user_gear_defaults (user_id,game_type,slot,item_id) SELECT n,3,'cue',n FROM verify_numbers WHERE n<=10000",
 		"INSERT INTO match_gear_snapshots (match_id,user_id,cue_item_id,tip_product_id,chalk_product_id,source) SELECT n,MOD(n,10000)+1,n,MOD(n,5000)+1,0,'auto' FROM verify_numbers",
 		"INSERT INTO match_gear_snapshots (match_id,user_id,cue_item_id,tip_product_id,chalk_product_id,source) SELECT n,MOD(n+1,10000)+1,n,0,0,'auto' FROM verify_numbers",
-		"ANALYZE TABLE matches,friend_requests,challenges,seasons,season_settlements,season_records,user_ranking,achievement_progress_events,venues,gear_brands,gear_products,user_gear_items,user_gear_defaults,match_gear_snapshots",
+		"ANALYZE TABLE matches,friend_requests,challenges,seasons,season_settlements,season_records,user_ranking,achievement_progress_events,venues,venue_checkins,gear_brands,gear_products,user_gear_items,user_gear_defaults,match_gear_snapshots",
 	}
 	for _, statement := range statements {
 		if _, err := db.Exec(statement); err != nil {

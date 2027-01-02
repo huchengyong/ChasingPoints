@@ -12,10 +12,10 @@ import (
 )
 
 type Venue struct {
-	Id                 int64      `gorm:"primarykey" json:"id"`
+	Id                 int64      `gorm:"primarykey;index:idx_venues_public_list,priority:4;index:idx_venues_city_list,priority:5" json:"id"`
 	Name               string     `gorm:"size:128;not null" json:"name"`
 	Address            string     `gorm:"size:256;not null" json:"address"`
-	City               string     `gorm:"size:64;not null;index" json:"city"`
+	City               string     `gorm:"size:64;not null;index;index:idx_venues_city_list,priority:1" json:"city"`
 	District           string     `gorm:"size:64;not null;default:''" json:"district"`
 	FullAddress        string     `gorm:"size:512;not null;default:'';index:idx_full_address" json:"full_address"`
 	Latitude           float64    `gorm:"not null;default:0" json:"latitude"`
@@ -27,15 +27,15 @@ type Venue struct {
 	PriceRange         string     `gorm:"size:64;not null;default:''" json:"price_range"`
 	Description        string     `gorm:"type:text" json:"description"`
 	OwnerUserId        int64      `gorm:"default:null" json:"owner_user_id"`
-	Status             int        `gorm:"not null;default:0;index" json:"status"`
-	GeoStatus          int        `gorm:"not null;default:0;index:idx_status_geo_status,priority:2" json:"geo_status"`
+	Status             int        `gorm:"not null;default:0;index;index:idx_venues_public_list,priority:1;index:idx_venues_city_list,priority:2" json:"status"`
+	GeoStatus          int        `gorm:"not null;default:0;index:idx_status_geo_status,priority:2;index:idx_venues_public_list,priority:2;index:idx_venues_city_list,priority:3" json:"geo_status"`
 	GeoSource          string     `gorm:"size:32;not null;default:''" json:"geo_source"`
 	GeoScore           int        `gorm:"not null;default:0" json:"geo_score"`
 	GeoLevel           string     `gorm:"size:64;not null;default:''" json:"geo_level"`
 	GeoAttempts        int        `gorm:"not null;default:0" json:"geo_attempts"`
 	GeoError           string     `gorm:"size:255;not null;default:''" json:"geo_error"`
 	GeoUpdatedAt       *time.Time `json:"geo_updated_at"`
-	DuplicateOfVenueId *int64     `gorm:"default:null" json:"duplicate_of_venue_id"`
+	DuplicateOfVenueId *int64     `gorm:"default:null;index:idx_venues_public_list,priority:3;index:idx_venues_city_list,priority:4" json:"duplicate_of_venue_id"`
 	RejectReason       string     `gorm:"size:255;not null;default:'';comment:审核拒绝原因" json:"reject_reason"`
 	CheckinCount       int64      `gorm:"->;-:migration" json:"-"`
 	CreatedAt          time.Time  `gorm:"autoCreateTime" json:"created_at"`
@@ -46,11 +46,11 @@ func (Venue) TableName() string {
 }
 
 type VenueCheckin struct {
-	Id        int64     `gorm:"primarykey;index:idx_venue_checkins_venue_created_id,priority:3" json:"id"`
+	Id        int64     `gorm:"primarykey;index:idx_venue_checkins_venue_created_id,priority:3;index:idx_venue_checkins_user_created_id,priority:3" json:"id"`
 	VenueId   int64     `gorm:"not null;index;index:idx_venue_checkins_venue_created_id,priority:1" json:"venue_id"`
-	UserId    int64     `gorm:"not null;index" json:"user_id"`
+	UserId    int64     `gorm:"not null;index;index:idx_venue_checkins_user_created_id,priority:1" json:"user_id"`
 	OnSite    bool      `gorm:"not null;default:false" json:"on_site"` // 是否通过到店距离核对；不保存用户坐标
-	CreatedAt time.Time `gorm:"autoCreateTime;index:idx_venue_checkins_venue_created_id,priority:2" json:"created_at"`
+	CreatedAt time.Time `gorm:"autoCreateTime;index:idx_venue_checkins_venue_created_id,priority:2;index:idx_venue_checkins_user_created_id,priority:2" json:"created_at"`
 }
 
 func (VenueCheckin) TableName() string {
@@ -123,6 +123,40 @@ const (
 	GeocodeAccountStatusEnabled  = 1
 )
 
+const (
+	DefaultNearbyVenueRadiusMeters = 5000
+	MaxNearbyVenueRadiusMeters     = 50000
+	DefaultNearbyVenueLimit        = 20
+	MaxNearbyVenueLimit            = 100
+)
+
+func NormalizeVenuePage(page, pageSize int) (int, int) {
+	return normalizePage(page, pageSize)
+}
+
+func NormalizeNearbyVenueParams(radiusMeters, limit int) (int, int) {
+	if radiusMeters <= 0 {
+		radiusMeters = DefaultNearbyVenueRadiusMeters
+	}
+	if radiusMeters > MaxNearbyVenueRadiusMeters {
+		radiusMeters = MaxNearbyVenueRadiusMeters
+	}
+	if limit <= 0 {
+		limit = DefaultNearbyVenueLimit
+	}
+	if limit > MaxNearbyVenueLimit {
+		limit = MaxNearbyVenueLimit
+	}
+	return radiusMeters, limit
+}
+
+func IsValidVenueCoordinate(latitude, longitude float64) bool {
+	if math.IsNaN(latitude) || math.IsNaN(longitude) || math.IsInf(latitude, 0) || math.IsInf(longitude, 0) {
+		return false
+	}
+	return latitude >= -90 && latitude <= 90 && longitude >= -180 && longitude <= 180
+}
+
 type VenueModel struct {
 	db *gorm.DB
 }
@@ -189,9 +223,27 @@ func (m *VenueModel) FindById(id int64) (*Venue, error) {
 	return &venue, err
 }
 
+func (m *VenueModel) FindByIds(ids []int64) (map[int64]Venue, error) {
+	result := make(map[int64]Venue)
+	uniqueIDs := uniquePositiveVenueIDs(ids)
+	if len(uniqueIDs) == 0 {
+		return result, nil
+	}
+
+	var list []Venue
+	if err := m.db.Where("id IN ?", uniqueIDs).Find(&list).Error; err != nil {
+		return nil, err
+	}
+	for _, venue := range list {
+		result[venue.Id] = venue
+	}
+	return result, nil
+}
+
 func (m *VenueModel) FindList(page, pageSize int, city string) ([]Venue, int64, error) {
 	page, pageSize = normalizePage(page, pageSize)
 	offset := (page - 1) * pageSize
+	city = strings.TrimSpace(city)
 
 	query := m.db.Model(&Venue{}).
 		Where("status = ? AND geo_status = ?", VenueStatusPublished, VenueGeoStatusSuccess).
@@ -204,6 +256,9 @@ func (m *VenueModel) FindList(page, pageSize int, city string) ([]Venue, int64, 
 	if err := query.Count(&total).Error; err != nil {
 		return nil, 0, err
 	}
+	if total == 0 || int64(offset) >= total {
+		return []Venue{}, total, nil
+	}
 
 	var list []Venue
 	err := query.Order("id DESC").Offset(offset).Limit(pageSize).Find(&list).Error
@@ -211,35 +266,21 @@ func (m *VenueModel) FindList(page, pageSize int, city string) ([]Venue, int64, 
 }
 
 func (m *VenueModel) FindListWithCheckinCount(page, pageSize int, city string) ([]Venue, int64, error) {
-	page, pageSize = normalizePage(page, pageSize)
-	offset := (page - 1) * pageSize
-	countQuery := m.db.Model(&Venue{}).
-		Where("status = ? AND geo_status = ?", VenueStatusPublished, VenueGeoStatusSuccess).
-		Where("duplicate_of_venue_id IS NULL")
-	if city != "" {
-		countQuery = countQuery.Where("city = ?", city)
+	list, total, err := m.FindList(page, pageSize, city)
+	if err != nil || len(list) == 0 {
+		return list, total, err
 	}
-	var total int64
-	if err := countQuery.Count(&total).Error; err != nil {
+	if err := m.attachCheckinCounts(list); err != nil {
 		return nil, 0, err
 	}
-	var list []Venue
-	listQuery := m.db.Table("venues").
-		Select("venues.*, COALESCE(checkins.checkin_count, 0) AS checkin_count").
-		Joins("LEFT JOIN (SELECT venue_id, COUNT(*) AS checkin_count FROM venue_checkins GROUP BY venue_id) AS checkins ON checkins.venue_id = venues.id").
-		Where("venues.status = ? AND venues.geo_status = ?", VenueStatusPublished, VenueGeoStatusSuccess).
-		Where("venues.duplicate_of_venue_id IS NULL")
-	if city != "" {
-		listQuery = listQuery.Where("venues.city = ?", city)
-	}
-	err := listQuery.Order("venues.id DESC").Offset(offset).Limit(pageSize).Scan(&list).Error
-	return list, total, err
+	return list, total, nil
 }
 
 // FindListForAdmin 管理员查询球馆列表（不受状态限制）
 func (m *VenueModel) FindListForAdmin(page, pageSize int, status int, city string) ([]Venue, int64, error) {
 	page, pageSize = normalizePage(page, pageSize)
 	offset := (page - 1) * pageSize
+	city = strings.TrimSpace(city)
 
 	query := m.db.Model(&Venue{}).
 		Where("duplicate_of_venue_id IS NULL")
@@ -256,6 +297,9 @@ func (m *VenueModel) FindListForAdmin(page, pageSize int, status int, city strin
 	var total int64
 	if err := query.Count(&total).Error; err != nil {
 		return nil, 0, err
+	}
+	if total == 0 || int64(offset) >= total {
+		return []Venue{}, total, nil
 	}
 
 	var list []Venue
@@ -338,15 +382,10 @@ func (m *VenueModel) FindNearbyWithCheckinCount(latitude, longitude float64, rad
 }
 
 func (m *VenueModel) findNearbyWithCheckinCount(latitude, longitude float64, radiusMeters, limit int, includeCheckinCount bool) ([]Venue, error) {
-	if radiusMeters <= 0 {
-		radiusMeters = 5000
+	if !IsValidVenueCoordinate(latitude, longitude) {
+		return []Venue{}, nil
 	}
-	if limit <= 0 {
-		limit = 20
-	}
-	if limit > 100 {
-		limit = 100
-	}
+	radiusMeters, limit = NormalizeNearbyVenueParams(radiusMeters, limit)
 
 	minLatitude, maxLatitude, minLongitude, maxLongitude := nearbyBounds(latitude, longitude, float64(radiusMeters))
 	distanceSQL := "(6371000 * acos(cos(radians(?)) * cos(radians(latitude)) * cos(radians(longitude) - radians(?)) + sin(radians(?)) * sin(radians(latitude))))"
@@ -367,13 +406,80 @@ func (m *VenueModel) findNearbyWithCheckinCount(latitude, longitude float64, rad
 	} else {
 		query = query.Where("venues.longitude BETWEEN ? AND ?", minLongitude, maxLongitude)
 	}
-	if includeCheckinCount {
-		query = query.Select("venues.*, COALESCE(checkins.checkin_count, 0) AS checkin_count, "+distanceSQL+" AS distance", latitude, longitude, latitude).
-			Joins("LEFT JOIN (SELECT venue_id, COUNT(*) AS checkin_count FROM venue_checkins GROUP BY venue_id) AS checkins ON checkins.venue_id = venues.id")
-	}
 	var list []Venue
-	err := query.Having("distance < ?", radiusMeters).Order("distance ASC").Limit(limit).Scan(&list).Error
-	return list, err
+	if err := query.Having("distance < ?", radiusMeters).Order("distance ASC").Limit(limit).Scan(&list).Error; err != nil {
+		return nil, err
+	}
+	if includeCheckinCount && len(list) > 0 {
+		if err := m.attachCheckinCounts(list); err != nil {
+			return nil, err
+		}
+	}
+	return list, nil
+}
+
+func (m *VenueModel) CountCheckinsByVenueIds(venueIds []int64) (map[int64]int64, error) {
+	counts := make(map[int64]int64)
+	uniqueIDs := uniquePositiveVenueIDs(venueIds)
+	if len(uniqueIDs) == 0 {
+		return counts, nil
+	}
+
+	type venueCheckinAggregate struct {
+		VenueId      int64 `gorm:"column:venue_id"`
+		CheckinCount int64 `gorm:"column:checkin_count"`
+	}
+	var rows []venueCheckinAggregate
+	if err := m.db.Model(&VenueCheckin{}).
+		Select("venue_id, COUNT(*) AS checkin_count").
+		Where("venue_id IN ?", uniqueIDs).
+		Group("venue_id").
+		Scan(&rows).Error; err != nil {
+		return nil, err
+	}
+	for _, row := range rows {
+		counts[row.VenueId] = row.CheckinCount
+	}
+	return counts, nil
+}
+
+func (m *VenueModel) attachCheckinCounts(list []Venue) error {
+	if len(list) == 0 {
+		return nil
+	}
+	ids := make([]int64, 0, len(list))
+	for _, venue := range list {
+		if venue.Id > 0 {
+			ids = append(ids, venue.Id)
+		}
+	}
+	counts, err := m.CountCheckinsByVenueIds(ids)
+	if err != nil {
+		return err
+	}
+	for i := range list {
+		list[i].CheckinCount = counts[list[i].Id]
+	}
+	return nil
+}
+
+func uniquePositiveVenueIDs(ids []int64) []int64 {
+	if len(ids) == 0 {
+		return nil
+	}
+	seen := make(map[int64]struct{}, len(ids))
+	result := make([]int64, 0, len(ids))
+	for _, id := range ids {
+		if id <= 0 {
+			continue
+		}
+		if _, ok := seen[id]; ok {
+			continue
+		}
+		seen[id] = struct{}{}
+		result = append(result, id)
+	}
+	return result
 }
 
 func nearbyBounds(latitude, longitude, radiusMeters float64) (float64, float64, float64, float64) {
@@ -483,9 +589,12 @@ func (m *VenueCheckinModel) FindByUser(userId int64, page, pageSize int) ([]Venu
 	if err := query.Count(&total).Error; err != nil {
 		return nil, 0, err
 	}
+	if total == 0 || int64(offset) >= total {
+		return []VenueCheckin{}, total, nil
+	}
 
 	var list []VenueCheckin
-	err := query.Order("created_at DESC").Offset(offset).Limit(pageSize).Find(&list).Error
+	err := query.Order("created_at DESC, id DESC").Offset(offset).Limit(pageSize).Find(&list).Error
 	return list, total, err
 }
 
