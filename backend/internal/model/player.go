@@ -137,3 +137,24 @@ func (m *PlayerModel) FindById(id int64) (*Player, error) {
 func (m *PlayerModel) UpdateNameZh(id int64, nameZh string) error {
 	return m.db.Model(&Player{}).Where("id = ?", id).UpdateColumn("name_zh", nameZh).Error
 }
+
+// FindMirroredAvatarURLs 查询已镜像到指定前缀下的球员头像 URL（去重、升序、有界，自动排除软删除）。
+func (m *PlayerModel) FindMirroredAvatarURLs(prefix string, limit int) ([]string, error) {
+	if prefix == "" || limit <= 0 {
+		return []string{}, nil
+	}
+	var urls []string
+	err := m.db.Model(&Player{}).
+		Where("avatar LIKE ? ESCAPE '!'", escapeGearLike(prefix)+"%").
+		Distinct("avatar").
+		Order("avatar").
+		Limit(limit).
+		Pluck("avatar", &urls).Error
+	if err != nil {
+		return nil, err
+	}
+	if urls == nil {
+		return []string{}, nil
+	}
+	return urls, nil
+}

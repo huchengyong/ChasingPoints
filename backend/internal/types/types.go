@@ -2599,6 +2599,11 @@ type GetVitalityStatusResp struct {
 	CheckinCardValidDays   int              `json:"checkin_card_valid_days"`
 }
 
+type GetWstPlayerAvatarsResp struct {
+	Success bool     `json:"success"`
+	Urls    []string `json:"urls"`
+}
+
 type GlossaryItemInfo struct {
 	Id       int64  `json:"id"`
 	Title    string `json:"title"`

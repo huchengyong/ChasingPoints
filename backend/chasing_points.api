@@ -337,6 +337,11 @@ type GetPublicMatchDetailResp {
 	Match   *PublicMatchDetailData `json:"match"`
 }
 
+type GetWstPlayerAvatarsResp {
+	Success bool     `json:"success"`
+	Urls    []string `json:"urls"`
+}
+
 @server (
 	prefix: /api/public
 	group:  public
@@ -381,6 +386,10 @@ service chasing_points-api {
 	@doc "未登录预览匹配邀请（凭短码）"
 	@handler PreviewPublicMatchInvite
 	post /match-invite/preview (PublicMatchInvitePreviewReq) returns (PublicMatchInvitePreviewResp)
+
+	@doc "获取已镜像到七牛的 WST 球员头像地址（客户端首启预取用）"
+	@handler GetWstPlayerAvatars
+	get /wst/player-avatars returns (GetWstPlayerAvatarsResp)
 }
 
 @server (

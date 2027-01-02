@@ -175,6 +175,7 @@ class MainActivity : ComponentActivity() {
                             gameTypePreference = deps.gameTypePreference,
                             entryAgreementStore = deps.entryAgreementStore,
                             quickScanFlow = deps.quickScanFlow,
+                            wstAvatarPrefetcher = deps.wstAvatarPrefetcher,
                         )
                     } else {
                         Box(

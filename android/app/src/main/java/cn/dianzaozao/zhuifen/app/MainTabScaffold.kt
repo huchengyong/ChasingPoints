@@ -64,6 +64,7 @@ import cn.dianzaozao.zhuifen.features.messages.MessageCenterModel
 import cn.dianzaozao.zhuifen.features.messages.MessageCenterScreen
 import cn.dianzaozao.zhuifen.features.news.NewsHomeScreen
 import cn.dianzaozao.zhuifen.features.news.SaiXunListModel
+import cn.dianzaozao.zhuifen.features.news.WstAvatarPrefetcher
 import cn.dianzaozao.zhuifen.features.profile.MyPageModel
 import cn.dianzaozao.zhuifen.features.profile.MyPageScreen
 import cn.dianzaozao.zhuifen.features.profile.SharedPreferencesFloatRewardSnoozeStore
@@ -72,6 +73,7 @@ import cn.dianzaozao.zhuifen.ui.components.ToastOverlay
 import cn.dianzaozao.zhuifen.ui.theme.AppTheme
 import cn.dianzaozao.zhuifen.ui.theme.LocalAppPalette
 import cn.dianzaozao.zhuifen.ui.theme.ThemeMode
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -125,6 +127,7 @@ fun MainTabScaffold(
     gameTypePreference: GameTypePreferenceStore,
     entryAgreementStore: EntryFunnelAgreementStore,
     quickScanFlow: QuickScanFlow,
+    wstAvatarPrefetcher: WstAvatarPrefetcher? = null,
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalAppPalette.current
@@ -158,6 +161,11 @@ fun MainTabScaffold(
 
     // 退出、会话失效或切换账号时清空所有 Tab 的导航栈与常驻状态；从访客变为登录不清栈。
     var previousIdentity by remember { mutableStateOf(identity) }
+    LaunchedEffect(wstAvatarPrefetcher) {
+        if (wstAvatarPrefetcher == null) return@LaunchedEffect
+        delay(3_000)
+        runCatching { wstAvatarPrefetcher.runIfNeeded() }
+    }
     LaunchedEffect(identity) {
         val old = previousIdentity
         val current = identity

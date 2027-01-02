@@ -29,3 +29,11 @@ export const getEventNewsList = (params = {}) => {
 export const getEventNewsView = (params = {}) => {
   return get('/api/event-news/view', params)
 }
+
+/**
+ * 获取已镜像到七牛的 WST 球员头像地址（首启预取用）
+ * @returns {Promise}
+ */
+export const getWstPlayerAvatars = () => {
+  return get('/api/public/wst/player-avatars')
+}

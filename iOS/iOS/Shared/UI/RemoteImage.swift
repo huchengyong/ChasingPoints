@@ -9,25 +9,38 @@ final class RemoteImageLoader {
 
     private let session: URLSession
     private let userAgent: String
+    private let diskStore: RemoteImageDiskStore?
     private let cache = NSCache<NSURL, UIImage>()
     private var inFlight: [URL: Task<UIImage?, Never>] = [:]
 
-    convenience init(userAgent: String = AppConfiguration.imageUserAgent) {
+    convenience init(
+        userAgent: String = AppConfiguration.imageUserAgent,
+        diskStore: RemoteImageDiskStore? = .shared
+    ) {
         let configuration = URLSessionConfiguration.default
         configuration.urlCache = URLCache(
             memoryCapacity: 16 * 1024 * 1024,
             diskCapacity: 64 * 1024 * 1024
         )
         configuration.httpAdditionalHeaders = ["User-Agent": userAgent]
-        self.init(session: URLSession(configuration: configuration), userAgent: userAgent)
+        self.init(
+            session: URLSession(configuration: configuration),
+            userAgent: userAgent,
+            diskStore: diskStore
+        )
     }
 
-    init(session: URLSession, userAgent: String = AppConfiguration.imageUserAgent) {
+    init(
+        session: URLSession,
+        userAgent: String = AppConfiguration.imageUserAgent,
+        diskStore: RemoteImageDiskStore? = .shared
+    ) {
         self.session = session
         self.userAgent = userAgent
+        self.diskStore = diskStore
     }
 
-    static func makeRequest(
+    nonisolated static func makeRequest(
         for url: URL,
         userAgent: String = AppConfiguration.imageUserAgent,
         timeout: TimeInterval = 15
@@ -58,7 +71,12 @@ final class RemoteImageLoader {
 
         let request = Self.makeRequest(for: url, userAgent: userAgent, timeout: timeout)
         let session = self.session
-        let task = Task<UIImage?, Never> {
+        let diskStore = self.diskStore
+        let task = Task.detached(priority: .userInitiated) { () -> UIImage? in
+            if let data = diskStore?.read(url),
+               let image = UIImage(data: data) {
+                return image
+            }
             guard let (data, response) = try? await session.data(for: request),
                   let httpResponse = response as? HTTPURLResponse,
                   (200..<300).contains(httpResponse.statusCode),
