@@ -17,6 +17,8 @@ import cn.dianzaozao.zhuifen.features.entry.EntryFunnelAgreementStore
 import cn.dianzaozao.zhuifen.features.entry.SharedPreferencesEntryFunnelAgreementStore
 import cn.dianzaozao.zhuifen.features.gear.GearStore
 import cn.dianzaozao.zhuifen.features.match.start.QuickScanFlow
+import cn.dianzaozao.zhuifen.features.news.WstAvatarPrefetcher
+import cn.dianzaozao.zhuifen.features.news.fetchWstPlayerAvatarUrls
 import cn.dianzaozao.zhuifen.ui.components.createAppImageLoader
 import cn.dianzaozao.zhuifen.ui.theme.ThemePreference
 import cn.dianzaozao.zhuifen.ui.theme.ThemePreferenceStore
@@ -40,6 +42,7 @@ class AppDependencies(
     val gameTypePreference: GameTypePreferenceStore,
     val entryAgreementStore: EntryFunnelAgreementStore,
     val quickScanFlow: QuickScanFlow,
+    val wstAvatarPrefetcher: WstAvatarPrefetcher,
 )
 
 class ChasingPointsApp : Application(), SingletonImageLoader.Factory {
@@ -65,6 +68,11 @@ class ChasingPointsApp : Application(), SingletonImageLoader.Factory {
         val gameTypePreference = SharedPreferencesGameTypePreferenceStore(applicationContext)
         val entryAgreementStore = SharedPreferencesEntryFunnelAgreementStore(applicationContext)
         val quickScanFlow = QuickScanFlow(session = session)
+        val wstAvatarPrefetcher = WstAvatarPrefetcher(
+            context = applicationContext,
+            imageLoader = appImageLoader,
+            fetchUrls = { fetchWstPlayerAvatarUrls(apiClient) },
+        )
         AppDependencies(
             session = session,
             activity = activity,
@@ -78,6 +86,7 @@ class ChasingPointsApp : Application(), SingletonImageLoader.Factory {
             gameTypePreference = gameTypePreference,
             entryAgreementStore = entryAgreementStore,
             quickScanFlow = quickScanFlow,
+            wstAvatarPrefetcher = wstAvatarPrefetcher,
         )
     }
 

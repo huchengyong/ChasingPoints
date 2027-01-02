@@ -334,6 +334,8 @@ import { useUserOverviewStore } from '@/store/userOverview.js'
 import { buildHomeShareCard } from '@/utils/share-card.js'
 import { useUserStore } from '@/store/user.js'
 import { getMatchQRCode } from '@/api/match.js'
+import { getWstPlayerAvatars } from '@/api/event-news.js'
+import { scheduleWstAvatarPrefetch } from '@/utils/wst-avatar-cache.js'
 import memberAvatar from '@/components/memberAvatar.vue'
 import { normalizeSaiXunCard } from '@/utils/saixun.js'
 import { usePageTheme } from '@/utils/page-theme.js'
@@ -914,6 +916,7 @@ onShareAppMessage(() => buildHomeShareCard(userStore.isLoggedIn))
 
 onReady(() => {
   observeNearbyVenueSection()
+  scheduleWstAvatarPrefetch({ uniApi: uni, fetchUrls: getWstPlayerAvatars })
 })
 
 onShow(() => {

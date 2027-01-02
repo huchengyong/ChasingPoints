@@ -133,6 +133,14 @@ struct MainTabView: View {
                 Task { await activity.refreshIfNeeded() }
             }
         }
+        .task {
+            guard ProcessInfo.processInfo.environment["CHASING_POINTS_AUTH_TEST_HOST"] != "1" else {
+                return
+            }
+            try? await Task.sleep(for: .seconds(3))
+            guard !Task.isCancelled else { return }
+            await WSTAvatarPrefetcher.shared.runIfNeeded()
+        }
     }
 
     /// 相机回调先落到状态再关页，避免 sheet 关闭与回调时序互相覆盖。

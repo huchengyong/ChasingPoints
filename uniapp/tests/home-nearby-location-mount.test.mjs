@@ -27,6 +27,8 @@ export const usePublicReadStore = () => ({
     '@/store/userOverview.js': 'export const useUserOverviewStore = () => ({})',
     '@/store/user.js': 'export const useUserStore = () => ({ isLoggedIn: false, userId: 0, authGeneration: 1, nickname: "", userInfo: null })',
     '@/api/match.js': 'export const getMatchQRCode = async () => ({})',
+    '@/api/event-news.js': 'export const getWstPlayerAvatars = async () => ({ success: true, urls: [] })',
+    '@/utils/wst-avatar-cache.js': 'export const scheduleWstAvatarPrefetch = () => false',
     '@/components/memberAvatar.vue': 'export default { render: () => null }',
     '@/utils/share-card.js': 'export const buildHomeShareCard = () => ({})',
     '@/utils/saixun.js': 'export const normalizeSaiXunCard = (item) => item',

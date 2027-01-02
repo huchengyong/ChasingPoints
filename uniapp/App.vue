@@ -13,6 +13,7 @@
 	import { applyRuntimeTheme } from '@/utils/theme-application.js'
 	import { startQuickScan } from '@/utils/quick-scan-entry.js'
 	import { resolveSystemDarkMode } from '@/utils/theme-preference.js'
+import { initWstAvatarCache } from '@/utils/wst-avatar-cache.js'
 	import {
 		canApplySessionRecoveryResult,
 		createSessionRecovery
@@ -50,6 +51,7 @@
 		},
 		onLaunch: function() {
 			console.log('App Launch')
+			initWstAvatarCache({ uniApi: uni })
 			const themeStore = useThemeStore()
 			themeStore.initializeTheme(this.getSystemThemeInfo())
 			userWS.off(WS_MESSAGE_TYPES.RANK_INFO_UPDATED, this.handleRankInfoUpdated)

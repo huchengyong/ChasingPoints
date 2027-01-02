@@ -3,6 +3,7 @@ import { getGameTypeLabel } from './game-types.js'
 import { resolveCdnAssetUrl } from './cdn-asset.js'
 import { formatEventNewsTime, getEventNewsStatusText } from './home-index.js'
 import { DEFAULT_USER_AVATAR } from './user-profile.js'
+import { resolveWstAvatarUrl } from './wst-avatar-cache.js'
 
 export const DEFAULT_EVENT_COVER = resolveCdnAssetUrl('/static/images/default-event-cover.png')
 // 官方（WST）赛事没有专属封面时（常见于资格赛），沿用 WST 官网自己的默认封面
@@ -679,7 +680,7 @@ const normalizeSaiXunMatch = (match = {}, now = Date.now()) => {
       sanitizeFlagEmoji(match.home_player_flag_emoji),
       (match.home_player_country_code || '').trim().toLowerCase()
     ),
-    homePlayerAvatar: match.home_player_avatar || playerAvatarFallback,
+    homePlayerAvatar: resolveWstAvatarUrl(match.home_player_avatar) || playerAvatarFallback,
     homeResultText: buildPlayerResultText(match.winner_side, 1),
     awayPlayerName: awayPlayerNames.name,
     awayPlayerSubName: awayPlayerNames.subName,
@@ -691,7 +692,7 @@ const normalizeSaiXunMatch = (match = {}, now = Date.now()) => {
       sanitizeFlagEmoji(match.away_player_flag_emoji),
       (match.away_player_country_code || '').trim().toLowerCase()
     ),
-    awayPlayerAvatar: match.away_player_avatar || playerAvatarFallback,
+    awayPlayerAvatar: resolveWstAvatarUrl(match.away_player_avatar) || playerAvatarFallback,
     awayResultText: buildPlayerResultText(match.winner_side, 2),
     showScore,
     homeScore: Number(match.home_score || 0),

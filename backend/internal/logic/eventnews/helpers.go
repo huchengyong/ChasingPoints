@@ -61,6 +61,11 @@ func (p wstMediaPolicy) fallbackPlayerAvatarURL() string {
 	return qiniuupload.JoinPublicURL(p.resolvedPublicDomain(), wstFallbackPlayerAvatarKey)
 }
 
+// PublicWSTPlayerAvatarFallbackURL 返回未授权时公开接口使用的默认球员头像地址。
+func PublicWSTPlayerAvatarFallbackURL(svcCtx *svc.ServiceContext) string {
+	return newWSTMediaPolicy(svcCtx).fallbackPlayerAvatarURL()
+}
+
 var eventNewsNow = time.Now
 var shanghaiLocation = time.FixedZone("UTC+8", 8*60*60)
 

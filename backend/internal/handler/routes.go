@@ -1264,6 +1264,12 @@ func RegisterHandlers(server *rest.Server, serverCtx *svc.ServiceContext) {
 				Path:    "/rank/leaderboard-summary",
 				Handler: public.GetLeaderboardSummaryHandler(serverCtx),
 			},
+			{
+				// 获取已镜像到七牛的 WST 球员头像地址（客户端首启预取用）
+				Method:  http.MethodGet,
+				Path:    "/wst/player-avatars",
+				Handler: public.GetWstPlayerAvatarsHandler(serverCtx),
+			},
 		},
 		rest.WithPrefix("/api/public"),
 	)
