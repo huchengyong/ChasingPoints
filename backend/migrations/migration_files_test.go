@@ -650,3 +650,43 @@ func TestVenueCheckinsOnSiteMigrationGuardsColumn(t *testing.T) {
 		}
 	}
 }
+
+func TestVenueListAndCheckinIndexesMigrationGuardsIndexesWithoutCharsetOverride(t *testing.T) {
+	content, err := os.ReadFile("20270102120000_add_venue_list_and_checkin_indexes.sql")
+	if err != nil {
+		t.Fatalf("read venue list index migration: %v", err)
+	}
+
+	text := string(content)
+	upBlock, downBlock, found := strings.Cut(text, "-- +goose Down")
+	if !found {
+		t.Fatal("expected venue list index migration to contain a goose Down block")
+	}
+	for _, snippet := range []string{
+		"-- +goose Up",
+		"information_schema.STATISTICS",
+		"ADD KEY `idx_venues_public_list` (`status`, `geo_status`, `duplicate_of_venue_id`, `id`)",
+		"ADD KEY `idx_venues_city_list` (`city`, `status`, `geo_status`, `duplicate_of_venue_id`, `id`)",
+		"ADD KEY `idx_venue_checkins_user_created_id` (`user_id`, `created_at`, `id`)",
+	} {
+		if !strings.Contains(upBlock, snippet) {
+			t.Fatalf("expected up block to contain %q", snippet)
+		}
+	}
+	for _, snippet := range []string{
+		"DROP INDEX `idx_venues_public_list`",
+		"DROP INDEX `idx_venues_city_list`",
+		"DROP INDEX `idx_venue_checkins_user_created_id`",
+	} {
+		if !strings.Contains(downBlock, snippet) {
+			t.Fatalf("expected down block to contain %q", snippet)
+		}
+	}
+
+	upper := strings.ToUpper(text)
+	for _, forbidden := range []string{"CHARSET", "CHARACTER SET", "COLLATE"} {
+		if strings.Contains(upper, forbidden) {
+			t.Fatalf("venue list index migration must not specify %s, keep the database default", forbidden)
+		}
+	}
+}

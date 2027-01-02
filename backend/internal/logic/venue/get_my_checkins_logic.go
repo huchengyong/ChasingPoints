@@ -4,6 +4,7 @@ import (
 	"context"
 
 	logicx "chasing_points/internal/logic"
+	"chasing_points/internal/model"
 	"chasing_points/internal/svc"
 	"chasing_points/internal/types"
 	"chasing_points/internal/utils"
@@ -39,14 +40,26 @@ func (l *GetMyCheckinsLogic) GetMyCheckins(req *types.GetMyCheckinsReq) (resp *t
 		return &types.GetMyCheckinsResp{Success: false}, nil
 	}
 
+	venueIDs := make([]int64, 0, len(list))
+	for _, checkin := range list {
+		if checkin.VenueId > 0 {
+			venueIDs = append(venueIDs, checkin.VenueId)
+		}
+	}
+	venuesByID := make(map[int64]model.Venue)
+	if len(venueIDs) > 0 && l.svcCtx.VenueModel != nil {
+		loaded, venueErr := l.svcCtx.VenueModel.FindByIds(venueIDs)
+		if venueErr != nil {
+			l.Logger.Errorf("批量查询签到球馆失败: count=%d err=%v", len(venueIDs), venueErr)
+		} else {
+			venuesByID = loaded
+		}
+	}
+
 	items := make([]types.VenueCheckinInfo, 0, len(list))
 	for _, checkin := range list {
 		venueName := ""
-		venue, venueErr := l.svcCtx.VenueModel.FindById(checkin.VenueId)
-		if venueErr != nil {
-			l.Logger.Errorf("查询签到球馆失败: venueId=%d err=%v", checkin.VenueId, venueErr)
-		}
-		if venue != nil {
+		if venue, ok := venuesByID[checkin.VenueId]; ok {
 			venueName = venue.Name
 		}
 
@@ -56,10 +69,6 @@ func (l *GetMyCheckinsLogic) GetMyCheckins(req *types.GetMyCheckinsReq) (resp *t
 			VenueName: venueName,
 			CreatedAt: logicx.FormatInstant(checkin.CreatedAt),
 		})
-	}
-
-	if items == nil {
-		items = []types.VenueCheckinInfo{}
 	}
 
 	return &types.GetMyCheckinsResp{Success: true, Total: total, List: items}, nil

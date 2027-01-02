@@ -60,10 +60,11 @@ func (l *GetVenueDetailLogic) GetVenueDetail(req *types.GetVenueDetailReq) (resp
 			}, nil
 		}
 
-		checkinCount, loadErr := l.svcCtx.VenueModel.GetCheckinCount(venue.Id)
+		counts, loadErr := loadVenueCheckinCounts(l.ctx, l.svcCtx, []int64{venue.Id})
 		if loadErr != nil {
 			return cachedVenueDetail{}, loadErr
 		}
+		checkinCount := counts[venue.Id]
 
 		recentCheckins := make([]types.VenueRecentCheckin, 0)
 		if l.svcCtx.VenueCheckinModel != nil {

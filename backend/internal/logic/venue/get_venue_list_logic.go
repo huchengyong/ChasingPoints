@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"math"
+	"strings"
 
 	"chasing_points/internal/model"
 	"chasing_points/internal/svc"
@@ -11,6 +12,11 @@ import (
 
 	"github.com/zeromicro/go-zero/core/logx"
 )
+
+type cachedVenueList struct {
+	Total  int64             `json:"total"`
+	Venues []types.VenueInfo `json:"venues"`
+}
 
 type GetVenueListLogic struct {
 	logx.Logger
@@ -31,31 +37,54 @@ func (l *GetVenueListLogic) GetVenueList(req *types.GetVenueListReq) (resp *type
 	if req == nil {
 		req = &types.GetVenueListReq{}
 	}
+	page, pageSize := model.NormalizeVenuePage(req.Page, req.PageSize)
+	city := strings.TrimSpace(req.City)
+
+	// 列表缓存不带用户坐标，同城同页共享；距离和签到数在缓存外组装。
 	params := struct {
-		Page, PageSize      int
-		City                string
-		Latitude, Longitude float64
-	}{req.Page, req.PageSize, req.City, venueLocationBucket(req.Latitude), venueLocationBucket(req.Longitude)}
-	result, err := loadVenueCache(l.ctx, l.svcCtx, "list", params, venueListCacheTTL, func() (types.GetVenueListResp, error) {
-		list, total, loadErr := l.svcCtx.VenueModel.FindListWithCheckinCount(req.Page, req.PageSize, req.City)
+		Page, PageSize int
+		City           string
+	}{page, pageSize, city}
+	cached, err := loadVenueCache(l.ctx, l.svcCtx, "list", params, venueListCacheTTL, func() (cachedVenueList, error) {
+		list, total, loadErr := l.svcCtx.VenueModel.FindList(page, pageSize, city)
 		if loadErr != nil {
-			return types.GetVenueListResp{}, loadErr
+			return cachedVenueList{}, loadErr
 		}
 		items := make([]types.VenueInfo, 0, len(list))
 		for _, venue := range list {
-			distance := 0.0
-			if req.Latitude != 0 && req.Longitude != 0 {
-				distance = haversineDistanceMeters(req.Latitude, req.Longitude, venue.Latitude, venue.Longitude)
-			}
-			items = append(items, buildVenueInfo(venue, int(venue.CheckinCount), distance))
+			items = append(items, buildVenueInfo(venue, 0, 0))
 		}
-		return types.GetVenueListResp{Success: true, Total: total, List: items}, nil
+		return cachedVenueList{Total: total, Venues: items}, nil
 	})
 	if err != nil {
 		l.Logger.Errorf("获取球馆列表失败: err=%v", err)
 		return &types.GetVenueListResp{Success: false}, nil
 	}
-	return &result, nil
+
+	items := make([]types.VenueInfo, len(cached.Venues))
+	copy(items, cached.Venues)
+	if len(items) > 0 {
+		venueIDs := make([]int64, len(items))
+		for i, item := range items {
+			venueIDs[i] = item.Id
+		}
+		counts, countErr := loadVenueCheckinCounts(l.ctx, l.svcCtx, venueIDs)
+		if countErr != nil {
+			l.Logger.Errorf("获取球馆签到数失败: err=%v", countErr)
+			return &types.GetVenueListResp{Success: false}, nil
+		}
+		hasCoord := (req.Latitude != 0 || req.Longitude != 0) && model.IsValidVenueCoordinate(req.Latitude, req.Longitude)
+		for i := range items {
+			items[i].CheckinCount = int(counts[items[i].Id])
+			if hasCoord && (items[i].Latitude != 0 || items[i].Longitude != 0) {
+				items[i].Distance = haversineDistanceMeters(req.Latitude, req.Longitude, items[i].Latitude, items[i].Longitude)
+			} else {
+				items[i].Distance = 0
+			}
+		}
+	}
+
+	return &types.GetVenueListResp{Success: true, Total: cached.Total, List: items}, nil
 }
 
 func parseVenueImages(imagesJSON string) []string {
