@@ -83,12 +83,14 @@ func TestGetVenueDetailComputesDistanceDedupsRecentCheckinsAndIsolatesViewerCach
 	}
 
 	now := time.Now().In(time.FixedZone("Asia/Shanghai", 8*3600))
+	todayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
 	// 用户 101 两天各有一次打卡，应只保留最新一条；用户 103 已软删除，应降级展示。
+	// 使用当天零点作为基准，避免北京时间 00:00-01:00 之间跑单测时跨天。
 	checkins := []model.VenueCheckin{
-		{Id: 1, VenueId: 10, UserId: 101, CreatedAt: now.Add(-48 * time.Hour)},
-		{Id: 2, VenueId: 10, UserId: 103, CreatedAt: now.Add(-2 * time.Hour)},
-		{Id: 3, VenueId: 10, UserId: 102, CreatedAt: now.Add(-1 * time.Hour)},
-		{Id: 4, VenueId: 10, UserId: 101, CreatedAt: now.Add(-10 * time.Minute)},
+		{Id: 1, VenueId: 10, UserId: 101, CreatedAt: todayStart.Add(-48 * time.Hour)},
+		{Id: 2, VenueId: 10, UserId: 103, CreatedAt: todayStart.Add(-2 * time.Hour)},
+		{Id: 3, VenueId: 10, UserId: 102, CreatedAt: todayStart.Add(-1 * time.Hour)},
+		{Id: 4, VenueId: 10, UserId: 101, CreatedAt: todayStart.Add(time.Second)},
 	}
 	if err := db.Create(&checkins).Error; err != nil {
 		t.Fatalf("seed checkins: %v", err)
