@@ -79,6 +79,12 @@ const routes = [
         meta: { title: '球馆审核', parent: '/venues' }
       },
       {
+        path: 'venues/list',
+        name: 'VenueList',
+        component: () => import('@/views/venues/list.vue'),
+        meta: { title: '球馆列表', parent: '/venues' }
+      },
+      {
         path: 'venues/reward-records',
         name: 'VenueRewardRecords',
         component: () => import('@/views/venues/reward-records.vue'),

@@ -2,8 +2,11 @@ package admin
 
 import (
 	"context"
+	"strings"
+	"unicode/utf8"
 
 	logicx "chasing_points/internal/logic"
+	"chasing_points/internal/model"
 	"chasing_points/internal/svc"
 	"chasing_points/internal/types"
 
@@ -26,7 +29,45 @@ func NewAdminGetVenueListLogic(ctx context.Context, svcCtx *svc.ServiceContext) 
 }
 
 func (l *AdminGetVenueListLogic) AdminGetVenueList(req *types.AdminVenueListReq) (resp *types.AdminVenueListResp, err error) {
-	list, total, err := l.svcCtx.VenueModel.FindListForAdmin(req.Page, req.PageSize, req.Status, req.City)
+	scope := strings.ToLower(strings.TrimSpace(req.Scope))
+	if scope != model.AdminVenueScopeAll && scope != model.AdminVenueScopeReview && scope != model.AdminVenueScopeCatalog {
+		return &types.AdminVenueListResp{
+			Code:    400,
+			Success: false,
+			Message: "无效的球馆范围",
+			List:    []types.AdminVenueInfo{},
+		}, nil
+	}
+
+	geoFilter := strings.ToLower(strings.TrimSpace(req.GeoFilter))
+	if geoFilter != model.AdminVenueGeoFilterAll && geoFilter != model.AdminVenueGeoFilterLocated && geoFilter != model.AdminVenueGeoFilterUnlocated {
+		return &types.AdminVenueListResp{
+			Code:    400,
+			Success: false,
+			Message: "无效的坐标筛选条件",
+			List:    []types.AdminVenueInfo{},
+		}, nil
+	}
+
+	keyword := strings.TrimSpace(req.Keyword)
+	if utf8.RuneCountInString(keyword) > 128 {
+		return &types.AdminVenueListResp{
+			Code:    400,
+			Success: false,
+			Message: "搜索关键词不能超过 128 个字符",
+			List:    []types.AdminVenueInfo{},
+		}, nil
+	}
+
+	list, total, err := l.svcCtx.VenueModel.FindListForAdmin(model.AdminVenueListFilter{
+		Page:      req.Page,
+		PageSize:  req.PageSize,
+		Status:    req.Status,
+		Scope:     scope,
+		City:      req.City,
+		Keyword:   keyword,
+		GeoFilter: geoFilter,
+	})
 	if err != nil {
 		l.Logger.Errorf("获取球馆列表失败: err=%v", err)
 		return &types.AdminVenueListResp{

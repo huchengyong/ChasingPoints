@@ -118,6 +118,10 @@ func TestMySQLHotReadPlans(t *testing.T) {
 			query: "SELECT id FROM venues WHERE status=1 AND geo_status=1 AND duplicate_of_venue_id IS NULL AND city='北京' ORDER BY id DESC LIMIT 20 OFFSET 0",
 		},
 		{
+			name: "admin venue list by status", table: "venues", expectedKey: "idx_venues_admin_list", rejectFilesort: true,
+			query: "SELECT id FROM venues WHERE status=1 AND duplicate_of_venue_id IS NULL ORDER BY id DESC LIMIT 20 OFFSET 0",
+		},
+		{
 			name: "user venue checkins", table: "venue_checkins", expectedKey: "idx_venue_checkins_user_created_id", rejectFilesort: true,
 			query: "SELECT id FROM venue_checkins WHERE user_id=1 ORDER BY created_at DESC,id DESC LIMIT 20 OFFSET 0",
 		},

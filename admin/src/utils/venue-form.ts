@@ -1,4 +1,4 @@
-import type { Venue, VenueCreateItem, VenueRewardConfig, VenueUpdateParams } from '@/api/venue'
+import type { Venue, VenueCreateItem, VenueGeoFilter, VenueListParams, VenueListScope, VenueRewardConfig, VenueUpdateParams } from '@/api/venue'
 
 export interface VenueEditForm {
   venue_id: number
@@ -216,4 +216,40 @@ export const toggleVenueRejectReason = (text: string, reason: string): string =>
   const parts = splitVenueRejectReason(text)
   const next = parts.includes(reason) ? parts.filter((part) => part !== reason) : [...parts, reason]
   return next.join('；')
+}
+
+export const VENUE_STATUS_META: Record<number, { label: string; type: 'success' | 'warning' | 'danger' | 'info' }> = {
+  0: { label: '隐藏', type: 'info' },
+  1: { label: '已发布', type: 'success' },
+  2: { label: '待审核', type: 'warning' },
+  3: { label: '已拒绝', type: 'danger' }
+}
+
+export const getVenueStatusLabel = (status: number): string => VENUE_STATUS_META[status]?.label || '未知'
+export const getVenueStatusType = (status: number): 'success' | 'warning' | 'danger' | 'info' =>
+  VENUE_STATUS_META[status]?.type || 'info'
+
+export interface VenueListQueryInput {
+  page: number
+  pageSize: number
+  scope?: VenueListScope
+  status?: number
+  city?: string
+  keyword?: string
+  geoFilter?: VenueGeoFilter
+}
+
+export const buildVenueListQueryParams = (input: VenueListQueryInput): VenueListParams => {
+  const params: VenueListParams = {
+    page: input.page,
+    page_size: input.pageSize
+  }
+  if (input.scope) params.scope = input.scope
+  if (input.status !== undefined && input.status !== -1) params.status = input.status
+  const city = String(input.city || '').trim()
+  if (city) params.city = city
+  const keyword = String(input.keyword || '').trim()
+  if (keyword) params.keyword = keyword
+  if (input.geoFilter) params.geo_filter = input.geoFilter
+  return params
 }

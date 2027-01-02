@@ -3,7 +3,10 @@ import assert from 'node:assert/strict'
 
 import {
   buildVenueApproveConfirmMessage,
+  buildVenueListQueryParams,
   buildVenueUpdatePayload,
+  getVenueStatusLabel,
+  getVenueStatusType,
   isVenueRewardConfigActive,
   parseImageLines,
   parseVenueImages,
@@ -114,4 +117,57 @@ test('常用拒绝原因可多选、可取消，手写内容保留', () => {
   assert.equal(two, '该地点不是台球馆；二楼招牌已拆；定位与实际地址不符')
   assert.equal(toggleVenueRejectReason(two, '该地点不是台球馆'), '二楼招牌已拆；定位与实际地址不符')
   assert.equal(toggleVenueRejectReason('该地点不是台球馆', '该地点不是台球馆'), '')
+})
+
+test('getVenueStatusLabel and getVenueStatusType cover all statuses and fallback', () => {
+  assert.equal(getVenueStatusLabel(0), '隐藏')
+  assert.equal(getVenueStatusType(0), 'info')
+  assert.equal(getVenueStatusLabel(1), '已发布')
+  assert.equal(getVenueStatusType(1), 'success')
+  assert.equal(getVenueStatusLabel(2), '待审核')
+  assert.equal(getVenueStatusType(2), 'warning')
+  assert.equal(getVenueStatusLabel(3), '已拒绝')
+  assert.equal(getVenueStatusType(3), 'danger')
+  assert.equal(getVenueStatusLabel(99), '未知')
+  assert.equal(getVenueStatusType(99), 'info')
+})
+
+test('buildVenueListQueryParams preserves status 0, omits -1 and empty filters, and trims inputs', () => {
+  assert.deepEqual(
+    buildVenueListQueryParams({
+      page: 2,
+      pageSize: 50,
+      scope: 'catalog',
+      status: 0,
+      city: ' 深圳市 ',
+      keyword: ' 星轨 ',
+      geoFilter: 'unlocated'
+    }),
+    {
+      page: 2,
+      page_size: 50,
+      scope: 'catalog',
+      status: 0,
+      city: '深圳市',
+      keyword: '星轨',
+      geo_filter: 'unlocated'
+    }
+  )
+
+  assert.deepEqual(
+    buildVenueListQueryParams({
+      page: 1,
+      pageSize: 20,
+      scope: 'review',
+      status: -1,
+      city: '   ',
+      keyword: '',
+      geoFilter: ''
+    }),
+    {
+      page: 1,
+      page_size: 20,
+      scope: 'review'
+    }
+  )
 })

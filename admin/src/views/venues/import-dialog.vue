@@ -75,7 +75,7 @@ import templateUrl from '@/assets/venue-import-template.xlsx?url'
 const BATCH_SIZE = 100
 
 const visible = defineModel<boolean>({ required: true })
-const emit = defineEmits<{ imported: [] }>()
+const emit = defineEmits<{ imported: [status: number] }>()
 
 const rows = ref<VenueImportRow[]>([])
 const status = ref(1)
@@ -140,7 +140,7 @@ const submitImport = async () => {
   }
 
   importedCount.value += created
-  if (created > 0) emit('imported')
+  if (created > 0) emit('imported', status.value)
   if (rows.value.length === 0) {
     ElMessage.success(`已录入 ${importedCount.value} 家球馆`)
     visible.value = false
