@@ -21,6 +21,10 @@
               <el-option label="App" value="app" />
               <el-option label="官网" value="website" />
             </el-select>
+            <el-select v-model="filterTargetType" placeholder="关联对象" clearable style="width: 130px" @change="handleFilterChange">
+              <el-option label="球馆" value="venue" />
+              <el-option label="用户" value="user" />
+            </el-select>
           </div>
         </div>
       </template>
@@ -29,6 +33,26 @@
         <el-table-column type="index" width="60" label="序号" :index="(index: number) => (page - 1) * pageSize + index + 1" />
         <el-table-column prop="source_text" label="来源" width="90" />
         <el-table-column prop="category_text" label="类型" width="110" />
+        <el-table-column label="关联对象" min-width="190" show-overflow-tooltip>
+          <template #default="{ row }">
+            <div v-if="row.target_type && row.target_id" class="target-cell">
+              <el-tag size="small" :type="row.target_type === 'venue' ? 'success' : 'info'">
+                {{ row.target_type_text || (row.target_type === 'venue' ? '球馆' : '用户') }}
+              </el-tag>
+              <el-button
+                v-if="row.target_type === 'venue'"
+                link
+                type="primary"
+                class="target-link"
+                @click="goToVenue(row.target_id)"
+              >
+                {{ formatFeedbackTargetLabel(row) }}
+              </el-button>
+              <span v-else>{{ formatFeedbackTargetLabel(row) }}</span>
+            </div>
+            <span v-else>-</span>
+          </template>
+        </el-table-column>
         <el-table-column label="内容摘要" min-width="260" show-overflow-tooltip>
           <template #default="{ row }">
             {{ row.content || '-' }}
@@ -85,6 +109,23 @@
           </el-tag>
         </el-descriptions-item>
         <el-descriptions-item label="用户ID">{{ currentTicket.user_id || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="关联对象" :span="2">
+          <div v-if="currentTicket.target_type && currentTicket.target_id" class="target-cell">
+            <el-tag size="small" :type="currentTicket.target_type === 'venue' ? 'success' : 'info'">
+              {{ currentTicket.target_type_text || (currentTicket.target_type === 'venue' ? '球馆' : '用户') }}
+            </el-tag>
+            <span>{{ formatFeedbackTargetLabel(currentTicket) }}</span>
+            <el-button
+              v-if="currentTicket.target_type === 'venue'"
+              link
+              type="primary"
+              @click="goToVenue(currentTicket.target_id)"
+            >
+              查看球馆
+            </el-button>
+          </div>
+          <span v-else>-</span>
+        </el-descriptions-item>
         <el-descriptions-item label="联系方式" :span="2">{{ currentTicket.contact || '-' }}</el-descriptions-item>
         <el-descriptions-item label="提交内容" :span="2">{{ currentTicket.content || '-' }}</el-descriptions-item>
         <el-descriptions-item label="处理人员">{{ currentTicket.handler_id || '-' }}</el-descriptions-item>
@@ -131,6 +172,7 @@
 
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import {
   getAdminFeedbackTicketList,
@@ -138,7 +180,9 @@ import {
   type AdminFeedbackTicket
 } from '@/api/feedback'
 import { formatLocalDateTime } from '@/utils/datetime'
+import { buildVenueTargetRoute, formatFeedbackTargetLabel } from '@/utils/feedback'
 
+const router = useRouter()
 const loading = ref(false)
 const processing = ref(false)
 const ticketList = ref<AdminFeedbackTicket[]>([])
@@ -152,6 +196,7 @@ const total = ref(0)
 const filterStatus = ref(-1)
 const filterCategory = ref('')
 const filterSource = ref('')
+const filterTargetType = ref('')
 
 const processForm = reactive({
   ticketId: 0,
@@ -181,6 +226,9 @@ const fetchTicketList = async () => {
     }
     if (filterSource.value) {
       params.source = filterSource.value
+    }
+    if (filterTargetType.value) {
+      params.target_type = filterTargetType.value
     }
 
     const res = await getAdminFeedbackTicketList(params)
@@ -215,6 +263,12 @@ const handlePageChange = (current: number) => {
 const showDetail = (ticket: AdminFeedbackTicket) => {
   currentTicket.value = ticket
   detailVisible.value = true
+}
+
+const goToVenue = (venueId: number) => {
+  if (!venueId || venueId <= 0) return
+  detailVisible.value = false
+  void router.push(buildVenueTargetRoute(venueId))
 }
 
 const openProcessDialog = (ticket: AdminFeedbackTicket) => {
@@ -277,6 +331,16 @@ onMounted(() => {
 .header-filters {
   display: flex;
   gap: 12px;
+}
+
+.target-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.target-link {
+  padding: 0;
 }
 
 .pagination {

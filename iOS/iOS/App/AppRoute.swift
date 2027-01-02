@@ -40,7 +40,7 @@ enum AppRoute: Hashable {
     case challengeCompose(target: ChallengeComposeTarget?)
     case challengeWaiting(challengeId: Int64)
     case challenges(tab: ChallengeTab)
-    case feedback(prefill: String? = nil)
+    case feedback(prefill: String? = nil, category: FeedbackCategory = .feedback, target: FeedbackTarget? = nil)
     case userAgreement
     case privacyPolicy
     case achievementWall(gameType: Int)
@@ -246,8 +246,8 @@ struct AppRouteDestination: View {
             HonorWallView(session: session, gameType: 3, userId: userId)
         case .friendPkReport(let target):
             PKReportView(session: session, target: target)
-        case .feedback(let prefill):
-            FeedbackView(session: session, initialContent: prefill)
+        case .feedback(let prefill, let category, let target):
+            FeedbackView(session: session, initialCategory: category, initialContent: prefill, target: target)
         case .userAgreement:
             AgreementView(document: AgreementContent.userAgreement)
         case .privacyPolicy:

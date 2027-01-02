@@ -722,3 +722,49 @@ func TestVenueAdminListIndexMigrationGuardsIndexWithoutCharsetOverride(t *testin
 		}
 	}
 }
+
+func TestFeedbackTicketTargetFieldsMigrationIsGuardedAndKeepsDefaultCharset(t *testing.T) {
+	content, err := os.ReadFile("20270102160000_add_feedback_ticket_target_fields.sql")
+	if err != nil {
+		t.Fatalf("read feedback ticket target fields migration: %v", err)
+	}
+
+	text := string(content)
+	upBlock, downBlock, found := strings.Cut(text, "-- +goose Down")
+	if !found {
+		t.Fatal("expected feedback ticket target fields migration to contain a goose Down block")
+	}
+	for _, snippet := range []string{
+		"-- +goose Up",
+		"information_schema.COLUMNS",
+		"information_schema.STATISTICS",
+		"ADD COLUMN `target_type` VARCHAR(32) NOT NULL DEFAULT ''",
+		"ADD COLUMN `target_id` BIGINT NOT NULL DEFAULT 0",
+		"ADD KEY `idx_feedback_target` (`target_type`, `target_id`)",
+	} {
+		if !strings.Contains(upBlock, snippet) {
+			t.Fatalf("expected up block to contain %q", snippet)
+		}
+	}
+	for _, snippet := range []string{
+		"information_schema.STATISTICS",
+		"information_schema.COLUMNS",
+		"DROP INDEX `idx_feedback_target`",
+		"DROP COLUMN `target_id`",
+		"DROP COLUMN `target_type`",
+	} {
+		if !strings.Contains(downBlock, snippet) {
+			t.Fatalf("expected down block to contain %q", snippet)
+		}
+	}
+	if strings.Contains(upBlock, "ADD COLUMN IF NOT EXISTS") || strings.Contains(downBlock, "DROP COLUMN IF EXISTS") {
+		t.Fatal("MySQL column changes must be guarded through information_schema")
+	}
+
+	upper := strings.ToUpper(text)
+	for _, forbidden := range []string{"CHARSET", "CHARACTER SET", "COLLATE"} {
+		if strings.Contains(upper, forbidden) {
+			t.Fatalf("feedback ticket target fields migration must not specify %s, keep the database default", forbidden)
+		}
+	}
+}

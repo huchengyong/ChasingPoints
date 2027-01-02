@@ -3,6 +3,8 @@ package cn.dianzaozao.zhuifen.features.friends
 import cn.dianzaozao.zhuifen.app.AppRoute
 import cn.dianzaozao.zhuifen.core.domain.AppFormat
 import cn.dianzaozao.zhuifen.core.domain.FriendHomepageTarget
+import cn.dianzaozao.zhuifen.features.help.FeedbackCategory
+import cn.dianzaozao.zhuifen.features.help.FeedbackTarget
 import cn.dianzaozao.zhuifen.core.domain.OpponentRecordTarget
 import cn.dianzaozao.zhuifen.core.network.ApiClient
 import java.time.Instant
@@ -167,8 +169,16 @@ class FriendRulesTest {
             rankLevel = 0,
         )
         assertEquals(
-            "【用户举报】用户：球友 D（ID:66）\n举报原因：",
+            "【用户举报】用户：球友 D\n举报原因：",
             FriendRules.reportFeedbackPrefill(target),
+        )
+        assertEquals(
+            AppRoute.Feedback(
+                prefill = "【用户举报】用户：球友 D\n举报原因：",
+                category = FeedbackCategory.REPORT,
+                target = FeedbackTarget.user(66L),
+            ),
+            FriendRules.reportFeedbackRoute(target),
         )
     }
 }

@@ -9,8 +9,21 @@ struct FeedbackView: View {
 
     @StateObject private var model: FeedbackModel
 
-    init(session: SessionStore, initialContent: String? = nil, model: FeedbackModel? = nil) {
-        _model = StateObject(wrappedValue: model ?? FeedbackModel(session: session, initialContent: initialContent))
+    init(
+        session: SessionStore,
+        initialCategory: FeedbackCategory = .feedback,
+        initialContent: String? = nil,
+        target: FeedbackTarget? = nil,
+        model: FeedbackModel? = nil
+    ) {
+        _model = StateObject(
+            wrappedValue: model ?? FeedbackModel(
+                session: session,
+                initialCategory: initialCategory,
+                initialContent: initialContent,
+                target: target
+            )
+        )
     }
 
     private var palette: AppPalette { AppTheme.palette(for: colorScheme) }

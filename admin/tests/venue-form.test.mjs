@@ -10,6 +10,7 @@ import {
   isVenueRewardConfigActive,
   parseImageLines,
   parseVenueImages,
+  parseVenueListRouteQuery,
   toggleVenueRejectReason,
   validateVenueEditForm,
   venueToEditForm
@@ -170,4 +171,23 @@ test('buildVenueListQueryParams preserves status 0, omits -1 and empty filters, 
       scope: 'review'
     }
   )
+})
+
+test('parseVenueListRouteQuery parses keyword and allowed statuses safely', () => {
+  assert.deepEqual(parseVenueListRouteQuery({ keyword: ' #7 ', status: '-1' }), {
+    keyword: '#7',
+    status: -1
+  })
+  assert.deepEqual(parseVenueListRouteQuery({ keyword: '星轨', status: '0' }), {
+    keyword: '星轨',
+    status: 0
+  })
+  assert.deepEqual(parseVenueListRouteQuery({ keyword: [' #12 '], status: ['99'] }), {
+    keyword: '#12',
+    status: 1
+  })
+  assert.deepEqual(parseVenueListRouteQuery({}), {
+    keyword: '',
+    status: 1
+  })
 })

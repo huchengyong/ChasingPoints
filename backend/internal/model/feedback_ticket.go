@@ -19,6 +19,11 @@ const (
 )
 
 const (
+	FeedbackTicketTargetTypeVenue = "venue"
+	FeedbackTicketTargetTypeUser  = "user"
+)
+
+const (
 	FeedbackTicketStatusPending    = 1
 	FeedbackTicketStatusProcessing = 2
 	FeedbackTicketStatusResolved   = 3
@@ -30,6 +35,8 @@ type FeedbackTicket struct {
 	UserId        *int64     `gorm:"index" json:"user_id"`
 	Source        string     `gorm:"size:32;not null;default:'app';index" json:"source"`
 	Category      string     `gorm:"size:32;not null;default:'feedback';index" json:"category"`
+	TargetType    string     `gorm:"size:32;not null;default:'';index:idx_feedback_target,priority:1" json:"target_type"`
+	TargetId      int64      `gorm:"not null;default:0;index:idx_feedback_target,priority:2" json:"target_id"`
 	Content       string     `gorm:"type:text;not null" json:"content"`
 	Contact       string     `gorm:"size:128;not null;default:''" json:"contact"`
 	Status        int        `gorm:"not null;default:1;index" json:"status"`
@@ -45,11 +52,13 @@ func (FeedbackTicket) TableName() string {
 }
 
 type FeedbackTicketAdminFilter struct {
-	Page     int
-	PageSize int
-	Status   int
-	Category string
-	Source   string
+	Page       int
+	PageSize   int
+	Status     int
+	Category   string
+	Source     string
+	TargetType string
+	TargetId   int64
 }
 
 type FeedbackTicketModel struct {
@@ -77,6 +86,19 @@ func NormalizeFeedbackTicketCategory(category string) string {
 		return FeedbackTicketCategoryReport
 	default:
 		return FeedbackTicketCategoryFeedback
+	}
+}
+
+func NormalizeFeedbackTicketTargetType(targetType string) (string, bool) {
+	switch strings.ToLower(strings.TrimSpace(targetType)) {
+	case "":
+		return "", true
+	case FeedbackTicketTargetTypeVenue:
+		return FeedbackTicketTargetTypeVenue, true
+	case FeedbackTicketTargetTypeUser:
+		return FeedbackTicketTargetTypeUser, true
+	default:
+		return "", false
 	}
 }
 
@@ -112,6 +134,16 @@ func (m *FeedbackTicketModel) FindListForAdmin(filter FeedbackTicketAdminFilter)
 	}
 	if source := strings.TrimSpace(filter.Source); source != "" {
 		query = query.Where("source = ?", NormalizeFeedbackTicketSource(source))
+	}
+	if rawTargetType := strings.TrimSpace(filter.TargetType); rawTargetType != "" {
+		targetType, ok := NormalizeFeedbackTicketTargetType(rawTargetType)
+		if !ok {
+			return []FeedbackTicket{}, 0, nil
+		}
+		query = query.Where("target_type = ?", targetType)
+	}
+	if filter.TargetId > 0 {
+		query = query.Where("target_id = ?", filter.TargetId)
 	}
 
 	var total int64

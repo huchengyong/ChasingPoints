@@ -27,10 +27,19 @@ final class FeedbackModel: ObservableObject {
 
     private let session: SessionStore
     private let api: FeedbackAPI
+    private(set) var target: FeedbackTarget?
 
-    init(session: SessionStore, api: FeedbackAPI? = nil, initialContent: String? = nil) {
+    init(
+        session: SessionStore,
+        api: FeedbackAPI? = nil,
+        initialCategory: FeedbackCategory = .feedback,
+        initialContent: String? = nil,
+        target: FeedbackTarget? = nil
+    ) {
         self.session = session
         self.api = api ?? FeedbackAPI(session: session)
+        self.category = initialCategory
+        self.target = target.flatMap { $0.id > 0 ? $0 : nil }
         if let initialContent, !initialContent.isEmpty {
             self.content = String(initialContent.prefix(FeedbackRules.maxContentLength))
         }
@@ -40,7 +49,7 @@ final class FeedbackModel: ObservableObject {
 
     func submit() async -> Outcome {
         guard !isSubmitting else { return .discarded }
-        let payload = FeedbackRules.payload(category: category, content: content, contact: contact)
+        let payload = FeedbackRules.payload(category: category, content: content, contact: contact, target: target)
         guard !payload.content.isEmpty else {
             validationMessage = "请输入投诉举报或反馈内容"
             return .validation("请输入投诉举报或反馈内容")
@@ -70,6 +79,7 @@ final class FeedbackModel: ObservableObject {
         content = ""
         contact = ""
         category = .feedback
+        target = nil
         validationMessage = nil
     }
 }

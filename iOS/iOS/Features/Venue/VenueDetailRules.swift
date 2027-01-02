@@ -58,14 +58,29 @@ enum VenueDetailRules {
     static func feedbackPrefill(for venue: VenueInfo) -> String {
         let name = venue.name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { return "" }
-        let idSuffix = venue.id > 0 ? "（ID:\(String(venue.id))）" : ""
-        return "【球馆信息纠错】球馆：\(name)\(idSuffix)\n需更正的内容："
+        return "【球馆信息纠错】球馆：\(name)\n需更正的内容："
     }
 
     static func reportPrefill(for venue: VenueInfo) -> String {
         let name = venue.name.trimmingCharacters(in: .whitespacesAndNewlines)
-        let idSuffix = venue.id > 0 ? "（ID:\(String(venue.id))）" : ""
-        return "【球馆举报】球馆：\(name)\(idSuffix)\n举报原因："
+        guard !name.isEmpty else { return "【球馆举报】\n举报原因：" }
+        return "【球馆举报】球馆：\(name)\n举报原因："
+    }
+
+    static func feedbackRoute(for venue: VenueInfo) -> AppRoute {
+        .feedback(
+            prefill: feedbackPrefill(for: venue),
+            category: .feedback,
+            target: .venue(venue.id)
+        )
+    }
+
+    static func reportRoute(for venue: VenueInfo) -> AppRoute {
+        .feedback(
+            prefill: reportPrefill(for: venue),
+            category: .report,
+            target: .venue(venue.id)
+        )
     }
 
     static func shareText(for venue: VenueInfo) -> String {

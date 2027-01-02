@@ -125,3 +125,54 @@ func TestFeedbackTicketModelProcessStoresHandlerResultAndTime(t *testing.T) {
 		t.Fatalf("expected processed_at %v, got %#v", processedAt, stored.ProcessedAt)
 	}
 }
+
+func TestFeedbackTicketModelStoresAndFiltersTargets(t *testing.T) {
+	db := newFeedbackTicketTestDB(t)
+	ticketModel := NewFeedbackTicketModel(db)
+
+	seed := []FeedbackTicket{
+		{Source: FeedbackTicketSourceApp, Category: FeedbackTicketCategoryFeedback, TargetType: FeedbackTicketTargetTypeVenue, TargetId: 7, Content: "纠错 A", Status: FeedbackTicketStatusPending},
+		{Source: FeedbackTicketSourceApp, Category: FeedbackTicketCategoryReport, TargetType: FeedbackTicketTargetTypeVenue, TargetId: 8, Content: "举报 B", Status: FeedbackTicketStatusPending},
+		{Source: FeedbackTicketSourceApp, Category: FeedbackTicketCategoryReport, TargetType: FeedbackTicketTargetTypeUser, TargetId: 7, Content: "举报用户", Status: FeedbackTicketStatusPending},
+	}
+	for i := range seed {
+		if err := ticketModel.Create(&seed[i]); err != nil {
+			t.Fatalf("seed target ticket %d: %v", i, err)
+		}
+	}
+
+	stored, err := ticketModel.FindById(seed[0].Id)
+	if err != nil {
+		t.Fatalf("find target ticket: %v", err)
+	}
+	if stored == nil || stored.TargetType != FeedbackTicketTargetTypeVenue || stored.TargetId != 7 {
+		t.Fatalf("expected venue target 7, got %#v", stored)
+	}
+
+	list, total, err := ticketModel.FindListForAdmin(FeedbackTicketAdminFilter{
+		Page:       1,
+		PageSize:   20,
+		Status:     -1,
+		TargetType: "VENUE",
+		TargetId:   7,
+	})
+	if err != nil {
+		t.Fatalf("filter by target: %v", err)
+	}
+	if total != 1 || len(list) != 1 || list[0].Id != seed[0].Id {
+		t.Fatalf("expected only venue 7 ticket, total=%d list=%#v", total, list)
+	}
+
+	empty, emptyTotal, err := ticketModel.FindListForAdmin(FeedbackTicketAdminFilter{
+		Page:       1,
+		PageSize:   20,
+		Status:     -1,
+		TargetType: "invalid_type",
+	})
+	if err != nil {
+		t.Fatalf("filter by invalid target_type: %v", err)
+	}
+	if emptyTotal != 0 || len(empty) != 0 {
+		t.Fatalf("expected empty result for invalid target_type, total=%d list=%#v", emptyTotal, empty)
+	}
+}

@@ -22,22 +22,66 @@ enum FeedbackCategory: String, CaseIterable, Identifiable {
     }
 }
 
+enum FeedbackTargetType: String, Hashable, Equatable {
+    case venue
+    case user
+}
+
+struct FeedbackTarget: Hashable, Equatable {
+    let type: FeedbackTargetType
+    let id: Int64
+
+    static func venue(_ id: Int64) -> FeedbackTarget? {
+        id > 0 ? FeedbackTarget(type: .venue, id: id) : nil
+    }
+
+    static func user(_ id: Int64) -> FeedbackTarget? {
+        id > 0 ? FeedbackTarget(type: .user, id: id) : nil
+    }
+}
+
 struct FeedbackTicketPayload: Encodable, Equatable {
     let source: String
     let category: String
     let content: String
     let contact: String
+    let targetType: String?
+    let targetId: Int64?
+
+    init(
+        source: String,
+        category: String,
+        content: String,
+        contact: String,
+        targetType: String? = nil,
+        targetId: Int64? = nil
+    ) {
+        self.source = source
+        self.category = category
+        self.content = content
+        self.contact = contact
+        self.targetType = targetType
+        self.targetId = targetId
+    }
 }
 
 enum FeedbackRules {
     static let maxContentLength = 1000
 
-    static func payload(category: FeedbackCategory, content: String, contact: String) -> FeedbackTicketPayload {
-        FeedbackTicketPayload(
+    static func payload(
+        category: FeedbackCategory,
+        content: String,
+        contact: String,
+        target: FeedbackTarget? = nil
+    ) -> FeedbackTicketPayload {
+        let validTarget = target.flatMap { $0.id > 0 ? $0 : nil }
+        return FeedbackTicketPayload(
             source: "app",
             category: category.rawValue,
             content: content.trimmingCharacters(in: .whitespacesAndNewlines),
-            contact: contact.trimmingCharacters(in: .whitespacesAndNewlines)
+            contact: contact.trimmingCharacters(in: .whitespacesAndNewlines),
+            targetType: validTarget?.type.rawValue,
+            targetId: validTarget?.id
         )
     }
 }

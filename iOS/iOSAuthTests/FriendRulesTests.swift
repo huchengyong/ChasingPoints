@@ -143,7 +143,11 @@ final class FriendRulesTests: XCTestCase {
         )
         XCTAssertEqual(
             FriendRules.reportFeedbackPrefill(target: target),
-            "【用户举报】用户：球友 D（ID:66）\n举报原因："
+            "【用户举报】用户：球友 D\n举报原因："
+        )
+        XCTAssertEqual(
+            FriendRules.reportFeedbackRoute(target: target),
+            .feedback(prefill: "【用户举报】用户：球友 D\n举报原因：", category: .report, target: .user(66))
         )
     }
 

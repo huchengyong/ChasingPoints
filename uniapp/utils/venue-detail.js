@@ -88,12 +88,10 @@ export const buildVenueHighlights = (venue = {}) => {
   return items
 }
 
-export const buildVenueFeedbackPrefill = ({ venueName = '', venueId = 0 } = {}) => {
+export const buildVenueFeedbackPrefill = ({ venueName = '' } = {}) => {
   const name = String(venueName || '').trim()
   if (!name) return ''
-  const id = Number.parseInt(venueId, 10) || 0
-  const idSuffix = id > 0 ? `（ID:${id}）` : ''
-  return `【球馆信息纠错】球馆：${name}${idSuffix}\n需更正的内容：`
+  return `【球馆信息纠错】球馆：${name}\n需更正的内容：`
 }
 
 export const buildVenueFeedbackUrl = (venue = {}) => {
@@ -102,7 +100,10 @@ export const buildVenueFeedbackUrl = (venue = {}) => {
   if (!name) {
     return '/subPages/help/feedback'
   }
-  return `/subPages/help/feedback?category=feedback&venue_id=${id}&venue_name=${encodeURIComponent(name)}`
+  if (id > 0) {
+    return `/subPages/help/feedback?category=feedback&target_type=venue&target_id=${id}&venue_name=${encodeURIComponent(name)}`
+  }
+  return `/subPages/help/feedback?category=feedback&venue_name=${encodeURIComponent(name)}`
 }
 
 export const buildVenueShareSummary = (venue = {}) => {

@@ -165,11 +165,7 @@ fun FriendHomepageScreen(
                                 text = { Text("举报用户") },
                                 onClick = {
                                     showOverflowMenu = false
-                                    navigator.open(
-                                        AppRoute.Feedback(
-                                            prefill = FriendRules.reportFeedbackPrefill(activeModel.target),
-                                        ),
-                                    )
+                                    navigator.open(FriendRules.reportFeedbackRoute(activeModel.target))
                                 },
                             )
                             DropdownMenuItem(

@@ -46,7 +46,7 @@ struct VenueDetailView: View {
                     ToolbarItem(placement: .topBarTrailing) {
                         Menu {
                             Button("举报球馆") {
-                                navigator.open(.feedback(prefill: VenueDetailRules.reportPrefill(for: venue)))
+                                navigator.open(VenueDetailRules.reportRoute(for: venue))
                             }
                         } label: {
                             Image(systemName: "ellipsis.circle")
@@ -391,7 +391,7 @@ struct VenueDetailView: View {
                     .foregroundStyle(palette.textPrimary)
                 Spacer(minLength: 8)
                 Button {
-                    navigator.open(.feedback(prefill: VenueDetailRules.feedbackPrefill(for: venue)))
+                    navigator.open(VenueDetailRules.feedbackRoute(for: venue))
                 } label: {
                     HStack(spacing: 2) {
                         Text("信息纠错")

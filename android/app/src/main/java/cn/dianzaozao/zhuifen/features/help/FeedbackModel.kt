@@ -13,6 +13,7 @@ data class FeedbackUiState(
     val category: FeedbackCategory = FeedbackCategory.FEEDBACK,
     val content: String = "",
     val contact: String = "",
+    val target: FeedbackTarget? = null,
     val isSubmitting: Boolean = false,
     val validationMessage: String? = null,
 ) {
@@ -24,7 +25,9 @@ data class FeedbackUiState(
 class FeedbackModel(
     private val session: SessionStore,
     private val api: FeedbackApi = FeedbackApi(session),
+    initialCategory: FeedbackCategory = FeedbackCategory.FEEDBACK,
     initialContent: String? = null,
+    target: FeedbackTarget? = null,
 ) {
     sealed interface Outcome {
         data object Success : Outcome
@@ -37,10 +40,12 @@ class FeedbackModel(
 
     private val _state = MutableStateFlow(
         FeedbackUiState(
+            category = initialCategory,
             content = initialContent
                 ?.takeIf { it.isNotEmpty() }
                 ?.take(FeedbackRules.MAX_CONTENT_LENGTH)
                 .orEmpty(),
+            target = target?.takeIf { it.id > 0L },
         ),
     )
     val state: StateFlow<FeedbackUiState> = _state.asStateFlow()
@@ -75,6 +80,7 @@ class FeedbackModel(
             category = current.category,
             content = current.content,
             contact = current.contact,
+            target = current.target,
         )
         if (payload.content.isEmpty()) {
             _state.value = current.copy(validationMessage = EMPTY_CONTENT_MESSAGE)

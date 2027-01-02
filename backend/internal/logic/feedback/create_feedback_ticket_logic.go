@@ -27,11 +27,13 @@ func NewCreateFeedbackTicketLogic(ctx context.Context, svcCtx *svc.ServiceContex
 
 func (l *CreateFeedbackTicketLogic) CreateFeedbackTicket(req *types.CreateFeedbackTicketReq) (resp *types.CreateFeedbackTicketResp, err error) {
 	resp, err = sharedlogic.CreateFeedbackTicket(l.ctx, l.svcCtx, sharedlogic.FeedbackTicketSubmission{
-		UserId:   0,
-		Source:   req.Source,
-		Category: req.Category,
-		Content:  req.Content,
-		Contact:  req.Contact,
+		UserId:     0,
+		Source:     req.Source,
+		Category:   req.Category,
+		TargetType: req.TargetType,
+		TargetId:   req.TargetId,
+		Content:    req.Content,
+		Contact:    req.Contact,
 	})
 	if err != nil {
 		l.Logger.Errorf("创建公开反馈工单失败: err=%v", err)

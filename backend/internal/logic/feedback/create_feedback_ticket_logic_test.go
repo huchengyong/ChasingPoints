@@ -72,3 +72,52 @@ func TestCreateFeedbackTicketRejectsEmptyContent(t *testing.T) {
 		t.Fatalf("expected empty content to fail, got %#v", resp)
 	}
 }
+
+func TestCreateFeedbackTicketStoresAndValidatesTarget(t *testing.T) {
+	svcCtx := newFeedbackLogicTestSvc(t)
+	logic := NewCreateFeedbackTicketLogic(context.Background(), svcCtx)
+
+	resp, err := logic.CreateFeedbackTicket(&types.CreateFeedbackTicketReq{
+		Source:     model.FeedbackTicketSourceApp,
+		Category:   model.FeedbackTicketCategoryFeedback,
+		TargetType: " VENUE ",
+		TargetId:   9,
+		Content:    "访客反馈球馆电话有误",
+	})
+	if err != nil || !resp.Success {
+		t.Fatalf("expected guest venue target success, resp=%#v err=%v", resp, err)
+	}
+	stored, err := svcCtx.FeedbackTicketModel.FindById(resp.TicketId)
+	if err != nil {
+		t.Fatalf("find guest target ticket: %v", err)
+	}
+	if stored == nil || stored.TargetType != model.FeedbackTicketTargetTypeVenue || stored.TargetId != 9 {
+		t.Fatalf("expected normalized venue target 9, got %#v", stored)
+	}
+
+	for _, tc := range []struct {
+		name       string
+		targetType string
+		targetId   int64
+	}{
+		{name: "invalid target type", targetType: "club", targetId: 9},
+		{name: "missing target id", targetType: "user", targetId: 0},
+		{name: "missing target type", targetType: "", targetId: 9},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			invalidResp, err := logic.CreateFeedbackTicket(&types.CreateFeedbackTicketReq{
+				Source:     model.FeedbackTicketSourceApp,
+				Category:   model.FeedbackTicketCategoryFeedback,
+				TargetType: tc.targetType,
+				TargetId:   tc.targetId,
+				Content:    "测试参数校验",
+			})
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if invalidResp.Success {
+				t.Fatalf("expected invalid target rejection, got %#v", invalidResp)
+			}
+		})
+	}
+}

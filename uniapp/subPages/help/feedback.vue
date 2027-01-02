@@ -55,7 +55,8 @@ import { createUserFeedbackTicket } from '@/api/feedback.js'
 import {
 	FEEDBACK_CATEGORY_OPTIONS,
 	buildFeedbackTicketPayload,
-	normalizeFeedbackCategory
+	normalizeFeedbackCategory,
+	parseFeedbackTargetOptions
 } from '@/utils/feedback-ticket.js'
 import { buildVenueFeedbackPrefill } from '@/utils/venue-detail.js'
 
@@ -66,6 +67,8 @@ const { isDarkMode } = usePageTheme()
 const feedbackContent = ref('')
 const contactInfo = ref('')
 const categoryIndex = ref(0)
+const targetType = ref('')
+const targetId = ref(0)
 const isSubmitting = ref(false)
 const contentMaxLength = 1000
 
@@ -87,7 +90,9 @@ const handleSubmit = async () => {
 	const payload = buildFeedbackTicketPayload({
 		category: selectedCategory.value.value,
 		content: feedbackContent.value,
-		contact: contactInfo.value
+		contact: contactInfo.value,
+		targetType: targetType.value,
+		targetId: targetId.value
 	})
 
 	if (!payload.content) {
@@ -112,6 +117,8 @@ const handleSubmit = async () => {
 		feedbackContent.value = ''
 		contactInfo.value = ''
 		categoryIndex.value = 0
+		targetType.value = ''
+		targetId.value = 0
 		setTimeout(() => {
 			uni.navigateBack()
 		}, 1200)
@@ -144,12 +151,12 @@ onLoad((options = {}) => {
 		const matchedIndex = FEEDBACK_CATEGORY_OPTIONS.findIndex((item) => item.value === target)
 		if (matchedIndex >= 0) categoryIndex.value = matchedIndex
 	}
+	const parsedTarget = parseFeedbackTargetOptions(options)
+	targetType.value = parsedTarget.targetType
+	targetId.value = parsedTarget.targetId
 	const venueName = decodeSafeParam(options?.venue_name)
 	if (venueName && !feedbackContent.value) {
-		feedbackContent.value = buildVenueFeedbackPrefill({
-			venueName,
-			venueId: options?.venue_id
-		})
+		feedbackContent.value = buildVenueFeedbackPrefill({ venueName })
 	}
 })
 </script>

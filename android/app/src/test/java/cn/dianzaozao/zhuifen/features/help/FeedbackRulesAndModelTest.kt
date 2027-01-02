@@ -61,9 +61,31 @@ class FeedbackRulesAndModelTest {
                 category = "complaint",
                 content = "对处理结果有异议",
                 contact = "13800000000",
+                targetType = null,
+                targetId = null,
             ),
             payload,
         )
+
+        val targeted = FeedbackRules.payload(
+            category = FeedbackCategory.FEEDBACK,
+            content = "营业时间有误",
+            contact = "",
+            target = FeedbackTarget.venue(7L),
+        )
+        assertEquals("venue", targeted.targetType)
+        assertEquals(7L, targeted.targetId)
+
+        val invalid = FeedbackRules.payload(
+            category = FeedbackCategory.FEEDBACK,
+            content = "无效目标",
+            contact = "",
+            target = FeedbackTarget(FeedbackTargetType.VENUE, 0L),
+        )
+        assertNull(invalid.targetType)
+        assertNull(invalid.targetId)
+        assertNull(FeedbackTarget.venue(0L))
+        assertNull(FeedbackTarget.user(-1L))
     }
 
     @Test
@@ -141,9 +163,12 @@ class FeedbackRulesAndModelTest {
         val session = makeSignedInSession()
         val prefilled = FeedbackModel(
             session = session,
-            initialContent = "【球馆信息纠错】球馆：星轨台球（ID:7）\n需更正的内容：",
+            initialCategory = FeedbackCategory.FEEDBACK,
+            initialContent = "【球馆信息纠错】球馆：星轨台球\n需更正的内容：",
+            target = FeedbackTarget.venue(7L),
         )
-        assertTrue(prefilled.state.value.content.contains("星轨台球（ID:7）"))
+        assertTrue(prefilled.state.value.content.contains("星轨台球"))
+        assertFalse(prefilled.state.value.content.contains("ID:"))
 
         prefilled.updateContent("球".repeat(FeedbackRules.MAX_CONTENT_LENGTH + 20))
         assertEquals(FeedbackRules.MAX_CONTENT_LENGTH, prefilled.state.value.content.length)
@@ -160,5 +185,45 @@ class FeedbackRulesAndModelTest {
 
         assertEquals(FeedbackModel.Outcome.Discarded, submitJob.await())
         assertFalse(prefilled.state.value.isSubmitting)
+    }
+
+    @Test
+    fun targetFieldsPersistAfterContentEditAndOmitWhenUnset() = runBlocking(Dispatchers.Default) {
+        val signedIn = makeSignedInSession()
+        server.stub("POST", "/api/user/feedback/create", StubHttpServer.json("""{"success":true,"ticket_id":15}"""))
+        val model = FeedbackModel(
+            session = signedIn,
+            initialCategory = FeedbackCategory.FEEDBACK,
+            initialContent = "【球馆信息纠错】球馆：星轨台球\n需更正的内容：",
+            target = FeedbackTarget.venue(7L),
+        )
+        model.updateContent("电话改为 0755-88888888")
+        assertEquals(FeedbackModel.Outcome.Success, model.submit())
+        assertNull(model.state.value.target)
+
+        val signedInReq = server.requests("/api/user/feedback/create").first()
+        assertEquals("venue", signedInReq.bodyJson.getString("target_type"))
+        assertEquals(7L, signedInReq.bodyJson.getLong("target_id"))
+
+        val guest = server.makeSession(credentialStore = InMemoryCredentialStore())
+        server.stub("POST", "/api/feedback/create", StubHttpServer.json("""{"success":true}"""))
+        val guestTargeted = FeedbackModel(
+            session = guest,
+            initialCategory = FeedbackCategory.REPORT,
+            target = FeedbackTarget.venue(9L),
+        )
+        guestTargeted.updateContent("地址不准确")
+        assertEquals(FeedbackModel.Outcome.Success, guestTargeted.submit())
+        val firstGuestReq = server.requests("/api/feedback/create").first()
+        assertEquals("report", firstGuestReq.bodyJson.getString("category"))
+        assertEquals("venue", firstGuestReq.bodyJson.getString("target_type"))
+        assertEquals(9L, firstGuestReq.bodyJson.getLong("target_id"))
+
+        val guestPlain = FeedbackModel(session = guest)
+        guestPlain.updateContent("普通建议")
+        assertEquals(FeedbackModel.Outcome.Success, guestPlain.submit())
+        val secondGuestReq = server.requests("/api/feedback/create").last()
+        assertFalse(secondGuestReq.bodyJson.has("target_type"))
+        assertFalse(secondGuestReq.bodyJson.has("target_id"))
     }
 }

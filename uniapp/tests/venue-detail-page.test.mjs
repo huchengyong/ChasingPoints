@@ -106,10 +106,15 @@ test('venue detail formatting helpers omit empty placeholders and format fields 
     ['16 台球桌', '48元/小时', '10:00-02:00']
   )
 
-  assert.match(buildVenueFeedbackPrefill({ venueName: '星轨台球', venueId: 7 }), /星轨台球（ID:7）/)
+  assert.equal(buildVenueFeedbackPrefill({ venueName: '星轨台球' }), '【球馆信息纠错】球馆：星轨台球\n需更正的内容：')
+  assert.doesNotMatch(buildVenueFeedbackPrefill({ venueName: '星轨台球', venueId: 7 }), /ID:/)
   assert.equal(
     buildVenueFeedbackUrl({ id: 7, name: '星轨台球' }),
-    '/subPages/help/feedback?category=feedback&venue_id=7&venue_name=%E6%98%9F%E8%BD%A8%E5%8F%B0%E7%90%83'
+    '/subPages/help/feedback?category=feedback&target_type=venue&target_id=7&venue_name=%E6%98%9F%E8%BD%A8%E5%8F%B0%E7%90%83'
+  )
+  assert.equal(
+    buildVenueFeedbackUrl({ id: 0, name: '星轨台球' }),
+    '/subPages/help/feedback?category=feedback&venue_name=%E6%98%9F%E8%BD%A8%E5%8F%B0%E7%90%83'
   )
   assert.match(buildVenueShareSummary({ name: '星轨台球', city: '深圳市', district: '南山区', address: '科苑路 8 号' }), /星轨台球（深圳市 · 南山区）/)
 })
