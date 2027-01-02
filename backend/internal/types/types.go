@@ -871,6 +871,13 @@ type AdminVenueBatchCreateResp struct {
 	Failures     []AdminVenueBatchCreateFailure `json:"failures"` // 未录入的球馆及原因，其余均已录入
 }
 
+type AdminVenueCityListResp struct {
+	Code    int      `json:"code"`
+	Success bool     `json:"success"`
+	Message string   `json:"message"`
+	List    []string `json:"list"`
+}
+
 type AdminVenueInfo struct {
 	Id            int64   `json:"id"`
 	Name          string  `json:"name"`
@@ -894,10 +901,13 @@ type AdminVenueInfo struct {
 }
 
 type AdminVenueListReq struct {
-	Page     int    `form:"page,default=1"`
-	PageSize int    `form:"page_size,default=20"`
-	Status   int    `form:"status,default=-1"` // -1:全部 0:隐藏 1:已发布 2:待审核 3:已拒绝
-	City     string `form:"city,optional"`
+	Page      int    `form:"page,default=1"`
+	PageSize  int    `form:"page_size,default=20"`
+	Status    int    `form:"status,default=-1"` // -1:全部(按scope限制) 0:隐藏 1:已发布 2:待审核 3:已拒绝
+	Scope     string `form:"scope,optional"`    // ""(全部) | "review"(待审核/已拒绝) | "catalog"(已发布/隐藏)
+	City      string `form:"city,optional"`
+	Keyword   string `form:"keyword,optional"`
+	GeoFilter string `form:"geo_filter,optional"` // ""(全部) | "located"(有坐标) | "unlocated"(无坐标)
 }
 
 type AdminVenueListResp struct {

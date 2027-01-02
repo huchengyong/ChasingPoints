@@ -3,6 +3,7 @@ package model
 import (
 	"errors"
 	"math"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -12,7 +13,7 @@ import (
 )
 
 type Venue struct {
-	Id                 int64      `gorm:"primarykey;index:idx_venues_public_list,priority:4;index:idx_venues_city_list,priority:5" json:"id"`
+	Id                 int64      `gorm:"primarykey;index:idx_venues_public_list,priority:4;index:idx_venues_city_list,priority:5;index:idx_venues_admin_list,priority:3" json:"id"`
 	Name               string     `gorm:"size:128;not null" json:"name"`
 	Address            string     `gorm:"size:256;not null" json:"address"`
 	City               string     `gorm:"size:64;not null;index;index:idx_venues_city_list,priority:1" json:"city"`
@@ -27,7 +28,7 @@ type Venue struct {
 	PriceRange         string     `gorm:"size:64;not null;default:''" json:"price_range"`
 	Description        string     `gorm:"type:text" json:"description"`
 	OwnerUserId        int64      `gorm:"default:null" json:"owner_user_id"`
-	Status             int        `gorm:"not null;default:0;index;index:idx_venues_public_list,priority:1;index:idx_venues_city_list,priority:2" json:"status"`
+	Status             int        `gorm:"not null;default:0;index;index:idx_venues_public_list,priority:1;index:idx_venues_city_list,priority:2;index:idx_venues_admin_list,priority:1" json:"status"`
 	GeoStatus          int        `gorm:"not null;default:0;index:idx_status_geo_status,priority:2;index:idx_venues_public_list,priority:2;index:idx_venues_city_list,priority:3" json:"geo_status"`
 	GeoSource          string     `gorm:"size:32;not null;default:''" json:"geo_source"`
 	GeoScore           int        `gorm:"not null;default:0" json:"geo_score"`
@@ -35,7 +36,7 @@ type Venue struct {
 	GeoAttempts        int        `gorm:"not null;default:0" json:"geo_attempts"`
 	GeoError           string     `gorm:"size:255;not null;default:''" json:"geo_error"`
 	GeoUpdatedAt       *time.Time `json:"geo_updated_at"`
-	DuplicateOfVenueId *int64     `gorm:"default:null;index:idx_venues_public_list,priority:3;index:idx_venues_city_list,priority:4" json:"duplicate_of_venue_id"`
+	DuplicateOfVenueId *int64     `gorm:"default:null;index:idx_venues_public_list,priority:3;index:idx_venues_city_list,priority:4;index:idx_venues_admin_list,priority:2" json:"duplicate_of_venue_id"`
 	RejectReason       string     `gorm:"size:255;not null;default:'';comment:审核拒绝原因" json:"reject_reason"`
 	CheckinCount       int64      `gorm:"->;-:migration" json:"-"`
 	CreatedAt          time.Time  `gorm:"autoCreateTime" json:"created_at"`
@@ -102,6 +103,26 @@ const (
 	VenueStatusPending   = 2 // 待审核
 	VenueStatusRejected  = 3 // 审核拒绝
 )
+
+const (
+	AdminVenueScopeAll     = ""
+	AdminVenueScopeReview  = "review"  // 待审核(2) / 已拒绝(3)
+	AdminVenueScopeCatalog = "catalog" // 已发布(1) / 隐藏(0)
+
+	AdminVenueGeoFilterAll       = ""
+	AdminVenueGeoFilterLocated   = "located"   // geo_status = 1
+	AdminVenueGeoFilterUnlocated = "unlocated" // geo_status != 1
+)
+
+type AdminVenueListFilter struct {
+	Page      int
+	PageSize  int
+	Status    int    // -1 表示不限（仍受 Scope 约束）；0/1/2/3 表示精确状态
+	Scope     string // "" | "review" | "catalog"
+	City      string
+	Keyword   string
+	GeoFilter string // "" | "located" | "unlocated"
+}
 
 const (
 	VenueGeoStatusPending  = 0
@@ -276,22 +297,76 @@ func (m *VenueModel) FindListWithCheckinCount(page, pageSize int, city string) (
 	return list, total, nil
 }
 
-// FindListForAdmin 管理员查询球馆列表（不受状态限制）
-func (m *VenueModel) FindListForAdmin(page, pageSize int, status int, city string) ([]Venue, int64, error) {
-	page, pageSize = normalizePage(page, pageSize)
+func escapeVenueLike(keyword string) string {
+	replacer := strings.NewReplacer("!", "!!", "%", "!%", "_", "!_")
+	return replacer.Replace(keyword)
+}
+
+// FindListForAdmin 管理员查询球馆列表
+func (m *VenueModel) FindListForAdmin(filter AdminVenueListFilter) ([]Venue, int64, error) {
+	page, pageSize := normalizePage(filter.Page, filter.PageSize)
 	offset := (page - 1) * pageSize
-	city = strings.TrimSpace(city)
+	city := strings.TrimSpace(filter.City)
+	scope := strings.ToLower(strings.TrimSpace(filter.Scope))
+	geoFilter := strings.ToLower(strings.TrimSpace(filter.GeoFilter))
+	keyword := strings.TrimSpace(filter.Keyword)
 
 	query := m.db.Model(&Venue{}).
 		Where("duplicate_of_venue_id IS NULL")
 
-	// 状态筛选: -1 表示全部
-	if status >= 0 {
-		query = query.Where("status = ?", status)
+	switch scope {
+	case AdminVenueScopeReview:
+		if filter.Status >= 0 {
+			if filter.Status != VenueStatusPending && filter.Status != VenueStatusRejected {
+				return []Venue{}, 0, nil
+			}
+			query = query.Where("status = ?", filter.Status)
+		} else {
+			query = query.Where("status IN ?", []int{VenueStatusPending, VenueStatusRejected})
+		}
+	case AdminVenueScopeCatalog:
+		if filter.Status >= 0 {
+			if filter.Status != VenueStatusHidden && filter.Status != VenueStatusPublished {
+				return []Venue{}, 0, nil
+			}
+			query = query.Where("status = ?", filter.Status)
+		} else {
+			query = query.Where("status IN ?", []int{VenueStatusHidden, VenueStatusPublished})
+		}
+	case AdminVenueScopeAll:
+		if filter.Status >= 0 {
+			query = query.Where("status = ?", filter.Status)
+		}
+	default:
+		return []Venue{}, 0, nil
 	}
 
 	if city != "" {
 		query = query.Where("city = ?", city)
+	}
+
+	switch geoFilter {
+	case AdminVenueGeoFilterLocated:
+		query = query.Where("geo_status = ?", VenueGeoStatusSuccess)
+	case AdminVenueGeoFilterUnlocated:
+		query = query.Where("geo_status <> ?", VenueGeoStatusSuccess)
+	}
+
+	if keyword != "" {
+		if strings.HasPrefix(keyword, "#") {
+			if id, err := strconv.ParseInt(strings.TrimPrefix(keyword, "#"), 10, 64); err == nil && id > 0 {
+				query = query.Where("id = ?", id)
+			} else {
+				like := "%" + escapeVenueLike(keyword) + "%"
+				query = query.Where("(name LIKE ? ESCAPE '!' OR address LIKE ? ESCAPE '!' OR district LIKE ? ESCAPE '!')", like, like, like)
+			}
+		} else if id, err := strconv.ParseInt(keyword, 10, 64); err == nil && id > 0 {
+			like := "%" + escapeVenueLike(keyword) + "%"
+			query = query.Where("(id = ? OR name LIKE ? ESCAPE '!' OR address LIKE ? ESCAPE '!' OR district LIKE ? ESCAPE '!')", id, like, like, like)
+		} else {
+			like := "%" + escapeVenueLike(keyword) + "%"
+			query = query.Where("(name LIKE ? ESCAPE '!' OR address LIKE ? ESCAPE '!' OR district LIKE ? ESCAPE '!')", like, like, like)
+		}
 	}
 
 	var total int64

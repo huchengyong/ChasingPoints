@@ -4180,10 +4180,20 @@ service chasing_points-api {
 
 // ==================== Admin 球馆审核 ====================
 type AdminVenueListReq {
-	Page     int    `form:"page,default=1"`
-	PageSize int    `form:"page_size,default=20"`
-	Status   int    `form:"status,default=-1"` // -1:全部 0:隐藏 1:已发布 2:待审核 3:已拒绝
-	City     string `form:"city,optional"`
+	Page      int    `form:"page,default=1"`
+	PageSize  int    `form:"page_size,default=20"`
+	Status    int    `form:"status,default=-1"` // -1:全部(按scope限制) 0:隐藏 1:已发布 2:待审核 3:已拒绝
+	Scope     string `form:"scope,optional"` // ""(全部) | "review"(待审核/已拒绝) | "catalog"(已发布/隐藏)
+	City      string `form:"city,optional"`
+	Keyword   string `form:"keyword,optional"`
+	GeoFilter string `form:"geo_filter,optional"` // ""(全部) | "located"(有坐标) | "unlocated"(无坐标)
+}
+
+type AdminVenueCityListResp {
+	Code    int      `json:"code"`
+	Success bool     `json:"success"`
+	Message string   `json:"message"`
+	List    []string `json:"list"`
 }
 
 type AdminVenueInfo {
@@ -4567,6 +4577,10 @@ service chasing_points-api {
 	@doc "获取球馆列表（管理员）"
 	@handler AdminGetVenueList
 	get /list (AdminVenueListReq) returns (AdminVenueListResp)
+
+	@doc "获取球馆筛选城市列表（管理员）"
+	@handler AdminGetVenueCities
+	get /cities returns (AdminVenueCityListResp)
 
 	@doc "获取常玩球馆奖励配置"
 	@handler AdminGetVenueRewardConfig

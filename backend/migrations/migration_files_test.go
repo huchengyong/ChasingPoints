@@ -690,3 +690,35 @@ func TestVenueListAndCheckinIndexesMigrationGuardsIndexesWithoutCharsetOverride(
 		}
 	}
 }
+
+func TestVenueAdminListIndexMigrationGuardsIndexWithoutCharsetOverride(t *testing.T) {
+	content, err := os.ReadFile("20270102140000_add_venue_admin_list_index.sql")
+	if err != nil {
+		t.Fatalf("read venue admin list index migration: %v", err)
+	}
+
+	text := string(content)
+	upBlock, downBlock, found := strings.Cut(text, "-- +goose Down")
+	if !found {
+		t.Fatal("expected venue admin list index migration to contain a goose Down block")
+	}
+	for _, snippet := range []string{
+		"-- +goose Up",
+		"information_schema.STATISTICS",
+		"ADD KEY `idx_venues_admin_list` (`status`, `duplicate_of_venue_id`, `id`)",
+	} {
+		if !strings.Contains(upBlock, snippet) {
+			t.Fatalf("expected up block to contain %q", snippet)
+		}
+	}
+	if !strings.Contains(downBlock, "DROP INDEX `idx_venues_admin_list`") {
+		t.Fatal("expected down block to drop idx_venues_admin_list")
+	}
+
+	upper := strings.ToUpper(text)
+	for _, forbidden := range []string{"CHARSET", "CHARACTER SET", "COLLATE"} {
+		if strings.Contains(upper, forbidden) {
+			t.Fatalf("venue admin list index migration must not specify %s, keep the database default", forbidden)
+		}
+	}
+}

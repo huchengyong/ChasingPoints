@@ -206,6 +206,12 @@ func RegisterHandlers(server *rest.Server, serverCtx *svc.ServiceContext) {
 				Handler: admin.AdminBatchCreateVenueHandler(serverCtx),
 			},
 			{
+				// 获取球馆筛选城市列表（管理员）
+				Method:  http.MethodGet,
+				Path:    "/cities",
+				Handler: admin.AdminGetVenueCitiesHandler(serverCtx),
+			},
+			{
 				// 获取球馆列表（管理员）
 				Method:  http.MethodGet,
 				Path:    "/list",

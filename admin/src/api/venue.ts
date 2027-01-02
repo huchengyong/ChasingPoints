@@ -22,11 +22,17 @@ export interface Venue {
   created_at: string
 }
 
+export type VenueListScope = 'review' | 'catalog'
+export type VenueGeoFilter = '' | 'located' | 'unlocated'
+
 export interface VenueListParams {
   page?: number
   page_size?: number
   status?: number
+  scope?: VenueListScope
   city?: string
+  keyword?: string
+  geo_filter?: VenueGeoFilter
 }
 
 export interface VenueListResult {
@@ -101,6 +107,11 @@ export interface VenueBatchCreateResult {
 // 获取球馆列表（管理员）
 export const getVenueList = (params: VenueListParams = {}): Promise<VenueListResult> => {
   return request.get('/api/admin/venue/list', { params })
+}
+
+// 获取球馆筛选城市列表（管理员）
+export const getVenueCities = (): Promise<{ code: number; success: boolean; message: string; list: string[] }> => {
+  return request.get('/api/admin/venue/cities')
 }
 
 // 审核球馆

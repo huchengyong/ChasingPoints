@@ -9,7 +9,7 @@
 | 布局与菜单 | [src/layout/](src/layout/)、[src/utils/complianceMode.ts](src/utils/complianceMode.ts) |
 | 登录态 | [src/store/user.ts](src/store/user.ts) |
 | API 与统一响应处理 | [src/api/](src/api/)、[src/utils/request.ts](src/utils/request.ts)、[src/utils/response.ts](src/utils/response.ts) |
-| 球馆审核 | [src/views/venues/review.vue](src/views/venues/review.vue)、[src/api/venue.ts](src/api/venue.ts) |
+| 球馆审核与列表 | [src/views/venues/review.vue](src/views/venues/review.vue)、[src/views/venues/list.vue](src/views/venues/list.vue)、[src/api/venue.ts](src/api/venue.ts) |
 | 球馆 Excel 导入 | [src/views/venues/import-dialog.vue](src/views/venues/import-dialog.vue)、[src/utils/venue-import.ts](src/utils/venue-import.ts)；改列名时同步更新 [模板](src/assets/venue-import-template.xlsx) |
 | 构建与依赖版本 | [package.json](package.json)、[vite.config.ts](vite.config.ts) |
 

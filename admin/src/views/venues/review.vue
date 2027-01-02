@@ -4,54 +4,78 @@
       <template #header>
         <div class="card-header">
           <span>球馆审核</span>
-          <div class="header-filters">
-            <el-select v-model="filterStatus" placeholder="审核状态" clearable @change="handleFilterChange">
-              <el-option label="全部" :value="-1" />
-              <el-option label="待审核" :value="2" />
-              <el-option label="已发布" :value="1" />
-              <el-option label="已拒绝" :value="3" />
-              <el-option label="隐藏" :value="0" />
-            </el-select>
-            <el-button @click="importVisible = true">导入 Excel</el-button>
-            <el-button type="primary" @click="openCreate">新增球馆</el-button>
-          </div>
+          <el-radio-group v-model="filterStatus" @change="handleFilterChange">
+            <el-radio-button :value="2">
+              {{ pendingCount !== null ? `待审核 (${pendingCount})` : '待审核' }}
+            </el-radio-button>
+            <el-radio-button :value="3">已拒绝</el-radio-button>
+          </el-radio-group>
         </div>
       </template>
 
+      <el-form :inline="true" class="filters" @submit.prevent="handleFilterChange">
+        <el-form-item label="城市">
+          <el-select
+            v-model="filterCity"
+            placeholder="全部城市"
+            clearable
+            filterable
+            allow-create
+            default-first-option
+            style="width: 160px"
+            @change="handleFilterChange"
+          >
+            <el-option v-for="city in cityOptions" :key="city" :label="city" :value="city" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="关键词">
+          <el-input
+            v-model="filterKeyword"
+            placeholder="球馆名 / 地址 / 区域 / #ID"
+            clearable
+            style="width: 240px"
+            @clear="handleFilterChange"
+            @keyup.enter="handleFilterChange"
+          />
+        </el-form-item>
+        <el-form-item>
+          <el-button type="primary" @click="handleFilterChange">查询</el-button>
+          <el-button @click="handleReset">重置</el-button>
+        </el-form-item>
+      </el-form>
+
       <el-table :data="venueList" stripe border v-loading="loading">
-        <el-table-column type="index" width="60" label="序号" />
-        <el-table-column prop="name" label="球馆名称" min-width="150" />
+        <el-table-column prop="id" label="ID" width="90" />
+        <el-table-column prop="name" label="球馆名称" min-width="160" show-overflow-tooltip />
         <el-table-column prop="city" label="城市" width="100" />
         <el-table-column prop="district" label="区域" width="100" />
-        <el-table-column prop="address" label="详细地址" min-width="140" show-overflow-tooltip />
-        <el-table-column prop="table_count" label="球桌数" width="70" align="center" />
-        <el-table-column prop="status" label="状态" width="150">
+        <el-table-column prop="address" label="详细地址" min-width="180" show-overflow-tooltip />
+        <el-table-column label="提交人 ID" width="100" align="center">
+          <template #default="{ row }">{{ row.owner_user_id || '-' }}</template>
+        </el-table-column>
+        <el-table-column label="定位" width="110" align="center">
           <template #default="{ row }">
-            <el-tag :type="getStatusType(row.status)">
-              {{ getStatusLabel(row.status) }}
-            </el-tag>
-            <el-tag v-if="row.status === 1 && row.geo_status !== 1" type="warning" class="no-location-tag">无坐标</el-tag>
+            <el-tag v-if="row.geo_source === 'on_site'" type="success">到店定位</el-tag>
+            <el-tag v-else-if="row.geo_status === 1" type="info">已有坐标</el-tag>
+            <el-tag v-else type="warning">无坐标</el-tag>
           </template>
         </el-table-column>
+        <el-table-column
+          v-if="filterStatus === 3"
+          prop="reject_reason"
+          label="拒绝原因"
+          min-width="160"
+          show-overflow-tooltip
+        />
         <el-table-column prop="created_at" label="提交时间" width="170">
           <template #default="{ row }">{{ formatLocalDateTime(row.created_at) }}</template>
         </el-table-column>
         <el-table-column label="操作" width="210" fixed="right">
           <template #default="{ row }">
-            <el-button
-              v-if="row.status === 2"
-              link
-              type="success"
-              @click="handleReview(row, 1)"
-            >
+            <el-button v-if="row.status === 2" link type="success" @click="handleReview(row, 1)">
               通过
             </el-button>
-            <el-button
-              v-if="row.status === 2"
-              link
-              type="danger"
-              @click="handleReview(row, 3)"
-            >
+            <el-button v-if="row.status === 2" link type="danger" @click="handleReview(row, 3)">
               拒绝
             </el-button>
             <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
@@ -73,181 +97,19 @@
       </div>
     </el-card>
 
-    <el-dialog v-model="detailVisible" title="球馆详情" width="640px">
-      <el-descriptions :column="2" border v-if="currentVenue">
-        <el-descriptions-item label="球馆名称" :span="2">{{ currentVenue.name }}</el-descriptions-item>
-        <el-descriptions-item label="提交人 ID">{{ currentVenue.owner_user_id || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="城市">{{ currentVenue.city }}</el-descriptions-item>
-        <el-descriptions-item label="区域">{{ currentVenue.district || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="详细地址" :span="2">{{ currentVenue.address }}</el-descriptions-item>
-        <el-descriptions-item label="经纬度">
-          {{ currentVenue.latitude && currentVenue.longitude ? `${currentVenue.latitude}, ${currentVenue.longitude}` : '-' }}
-          <el-tag v-if="currentVenue.geo_source === 'on_site'" type="success" size="small">到店定位</el-tag>
-        </el-descriptions-item>
-        <el-descriptions-item label="联系电话">{{ currentVenue.phone || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="球桌数量">{{ currentVenue.table_count || 0 }}</el-descriptions-item>
-        <el-descriptions-item label="营业时间">{{ currentVenue.business_hours || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="价格区间">{{ currentVenue.price_range || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="状态">
-          <el-tag :type="getStatusType(currentVenue.status)">
-            {{ getStatusLabel(currentVenue.status) }}
-          </el-tag>
-        </el-descriptions-item>
-        <el-descriptions-item label="拒绝原因">{{ currentVenue.reject_reason || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="提交时间">{{ formatLocalDateTime(currentVenue.created_at) }}</el-descriptions-item>
-        <el-descriptions-item label="简介" :span="2">{{ currentVenue.description || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="球馆图片" :span="2">
-          <div v-if="detailImages.length > 0" class="image-preview-list">
-            <el-image
-              v-for="(url, idx) in detailImages"
-              :key="idx"
-              :src="url"
-              :preview-src-list="detailImages"
-              :initial-index="idx"
-              fit="cover"
-              class="preview-thumb"
-            />
-          </div>
-          <span v-else>-</span>
-        </el-descriptions-item>
-      </el-descriptions>
-      <template #footer>
-        <el-button @click="detailVisible = false">关闭</el-button>
-        <el-button
-          v-if="currentVenue"
-          type="primary"
-          plain
-          @click="openEditFromDetail"
-        >
-          编辑资料
-        </el-button>
-        <el-button
-          v-if="currentVenue && currentVenue.status === 2"
-          type="success"
-          @click="handleDialogReview(1)"
-        >
-          审核通过
-        </el-button>
-        <el-button
-          v-if="currentVenue && currentVenue.status === 2"
-          type="danger"
-          @click="handleDialogReview(3)"
-        >
-          审核拒绝
-        </el-button>
-      </template>
-    </el-dialog>
+    <venue-detail-dialog
+      v-model="detailVisible"
+      :venue="currentVenue"
+      show-review-actions
+      @edit="openEdit"
+      @review="handleReview"
+    />
 
-    <el-dialog v-model="editVisible" :title="editForm.venue_id ? '编辑球馆资料' : '新增球馆'" width="680px" destroy-on-close>
-      <el-form :model="editForm" label-width="96px">
-        <el-form-item label="球馆名称" required>
-          <el-input v-model="editForm.name" maxlength="128" placeholder="请输入球馆名称" />
-        </el-form-item>
-        <el-row :gutter="12">
-          <el-col :span="12">
-            <el-form-item label="城市" required>
-              <el-input v-model="editForm.city" maxlength="64" placeholder="如：深圳市" />
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="区域">
-              <el-input v-model="editForm.district" maxlength="64" placeholder="如：南山区" />
-            </el-form-item>
-          </el-col>
-        </el-row>
-        <el-form-item label="详细地址" required>
-          <el-input v-model="editForm.address" maxlength="256" placeholder="请输入详细街道门牌地址" />
-        </el-form-item>
-        <el-row :gutter="12">
-          <el-col :span="12">
-            <el-form-item label="纬度">
-              <el-input-number v-model="editForm.latitude" :precision="6" :step="0.0001" controls-position="right" style="width: 100%" />
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="经度">
-              <el-input-number v-model="editForm.longitude" :precision="6" :step="0.0001" controls-position="right" style="width: 100%" />
-            </el-form-item>
-          </el-col>
-        </el-row>
-        <div class="form-hint">
-          GCJ-02 坐标系；{{ editForm.venue_id ? '填 0 表示暂不录入精确坐标。' : '填 0 表示没有坐标，用户端不显示该球馆。' }}
-        </div>
-        <el-row :gutter="12">
-          <el-col :span="12">
-            <el-form-item label="联系电话">
-              <el-input v-model="editForm.phone" maxlength="32" placeholder="选填，如座机或手机号" />
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="球桌数量">
-              <el-input-number v-model="editForm.table_count" :min="0" :max="1000" :step="1" style="width: 100%" />
-            </el-form-item>
-          </el-col>
-        </el-row>
-        <el-row :gutter="12">
-          <el-col :span="12">
-            <el-form-item label="营业时间">
-              <el-input v-model="editForm.business_hours" maxlength="128" placeholder="如：10:00-02:00" />
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="价格区间">
-              <el-input v-model="editForm.price_range" maxlength="64" placeholder="如：38-68 元/小时" />
-            </el-form-item>
-          </el-col>
-        </el-row>
-        <el-form-item label="上架状态">
-          <template v-if="editForm.originalStatus === 0 || editForm.originalStatus === 1">
-            <el-radio-group v-model="editForm.status">
-              <el-radio :value="1">已发布</el-radio>
-              <el-radio :value="0">隐藏</el-radio>
-            </el-radio-group>
-          </template>
-          <template v-else>
-            <el-tag :type="getStatusType(editForm.originalStatus)">
-              {{ getStatusLabel(editForm.originalStatus) }}
-            </el-tag>
-            <span class="status-readonly-tip">
-              {{ editForm.originalStatus === 2 ? '审核通过后可调整' : '已拒绝，不可修改' }}
-            </span>
-          </template>
-        </el-form-item>
-        <el-form-item label="球馆图片">
-          <el-input
-            v-model="editForm.imagesText"
-            type="textarea"
-            :rows="3"
-            placeholder="每行填写一张图片 URL（https:// 或 / 开头），最多 9 张"
-          />
-          <div v-if="previewEditImages.length > 0" class="image-preview-list edit-preview-list">
-            <el-image
-              v-for="(url, idx) in previewEditImages"
-              :key="idx"
-              :src="url"
-              :preview-src-list="previewEditImages"
-              :initial-index="idx"
-              fit="cover"
-              class="preview-thumb"
-            />
-          </div>
-        </el-form-item>
-        <el-form-item label="球馆简介">
-          <el-input
-            v-model="editForm.description"
-            type="textarea"
-            :rows="3"
-            maxlength="2000"
-            show-word-limit
-            placeholder="选填，介绍球馆环境、台泥配置、特色活动等"
-          />
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="editVisible = false">取消</el-button>
-        <el-button type="primary" :loading="savingEdit" @click="submitEdit">保存资料</el-button>
-      </template>
-    </el-dialog>
+    <venue-edit-dialog
+      v-model="editVisible"
+      :venue="editingVenue"
+      @saved="handleEditSaved"
+    />
 
     <el-dialog v-model="rejectVisible" :title="`拒绝「${rejectingVenue?.name || ''}」`" width="520px">
       <p class="reject-warning">原因会展示给提交用户，拒绝后不能在后台撤回。</p>
@@ -277,8 +139,6 @@
         </el-button>
       </template>
     </el-dialog>
-
-    <venue-import-dialog v-model="importVisible" @imported="showLatest" />
   </div>
 </template>
 
@@ -286,81 +146,95 @@
 import { computed, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
-  batchCreateVenues,
+  getVenueCities,
   getVenueList,
   getVenueRewardConfig,
   reviewVenue,
-  updateVenue,
   type Venue,
   type VenueRewardConfig
 } from '@/api/venue'
 import { formatLocalDateTime } from '@/utils/datetime'
 import {
   buildVenueApproveConfirmMessage,
-  buildVenueCreateItem,
-  buildVenueUpdatePayload,
-  createEmptyVenueForm,
-  parseImageLines,
-  parseVenueImages,
+  buildVenueListQueryParams,
   splitVenueRejectReason,
   toggleVenueRejectReason,
-  validateVenueEditForm,
-  venueToEditForm,
   VENUE_REJECT_REASON_MAX_LENGTH,
-  VENUE_REJECT_REASONS,
-  type VenueEditForm
+  VENUE_REJECT_REASONS
 } from '@/utils/venue-form'
-import VenueImportDialog from './import-dialog.vue'
+import VenueDetailDialog from './detail-dialog.vue'
+import VenueEditDialog from './edit-dialog.vue'
 
 const loading = ref(false)
 const venueList = ref<Venue[]>([])
 const page = ref(1)
 const pageSize = ref(20)
 const total = ref(0)
-const filterStatus = ref(-1)
+const pendingCount = ref<number | null>(null)
+const filterStatus = ref(2)
+const filterCity = ref('')
+const filterKeyword = ref('')
+const cityOptions = ref<string[]>([])
+
 const detailVisible = ref(false)
 const currentVenue = ref<Venue | null>(null)
 const editVisible = ref(false)
-const savingEdit = ref(false)
-const importVisible = ref(false)
+const editingVenue = ref<Venue | null>(null)
 const rejectVisible = ref(false)
 const rejecting = ref(false)
 const rejectingVenue = ref<Venue | null>(null)
 const rejectReason = ref('')
 const selectedRejectReasons = computed(() => splitVenueRejectReason(rejectReason.value))
-const editForm = ref<VenueEditForm>(createEmptyVenueForm())
 
-const detailImages = computed(() => parseVenueImages(currentVenue.value?.images))
-const previewEditImages = computed(() => parseImageLines(editForm.value.imagesText).filter((url) => /^(https?:\/\/|\/)/.test(url)))
+const hasActiveTextFilters = () => Boolean(filterCity.value.trim() || filterKeyword.value.trim())
 
-const statusMap: Record<number, { label: string; type: 'success' | 'warning' | 'danger' | 'info' }> = {
-  0: { label: '隐藏', type: 'info' },
-  1: { label: '已发布', type: 'success' },
-  2: { label: '待审核', type: 'warning' },
-  3: { label: '已拒绝', type: 'danger' }
+const loadCities = async () => {
+  try {
+    const res = await getVenueCities()
+    if (res.success) cityOptions.value = res.list
+  } catch {
+    // 城市下拉为辅助筛选项，失败时仍支持直接输入城市名筛选
+  }
 }
 
-const getStatusLabel = (status: number) => statusMap[status]?.label || '未知'
-const getStatusType = (status: number): 'success' | 'warning' | 'danger' | 'info' => statusMap[status]?.type || 'info'
+const refreshPendingCount = async () => {
+  try {
+    const res = await getVenueList(
+      buildVenueListQueryParams({
+        page: 1,
+        pageSize: 1,
+        scope: 'review',
+        status: 2
+      })
+    )
+    if (res.success) pendingCount.value = res.total
+  } catch {
+    // 计数刷新失败不影响主队列展示
+  }
+}
 
 const fetchVenueList = async () => {
   loading.value = true
   try {
-    const params: Record<string, number> = {
-      page: page.value,
-      page_size: pageSize.value
-    }
-    if (filterStatus.value !== -1) {
-      params.status = filterStatus.value
-    }
-
-    const res = await getVenueList(params)
+    const res = await getVenueList(
+      buildVenueListQueryParams({
+        page: page.value,
+        pageSize: pageSize.value,
+        scope: 'review',
+        status: filterStatus.value,
+        city: filterCity.value,
+        keyword: filterKeyword.value
+      })
+    )
     if (res.success) {
       venueList.value = res.list
       total.value = res.total
+      if (filterStatus.value === 2 && !hasActiveTextFilters()) {
+        pendingCount.value = res.total
+      }
     }
-  } catch (error: any) {
-    ElMessage.error(error.message || '获取球馆列表失败')
+  } catch {
+    // 请求层已统一弹出错误提示
   } finally {
     loading.value = false
   }
@@ -371,8 +245,16 @@ const handleFilterChange = () => {
   fetchVenueList()
 }
 
+const handleReset = () => {
+  filterCity.value = ''
+  filterKeyword.value = ''
+  page.value = 1
+  fetchVenueList()
+}
+
 const handleSizeChange = (val: number) => {
   pageSize.value = val
+  page.value = 1
   fetchVenueList()
 }
 
@@ -387,9 +269,10 @@ const submitReview = async (venue: Venue, status: number, reason?: string) => {
     ElMessage.success(res.message || `审核${status === 1 ? '通过' : '拒绝'}成功`)
     detailVisible.value = false
     rejectVisible.value = false
-    fetchVenueList()
-  } else {
-    ElMessage.error(res.message || '操作失败')
+    await fetchVenueList()
+    if (filterStatus.value !== 2 || hasActiveTextFilters()) {
+      void refreshPendingCount()
+    }
   }
 }
 
@@ -411,14 +294,14 @@ const submitReject = async () => {
   rejecting.value = true
   try {
     await submitReview(venue, 3, reason)
-  } catch (error: any) {
-    ElMessage.error(error.message || '操作失败')
+  } catch {
+    // 请求层已统一弹出错误提示
   } finally {
     rejecting.value = false
   }
 }
 
-const handleReview = async (venue: Venue, status: number) => {
+const handleReview = async (venue: Venue, status: 1 | 3) => {
   if (status === 3) {
     openReject(venue)
     return
@@ -444,16 +327,9 @@ const handleReview = async (venue: Venue, status: number) => {
     )
 
     await submitReview(venue, status)
-  } catch (error: any) {
-    if (error !== 'cancel' && error !== 'close') {
-      ElMessage.error(error.message || '操作失败')
-    }
+  } catch {
+    // 取消确认框或请求层已提示错误
   }
-}
-
-const handleDialogReview = (status: number) => {
-  if (!currentVenue.value) return
-  handleReview(currentVenue.value, status)
 }
 
 const showDetail = (venue: Venue) => {
@@ -462,77 +338,16 @@ const showDetail = (venue: Venue) => {
 }
 
 const openEdit = (venue: Venue) => {
-  editForm.value = venueToEditForm(venue)
+  editingVenue.value = venue
   editVisible.value = true
 }
 
-const openCreate = () => {
-  editForm.value = createEmptyVenueForm()
-  editVisible.value = true
-}
-
-// 新录入的球馆排在最前面，回到第一页并清掉筛选才能看到
-const showLatest = () => {
-  filterStatus.value = -1
-  page.value = 1
+const handleEditSaved = () => {
   fetchVenueList()
 }
 
-const openEditFromDetail = () => {
-  if (!currentVenue.value) return
-  const target = currentVenue.value
-  detailVisible.value = false
-  openEdit(target)
-}
-
-const submitCreate = async () => {
-  savingEdit.value = true
-  try {
-    const res = await batchCreateVenues({ status: editForm.value.status, venues: [buildVenueCreateItem(editForm.value)] })
-    if (res.failures.length > 0) {
-      ElMessage.error(res.failures[0].message)
-      return
-    }
-    ElMessage.success('球馆已录入')
-    editVisible.value = false
-    showLatest()
-  } catch {
-    // 请求层已提示原因，保留表单内容方便重试
-  } finally {
-    savingEdit.value = false
-  }
-}
-
-const submitEdit = async () => {
-  if (savingEdit.value) return
-  const errorMessage = validateVenueEditForm(editForm.value)
-  if (errorMessage) {
-    ElMessage.warning(errorMessage)
-    return
-  }
-  if (!editForm.value.venue_id) {
-    await submitCreate()
-    return
-  }
-
-  savingEdit.value = true
-  try {
-    const res = await updateVenue(buildVenueUpdatePayload(editForm.value))
-    if (res.success) {
-      ElMessage.success(res.message || '球馆资料已更新')
-      editVisible.value = false
-      fetchVenueList()
-    } else {
-      ElMessage.error(res.message || '保存失败')
-    }
-  } catch (error: any) {
-    ElMessage.error(error.message || '保存失败')
-  } finally {
-    savingEdit.value = false
-  }
-}
-
 onMounted(() => {
+  void loadCities()
   fetchVenueList()
 })
 </script>
@@ -550,27 +365,14 @@ onMounted(() => {
   align-items: center;
 }
 
-.header-filters {
-  display: flex;
-  gap: 12px;
-
-  .el-select {
-    width: 140px;
-  }
-
-  .el-button + .el-button {
-    margin-left: 0;
-  }
+.filters {
+  margin-bottom: 4px;
 }
 
 .pagination {
   margin-top: 20px;
   display: flex;
   justify-content: flex-end;
-}
-
-.no-location-tag {
-  margin-left: 6px;
 }
 
 .reject-warning {
@@ -583,34 +385,5 @@ onMounted(() => {
   flex-wrap: wrap;
   gap: 8px;
   margin-bottom: 12px;
-}
-
-.form-hint {
-  margin: -6px 0 14px 96px;
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
-}
-
-.status-readonly-tip {
-  margin-left: 10px;
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
-}
-
-.image-preview-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.edit-preview-list {
-  margin-top: 8px;
-}
-
-.preview-thumb {
-  width: 68px;
-  height: 68px;
-  border-radius: 6px;
-  border: 1px solid var(--el-border-color-lighter);
 }
 </style>
